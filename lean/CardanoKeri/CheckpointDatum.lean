@@ -12,16 +12,16 @@ Layout (constructor indices and field order are protocol surface):
 * `CheckpointDatum`: `V1` is constructor 0 (the layout of
   `onchain/lib/cardano_keri/checkpoint/datum.ak`, which carries no consumer
   facts and is refused here); `V2` is constructor 1 with one field.
-* `CheckpointDatumV2.Live` (constructor 0, nine fields): `aid`, `sn`, `epoch`,
+* `CheckpointDatumV2.CheckpointLive` (constructor 0, nine fields): `aid`, `sn`, `epoch`,
   `poisoned`, `frozen`, `born_at`, `refund_to`, `topped_up`, `keys`.
   `topped_up` is the boolean the one top-up of a key state sets and every
   rotation clears.
-* `CheckpointDatumV2.TerminationPending` (constructor 1, three fields): `aid`,
-  `sn`, `epoch`. No key material: no step reads the keys of a pending
+* `CheckpointDatumV2.CheckpointConvicted` (constructor 1, three fields): `aid`,
+  `sn`, `epoch`. No key material: no step reads the keys of a convicted
   checkpoint, and its output holds the fixed minimum ADA `Mc`, which the ledger
   minimum of an output with a datum of unbounded size could exceed. The key
   state at conviction stays readable in the spent live output. The serialised
-  size is bounded (`pendingSizeBound`).
+  size is bounded (`checkpointConvictedSizeBound`).
 * `KeyMaterial` (constructor 0, six fields): `cur_keys`, `cur_threshold`,
   `next_keys`, `next_threshold`, `witnesses`, `toad`, with the types of the
   version 1 record. Only the live form carries it. The model does not read it.
@@ -30,7 +30,7 @@ Layout (constructor indices and field order are protocol surface):
 Facts in the datum, amounts in the value. The datum carries the facts of a
 checkpoint state (`State.datumFacts`): sequence number, epoch, poison, freeze,
 birth slot, refund address, whether this key state was topped up, and the
-pending-termination form. The premium pool
+convicted form. The premium pool
 and the bond amounts are held in the output's value; reading them from the
 value is a separate obligation the model does not discharge (#339).
 
@@ -217,18 +217,18 @@ it carries and, when live, its key material. A state without an output has no
 datum. The pool is not written: it is an amount held in the value. A pending
 termination carries no key material. -/
 def datum (aid : AID) (k : KeyMaterial) : State → Option Data
-  | .present l => some (.constr 1 [.constr 0 [.bytes (unpack aid), .int l.sn, .int l.epoch,
+  | .checkpointLive l => some (.constr 1 [.constr 0 [.bytes (unpack aid), .int l.sn, .int l.epoch,
       boolData l.poisoned, boolData l.frozen, .int l.bornAt, .bytes (unpack l.refundTo),
       boolData l.toppedUp, keyMaterialData k]])
-  | .terminationPending h => some (.constr 1 [.constr 1 [.bytes (unpack aid), .int h.sn,
+  | .checkpointConvicted h => some (.constr 1 [.constr 1 [.bytes (unpack aid), .int h.sn,
       .int h.epoch]])
   | .keyUnknown | .keyTerminal => none
 
-/-- The largest serialised pending-termination datum, in bytes, for an AID of
+/-- The largest serialised convicted datum, in bytes, for an AID of
 at most 44 bytes of qualified CESR text (the width of the one-character codes)
-with a sequence number and an epoch below 2^64 (`pending_size_le_bound`). The
+with a sequence number and an epoch below 2^64 (`checkpoint_convicted_size_le_bound`). The
 minimum ADA `Mc` is checked against an output carrying a datum of this size. -/
-def pendingSizeBound : Nat := 72
+def checkpointConvictedSizeBound : Nat := 72
 
 /-! ## The decoder -/
 
@@ -286,12 +286,12 @@ def decodeData : Data → Option DecodedDatum
     let refundTo ← byteString? refundTo
     let toppedUp ← bool? toppedUp
     let _ ← keyMaterial? keys
-    pure ⟨pack aid, .present ⟨sn, epoch, poisoned, frozen, bornAt, pack refundTo, 0, toppedUp⟩⟩
+    pure ⟨pack aid, .checkpointLive ⟨sn, epoch, poisoned, frozen, bornAt, pack refundTo, 0, toppedUp⟩⟩
   | .constr 1 [.constr 1 [aid, sn, epoch]] => do
     let aid ← byteString? aid
     let sn ← nat? sn
     let epoch ← nat? epoch
-    pure ⟨pack aid, .terminationPending ⟨epoch, sn⟩⟩
+    pure ⟨pack aid, .checkpointConvicted ⟨epoch, sn⟩⟩
   | _ => none
 
 /-- The raw carrier of a `Data`: its serialisation through the numeral. -/

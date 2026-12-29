@@ -191,7 +191,7 @@ planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
     -- suspension, which the validator judges
     datum <- maybe (Left (CheckpointNotLive spentIn)) (Right . V2 . recordedLive) (recordedDatumFromData spentDatum)
     facts <- case datum of
-        V2 live@Live{} -> Right live
+        V2 live@CheckpointLive{} -> Right live
         _ -> Left (CheckpointNotLive spentIn)
     old <- maybe (Left (CheckpointNotLive spentIn)) Right (datumKeyState datum)
     rotation <- first (RotationRefused spentIn) (maybe rotationOverWriter jointRotationOverWriter bound old writer export)

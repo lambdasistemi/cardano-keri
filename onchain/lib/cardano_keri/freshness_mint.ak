@@ -12,7 +12,7 @@
 //// - D10 The checkpoint. The redeemer names the registry's seed and the identifier. The policy requires a reference input
 ////   holding exactly one unit of the identifier's representative asset (`consumer.representative_asset`: the state policy
 ////   and the hash of the Active preimage of the registry asset and the identifier's text) and reads its inline datum as a
-////   version 2 Live datum for that identifier. Another datum, a termination-pending one, or none is the model's
+////   version 2 Live datum for that identifier. Another datum, a convicted one, or none is the model's
 ////   `checkpointState = none`. The address is not checked.
 //// - D11 Reply form. A reply is a keripy `rpy` on route `/ksn/<witness>` with its non-transferable signature. The facts the
 ////   replies agree on are carried once per transaction; what differs is carried per reply. The policy rebuilds each reply's

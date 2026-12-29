@@ -196,7 +196,7 @@ checkpoint is neither frozen nor poisoned. Registration itself remains allowed.
     --8<-- "docs/architecture/scenarios/register.dsl"
     ```
 
-**What to observe:** before registration the verdict is `not-present`.
+**What to observe:** before registration the verdict is `not-checkpoint-live`.
 Registration at slot 0 locks the two bonds and pool 10, with Alice at refund
 address 1. The verdict remains `juvenile` at slot 9 and becomes `consumable` at
 slot 10. The alternative **Registering the same AID again** refuses the action

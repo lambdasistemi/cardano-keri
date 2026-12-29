@@ -90,7 +90,7 @@ def conviction : Commitment :=
     openedAt := 4, eligibleAfter := 5, expiresAt := 12, marker := 1 }
 
 def run (table : EvidenceTable) (h : History) : Option SState :=
-  replay p table.read 0 (.ordinary .keyUnknown) h
+  replay p table.read 0 (.base .keyUnknown) h
 
 /-- A refused prefix is a failed example, never a successful refusal. -/
 def checkStep (table : EvidenceTable) (h : History) (t : Slot) (a : SAction)
@@ -113,16 +113,16 @@ def reads (h : History) (t : Slot) (keys anchors : Bool) : Bool :=
 def refuted (a : SAction) (t : Slot) : Bool :=
   let h := claimed ++ [(t, a)]
   checkStep healthy claimed t a
-      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved))) &&
+      (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved))) &&
     checkStep healthy h 10 .settle none &&
-    run healthy (h ++ [(11, .suspend second 4), (14, .settle)]) == some (.suspended moved second)
+    run healthy (h ++ [(11, .suspend second 4), (14, .settle)]) == some (.checkpointSuspended moved second)
 
 /-- At slot 8 the claimed rotation is genuine but the receipts arrive at 9.
 Both ways to collect the stake must wait for that same boundary. -/
 def receiptClock (a : SAction) : Bool :=
   !(late.read.jointBy 8 tip first) && checkStep late claimed 8 a none &&
     late.read.jointBy 9 tip first && checkStep late claimed 9 a
-      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved)))
+      (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved)))
 
 /-- The same duplicity proof against the tip at sn 2, with and without a claim. -/
 def convictAt (slot : Slot) : Slot × SAction := (slot, .base (.convict 7 conviction))
@@ -137,11 +137,11 @@ def convictionPays : Flow :=
 `claim_never_shields_duplicity`, evaluated at a claimed history. -/
 def convictionInstance (h : History) (t : Slot) : Bool :=
   match run healthy h with
-  | some (.claimed l c) =>
+  | some (.checkpointClaimed l c) =>
       let act : SAction := .base (.convict 7 conviction)
-      let alone := stepFn p healthy.read act t (.ordinary (.present l))
+      let alone := stepFn p healthy.read act t (.base (.checkpointLive l))
       alone.isSome &&
-        stepFn p healthy.read act t (.claimed l c) ==
+        stepFn p healthy.read act t (.checkpointClaimed l c) ==
           alone.map (fun (f, out) => ({ f with stakeOut := some (c.suspender, c.stake) }, out))
   | _ => false
 
@@ -158,25 +158,25 @@ def checks : List (String × Bool) := [
   -- with no claim.
   ("convictedWhileClaimed",
     checkStep healthy emptyClaim 5 (convictAt 5).2
-      (some ({ base := convictionPays, stakeOut := some (4, 11) }, .ordinary (.terminationPending moved.hash))) &&
+      (some ({ base := convictionPays, stakeOut := some (4, 11) }, .base (.checkpointConvicted moved.hash))) &&
     checkStep healthy advanced 5 (convictAt 5).2
-      (some ({ base := convictionPays }, .ordinary (.terminationPending moved.hash))) &&
+      (some ({ base := convictionPays }, .base (.checkpointConvicted moved.hash))) &&
     run healthy (emptyClaim ++ [convictAt 5]) ==
-      some (.ordinary (.terminationPending moved.hash)) &&
+      some (.base (.checkpointConvicted moved.hash)) &&
     reads (emptyClaim ++ [convictAt 5]) 5 false false &&
     checkStep healthy emptyClaim 4 (convictAt 4).2 none &&
     checkStep healthy advanced 4 (convictAt 4).2 none),
   ("convictionInstance", convictionInstance emptyClaim 5 &&
     convictionInstance (emptyClaim ++ [(3, .base (.topUp 3))]) 5),
-  ("ordinary", checkStep healthy [] 0 (.base (.register 6 2))
-    (some ({ base := { dregIn := 100, bIn := 5, poolIn := 2 } }, .ordinary (.present tip))) &&
+  ("base", checkStep healthy [] 0 (.base (.register 6 2))
+    (some ({ base := { dregIn := 100, bIn := 5, poolIn := 2 } }, .base (.checkpointLive tip))) &&
     checkStep healthy booked 1 (.base (.rotate 2 .keep 2))
-      (some ({ base := premium }, .ordinary (.present moved))) &&
+      (some ({ base := premium }, .base (.checkpointLive moved))) &&
     checkStep late booked 8 (.base (.rotate 2 .keep 2)) none),
   ("open", checkStep missing booked 2 (.suspend first 4)
-      (some ({ stakeIn := 11 }, .claimed tip bet)) &&
+      (some ({ stakeIn := 11 }, .checkpointClaimed tip bet)) &&
     checkStep healthy claimed 3 (.suspend first 2) none &&
-    checkStep healthy booked 2 (.suspend first 4) (some ({ stakeIn := 11 }, .claimed tip bet)) &&
+    checkStep healthy booked 2 (.suspend first 4) (some ({ stakeIn := 11 }, .checkpointClaimed tip bet)) &&
     checkStep healthy settled 7 (.suspend first 2) none &&
     checkStep healthy frozen 4 (.suspend second 4) none),
   ("oldPosition", checkStep { permissive := true } booked 2 (.suspend ⟨0, 0⟩ 4) none),
@@ -185,25 +185,25 @@ def checks : List (String × Bool) := [
   -- No script sees the log: a claim is accepted on a rotation that the log
   -- does not put first after the tip.
   ("followingUnread", checkStep { following := false } booked 2 (.suspend first 4)
-    (some ({ stakeIn := 11 }, .claimed tip bet))),
+    (some ({ stakeIn := 11 }, .checkpointClaimed tip bet))),
   -- Reused next keys: the claim on the rotation at 4 opens, and the confirmed
   -- rotation at 2 refutes it until it settles, after which it stays.
   ("earlierRefutation", checkStep reusedKeys booked 2 (.suspend second 4)
-      (some ({ stakeIn := 11 }, .claimed tip reusedBet)) &&
+      (some ({ stakeIn := 11 }, .checkpointClaimed tip reusedBet)) &&
     checkStep reusedKeys reusedClaim 3 (.refute second 2) none &&
     checkStep reusedKeys reusedClaim 3 (.base (.rotate 4 .keep 2)) none &&
     checkStep reusedKeys reusedClaim 3 (.refuteEarlier first 2)
-      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved))) &&
+      (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved))) &&
     checkStep reusedKeys reusedClaim 8 (.refuteEarlier first 2)
-      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved))) &&
+      (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved))) &&
     checkStep reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2)]) 10 .settle none &&
     run reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2), (4, .suspend second 4),
-      (7, .settle)]) == some (.suspended moved second)),
+      (7, .settle)]) == some (.checkpointSuspended moved second)),
   ("earlierRefused",
     checkStep { reused := true, receipts := none } reusedClaim 9 (.refuteEarlier first 2) none &&
     checkStep { reused := true, receipts := some 9 } reusedClaim 8 (.refuteEarlier first 2) none &&
     checkStep { reused := true, receipts := some 9 } reusedClaim 9 (.refuteEarlier first 2)
-      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved))) &&
+      (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved))) &&
     checkStep { reused := true, digest := 21 } reusedClaim 3 (.refuteEarlier first 2) none &&
     checkStep { reused := true, mint := false } reusedClaim 9 (.refuteEarlier first 2) none &&
     checkStep reusedKeys reusedClaim 3 (.refuteEarlier second 2) none &&
@@ -213,7 +213,7 @@ def checks : List (String × Bool) := [
   -- The claimant at 4 refutes its own claim with the earlier rotation.
   ("earlierSelfRefutation", (run reusedKeys reusedClaim).any fun s =>
     (stepFn p reusedKeys.read (.refuteEarlier first 4) 3 s).any fun (f, _) =>
-    (stepFn p reusedKeys.read (.base (.rotate 2 .keep 4)) 3 (.ordinary (.present tip))).any
+    (stepFn p reusedKeys.read (.base (.rotate 2 .keep 4)) 3 (.base (.checkpointLive tip))).any
       fun (plain, _) =>
       plain.receivedBy 4 == 2 && f.receivedBy 4 == plain.receivedBy 4 + (p.stake - p.treasuryAmount) &&
       plain.receivedBy 4 + p.stake == f.receivedBy 4 + p.treasuryAmount &&
@@ -228,13 +228,13 @@ def checks : List (String × Bool) := [
   ("advanceRefutes", refuted (.base (.rotate 2 .keep 2)) 5 &&
     checkStep healthy claimed 3 (.base (.rotate 2 .deposit 2)) none &&
     checkStep { deposit := true } claimed 3 (.base (.rotate 2 .deposit 2))
-      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved)))),
+      (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved)))),
   -- The claimant at 4 refutes its own claim, by either path. Beside what the
   -- same rotation pays it with no claim open, it gets back the stake less the treasury amount.
   ("selfRefutation", [SAction.refute first 4, .base (.rotate 2 .keep 4)].all fun a =>
     (run healthy claimed).any fun s =>
     (stepFn p healthy.read a 3 s).any fun (f, _) =>
-    (stepFn p healthy.read (.base (.rotate 2 .keep 4)) 3 (.ordinary (.present tip))).any fun (plain, _) =>
+    (stepFn p healthy.read (.base (.rotate 2 .keep 4)) 3 (.base (.checkpointLive tip))).any fun (plain, _) =>
       plain.receivedBy 4 == 2 && f.receivedBy 4 == plain.receivedBy 4 + (p.stake - p.treasuryAmount) &&
       plain.receivedBy 4 + p.stake == f.receivedBy 4 + p.treasuryAmount &&
       f.donation == 7 && (f.donate world).treasury == 9),
@@ -245,18 +245,18 @@ def checks : List (String × Bool) := [
     checkStep missing claimed 9 (.refute first 2) none &&
     checkStep { mint := false } claimed 9 (.refute first 2) none),
   ("maturity", checkStep missing claimed 4 .settle none &&
-    checkStep missing claimed 5 .settle (some (payout, .suspended tip first)) &&
-    checkStep healthy claimed 8 .settle (some (payout, .suspended tip first)) &&
+    checkStep missing claimed 5 .settle (some (payout, .checkpointSuspended tip first)) &&
+    checkStep healthy claimed 8 .settle (some (payout, .checkpointSuspended tip first)) &&
     checkStep healthy settled 8 .settle none),
   ("settledValue", (run missing settled).any fun s =>
-    s.stakeHeld == 0 && s.bHeld p == 0 && s.held p == 102 && s.checkpoint == .present tip),
+    s.stakeHeld == 0 && s.bHeld p == 0 && s.held p == 102 && s.withoutClaim == .checkpointLive tip),
   ("confirmed", !(late.read.jointBy 8 tip first) && late.read.jointBy 9 tip first &&
     late.read.jointBy 10 tip first && !(late.read.jointBy 10 tip rival) &&
     !(({ mint := false } : EvidenceTable).read.jointBy 10 tip first)),
   ("lateLift", checkStep late settled 8 (.lift first 3) none &&
     checkStep late settled 9 (.lift first 3)
       (some ({ base := { bIn := 5, hunter := some { addr := 3, pool := 2 } } },
-        .ordinary (.present moved))) &&
+        .base (.checkpointLive moved))) &&
     reads (settled ++ [(9, .lift first 3)]) 9 true true),
   ("wrongPhase", checkStep healthy booked 6 .settle none &&
     checkStep healthy claimed 3 (.lift first 2) none &&
@@ -266,10 +266,10 @@ def checks : List (String × Bool) := [
     checkStep { digest := 21 } settled 8 (.lift first 3) none &&
     checkStep missing settled 9 (.lift first 3) none),
   ("emptyPool", checkStep healthy emptyClaim 3 (.refute second 2)
-      (some ({ stakeOut := some (2, 4), donation := 7 }, .ordinary (.present lastTip))) &&
-    checkStep healthy emptyClaim 5 .settle (some (payout, .suspended moved second)) &&
+      (some ({ stakeOut := some (2, 4), donation := 7 }, .base (.checkpointLive lastTip))) &&
+    checkStep healthy emptyClaim 5 .settle (some (payout, .checkpointSuspended moved second)) &&
     checkStep healthy emptySettled 8 (.lift second 3)
-      (some ({ base := { bIn := 5 } }, .ordinary (.present lastTip)))),
+      (some ({ base := { bIn := 5 } }, .base (.checkpointLive lastTip)))),
   ("reserved", checkStep healthy emptyClaim 3 (.base (.freeze 4 2)) none &&
     checkStep healthy emptySettled 7 (.base (.freeze 4 2)) none &&
     checkStep healthy emptySettled 7 (.base (.rotate 4 .keep 2)) none),
@@ -279,14 +279,14 @@ def checks : List (String × Bool) := [
   ("advanceClock", receiptClock (.base (.rotate 2 .keep 2))),
   ("topUpAmount", checkStep healthy claimed 3 (.base (.topUp 1)) none &&
     checkStep healthy claimed 3 (.base (.topUp 2))
-      (some ({ base := { poolIn := 2 } }, .claimed { tip with pool := 4, toppedUp := true } bet))),
+      (some ({ base := { poolIn := 2 } }, .checkpointClaimed { tip with pool := 4, toppedUp := true } bet))),
   ("maintenance", run healthy (claimed ++ [(3, .base (.topUp 3)), (4, .base .poison)]) ==
-      some (.claimed { tip with pool := 5, toppedUp := true, poisoned := true } bet) &&
+      some (.checkpointClaimed { tip with pool := 5, toppedUp := true, poisoned := true } bet) &&
     run healthy (settled ++ [(6, .base .poison), (7, .base (.topUp 3))]) ==
-      some (.suspended { tip with pool := 5, toppedUp := true, poisoned := true } first)),
+      some (.checkpointSuspended { tip with pool := 5, toppedUp := true, poisoned := true } first)),
   ("duplicity", checkStep healthy emptySettled 6 (.base (.convict 7 conviction))
     (some ({ base := { refund := some { addr := 6 }, convictor := some { addr := 7, dreg := 100 } } },
-      .ordinary (.terminationPending moved.hash)))),
+      .base (.checkpointConvicted moved.hash)))),
   ("ordered", (run healthy (claimed ++ [(1, .refute first 2)])).isNone &&
     (run healthy (claimed ++ [(2, .refute first 2)])).isSome),
   ("balance", balances healthy booked 2 (.suspend first 4) &&

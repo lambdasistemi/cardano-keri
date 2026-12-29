@@ -137,7 +137,7 @@ theorem booked_request_has_inception (p : Params) (env : Env) (cfg : Singular.Co
 /-- **Every checkpoint of a reachable registry belongs to a key with inception
 evidence.**
 Given a registry reached from its creation by accepted steps, and the carrier
-of an identifier in it, live or pending termination.
+of an identifier in it, not convicted or convicted.
 When the identifier is read.
 Then it has its inception evidence, although the fold that delivered the
 checkpoint read none. -/
@@ -172,7 +172,7 @@ When the step is taken under each environment.
 Then the two results are the same: a fold of a booked request, and a return,
 succeed or are refused whatever inception evidence exists. -/
 theorem only_booking_reads_inception (p : Params) (env env' : Env)
-    (sameDuplicity : env.pendingSpend = env'.pendingSpend) (action : Action) (s : Sys)
+    (sameDuplicity : env.convictedSpend = env'.convictedSpend) (action : Action) (s : Sys)
     (notBooking : ∀ b, action ≠ .bookRegistration b) :
     stepFn p env action s = stepFn p env' action s := by
   cases action with

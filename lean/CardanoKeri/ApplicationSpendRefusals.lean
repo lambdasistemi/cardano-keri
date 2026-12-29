@@ -277,10 +277,10 @@ theorem realized_token_is_the_identifiers (s : CarriedSuspension i tx)
 /-! ## The successor is at the script (issue 775) -/
 
 /-- The output records the state for the identifier: the datum facts the observer reads for an
-ordinary or pending checkpoint, those the suspended machine's reader reads for a claimed or
+ordinary or convicted checkpoint, those the suspended machine's reader reads for a claimed or
 suspended one. -/
 def Records (i : Interpretation) (aid : AID) (x : ObservedOutput) : Suspension.SState → Prop
-  | .ordinary state => checkpointDatum i x = some ⟨aid, state.datumFacts⟩
+  | .base state => checkpointDatum i x = some ⟨aid, state.datumFacts⟩
   | state => ∃ raw, x.datum = OutputDatum.application raw ∧
       i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts state)
 
@@ -289,9 +289,9 @@ private theorem carried_state_is_recorded {i : Interpretation} {token : TokenId}
     {x : ObservedOutput} {state : Suspension.SState} (carries : CarriesState i token aid x state) :
     0 < quantity x token ∧ Records i aid x state := by
   cases state with
-  | ordinary state => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
-  | claimed => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
-  | suspended => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
+  | base state => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
+  | checkpointClaimed => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
+  | checkpointSuspended => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
 
 /-- Given a suspension no output of which both holds the token and records the claim, then there is
 no such step: the successor records the state reached (`checkpoint_register.ak:771`). -/
@@ -408,7 +408,7 @@ theorem freeze_successor_value_refused (sn : Seq) (hunter : Addr)
   · rw [holds.2] at assets
     cases assets
 
-/-- Given a conviction whose pending output holds other than the minimum ADA and the token alone,
+/-- Given a conviction whose convicted output holds other than the minimum ADA and the token alone,
 then there are no premises (`checkpoint_register.ak:661`). -/
 theorem conviction_successor_value_refused (convictor : Addr) (commitment : Commitment)
     (wrong : ∀ origin, before.origins aid = some origin →
@@ -729,7 +729,7 @@ theorem suspended_topUp_with_two_script_outputs_refused (s : CarriedSuspension i
 transaction donates to the treasury other than the treasury amount, then there is no such step
 (`checkpoint_register.ak:520`). -/
 theorem refutation_donating_another_amount_refused (s : CarriedSuspension i tx)
-    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .claimed live claim)
+    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .checkpointClaimed live claim)
     (advance : IsAdvance s.action) (other : tx.observation.donation ≠ s.p.treasuryAmount) :
     False := by
   exact other (s.donation live claim claimed (by advancing advance))
@@ -737,7 +737,7 @@ theorem refutation_donating_another_amount_refused (s : CarriedSuspension i tx)
 /-- Given the claimed checkpoint's own rotation, whose transaction donates to the treasury other than
 the treasury amount, then there is no such step (`checkpoint_register.ak:520`). -/
 theorem claimed_rotation_donating_another_amount_refused (s : CarriedSuspension i tx)
-    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .claimed live claim)
+    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .checkpointClaimed live claim)
     (sn : Seq) (op : BondOp) (payee : Addr) (action : s.action = .base (.rotate sn op payee))
     (other : tx.observation.donation ≠ s.p.treasuryAmount) : False := by
   exact other (s.donation live claim claimed (by rw [action]; rfl))
@@ -745,7 +745,7 @@ theorem claimed_rotation_donating_another_amount_refused (s : CarriedSuspension 
 /-- Given the refutation of a claim by an earlier rotation, whose transaction donates to the treasury
 other than the treasury amount, then there is no such step (`checkpoint_register.ak:520`). -/
 theorem earlier_refutation_donating_another_amount_refused (s : CarriedSuspension i tx)
-    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .claimed live claim)
+    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .checkpointClaimed live claim)
     (r : Suspension.Rotation) (payee : Addr) (action : s.action = .refuteEarlier r payee)
     (other : tx.observation.donation ≠ s.p.treasuryAmount) : False := by
   exact other (s.donation live claim claimed (by rw [action]; rfl))
@@ -769,15 +769,15 @@ private theorem snapshot_read {e : Suspension.SEnv} {t : Slot} {kind epoch sn ne
 /-- A refutation and a settlement the machine executes start from a claimed checkpoint. -/
 private theorem claimed_before (s : CarriedSuspension i tx)
     (action : (∃ r who, s.action = .refute r who) ∨ (∃ r who, s.action = .refuteEarlier r who) ∨
-      s.action = .settle) : ∃ live claim, s.before = .claimed live claim := by
+      s.action = .settle) : ∃ live claim, s.before = .checkpointClaimed live claim := by
   have executed := s.executed
   cases before : s.before with
-  | claimed live claim => exact ⟨live, claim, rfl⟩
-  | ordinary state =>
+  | checkpointClaimed live claim => exact ⟨live, claim, rfl⟩
+  | base state =>
     rw [before] at executed
     rcases action with ⟨_, _, a⟩ | ⟨_, _, a⟩ | a <;>
       (rw [a] at executed; simp [Suspension.stepFn] at executed)
-  | suspended live rotation =>
+  | checkpointSuspended live rotation =>
     rw [before] at executed
     rcases action with ⟨_, _, a⟩ | ⟨_, _, a⟩ | a <;>
       (rw [a] at executed; simp [Suspension.stepFn] at executed)
@@ -875,17 +875,17 @@ theorem suspended_advance_attesting_another_output_refused (s : CarriedSuspensio
     rcases advance with ⟨_, _, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;>
       (rw [a] at executed ⊢
        cases before : s.before with
-       | ordinary state =>
+       | base state =>
          rw [before] at executed
          cases state <;> first
            | exact ⟨_, _, _, _, rfl⟩
            | simp [Suspension.stepFn, Checkpoint.stepFn] at executed
-       | claimed live claim =>
+       | checkpointClaimed live claim =>
          rw [before] at executed
          first
            | exact ⟨_, _, _, _, rfl⟩
            | simp [Suspension.stepFn] at executed
-       | suspended live rotation =>
+       | checkpointSuspended live rotation =>
          rw [before] at executed
          first
            | exact ⟨_, _, _, _, rfl⟩
@@ -905,13 +905,13 @@ theorem suspended_freeze_attesting_another_output_refused (s : CarriedSuspension
   have attested : ∃ l, s.action.attestedSpend s.before = some (.freeze sn hunter, l) := by
     rw [action]
     cases before : s.before with
-    | ordinary state =>
+    | base state =>
       rw [before] at executed
       cases state <;> first
         | exact ⟨_, rfl⟩
         | simp [Suspension.stepFn, Checkpoint.stepFn] at executed
-    | claimed live claim => rw [before] at executed; simp [Suspension.stepFn] at executed
-    | suspended live rotation => rw [before] at executed; simp [Suspension.stepFn] at executed
+    | checkpointClaimed live claim => rw [before] at executed; simp [Suspension.stepFn] at executed
+    | checkpointSuspended live rotation => rw [before] at executed; simp [Suspension.stepFn] at executed
   obtain ⟨l, attested⟩ := attested
   obtain ⟨_, read, selected, _, _, same⟩ := s.attested _ _ attested
   exact other _ _ _ read (snapshot_read selected) same
@@ -967,7 +967,7 @@ one fewer. -/
 there is no such step. -/
 theorem claimed_rotation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
     (target : Seq) (op : BondOp) (who : Addr) (action : s.action = .base (.rotate target op who))
-    (l : Live) (c : Suspension.Claim) (claimed : s.before = .claimed l c)
+    (l : Live) (c : Suspension.Claim) (claimed : s.before = .checkpointClaimed l c)
     (other : tx.observation.redeemers ≠ 3) : False := by
   exact other (s.redeemers 3 (by rw [action, claimed]; rfl))
 
@@ -991,7 +991,7 @@ theorem earlier_refutation_with_another_number_of_redeemers_refused (s : Carried
 then there is no such step. -/
 theorem claimed_conviction_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
     (who : Addr) (commitment : Checkpoint.Commitment) (action : s.action = .base (.convict who commitment))
-    (l : Live) (c : Suspension.Claim) (claimed : s.before = .claimed l c)
+    (l : Live) (c : Suspension.Claim) (claimed : s.before = .checkpointClaimed l c)
     (other : tx.observation.redeemers ≠ 5) : False := by
   exact other (s.redeemers 5 (by rw [action, claimed]; rfl))
 

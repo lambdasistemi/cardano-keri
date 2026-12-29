@@ -63,7 +63,7 @@ def registration (s : Sys) (aid reference : Nat) (pool0 : Nat := 0) : Singular.R
 
 def termination (s : Sys) (aid reference : Nat) : Except String CardanoKeri.Registry.TerminationBooking := do
   let some carrier := carrierAt s aid | throw "fixture-carrier-missing"
-  let spend := carrier.pendingSpend.getD ⟨⟨105, 0⟩, aid, ⟨1, 1⟩⟩
+  let spend := carrier.convictedSpend.getD ⟨⟨105, 0⟩, aid, ⟨1, 1⟩⟩
   let bare : Singular.TerminationRequest := {
     reference := ⟨reference, 0⟩, registryId := s.config.registryId, key := aid,
     destination := carrier.original.output, declaredTip := s.config.minimumTip,
@@ -71,7 +71,7 @@ def termination (s : Sys) (aid reference : Nat) : Except String CardanoKeri.Regi
     contents := { lovelace := p.Mr + s.config.minimumTip, trieReadyTags := [], applicationTags := [] } }
   let request := { bare with contents.trieReadyTags := [bare.trieReadyTag s.config] }
   pure {
-    pendingReference := spend.reference, position := spend.position, request, custodyInputs := [carrier.original],
+    convictedReference := spend.reference, position := spend.position, request, custodyInputs := [carrier.original],
     trieReadyTagsMinted := request.contents.trieReadyTags }
 
 /-- Build a finite mixed batch with explicit ordinary funding and fee.

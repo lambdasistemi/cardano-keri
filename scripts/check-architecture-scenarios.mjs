@@ -14,7 +14,7 @@ const read = path => readFileSync(path, 'utf8');
 // These are the chapter's observable promises, independent of scenario text.
 const outcomes = {
   register: { story: 3881, steps: [
-    { expect: { verdict: 'not-present' } },
+    { expect: { verdict: 'not-checkpoint-live' } },
     { slot: 0, expect: { ok: true, live: { sn: 0, refundTo: 1, pool: 10 }, flow: { dregIn: 1000, bIn: 5, poolIn: 10 }, verdict: 'juvenile' } },
     { slot: 9, expect: { verdict: 'juvenile' } },
     { slot: 10, expect: { verdict: 'consumable' } },
@@ -40,7 +40,7 @@ const outcomes = {
   ], forks: [
     { id: 'control-3-key-exists', steps: [{ expect: { ok: false, result: { error: 'key-exists' } } }] },
     { id: 'duplicate-return-before-deadline', steps: [{ expect: { ok: false, result: { error: 'keri-return-before-deadline' } } }] },
-  ], expectFinal: { bindings: [[11,0]], carriers: [{ aid:11, token:0, pendingSpend:null, minAda:4 }],
+  ], expectFinal: { bindings: [[11,0]], carriers: [{ aid:11, token:0, convictedSpend:null, minAda:4 }],
     registrations: [], nextToken:1, treasury:2 } },
 };
 

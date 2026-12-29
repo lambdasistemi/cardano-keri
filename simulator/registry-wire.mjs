@@ -41,7 +41,7 @@ const regBooking = record({ request: regRequest, interval, trieReadyTagsMinted: 
 const termFields = { request: termRequest, custodyInputs: list(holding), trieReadyTagsMinted: list(token) };
 const termBooking = record(termFields);
 const position = record(fields('epoch sn'));
-const localBooking = record({ ...termFields, pendingReference: ref, position });
+const localBooking = record({ ...termFields, convictedReference: ref, position });
 const spend = record({ reference: ref, aid: nat, position });
 const request = variant({ registration: record({ request: regRequest }), termination: record({ request: termRequest }) });
 // The historical transaction asset vocabulary is retained exactly.
@@ -55,7 +55,7 @@ const economicOutput = record({ output, contents, singularTags: list(singular), 
 const economicTx = record({ transaction: tx, identity: nat, outputs: list(economicOutput), trieReadyMint: list(pair(token, integer)), applicationMint: list(pair(token, integer)), stateMint: list(pair(token, integer)), singularMint: list(pair(singular, integer)) });
 const utxo = list(pair(ref, economicOutput));
 const rejection = record({ transaction: economicTx, stateReference: ref, members: list(pair(ref, variant({ mismatch: record({ leaf }) }, ['expired']))) });
-const carrier = record({ ...fields('aid token minAda'), original: holding, pendingSpend: option(spend) });
+const carrier = record({ ...fields('aid token minAda'), original: holding, convictedSpend: option(spend) });
 const payload = record({ ...fields('aid token booker bookingFee'), original: holding, spend });
 const sys = record({ ...fields('gen treasury nextToken'), config, trie: list(pair(nat, leaf)), carriers: list(carrier), registrations: list(regBooking), terminations: list(record({ booking: termBooking, payload })), bindings: list(pair(nat, nat)) });
 // Older v3 traces also carried a release tip. Only the authenticated config prices requests.

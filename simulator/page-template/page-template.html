@@ -375,7 +375,7 @@
 <main>
   <details class="card wide" id="consumer-player">
     <summary>The treasury checks Alice's exact holding</summary>
-    <p>The treasury fixes its network, release, registry seed and Alice's AID before seeing a candidate. Follow registration through rotations, pending custody and the consuming termination fold. Change one candidate field to see why it is refused.</p>
+    <p>The treasury fixes its network, release, registry seed and Alice's AID before seeing a candidate. Follow registration through rotations, conviction and the consuming termination fold. Change one candidate field to see why it is refused.</p>
     <div class="stagebar"><button id="consumer-reset" type="button">Registration</button><button id="consumer-prev" type="button">Previous</button><button id="consumer-next" type="button">Next</button><span id="consumer-position"></span></div>
     <p id="consumer-story"></p><p id="consumer-result" role="status"></p>
     <dl id="consumer-summary"></dl>
@@ -426,7 +426,7 @@
     <div id="where"></div>
     <div id="challenge" hidden></div>
     <details id="pots"><summary>What the words mean: the three pots, W, and the states a checkpoint moves through</summary>
-      <svg id="hub" role="img" aria-label="the states as rooms: Live in the middle, Poisoned and Frozen beside it and back, Pending custody after a conviction, Key terminal sealed"></svg>
+      <svg id="hub" role="img" aria-label="the states as rooms: Live in the middle, Poisoned and Frozen beside it and back, Convicted after a conviction proof, Key terminal sealed"></svg>
       <dl id="pots-dl"></dl>
     </details>
     <div id="narration"></div>
@@ -819,7 +819,7 @@ function projectJson(tree) {
 const NAMES = { 1: 'Alice', 2: 'Hal', 3: 'Cora', 4: 'Mallory', 5: 'the treasury', 6: 'the sponsor', 7: 'the rival' };
 const nameOf = addr => NAMES[addr] || ('address ' + addr);
 const ACTOR_ORDER = ['alice', 'hal', 'treasury', 'cora', 'mallory', 'anyone'];
-const RUNGS = [['keyUnknown', 'Key unknown'], ['live', 'Live'], ['poisoned', 'Poisoned'], ['frozen', 'Frozen'], ['terminationPending', 'Pending custody'], ['keyTerminal', 'Key terminal']];
+const RUNGS = [['keyUnknown', 'Key unknown'], ['live', 'Live'], ['poisoned', 'Poisoned'], ['frozen', 'Frozen'], ['checkpointConvicted', 'Convicted'], ['keyTerminal', 'Key terminal']];
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 // tiny DOM helpers: h(tag, attrs, ...children) and its SVG twin
@@ -984,7 +984,7 @@ function drawScene() {
     if (badge) g.append(s('text', { class: 'badge', y: id === 'rival' ? 48 : 57 }, badge));
     return g;
   };
-  const retainedKey = l || (k === 'terminationPending' ? st[k].h : null);
+  const retainedKey = l || (k === 'checkpointConvicted' ? st[k].h : null);
   const e = retainedKey ? retainedKey.epoch : 0, sn = retainedKey ? retainedKey.sn : 0;
   parts.push(actor('actor:alice', 'alice', 'Alice', 'the owner', retainedKey ? `keys of epoch ${e} · sn ${sn}` : 'keys, no checkpoint'));
   // witnesses
@@ -1001,8 +1001,8 @@ function drawScene() {
   const t = layout.token;
   const tg = s('g', { dataset: { obj: 'token', key: 'token' } });
   if (k === 'keyTerminal') tg.append(s('rect', { class: 'token key-terminal', x: t.x - 26, y: t.y - 34, width: 52, height: 62, rx: 20 }), s('text', { class: 'tk', x: t.x, y: t.y - 4 }, '✝'), s('text', { class: 'tk', x: t.x, y: t.y + 14 }, 'AID ' + sess.aid));
-  else tg.append(s('polygon', { class: 'token ' + (k === 'keyUnknown' ? 'absent' : ''), points: hexagon(t.x, t.y, 34) }), s('text', { class: 'tk', x: t.x, y: t.y + 4 }, k === 'keyUnknown' ? 'no token' : k === 'terminationPending' ? 'retained' : 'AID ' + sess.aid));
-  tg.append(s('text', { class: 'hint', x: t.x, y: t.y + 52, 'text-anchor': 'middle' }, k === 'keyUnknown' ? 'minted once' : k === 'terminationPending' ? 'awaits consuming fold' : k === 'keyTerminal' ? 'terminal: the mark' : 'the token'));
+  else tg.append(s('polygon', { class: 'token ' + (k === 'keyUnknown' ? 'absent' : ''), points: hexagon(t.x, t.y, 34) }), s('text', { class: 'tk', x: t.x, y: t.y + 4 }, k === 'keyUnknown' ? 'no token' : k === 'checkpointConvicted' ? 'retained' : 'AID ' + sess.aid));
+  tg.append(s('text', { class: 'hint', x: t.x, y: t.y + 52, 'text-anchor': 'middle' }, k === 'keyUnknown' ? 'minted once' : k === 'checkpointConvicted' ? 'awaits consuming fold' : k === 'keyTerminal' ? 'terminal: the mark' : 'the token'));
   parts.push(tg);
   // datum card
   const dg = s('g', { dataset: { obj: 'datum', key: 'datum' } });
@@ -1020,7 +1020,7 @@ function drawScene() {
   } else if (k === 'keyTerminal') {
     dg.append(s('text', { class: 'hint', x: 430, y: 140 }, 'the leaf holds nothing but the mark: key terminal'));
     dg.append(s('text', { class: 'hint', x: 430, y: 156 }, 'no rotation, no poison, no freeze, no top-up, ever'));
-  } else if (k === 'terminationPending') {
+  } else if (k === 'checkpointConvicted') {
     const c = st[k].h;
     kv(430, 128, 'the output retains', 'key state'); kv(560, 128, 'epoch', c.epoch); kv(620, 128, 'sn', c.sn);
     const hints = ['representative + min-ADA retained', 'registry key remains active',
@@ -1189,7 +1189,7 @@ function edgeFx(n, dir, dur) {
     if (kind === 'rotate') { pulse('datum'); floatText('datum', rewind ? 'keys back to epoch ' + (pre ? pre.epoch : '') : 'keys of epoch ' + (post ? post.epoch : ''), '', 0); if (pre && pre.poisoned && post && !post.poisoned) floatText('datum', rewind ? '☠ poison back' : 'poison cleared', 'ok', 300); }
     if (kind === 'poison') { pulse('datum', true); const layer = fxLayer(); if (layer) { const q = layout.datum; const sk = s('text', { class: 'fx-skull', x: q.x, y: q.y + 8 }, rewind ? '☠ ⟲' : '☠'); layer.append(sk); animate(1200, u => sk.setAttribute('opacity', String(1 - u)), () => sk.remove()); } }
     if (kind === 'freeze') { pulse('datum'); floatText('datum', rewind ? 'unfrozen ⟲' : 'frozen on the old keys', 'no', 0); }
-    if (kind === 'convict') { pulse('token', true); floatText('token', rewind ? 'tombstone ⟲' : 'pending custody', 'no', 0); }
+    if (kind === 'convict') { pulse('token', true); floatText('token', rewind ? 'tombstone ⟲' : 'convicted', 'no', 0); }
     if (kind === 'topUp') pulse('pile:pool');
     if (kind === 'rotate' && d.op === 'deposit' && pre && pre.frozen) floatText('datum', rewind ? 'frozen ⟲' : 'unfrozen: the freeze bond is back', 'ok', 300);
   }, rewind ? 0 : after);
@@ -1353,7 +1353,7 @@ function renderWhere() {
   const w = clear($('where'));
   w.append(h('span', { class: 'state' + (word === 'poisoned' ? ' poisoned' : '') }, STATE_WORDS[word]));
   if (l) w.append(h('span', { class: 'tiny' }, `keys of epoch ${l.epoch} · sn ${l.sn} · refund → ${nameOf(l.refundTo)}`));
-  const hs = stateKind(st) === 'terminationPending' ? st.terminationPending.h : null;
+  const hs = stateKind(st) === 'checkpointConvicted' ? st.checkpointConvicted.h : null;
   if (hs) w.append(h('span', { class: 'tiny' }, `the retained output holds key state epoch ${hs.epoch} · sn ${hs.sn}`));
   w.append(h('span', {}, h('span', { class: 'lamp ' + (v.ok ? 'ok' : 'no') }), v.ok ? 'consumable' : VERDICT_WORDS[v.verdict].replace(/^Not consumable( yet)?: /, 'not consumable: ')));
   w.append(h('span', { class: 'sum dreg' }, `D ${hd.dreg}/${p.D}`), h('span', { class: 'sum b' }, `B ${hd.b}/${p.B}`), h('span', { class: 'sum pool' }, `pool ${hd.pool}`));
@@ -1370,7 +1370,7 @@ function renderPots() {
   row('pool', 'the premium fund: whoever lands a rotation is paid P (' + p.P + ') from it. Anyone can top it up; it never mixes with D or B.');
   row('W · juvenility (' + p.W + ' slots)', 'a freshly registered checkpoint is not consumable for W slots, so a stolen registration cannot be spent at once. A deposit (the unfreeze) does not restart it. The treasury alone reads W; no transition does. The registry’s grace window, if any, is not this W.');
   row('who set the numbers', 'the deployment’s parameters, not the machine; the stories play D ' + p.D + ', B ' + p.B + ', P ' + p.P + ', W ' + p.W + '.');
-  row('the states', 'Present checkpoints can be live, poisoned or frozen; there is no owner exit, so a checkpoint is alive until it is convicted. Pending custody retains an output, representative and key state under an active registry key and needs an associated consuming Registry fold; Key terminal is the state after that completion.');
+  row('the states', 'Present checkpoints can be live, poisoned or frozen; there is no owner exit, so a checkpoint is alive until it is convicted. A convicted checkpoint retains an output, representative and key state under an active registry key and needs an associated consuming Registry fold; Key terminal is the state after that completion.');
 }
 function renderNarration() {
   const n = clear($('narration'));
@@ -1465,9 +1465,9 @@ function renderNext() {
 }
 
 // the states as rooms, not a path: Live in the middle, two side-rooms with a door back, a waiting room after a conviction, a sealed grave
-const HUB = { keyUnknown: [56, 116], live: [236, 116], poisoned: [236, 30], frozen: [236, 200], terminationPending: [420, 116], keyTerminal: [600, 116] };
+const HUB = { keyUnknown: [56, 116], live: [236, 116], poisoned: [236, 30], frozen: [236, 200], checkpointConvicted: [420, 116], keyTerminal: [600, 116] };
 const HUB_EDGES = [['keyUnknown', 'live', 'register'], ['live', 'poisoned', 'poison'], ['poisoned', 'live', 'rotate'], ['live', 'frozen', 'freeze'], ['frozen', 'live', 'deposit'],
-  ['live', 'terminationPending', 'convict'], ['terminationPending', 'keyTerminal', 'consuming fold']];
+  ['live', 'checkpointConvicted', 'convict'], ['checkpointConvicted', 'keyTerminal', 'consuming fold']];
 function renderHub(word) {
   const svg = $('hub'); if (!svg) return;
   clear(svg); svg.setAttribute('viewBox', '0 0 640 236');
@@ -1490,7 +1490,7 @@ function renderHub(word) {
     svg.append(s('rect', { class: 'room' + (on ? ' on' : '') + (k === 'keyTerminal' ? ' sealed' : ''), x: x - W / 2, y: y - Hh / 2, width: W, height: Hh, rx: 9, dataset: { state: k } }));
     svg.append(s('text', { class: on ? 'on' : '', x, y: y + 4 }, STATE_WORDS[k] + (k === 'keyTerminal' ? ' · sealed' : '')));
   }
-  svg.append(s('text', { class: 'hub-hint', x: 10, y: 228 }, 'Live, Poisoned, Frozen: the active room (one UTxO), each with a door back; there is no exit but conviction · Pending: awaiting its consuming Registry fold · Key terminal: sealed.'));
+  svg.append(s('text', { class: 'hub-hint', x: 10, y: 228 }, 'Live, Poisoned, Frozen: the active room (one UTxO), each with a door back; there is no exit but conviction · Convicted: awaiting its consuming Registry fold · Key terminal: sealed.'));
 }
 function renderCheckpoint() {
   const sess = cur(), p = sess.params, l = liveOf(sess.state);
@@ -1501,7 +1501,7 @@ function renderCheckpoint() {
   const cell = (k, v) => h('div', {}, h('div', { class: 'lbl' }, k), h('div', { class: 'v' }, v));
   if (l) dat.append(cell('sequence', l.sn), cell('epoch', l.epoch), cell('poisoned', l.poisoned ? 'yes' : 'no'), cell('born at', l.bornAt), cell('refund to', nameOf(l.refundTo) + ' (' + l.refundTo + ')'));
   else if (stateKind(sess.state) === 'keyTerminal') dat.append(cell('the mark', 'key terminal, forever'), cell('held', 'nothing'));
-  else if (stateKind(sess.state) === 'terminationPending') { const c = sess.state.terminationPending.h; dat.append(cell('output', 'representative + min-ADA retained'), cell('registry key', 'active'), cell('key state epoch', c.epoch), cell('sn', c.sn), cell('next', 'associated consuming Registry fold')); }
+  else if (stateKind(sess.state) === 'checkpointConvicted') { const c = sess.state.checkpointConvicted.h; dat.append(cell('output', 'representative + min-ADA retained'), cell('registry key', 'active'), cell('key state epoch', c.epoch), cell('sn', c.sn), cell('next', 'associated consuming Registry fold')); }
   else dat.append(cell('datum', 'none'));
   const bars = clear($('bars'));
   const bar = (cls, label, v, full) => bars.append(h('div', { class: 'bar ' + cls },
@@ -1722,7 +1722,7 @@ const CHALLENGES = {
     goal: 'You are Mallory. Get D — Alice’s 1000 — into your wallet. Register her to yourself, freeze, wait out W, land her rotations: her later public rotations are on her witnesses already.',
     env: [{ rotationTo: [0, 0, 1] }, { rotationTo: [1, 1, 2] }, { rotationTo: [2, 2, 3] }],
     won: () => { const b = balancesAlong(pathTo(app.cursor).map(node))[CAST.mallory.addr]; return !!(b && b.dreg > 0); },
-    why: 'There is no owner exit: D leaves the checkpoint only whole, at a conviction, to the committed payee after the rival is checked against the spent tip. The accepted spend creates a pending output; the matching booking and fold retire the identifier (T6b, T12, T16).' } };
+    why: 'There is no owner exit: D leaves the checkpoint only whole, at a conviction, to the committed payee after the rival is checked against the spent tip. The accepted spend creates the convicted output; the matching booking and fold retire the identifier (T6b, T12, T16).' } };
 const _playChallenge = playChallenge;
 playChallenge = function(id) {
   const c = CHALLENGES[id]; if (!c) { startFresh(); render(); return; }

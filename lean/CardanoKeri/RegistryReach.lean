@@ -57,7 +57,7 @@ theorem wellFormed_step (p : Params) (env : Env) {s s' : Sys}
 for the latter two; when observing the entire current system; then every
 projected field is the actual stored field, the complete named WellFormed
 predicate holds, and active means exactly one custody location in both
-directions. Prebooking terminationPending carriers count as carriers. No
+directions. Prebooking checkpointConvicted carriers count as carriers. No
 ignored extra holding, duplicate pending record or free parallel World is
 allowed. Required trace contains two registrations and two convictions,
 books one while leaving the other carrier pending, then books the second. -/

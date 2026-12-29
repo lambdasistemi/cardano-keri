@@ -5,7 +5,7 @@ Description : what the fold and booking builders refuse before they compute anyt
 The fold builder asks this module before it computes anything for a fold: a
 request whose key the registry already holds, active or terminated, is refused,
 by name, and no transaction is built. The termination booking builder asks it
-before it builds a booking: a key with no pending output at the checkpoint
+before it builds a booking: a key with no convicted output at the checkpoint
 validator is refused. The functions are pure; they take the keys the caller
 read from the chain (or recorded after a terminating fold it built) and the
 request's key.
@@ -47,17 +47,17 @@ foldRefusal registered terminated key
 
 -- | Why the builder will not build a termination booking.
 newtype BookingRefusal
-    = -- | no pending output of a convicted checkpoint holds the key's active token
-      NoPendingOutput ByteString
+    = -- | no output of a convicted checkpoint holds the key's active token
+      NoConvictedOutput ByteString
     deriving stock (Eq, Show)
 
 instance Exception BookingRefusal
 
-{- | The refusal for a termination booking of a key, given the keys of the pending
+{- | The refusal for a termination booking of a key, given the keys of the convicted
 outputs at the checkpoint validator: a key without one has not been convicted,
 was already booked, or is terminal (its active token is gone).
 -}
 bookingRefusal :: [ByteString] -> ByteString -> Maybe BookingRefusal
-bookingRefusal pending key
-    | key `elem` pending = Nothing
-    | otherwise = Just (NoPendingOutput key)
+bookingRefusal convicted key
+    | key `elem` convicted = Nothing
+    | otherwise = Just (NoConvictedOutput key)

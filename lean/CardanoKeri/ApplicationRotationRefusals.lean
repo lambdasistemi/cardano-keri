@@ -48,7 +48,7 @@ def padded (token other : TokenId) : ObservedOutput :=
 
 /-- An interpretation reads datum 778 as the rotated checkpoint of identifier 11. -/
 def ReadsRotated (i : Interpretation) : Prop :=
-  i.decodeCheckpoint 778 = some ⟨11, (State.present rotatedLive).datumFacts⟩
+  i.decodeCheckpoint 778 = some ⟨11, (State.checkpointLive rotatedLive).datumFacts⟩
 
 /-- The carrier histories of the example in which the rotation installs `successor`: the
 registration carrier `spent token` is spent and `successor` is its successor. -/
@@ -75,7 +75,7 @@ theorem rotatesTo_aux {env : SystemEnv} {i : Interpretation} {token : TokenId} {
     {s' : Sys} (h : edges = [(registered, s', successor), (Sys.init deployment, registered, spent token)]) :
     SuccessorAtScript (spent token) successor ∧
     ∃ origin l, registered.origins 11 = some origin ∧
-      SuccessorHoldsItsState Checkpoint.Examples.p origin.parameters token (.present l) successor := by
+      SuccessorHoldsItsState Checkpoint.Examples.p origin.parameters token (.checkpointLive l) successor := by
   induction path generalizing s' with
   | register => simp at h
   | retain _ _ _ _ _ ih => exact ih h
@@ -85,20 +85,20 @@ theorem rotatesTo_aux {env : SystemEnv} {i : Interpretation} {token : TokenId} {
     subst hb ho
     have hold : old = spent token := head_output past he
     subst hold
-    have hdatum : state.datumFacts = (State.present rotatedLive).datumFacts := by
+    have hdatum : state.datumFacts = (State.checkpointLive rotatedLive).datumFacts := by
       have h1 := edge.datum.2
       simp only [checkpointDatum, d] at h1
       rw [show i.decodeCheckpoint 778 = _ from reads] at h1
       exact congrArg CardanoKeri.ConsumerIdentity.DecodedDatum.state (Option.some.inj h1).symm
     have executed := edge.executed
-    have hs : registered.states 11 = State.present live := rfl
+    have hs : registered.states 11 = State.checkpointLive live := rfl
     rw [hs] at executed
     obtain ⟨t, op, payee, rfl⟩ : ∃ t op payee, action = Action.rotate t op payee := by
       cases executed <;> first
         | exact ⟨_, _, _, rfl⟩
         | (exfalso; simp [State.datumFacts, rotatedLive, live] at hdatum)
         | (exfalso; exact edge.ordinary _ _ rfl)
-    obtain ⟨l, rfl⟩ : ∃ l, state = State.present l := by
+    obtain ⟨l, rfl⟩ : ∃ l, state = State.checkpointLive l := by
       cases executed <;> exact ⟨_, rfl⟩
     obtain ⟨origin, ho, hhold⟩ := edge.holdsState rfl
     exact ⟨edge.atScript rfl (by intro amount e; cases e), origin, l, ho, hhold⟩
@@ -109,7 +109,7 @@ theorem rotatesTo_guards {env : SystemEnv} {i : Interpretation} {token : TokenId
     (h : RotatesTo i env token successor) :
     SuccessorAtScript (spent token) successor ∧
     ∃ origin l, registered.origins 11 = some origin ∧
-      SuccessorHoldsItsState Checkpoint.Examples.p origin.parameters token (.present l) successor := by
+      SuccessorHoldsItsState Checkpoint.Examples.p origin.parameters token (.checkpointLive l) successor := by
   obtain ⟨_, _, path⟩ := h
   exact rotatesTo_aux reads d path rfl
 
@@ -176,7 +176,7 @@ private theorem advance_successor_value {p : Suspension.SParams} {rp : CardanoKe
     {token : TokenId} {before after : Suspension.SState} {old out : ObservedOutput}
     {action : Suspension.SAction} (advances : action.advances = true)
     (value : SuccessorValue p rp token before after old action out) :
-    SuccessorHoldsItsState p.base rp token after.checkpoint out := by
+    SuccessorHoldsItsState p.base rp token after.withoutClaim out := by
   cases action with
   | base a => cases a <;> first | exact value | simp [Suspension.SAction.advances] at advances
   | suspend => simp [Suspension.SAction.advances] at advances
@@ -223,7 +223,7 @@ then there is no such step. -/
 theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
     (hollow : ∀ x ∈ tx.observation.outputs,
-      ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.checkpoint ∧
+      ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.withoutClaim ∧
         exactAssets x [(s.token, 1)] = true)) : False := by
   obtain ⟨out, created, _, _, _, value, _⟩ := s.successor (by advance_guard s.action advances)
   have held := advance_successor_value advances value
@@ -275,7 +275,7 @@ lovelace of the rotated state at the registry terms of the registration and the 
 theorem honest_successor_meets_both_guards (token : TokenId) :
     SuccessorAtScript (spent token) (honest token) ∧
     ∃ origin, registered.origins 11 = some origin ∧
-      SuccessorHoldsItsState Checkpoint.Examples.p origin.parameters token (.present rotatedLive)
+      SuccessorHoldsItsState Checkpoint.Examples.p origin.parameters token (.checkpointLive rotatedLive)
         (honest token) := by
   refine ⟨⟨rfl, rfl⟩, origin, rfl, ?_⟩
   refine ⟨?_, ?_⟩

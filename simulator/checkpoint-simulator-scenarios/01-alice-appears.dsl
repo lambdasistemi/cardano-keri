@@ -15,7 +15,7 @@ step:
   who: treasury
   say: "Nothing on chain for this AID: the treasury fails closed, and only a registration can happen first."
   expect:
-    verdict: not-present
+    verdict: not-checkpoint-live
 step:
   slot: 0
   who: friend
@@ -51,7 +51,7 @@ step:
         hunter: null
         convictor: null
       state:
-        present:
+        checkpointLive:
           l:
             sn: 0
             epoch: 0
@@ -62,7 +62,7 @@ step:
             pool: 10
             toppedUp: false
     state:
-      present:
+      checkpointLive:
         l:
           sn: 0
           epoch: 0
@@ -72,7 +72,7 @@ step:
           refundTo: 6
           pool: 10
           toppedUp: false
-    exhibits: [T3_epoch_local, T6_component_conservation, T6_dreg_enters_only_at_birth, T6_dreg_never_a_fee, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T8_key_unknown_only_registers, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_pending_or_key_terminal, registration_pool_at_least_premium]
+    exhibits: [T3_epoch_local, T6_component_conservation, T6_dreg_enters_only_at_birth, T6_dreg_never_a_fee, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T8_key_unknown_only_registers, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_checkpoint_convicted_or_key_terminal, registration_pool_at_least_premium]
 step:
   slot: 9
   who: treasury
@@ -99,7 +99,7 @@ fork:
     expect:
       ok: false
       reason: key-unknown-needs-register
-      verdict: not-present
+      verdict: not-checkpoint-live
       modelResult: null
       exhibits: [T7_step_iff_stepFn, T8_key_unknown_only_registers, T9_juvenility_is_consumer_only, consumableStateB_iff]
 fork:
@@ -117,7 +117,7 @@ fork:
     expect:
       ok: false
       reason: pool-below-premium
-      verdict: not-present
+      verdict: not-checkpoint-live
       modelResult: null
       exhibits: [T7_step_iff_stepFn, T8_key_unknown_only_registers, T9_juvenility_is_consumer_only, consumableStateB_iff]
 fork:
@@ -140,7 +140,7 @@ fork:
     expect:
       ok: false
       reason: invalid-params
-      verdict: not-present
+      verdict: not-checkpoint-live
       exhibits: [T9_juvenility_is_consumer_only]
 fork:
   id: twice

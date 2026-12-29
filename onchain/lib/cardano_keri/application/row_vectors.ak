@@ -20,7 +20,9 @@ use aiken/primitive/bytearray
 use cardano/address.{Address, Pointer, Script, VerificationKey}
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{RegistrationData}
-use cardano_keri/checkpoint/datum.{KeyMaterial, Live, TerminationPending}
+use cardano_keri/checkpoint/datum.{
+  CheckpointConvicted, CheckpointLive, KeyMaterial,
+}
 use singular_state/preimage.{RegistryIdentity}
 
 /// The booking attestation policy of Application.Vectors.env.
@@ -46,7 +48,7 @@ pub const pointer_refund_address: Address =
     ),
   }
 
-/// The registry's minimum ADA (Lean `Mc`): a convicted checkpoint's pending output
+/// The registry's minimum ADA (Lean `Mc`): a convicted checkpoint's output
 /// holds exactly it.
 pub const checkpoint_minimum_ada: Int = 4
 
@@ -117,9 +119,9 @@ fn live_of(
   topped_up: Bool,
   keys: KeyMaterial,
 ) -> Data {
-  expect Live { aid, .. } = datum.read(initial_datum(0))
+  expect CheckpointLive { aid, .. } = datum.read(initial_datum(0))
   datum.write(
-    Live {
+    CheckpointLive {
       aid,
       sn,
       epoch,
@@ -136,10 +138,10 @@ fn live_of(
 /// The checkpoint datum of `aidE` in another state than the initial one, one
 /// field at a time: 1 sequence number 7, 2 epoch 3, 3 poisoned, 4 frozen,
 /// 5 topped up, 6 born one slot after the booking bound, 7 refunding to the other
-/// address, 8 a pending termination, 9 the initial state with other key material.
+/// address, 8 a convicted datum, 9 the initial state with other key material.
 pub fn variant(which: Int) -> Data {
   expect  
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -183,7 +185,7 @@ pub fn variant(which: Int) -> Data {
         topped_up,
         keys,
       )
-    8 -> datum.write(TerminationPending { aid, sn: 0, epoch: 0 })
+    8 -> datum.write(CheckpointConvicted { aid, sn: 0, epoch: 0 })
     9 ->
       live_of(
         sn,
@@ -592,7 +594,7 @@ pub const lean_termination_approvals: List<LeanTerminationApproval> =
 pub const lean_state_policy: ByteArray =
   #"70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7"
 
-/// A pending output's datum offered to the checkpoint validator, with the
+/// A convicted output's datum offered to the checkpoint validator, with the
 /// mint of the transaction as (policy, name, quantity), and the Lean verdict.
 pub type LeanRelease {
   datum: ByteArray,

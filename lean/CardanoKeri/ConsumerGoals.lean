@@ -38,7 +38,7 @@ theorem consumableHolding_exact (i : IdentityInterpretation) (c : Context) (e : 
       e.checkpointCredential = some c.checkpointCredential ∧
       o.credential = c.checkpointCredential ∧
       AH.quantity o (representativeAsset i c) = 1 ∧
-      ∃ l : Live, decoded i c o = some ⟨c.aid, .present l⟩ ∧
+      ∃ l : Live, decoded i c o = some ⟨c.aid, .checkpointLive l⟩ ∧
         l.frozen = false ∧ l.poisoned = false ∧ l.bornAt + p.W ≤ now := by
   cases hd : decoded i c o with
   | none => simp [consumableHolding, hd]
@@ -149,13 +149,13 @@ theorem ineligible_state_refused (i : IdentityInterpretation) (c : Context) (e :
     ¬ consumableHolding i c e p now o := by
   simp [consumableHolding, datum, bad]
 
-/-- CI12. Given a pending-termination datum and arbitrary key state; when checked
+/-- CI12. Given a convicted datum and arbitrary key state; when checked
 at any time; then refuse both proposition and Boolean, even though a token
 and an active registry key can still exist. -/
 theorem retained_custody_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (d : DecodedDatum) (h : Hash)
     (datum : decoded i c o = some d)
-    (retained : d.state = .terminationPending h) :
+    (retained : d.state = .checkpointConvicted h) :
     ¬ consumableHolding i c e p now o ∧ consumableHoldingB i c e p now o = false := by
   have no : ¬ consumableHolding i c e p now o := by
     apply ineligible_state_refused i c e p now o d datum
@@ -265,7 +265,7 @@ and all origins remain unchanged. The imported receipt owns the burn and the ter
 theorem completion_refuses_consumer (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (s s' : Sys) (event : CompletionEvent s s') :
     ∃ aid association, s.pending aid = some association ∧
-      s.states aid = .terminationPending association.keyState ∧
+      s.states aid = .checkpointConvicted association.keyState ∧
       s'.states aid = .keyTerminal ∧ s'.pending aid = none ∧
       heldRepresentative i { c with aid := aid } (s'.states aid) = none ∧
       (∀ o, decoded i { c with aid := aid } o = some ⟨aid, s'.states aid⟩ →

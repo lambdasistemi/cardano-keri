@@ -171,7 +171,7 @@ machines, add an action.
 | `namedIndex-dropped` | none | `suspended_advance_naming_no_output_refused`, `suspended_freeze_naming_no_output_refused`, `suspension_naming_no_output_refused`, `settlement_naming_no_output_refused` |
 | `namedIndex-without-suspension` | none | `suspension_naming_no_output_refused` |
 | `namedIndex-without-settlement` | none | `settlement_naming_no_output_refused` |
-| `attestedSpend-without-ordinary-rotation` | none | `suspended_advance_attesting_another_output_refused` |
+| `attestedSpend-without-base-rotation` | none | `suspended_advance_attesting_another_output_refused` |
 | `attestedSpend-without-claimed-rotation` | none | `suspended_advance_attesting_another_output_refused` |
 | `attestedSpend-without-freeze` | none | `suspended_freeze_attesting_another_output_refused` |
 | `attestedSpend-without-refutation` | none | `suspended_advance_attesting_another_output_refused` |

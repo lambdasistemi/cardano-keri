@@ -5,8 +5,8 @@ use aiken/interval.{Finite, Interval, IntervalBound}
 use cardano/assets.{lovelace_of}
 use cardano/transaction.{Output, ValidityRange}
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, ClaimRecorded, Claimed, Recorded, RotationRecorded,
-  Suspended, Unrecorded,
+  CheckpointClaimed, CheckpointDatumV2, CheckpointSuspended, ClaimRecorded,
+  NoRecord, Recorded, RotationRecorded,
 }
 use cardano_keri/checkpoint/refund
 
@@ -29,10 +29,11 @@ pub fn stake_of(recorded: Recorded) -> Int {
 /// The datum of the same form over other live facts.
 pub fn write_form(live: CheckpointDatumV2, recorded: Recorded) -> Data {
   when recorded is {
-    Unrecorded -> datum.write(live)
-    ClaimRecorded(claim) -> datum.write_suspension(Claimed { live, claim })
+    NoRecord -> datum.write(live)
+    ClaimRecorded(claim) ->
+      datum.write_suspension(CheckpointClaimed { live, claim })
     RotationRecorded(rotation) ->
-      datum.write_suspension(Suspended { live, rotation })
+      datum.write_suspension(CheckpointSuspended { live, rotation })
   }
 }
 

@@ -75,9 +75,9 @@ export function checkPage(html, exhaustive=true) {
   const ev=(actor,kind)=>{const btn=d.querySelector(`#next-moves .ev-quick[data-actor="${actor}"][data-ev="${kind}"]`);assert(btn,`evidence ${actor}/${kind}`);btn.click();};
   const move=(actor,kind)=>{const btn=d.querySelector(`#next-moves .act[data-actor="${actor}"][data-kind="${kind}"]`);assert(btn,`move ${actor}/${kind}`);btn.click();assert(!$('act-submit').disabled,'disabled submit');$('act-submit').click();assert(RS.node(RS.app.cursor).record?.result.ok,`refused ${kind}`);};
   ev('alice','bookings');move('alice','bookRegistration');move('hal','fold');
-  assert.equal(RS.cur().state.carriers[0].pendingSpend,null);
+  assert.equal(RS.cur().state.carriers[0].convictedSpend,null);
   const live=canonical(RS.cur().state);$('slot-plusw').click();$('slot-plus1').click();assert.equal(canonical(RS.cur().state),live,'proposal clock changed state');
-  assert(/Only a convicted carrier/.test($('refused-list').textContent),'live booking refusal explained');
+  assert(/Only a convicted carrier/.test($('refused-list').textContent),'unconvicted booking refusal explained');
   ev('cora','convictions');ev('cora','convictionTransactions');move('cora','convictCkpt');move('sam','bookTermination');
   assert.equal(RS.cur().state.terminations.length,1);move('hal','fold');assert.equal(RS.cur().state.trie[0][1].known.s,'terminal');
   assert.equal(RS.cur().state.carriers.length,0);assert.equal(RS.cur().state.terminations.length,0);
@@ -92,6 +92,6 @@ export function checkPage(html, exhaustive=true) {
   assert($('scene').querySelectorAll('[data-obj]').length>=10,'scene entities');
   assert.equal(w.__errors.length,0,w.__errors.map(e=>e.stack).join('\n'));
   if(exhaustive){const short=executedAll('stories played on the page',played.length,walked);assert(!short.length,short.join('; '));}
-  return {stories:played.length,fullJourney:'register/fold/live-booking-refused/convict/book/fold',dsl:'export/reload',controls:'tree/evidence/proposal-clock/challenge/theme'};
+  return {stories:played.length,fullJourney:'register/fold/unconvicted-booking-refused/convict/book/fold',dsl:'export/reload',controls:'tree/evidence/proposal-clock/challenge/theme'};
 }
 if(process.argv[1]===new URL(import.meta.url).pathname){try{console.log(JSON.stringify(checkPage(read('./registry-simulator.html'))));}catch(e){console.error(e.stack);process.exitCode=1;}}

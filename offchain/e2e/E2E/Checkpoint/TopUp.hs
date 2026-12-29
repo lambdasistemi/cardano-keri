@@ -400,7 +400,7 @@ productionFrozenTopUpScenario env = do
     rotated <-
         settledAdvance env "Advance (topped-up frozen)" topped created advanceTxId rotatedUtxo
     case checkpointFacts rotated of
-        Live{lvFrozen = True, lvToppedUp = False} -> pure ()
+        CheckpointLive{lvFrozen = True, lvToppedUp = False} -> pure ()
         other -> fail ("the rotated checkpoint must stay frozen with the mark clear: " <> show other)
     unless
         ( unCoin (snd rotatedUtxo ^. coinTxOutL) - (checkpointMinAda + registrationBond)

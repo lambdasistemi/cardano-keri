@@ -483,14 +483,14 @@
       "reason": "no-duplicity-proof"
     },
     {
-      "id": "11.present",
+      "id": "11.checkpoint-live",
       "story": 11,
-      "clause": "present",
+      "clause": "checkpoint live",
       "class": "guard",
       "kind": "verdict",
       "decl": "consumableState",
-      "text": "| .present l =>",
-      "verdict": "not-present"
+      "text": "| .checkpointLive l =>",
+      "verdict": "not-checkpoint-live"
     },
     {
       "id": "11.the-freeze-bond-held",
@@ -501,7 +501,7 @@
       "decl": "consumableState",
       "text": "l.frozen = false",
       "verdict": "frozen",
-      "note": "the conviction bond is always held by a present checkpoint (D-040), so it is no conjunct."
+      "note": "the conviction bond is always held by a live checkpoint (D-040), so it is no conjunct."
     },
     {
       "id": "11.not-poisoned",
@@ -545,8 +545,8 @@
       "kind": "verdict",
       "decl": "consumableState",
       "text": "| .keyUnknown | .keyTerminal => False",
-      "verdict": "not-present",
-      "note": "every non-present state is False; each present failure names its conjunct (story 11's scenario walks all six)."
+      "verdict": "not-checkpoint-live",
+      "note": "every state that is not live is False; each present failure names its conjunct (story 11's scenario walks all six)."
     },
     {
       "id": "11.frozen",
@@ -586,7 +586,7 @@
       "kind": "verdict",
       "decl": "consumableState",
       "text": "| .keyUnknown | .keyTerminal => False",
-      "verdict": "not-present"
+      "verdict": "not-checkpoint-live"
     },
     {
       "id": "12.the-checkpoint-is-juvenile-for",
@@ -821,9 +821,9 @@
       "class": "guard",
       "kind": "verdict",
       "decl": "consumableState",
-      "text": "| .present l =>",
-      "verdict": "not-present",
-      "note": "consumableState has no upper bound on age; bonded means a present checkpoint (the conviction bond is always held) with the freeze bond held (next row)."
+      "text": "| .checkpointLive l =>",
+      "verdict": "not-checkpoint-live",
+      "note": "consumableState has no upper bound on age; bonded means a live checkpoint (the conviction bond is always held) with the freeze bond held (next row)."
     },
     {
       "id": "15.consumable-frozen",
@@ -836,14 +836,14 @@
       "verdict": "frozen"
     },
     {
-      "id": "11.pending-custody",
+      "id": "11.checkpoint-convicted",
       "story": 11,
-      "clause": "pending custody",
+      "clause": "checkpoint convicted",
       "class": "guard",
       "kind": "verdict",
       "decl": "consumableState",
-      "text": "| .terminationPending _ => False",
-      "verdict": "not-present"
+      "text": "| .checkpointConvicted _ => False",
+      "verdict": "not-checkpoint-live"
     }
   ],
   "distinctive": [
@@ -949,12 +949,12 @@
       }
     },
     {
-      "id": "pending-no-local-exit",
+      "id": "convicted-no-local-exit",
       "story": 9,
-      "clause": "pending custody has no local exit",
+      "clause": "a convicted checkpoint has no local exit",
       "match": {
         "ok": false,
-        "reason": "termination-pending"
+        "reason": "checkpoint-convicted"
       }
     },
     {

@@ -39,8 +39,8 @@ const PLACES = [
 const roomName = state => STATE_WORDS[state] + (state === 'keyTerminal' ? ' · sealed' : '');
 const EDGES = [
   ['keyUnknown', 'live', 'register'], ['live', 'poisoned', 'poison'], ['poisoned', 'live', 'rotate'],
-  ['live', 'frozen', 'freeze'], ['frozen', 'live', 'deposit'], ['live', 'terminationPending', 'convict'],
-  ['terminationPending', 'keyTerminal', 'consuming fold'],
+  ['live', 'frozen', 'freeze'], ['frozen', 'live', 'deposit'], ['live', 'checkpointConvicted', 'convict'],
+  ['checkpointConvicted', 'keyTerminal', 'consuming fold'],
 ];
 const ARROW = 'url(#hub-arrow)';
 // How far from its arrow a label may be drawn, in the overview's own units.
@@ -79,7 +79,7 @@ function comparedWords(html) {
   take(table('RUNGS'), new RegExp('\\[' + WORD + ', ' + WORD + '\\]', 'g'), 1);
   return found;
 }
-const modelWords = [...Object.keys(STATE_WORDS), 'present'];
+const modelWords = [...Object.keys(STATE_WORDS), 'checkpointLive'];
 const strangers = html => comparedWords(html).filter(w => !modelWords.includes(w));
 
 // The places that name a renamed state, each with the top-level declaration it stands in.
@@ -221,7 +221,7 @@ assert.deepEqual(unobserved, [], 'the old word planted here changes nothing this
 // only what the page shows can refuse them.
 const SHOWN = [
   ['the lit room says Convicted', [['}, STATE_WORDS[k] + (k', "}, (on ? 'Convicted' : STATE_WORDS[k]) + (k"]], /the names in the rooms: .*Convicted/],
-  ['the consuming fold leads back to Live', [["['terminationPending', 'keyTerminal', 'consuming fold']", "['terminationPending', 'live', 'consuming fold']"]], /the edges drawn: .*"terminationPending","live","consuming fold"/],
+  ['the consuming fold leads back to Live', [["['checkpointConvicted', 'keyTerminal', 'consuming fold']", "['checkpointConvicted', 'live', 'consuming fold']"]], /the edges drawn: .*"checkpointConvicted","live","consuming fold"/],
   ['the drawing says Convicted', [['x: 430, y: 108 }, STATE_WORDS[word]', "x: 430, y: 108 }, 'Convicted'"]], /the state named in the drawing/],
   ['the summary line says Convicted', [["word === 'poisoned' ? ' poisoned' : '') }, STATE_WORDS[word]));", "word === 'poisoned' ? ' poisoned' : '') }, 'Convicted'));"]], /the state in the summary line/],
   ['the recap says Convicted', [['bits.push(STATE_WORDS[stateWord(sess.params, sess.state)]', "bits.push('Convicted'"]], /the state in the recap line/],

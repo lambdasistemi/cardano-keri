@@ -16,7 +16,7 @@
 // exactly the freeze bond B).
 //
 // Mapping of the Lean values onto the ledger values (restated in each header):
-//   present state l             a live version 2 datum: `poisoned`, `frozen`, `toppedUp`
+//   checkpointLive state l     a live version 2 datum: `poisoned`, `frozen`, `toppedUp`
 //   l.pool (Lean units)         lovelace: pool x 1,000,000 (P = 2, B = 5, D = 1000)
 //   sn' against l.sn            earlier / equal / later; the later case is the
 //                               genuine witnessed rotation, the other two
@@ -24,7 +24,7 @@
 //                               is not later than it
 //   mintTransactions.advances      the freeze claim for the spent checkpoint
 //                               has net quantity +1 under the evidence policy
-//   terminationPending          a termination-pending datum
+//   checkpointConvicted         a convicted datum
 //   keyUnknown, keyTerminal     no checkpoint output exists to spend: not
 //                               realizable as a transaction, counted and skipped
 import { spendAttested } from '../simulator/attestation.mjs';
@@ -57,7 +57,7 @@ const sameLive = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // the verdict of the same state not topped up, and an accepted freeze keeps the
 // mark. Both are asserted below for every topped-up cell, which is then emitted
 // like any other.
-const unmarked = (s) => (typeof s === 'object' && s !== null && 'present' in s ? { present: { l: { ...s.present.l, toppedUp: false } } } : s);
+const unmarked = (s) => (typeof s === 'object' && s !== null && 'checkpointLive' in s ? { checkpointLive: { l: { ...s.checkpointLive.l, toppedUp: false } } } : s);
 const cellAt = (s, a, e) => grid.cells.find((c) => c.s === s && c.a === a && c.e === e);
 const cells = [];
 const skipped = [];
@@ -69,12 +69,12 @@ for (const cell of grid.cells) {
   if (act === null) continue;
   const state = grid.states[cell.s];
   const env = grid.envs[cell.e];
-  if (typeof state === 'object' && 'present' in state && state.present.l.toppedUp === true) {
+  if (typeof state === 'object' && 'checkpointLive' in state && state.checkpointLive.l.toppedUp === true) {
     const twin = grid.states.findIndex((s) => JSON.stringify(s) === JSON.stringify(unmarked(state)));
     const other = twin < 0 ? undefined : cellAt(twin, cell.a, cell.e);
     if (!other) throw new Error(`topped-up cell ${cell.s}/${cell.a}/${cell.e} has no cell for the same state not topped up`);
     if ((cell.result === null) !== (other.result === null)) throw new Error(`topped-up cell ${cell.s}/${cell.a}/${cell.e}: the top-up mark changes the freeze verdict`);
-    if (cell.result !== null && cell.result.state.present.l.toppedUp !== true) throw new Error(`topped-up cell ${cell.s}/${cell.a}/${cell.e}: a freeze cleared the top-up mark`);
+    if (cell.result !== null && cell.result.state.checkpointLive.l.toppedUp !== true) throw new Error(`topped-up cell ${cell.s}/${cell.a}/${cell.e}: a freeze cleared the top-up mark`);
     markedEmitted += 1;
   }
   if (state === 'keyUnknown' || state === 'keyTerminal') {
@@ -82,32 +82,32 @@ for (const cell of grid.cells) {
     continue;
   }
   const snPrime = act["sn'"];
-  const isPending = typeof state === 'object' && 'terminationPending' in state;
-  const live = isPending ? null : state.present.l;
-  const hash = isPending ? state.terminationPending.h : { epoch: live.epoch, sn: live.sn };
+  const isConvicted = typeof state === 'object' && 'checkpointConvicted' in state;
+  const live = isConvicted ? null : state.checkpointLive.l;
+  const hash = isConvicted ? state.checkpointConvicted.h : { epoch: live.epoch, sn: live.sn };
   const evidence = env.mintTransactions.advances.find(row => row.kind === 'freeze' &&
     row.epoch === hash.epoch && row.sn === hash.sn && row.next === snPrime);
   const evidenced = spendAttested(evidence?.observation, 'freeze');
   const verdict = cell.result !== null;
   // The model's guards, recomputed from the cell alone: the corpus must say
   // what the Lean's `freeze` clause says.
-  const expected = !isPending && evidenced && live.sn < snPrime && live.pool < params.P && live.frozen === false && live.poisoned === false;
+  const expected = !isConvicted && evidenced && live.sn < snPrime && live.pool < params.P && live.frozen === false && live.poisoned === false;
   if (expected !== verdict) throw new Error(`cell ${JSON.stringify(cell)} disagrees with the freeze clause`);
   if (verdict) {
     const { flow, state: after } = cell.result;
-    if (!sameLive(after, { present: { l: { ...live, frozen: true } } })) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: successor is not the same live state frozen`);
+    if (!sameLive(after, { checkpointLive: { l: { ...live, frozen: true } } })) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: successor is not the same live state frozen`);
     if (!flow.hunter || flow.hunter.b !== params.B || flow.hunter.pool !== 0 || flow.hunter.dreg !== 0) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: the hunter does not receive exactly B`);
     if (flow.bIn !== 0 || flow.poolIn !== 0 || flow.dregIn !== 0 || flow.refund !== null || flow.convictor !== null) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: a freeze moves value other than the hunter's bond`);
   }
   const relation = snPrime < hash.sn ? -1 : snPrime === hash.sn ? 0 : 1;
   cells.push({
-    name: `cell_${isPending ? 'pending' : 'present'}_s${cell.s}_sn${snPrime}_${evidenced ? 'rotation' : 'norotation'}`,
+    name: `cell_${isConvicted ? 'checkpoint_convicted' : 'checkpoint_live'}_s${cell.s}_sn${snPrime}_${evidenced ? 'rotation' : 'norotation'}`,
     stateIndex: cell.s,
-    pending: isPending,
-    poisoned: isPending ? false : live.poisoned,
-    frozen: isPending ? false : live.frozen,
-    toppedUp: isPending ? false : live.toppedUp,
-    pool: isPending ? 0 : live.pool,
+    convicted: isConvicted,
+    poisoned: isConvicted ? false : live.poisoned,
+    frozen: isConvicted ? false : live.frozen,
+    toppedUp: isConvicted ? false : live.toppedUp,
+    pool: isConvicted ? 0 : live.pool,
     snPrime,
     relation,
     evidenced,
@@ -118,7 +118,7 @@ for (const cell of grid.cells) {
 }
 
 // Non-vacuity: the grid is 24 live states (12 with the top-up mark set) and 1
-// pending, three requested sequence numbers, two oracles; both verdicts occur,
+// convicted, three requested sequence numbers, two oracles; both verdicts occur,
 // and the accepted cells are exactly the ones with a short pool, unfrozen,
 // unpoisoned, a later sequence number and the rotation evidenced (one pool
 // value x one sn' x one oracle), with the mark clear and with the mark set.
@@ -134,11 +134,11 @@ if (names.size !== cells.length) throw new Error('cell names are not unique');
 // The Aiken module
 // ---------------------------------------------------------------------
 const aikenCell = (c) => {
-  const call = c.pending
-    ? `corpus_freeze_pending(${bool(c.evidenced)})`
+  const call = c.convicted
+    ? `corpus_freeze_convicted(${bool(c.evidenced)})`
     : `corpus_freeze(${bool(c.poisoned)}, ${bool(c.frozen)}, ${bool(c.toppedUp)}, ${c.pool}, ${c.relation}, ${bool(c.evidenced)})`;
-  const what = c.pending
-    ? `termination pending`
+  const what = c.convicted
+    ? `checkpoint convicted`
     : `live, poisoned ${bool(c.poisoned)}, frozen ${bool(c.frozen)}, topped up ${bool(c.toppedUp)}, pool ${c.pool}`;
   return `/// Lean grid state ${c.stateIndex} (${what}) x freeze(sn' = ${c.snPrime}) x ${c.evidenced ? 'the rotation evidenced' : 'no rotation evidenced'}: ${c.verdict ? 'accepted' : 'refused'}.
 test ${c.name}()${c.verdict ? '' : ' fail'} {
@@ -154,7 +154,7 @@ const aiken = `//// GENERATED by scripts/checkpoint-freeze-vectors.mjs from
 //// The freeze cells of the Lean corpus's boundary grid (parameters \`P = ${params.P}\`,
 //// \`B = ${params.B}\`, \`D = ${params.D}\`), one test per cell: every live state
 //// (poisoned, frozen and the top-up mark each clear and set, the pool at one below, exactly and one above
-//// the premium), the termination-pending state, a requested sequence number
+//// the premium), the convicted state, a requested sequence number
 //// earlier than, equal to and later than the state's, under an oracle that
 //// evidences the rotation and one that does not. A refused cell is a \`fail\`
 //// test, an accepted cell passes.
@@ -168,7 +168,7 @@ const aiken = `//// GENERATED by scripts/checkpoint-freeze-vectors.mjs from
 ////                           checkpoint so that rotation is not later than it
 ////   rotationTo evidenced    the rotation evidence; when it is not, the evidence
 ////                           carries no signature and no receipt
-////   termination pending     a termination-pending datum
+////   checkpoint convicted    a convicted datum
 ////   keyUnknown, keyTerminal no checkpoint output to spend: ${skipped.length} cells, not realizable
 ////                           as a transaction
 
@@ -186,7 +186,7 @@ use checkpoint_observer
 use checkpoint_register
 use event_attestation
 use freeze_fixture.{
-  Freeze, advance_hash, corpus_freeze, corpus_freeze_pending, d_reg,
+  Freeze, advance_hash, corpus_freeze, corpus_freeze_convicted, d_reg,
   enforcement_hash, entitlement_hash, freeze_bond, freeze_redeemer, network_id,
   premium, spent_ref,
 }
@@ -259,7 +259,7 @@ ${cells.map(aikenCell).join('\n')}`;
 // ---------------------------------------------------------------------
 const hsCell = (c) => `    , CorpusCell
         { ccName = "${c.name}"
-        , ccPending = ${hsBool(c.pending)}
+        , ccConvicted = ${hsBool(c.convicted)}
         , ccPoisoned = ${hsBool(c.poisoned)}
         , ccFrozen = ${hsBool(c.frozen)}
         , ccToppedUp = ${hsBool(c.toppedUp)}
@@ -279,7 +279,7 @@ simulator/checkpoint-simulator-corpus.json. DO NOT EDIT.
 
 The same ${cells.length} cells the Aiken module
 @checkpoint_register_freeze_corpus_tests@ runs: parameters @P = ${params.P}@,
-@B = ${params.B}@, @D = ${params.D}@, every live state, the pending state, a requested
+@B = ${params.B}@, @D = ${params.D}@, every live state, the convicted state, a requested
 sequence number earlier than, equal to and later than the state's, under an
 oracle that evidences the rotation and one that does not. Pools are in Lean
 units; the expected verdict is the Lean's.
@@ -294,8 +294,8 @@ module Cardano.KERI.AID.Checkpoint.FreezeCorpus (
 -- | One freeze cell.
 data CorpusCell = CorpusCell
     { ccName :: String
-    , ccPending :: Bool
-    -- ^ the state is a termination pending
+    , ccConvicted :: Bool
+    -- ^ the state is a convicted checkpoint
     , ccPoisoned :: Bool
     , ccFrozen :: Bool
     , ccToppedUp :: Bool

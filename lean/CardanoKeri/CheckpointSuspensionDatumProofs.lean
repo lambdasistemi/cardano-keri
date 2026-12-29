@@ -12,7 +12,7 @@ open CardanoKeri.CheckpointDatum
 record without its pool return. -/
 theorem live?_liveData (aid : AID) (k : KeyMaterial) (l : Live) :
     live? (liveData aid k l) = some (aid, { l with pool := 0 }) := by
-  have h := decodeData_datum aid k (.present l) (.constr 1 [liveData aid k l]) rfl
+  have h := decodeData_datum aid k (.checkpointLive l) (.constr 1 [liveData aid k l]) rfl
   simp [live?, h, State.datumFacts]
 
 /-- Given a live record the reader accepts; when inspected; then it is the record
@@ -29,7 +29,7 @@ theorem live?_some {d : Data} {aid : AID} {l : Live} (h : live? d = some (aid, l
     refine ⟨k, ?_, ?_⟩
     · simp only [datum, Option.some.injEq, Data.constr.injEq, true_and] at written
       exact ((List.cons.inj written).1).symm
-    · simp only [State.datumFacts, State.present.injEq] at facts
+    · simp only [State.datumFacts, State.checkpointLive.injEq] at facts
       exact (congrArg Live.pool facts).symm
 
 /-- Given a claim; when written and read; then it returns. -/
@@ -70,15 +70,15 @@ is written and read; then the AID and the state's datum facts return. -/
 theorem writtenDecodes_holds : WrittenDecodes := by
   intro aid k s d h
   cases s with
-  | ordinary st =>
+  | base st =>
     have read := decodeData_datum aid k st d h
     cases st <;> simp only [suspensionDatum, datum, Option.some.injEq, reduceCtorEq] at h <;>
       subst h <;> simp [decodeRecorded, read, datumFacts]
-  | claimed l c =>
+  | checkpointClaimed l c =>
     simp only [suspensionDatum, Option.some.injEq] at h
     subst h
     simp [decodeRecorded, live?_liveData, claim?_claimData, datumFacts]
-  | suspended l r =>
+  | checkpointSuspended l r =>
     simp only [suspensionDatum, Option.some.injEq] at h
     subst h
     simp [decodeRecorded, live?_liveData, rotation?_rotationData, datumFacts]
@@ -108,9 +108,9 @@ theorem acceptsOnlyWritten_holds : AcceptsOnlyWritten := by
     obtain ⟨k, written, facts⟩ := decodeData_complete d x hx
     exact ⟨k, written, by simp [datumFacts, facts]⟩
 
-/-- Given an ordinary checkpoint state; when its datum is written; then it is
+/-- Given a base checkpoint state; when its datum is written; then it is
 the version 2 datum, unchanged. -/
-theorem ordinaryUnchanged_holds : OrdinaryUnchanged := fun _ _ _ => rfl
+theorem baseUnchanged_holds : BaseUnchanged := fun _ _ _ => rfl
 
 /-- Given a state; when the consumer predicate reads its datum facts; then the
 verdict is that of the state: it never reads the pool. -/
@@ -119,19 +119,19 @@ theorem consumableStateB_datumFacts (p : Params) (now : Slot) (s : State) :
   cases s <;> rfl
 
 /-- Given the datum of any state; when a consumer reads keys with the version 2
-decoder; then keys come only from an ordinary checkpoint, none while claimed or
+decoder; then keys come only from a base checkpoint state, none while claimed or
 suspended. -/
 theorem keysRead_holds : KeysRead := by
   intro p now aid k s d h
   cases s with
-  | ordinary st =>
+  | base st =>
     rw [decodeData_datum aid k st d h]
     simp [consumableKeys, consumableStateB_datumFacts]
-  | claimed l c =>
+  | checkpointClaimed l c =>
     simp only [suspensionDatum, Option.some.injEq] at h
     subst h
     simp [decodeData, consumableKeys]
-  | suspended l r =>
+  | checkpointSuspended l r =>
     simp only [suspensionDatum, Option.some.injEq] at h
     subst h
     simp [decodeData, consumableKeys]
@@ -142,13 +142,13 @@ theorem anchorsRead_holds : AnchorsRead := by
   intro p now aid k s d h
   have read := writtenDecodes_holds aid k s d h
   cases s with
-  | ordinary st =>
-    simp [decodeAnchorData, read, datumFacts, consumableAnchors, SState.checkpoint,
+  | base st =>
+    simp [decodeAnchorData, read, datumFacts, consumableAnchors, SState.withoutClaim,
       consumableStateB_datumFacts]
-  | claimed l c =>
-    simp [decodeAnchorData, read, datumFacts, consumableAnchors, SState.checkpoint,
+  | checkpointClaimed l c =>
+    simp [decodeAnchorData, read, datumFacts, consumableAnchors, SState.withoutClaim,
       consumableStateB]
-  | suspended l r =>
+  | checkpointSuspended l r =>
     simp [decodeAnchorData, read, datumFacts, consumableAnchors]
 
 /-- Given a version 3 datum whose form is neither claimed nor suspended; when
@@ -163,22 +163,22 @@ written; then every byte string in it holds bytes. -/
 theorem writtenBytewise_holds : WrittenBytewise := by
   intro aid k s d h hk
   have live : ∀ l : Live, (liveData aid k l).Bytewise := fun l => by
-    have whole := datum_bytewise aid k (.present l) (.constr 1 [liveData aid k l]) rfl hk
+    have whole := datum_bytewise aid k (.checkpointLive l) (.constr 1 [liveData aid k l]) rfl hk
     simpa [Data.Bytewise, itemsBytewise] using whole
   cases s with
-  | ordinary st => exact datum_bytewise aid k st d h hk
-  | claimed l c =>
+  | base st => exact datum_bytewise aid k st d h hk
+  | checkpointClaimed l c =>
     simp only [suspensionDatum, Option.some.injEq] at h
     subst h
     simp [Data.Bytewise, itemsBytewise, live, claimData, unpack_bytes]
-  | suspended l r =>
+  | checkpointSuspended l r =>
     simp only [suspensionDatum, Option.some.injEq] at h
     subst h
     simp [Data.Bytewise, itemsBytewise, live, rotationData, unpack_bytes]
 
 #print axioms writtenDecodes_holds
 #print axioms acceptsOnlyWritten_holds
-#print axioms ordinaryUnchanged_holds
+#print axioms baseUnchanged_holds
 #print axioms keysRead_holds
 #print axioms anchorsRead_holds
 #print axioms unknownFormRefused_holds

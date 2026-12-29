@@ -23,8 +23,8 @@ consumer check library") before this code relies on them:
 * Minted: an output among the given outputs holds a positive quantity of the asset (attestation policy, the token
   name).
 * Names the checkpoint state: the attestation's registry is the consumer's, its identifier and its @ee@, @k@ and
-  @n@ are the version 2 Live datum's @aid@, @sn@ and key material (current keys with their threshold, next-key digests
-  with their threshold). A datum that does not decode as a Live checkpoint is the Lean's @checkpointState = none@.
+  @n@ are the version 2 live-checkpoint datum's @aid@, @sn@ and key material (current keys with their threshold, next-key digests
+  with their threshold). A datum that does not decode as a live-checkpoint checkpoint is the Lean's @checkpointState = none@.
 * Binding by content: the attestation is bound by its facts, not by an output reference.
 
 The checkpoint passed in is the datum of the output the consumer has already authenticated
@@ -176,7 +176,7 @@ serialiseAttestation = canonicalCborData . attestationData
 attestationName :: PresentedAttestation -> ByteString
 attestationName = blake2b_256 . serialiseAttestation
 
-{- | What the library reads of a Live checkpoint: its identifier, the establishment event's position, the key material of
+{- | What the library reads of a live-checkpoint checkpoint: its identifier, the establishment event's position, the key material of
 that event, and its witness list (raw keys) with the witness threshold.
 -}
 data Position = Position
@@ -188,8 +188,8 @@ data Position = Position
     , psToad :: !Integer
     }
 
-{- | The checkpoint as a version 2 Live datum, total: every shape error anywhere, including inside the key material,
-and the termination-pending form give 'Nothing' (the Lean's @checkpointState = none@).
+{- | The checkpoint as a version 2 live-checkpoint datum, total: every shape error anywhere, including inside the key material,
+and the convicted form give 'Nothing' (the Lean's @checkpointState = none@).
 -}
 livePosition :: Data -> Maybe Position
 livePosition = \case

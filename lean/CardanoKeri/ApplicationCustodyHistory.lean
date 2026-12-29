@@ -41,8 +41,8 @@ def AdvanceCorrespondence (env : Checkpoint.Env) (a : Checkpoint.Action) (source
       read.input = old.reference ∧ read.transaction.mint = o.assets.mint ∧
       read.successor = successor
   match a, source with
-  | .rotate target _ _, .present l => actual .advance l target
-  | .freeze target _, .present l => actual .freeze l target
+  | .rotate target _ _, .checkpointLive l => actual .advance l target
+  | .freeze target _, .checkpointLive l => actual .freeze l target
   | _, _ => True
 
 /-- What one payment carries, all three components together. -/
@@ -161,7 +161,7 @@ structure SpendEdge (p : Checkpoint.Params) (env : SystemEnv) (i : Interpretatio
   input : namedInput tx.observation old.reference = some old
   created : tx.creates out ∧
     AdvanceCorrespondence (env aid) action (before.states aid) old tx.observation out.reference.index ∧
-    ∀ key, state = .terminationPending key →
+    ∀ key, state = .checkpointConvicted key →
       ((env aid).convictionSpend key.epoch key.sn).map Registry.Conviction.output = some out.reference ∧
       (env aid).convictionReads.corresponds old.reference out.reference old.credential tx.observation.assets
   datum : Carries i token aid out state
@@ -196,9 +196,9 @@ inductive CarrierHistory (p : Checkpoint.Params) (env : SystemEnv) (i : Interpre
   | register {before after w w' origin live} {out : ObservedOutput} (past : SysReach p env before)
       (event : RegistrationEvent p env before after)
       (fresh : before.origins aid = none) (installed : after.origins aid = some origin)
-      (state : after.states aid = .present live) (tx : Transaction w w')
+      (state : after.states aid = .checkpointLive live) (tx : Transaction w w')
       (ref : out.reference = origin.carrierRef) (created : tx.creates out)
-      (datum : Carries i token aid out (.present live)) :
+      (datum : Carries i token aid out (.checkpointLive live)) :
       CarrierHistory p env i token aid [(before, after, out)] after w' out
   | spend {edges before after w w' old out action now flow state}
       (past : CarrierHistory p env i token aid edges before w old)
@@ -253,12 +253,12 @@ theorem carrier_unspent {p env i token aid edges s w out}
     rw [tx.ledger.nextUnspent]
     exact ⟨List.mem_append_left _ (List.mem_filter.mpr ⟨ih.1, by simpa using survives⟩), ih.2⟩
 
-/-- Given a carrier history, when its current output decodes as pending, then
+/-- Given a carrier history, when its current output decodes as convicted, then
 this exact output was created by a conviction edge of this identifier at
 the decoded key state. -/
-theorem pending_output_observation {p env i token aid edges s w out key}
+theorem convicted_output_observation {p env i token aid edges s w out key}
     (path : CarrierHistory p env i token aid edges s w out)
-    (pending : checkpointDatum i out = some ⟨aid, .terminationPending key⟩) :
+    (pending : checkpointDatum i out = some ⟨aid, .checkpointConvicted key⟩) :
     ∃ before after, (before, after, out) ∈ edges ∧ ConvictionEdge p env aid key before after ∧
       ((env aid).convictionSpend key.epoch key.sn).map Registry.Conviction.output = some out.reference := by
   induction path with
@@ -269,9 +269,9 @@ theorem pending_output_observation {p env i token aid edges s w out key}
     obtain ⟨_, created, datum, _, executed, opened, writer, updated, _⟩ := edge
     subst after
     rw [datum.2] at pending
-    have target : state = .terminationPending key := by cases state <;> simp_all [State.datumFacts]
+    have target : state = .checkpointConvicted key := by cases state <;> simp_all [State.datumFacts]
     subst state
-    obtain ⟨live, payee, c, wasLive, rfl, _, _, atKey⟩ := pending_only_by_conviction _ _ executed
+    obtain ⟨live, payee, c, wasLive, rfl, _, _, atKey⟩ := checkpoint_convicted_only_by_conviction _ _ executed
     rw [wasLive] at executed
     exact ⟨_, _, List.mem_cons_self, ⟨live, now, payee, c, flow, wasLive, atKey, executed,
       ⟨opened, by simpa [Sys.localWriter] using writer⟩, by simp [State.producingSpend]⟩, (created.2.2 _ rfl).1⟩
@@ -280,9 +280,9 @@ theorem pending_output_observation {p env i token aid edges s w out key}
 /-- Given a reachable pending carrier, when its actual producer is recovered,
 then the same ledger transaction spends the named checkpoint and mints both
 attestations for its script and spent reference. -/
-theorem pending_output_has_both_mints {p env i token aid edges s w out key}
+theorem convicted_output_has_both_mints {p env i token aid edges s w out key}
     (path : CarrierHistory p env i token aid edges s w out)
-    (pending : checkpointDatum i out = some ⟨aid, .terminationPending key⟩) :
+    (pending : checkpointDatum i out = some ⟨aid, .checkpointConvicted key⟩) :
     ∃ (before after : CandidateWorld) (tx : Transaction before after) (old : ObservedOutput),
       tx.creates out ∧ namedInput tx.observation old.reference = some old ∧
       let policies := (env aid).convictionReads.policies
@@ -296,7 +296,7 @@ theorem pending_output_has_both_mints {p env i token aid edges s w out key}
   | @spend _ _ _ _ _ old out _ _ _ state _ tx edge _ =>
     obtain ⟨input, created, datum, _⟩ := edge
     rw [datum.2] at pending
-    have target : state = .terminationPending key := by cases state <;> simp_all [State.datumFacts]
+    have target : state = .checkpointConvicted key := by cases state <;> simp_all [State.datumFacts]
     obtain ⟨selected, actual⟩ := created.2.2 key target
     cases h : (env aid).convictionSpend key.epoch key.sn with
     | none => simp [h] at selected
@@ -308,12 +308,12 @@ theorem pending_output_has_both_mints {p env i token aid edges s w out key}
       exact ⟨_, _, tx, old, created.1, input, Attestation.conviction_mints_at_use actual minted⟩
   | retain _ _ _ _ _ ih => exact ih pending
 
-/-- Given the decoded pending output of a carrier history, its exact producer is a conviction. -/
-theorem pending_output_producer {p env i token aid edges s w out key}
+/-- Given the decoded convicted output of a carrier history, its exact producer is a conviction. -/
+theorem convicted_output_producer {p env i token aid edges s w out key}
     (path : CarrierHistory p env i token aid edges s w out)
-    (pending : checkpointDatum i out = some ⟨aid, .terminationPending key⟩) :
+    (pending : checkpointDatum i out = some ⟨aid, .checkpointConvicted key⟩) :
     ∃ before after, (before, after, out) ∈ edges ∧ ConvictionEdge p env aid key before after := by
-  obtain ⟨before, after, member, edge, _⟩ := pending_output_observation path pending
+  obtain ⟨before, after, member, edge, _⟩ := convicted_output_observation path pending
   exact ⟨before, after, member, edge⟩
 
 theorem carrier_datum {p env i token aid edges s w out}
@@ -348,7 +348,7 @@ theorem booked_carrier_shares_observation {p env i token aid edges s next w out 
     booking_uses_producing_spend history book empty installed
   have datum := carrier_datum path
   rw [pending] at datum
-  obtain ⟨before, after, member, edge, reference⟩ := pending_output_observation path datum
+  obtain ⟨before, after, member, edge, reference⟩ := convicted_output_observation path datum
   simp [read] at reference
   exact ⟨observed, before, after, member, edge, read, economic, reference, by rwa [reference] at receipt, authorized⟩
 
@@ -403,13 +403,13 @@ theorem booking_spends_conviction_output
     ∃ cfg key before after, ref = carrier.reference ∧
       configurationOf i release registry.identity tx.observation = some cfg ∧
       namedInput tx.observation ref = some carrier ∧
-      readPendingSpend i rp cfg registry.identity (i.keyOf aid) carrier =
+      readConvictedSpend i rp cfg registry.identity (i.keyOf aid) carrier =
         some ⟨ref, aid, key⟩ ∧
-      checkpointDatum i carrier = some ⟨aid, .terminationPending key⟩ ∧
+      checkpointDatum i carrier = some ⟨aid, .checkpointConvicted key⟩ ∧
       (before, after, carrier) ∈ edges ∧ ConvictionEdge p env aid key before after := by
   obtain ⟨cfg, input, request, configured, named, _, _, pending, _⟩ :=
     termination_booking_inversion i aenv rp p release _ ok booked
-  obtain ⟨_, _, holds, d, key, decoded, _, state⟩ := convictedPending_inversion pending
+  obtain ⟨_, _, holds, d, key, decoded, _, state⟩ := convictedOutput_inversion pending
   obtain ⟨unspent, token⟩ := carrier_unspent path
   have same := sole_holder (HistoryStatements.one_live_token _ _ _ _ _ _ _ history)
     (tx.ledger.inputsPresent _ (namedInput_mem named)) unspent holds token
@@ -423,15 +423,15 @@ theorem booking_spends_conviction_output
   obtain ⟨st, observed⟩ := carrier_identifier path
   rw [observed] at decoded
   cases decoded
-  have pendingDatum : checkpointDatum i carrier = some ⟨aid, .terminationPending key⟩ := by
-    change st = .terminationPending key at state
+  have pendingDatum : checkpointDatum i carrier = some ⟨aid, .checkpointConvicted key⟩ := by
+    change st = .checkpointConvicted key at state
     rwa [← state]
-  obtain ⟨before, after, member, edge⟩ := pending_output_producer path pendingDatum
+  obtain ⟨before, after, member, edge⟩ := convicted_output_producer path pendingDatum
   have read := pending
-  unfold convictedPending readPendingSpend at read
+  unfold convictedOutput readConvictedSpend at read
   rw [pendingDatum] at read
   refine ⟨cfg, key, before, after, rfl, configured, named, ?_, pendingDatum, member, edge⟩
-  unfold readPendingSpend
+  unfold readConvictedSpend
   rw [pendingDatum]
   split at read <;> simp_all
 
@@ -457,7 +457,7 @@ theorem approval_spends_conviction_output
     ∃ index key before after,
       Application.Action.bookTermination carrier.reference index registry.identity (i.keyOf aid) ∈ tx.observation.actions ∧
       namedInput tx.observation carrier.reference = some carrier ∧
-      checkpointDatum i carrier = some ⟨aid, .terminationPending key⟩ ∧
+      checkpointDatum i carrier = some ⟨aid, .checkpointConvicted key⟩ ∧
       (before, after, carrier) ∈ edges ∧ ConvictionEdge p env aid key before after := by
   obtain ⟨ref, index, booked⟩ := termination_approval_requires_booking i aenv rp p release _ ok unique minted
   obtain ⟨_, key, before, after, rfl, _, named, _, datum, member, edge⟩ :=
@@ -472,7 +472,7 @@ fold still consumes its usual request. -/
 def Transaction.bookingSpend {world next : CandidateWorld} (tx : Transaction world next)
     (i : Interpretation) (release : PublishedRelease) (rp : Registry.Params)
     (registry : Singular.TokenId) (b : Singular.TerminationBooking) (ref : Singular.OutRef) :
-    Option PendingSpend := do
+    Option ConvictedSpend := do
   let request := b.request
   let output ← tx.observation.outputs[request.reference.index]?
   let input ← namedInput tx.observation ref
@@ -481,7 +481,7 @@ def Transaction.bookingSpend {world next : CandidateWorld} (tx : Transaction wor
   if request.reference.tx = tx.identity ∧ output.reference = request.reference ∧
       Application.Action.bookTermination ref request.reference.index registry key ∈ tx.observation.actions ∧
       output.lovelace = request.contents.lovelace ∧ input.credential = request.destination then
-    readPendingSpend i rp cfg registry key input
+    readConvictedSpend i rp cfg registry key input
   else none
 
 /-- Project a booking observed at the application mint into the economic
@@ -493,7 +493,7 @@ def Transaction.economicBooking {world next : CandidateWorld} (tx : Transaction 
     Option Registry.TerminationBooking := do
   let spent ← tx.bookingSpend i release rp registry b ref
   if spent.aid = b.request.key then
-    some { toTerminationBooking := b, pendingReference := spent.reference, position := spent.position }
+    some { toTerminationBooking := b, convictedReference := spent.reference, position := spent.position }
   else none
 
 /-- Given an accepted mint, a public registry history and its observed carrier,
@@ -514,7 +514,7 @@ theorem booking_receipt_provenance {p env} {i : Interpretation} {edges s world n
       tx.creates request ∧ request.reference = b.request.reference ∧
       namedInput tx.observation receipt.reference = some carrier ∧
       receipt.reference = carrier.reference ∧ receipt.aid = b.request.key ∧
-      checkpointDatum i carrier = some ⟨receipt.aid, .terminationPending receipt.position⟩ ∧
+      checkpointDatum i carrier = some ⟨receipt.aid, .checkpointConvicted receipt.position⟩ ∧
       (before, after, carrier) ∈ edges ∧
       ConvictionEdge p env receipt.aid receipt.position before after ∧
       ∃ writer, before.writers receipt.aid = some writer ∧ writer.authenticated receipt.aid = true ∧
@@ -548,7 +548,7 @@ theorem booking_receipt_provenance {p env} {i : Interpretation} {edges s world n
 /-- Given a public carrier history, when an accepted mint supplies the
 economic booking and that booking succeeds, then the stored payload names
 the exact output produced by conviction, its identifier and native position.
-The mint reads the pending datum and the folder sees the original request. -/
+The mint reads the convicted datum and the folder sees the original request. -/
 theorem economic_entry_traces_to_conviction {p env} {i : Interpretation} {edges s world next carrier}
     (registry : PublicRegistry) (release : PublishedRelease) (commit : TrieCommit)
     (b : Singular.TerminationBooking) {ref localBooking before booked booker fee flow}
@@ -562,7 +562,7 @@ theorem economic_entry_traces_to_conviction {p env} {i : Interpretation} {edges 
     ∃ entry source target, Registry.pendingAt booked b.request.reference = some entry ∧
       entry.booking = b ∧ entry.payload.spend.reference = carrier.reference ∧
       entry.payload.spend.aid = b.request.key ∧
-      checkpointDatum i carrier = some ⟨entry.payload.spend.aid, .terminationPending entry.payload.spend.position⟩ ∧
+      checkpointDatum i carrier = some ⟨entry.payload.spend.aid, .checkpointConvicted entry.payload.spend.position⟩ ∧
       (source, target, carrier) ∈ edges ∧
       ConvictionEdge p env entry.payload.spend.aid entry.payload.spend.position source target := by
   unfold Transaction.economicBooking at read

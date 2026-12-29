@@ -118,7 +118,7 @@ def terminalControls (j : Journey) : Except String (List (String × Bool)) := do
     ("registry-reregistration-refused", reRegistered.toOption.isNone),
     ("registry-reconviction-refused", (CardanoKeri.Registry.convictCkpt j.input.registryEnv after context.aid).toOption.isNone),
     ("repeat-completion-refused", (advance j.terminal (.complete context.aid j.completion)).toOption.isNone),
-    ("pending-rotation-refused", (advance j.booked (.local context.aid 38 (.rotate 11 .keep 7))).toOption.isNone)]
+    ("convicted-rotation-refused", (advance j.booked (.local context.aid 38 (.rotate 11 .keep 7))).toOption.isNone)]
 
 
 -- A second registry can select another tip under the same release.

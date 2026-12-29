@@ -9,7 +9,7 @@ namespace CardanoKeri.Checkpoint
 def receiptFieldsB (s : Sys) (aid : AID) (association : PendingAssociation)
     (receipt : CardanoKeri.Registry.FoldReceipt association.origin.parameters
       association.origin.environment association.origin.configuration) : Bool :=
-  decide (s.states aid = .terminationPending association.keyState) &&
+  decide (s.states aid = .checkpointConvicted association.keyState) &&
   decide (receipt.before.config = {
     association.origin.registered.config with root := receipt.before.config.root }) &&
   decide (CardanoKeri.Registry.pendingAt receipt.before association.reference = some association.entry) &&

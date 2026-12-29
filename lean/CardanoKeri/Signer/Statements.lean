@@ -64,7 +64,7 @@ instance (dues : Nat) (o : Observation) : Decidable (DonationIs dues o) := by
   unfold DonationIs
   infer_instance
 
-/-- What an ordinary checkpoint spend's flow donates to the treasury. The ordinary `Flow` carries
+/-- What a checkpoint with nothing recorded spend's flow donates to the treasury. The ordinary `Flow` carries
 no donation: the model's donation field belongs to the suspended machine's `SFlow`
 (`Suspension.SFlow.donation`), and an ordinary spend is the `SFlow` of that flow with the field at
 its default. -/

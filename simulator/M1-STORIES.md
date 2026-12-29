@@ -3,7 +3,7 @@
 This is the canonical M1 reader story register. The executable authority is
 [Checkpoint](../lean/CardanoKeri/Checkpoint.lean), its goals and the associated
 Registry model. A checkpoint is alive until it is convicted: there is no owner
-exit, no parked state and no revival. Conviction enters pending custody; an
+exit, no parked state and no revival. A conviction leaves the checkpoint convicted; an
 associated consuming Registry fold alone makes the key terminal. The local player
 and connected system traces implement these model observations; production
 validators, builders, deployment and consumer identity extension #439 are separate.
@@ -57,7 +57,7 @@ The words below are ours:
 - **Refund address**: where the freeze bond and the pool go when the
   checkpoint is convicted. Chosen by whoever pays the registration and fixed
   for the checkpoint's whole life: no rotation, poison or other step moves it.
-- **Pending conviction**: the retained representative remains in custody while
+- **Checkpoint convicted**: the retained representative remains in custody while
   its associated termination request awaits a consuming Registry fold.
 - **Consumable**: what the treasury accepts — bonded (the freeze bond held),
   not poisoned, older than the juvenility window `W`.
@@ -85,7 +85,7 @@ checkpoint, so that Cardano contracts can read her key state.*
   absent from the registry, and is inserted — this is the only way the token
   can ever be minted; both bonds are present; the first pool is at least
   one premium.
-- **After**: `Present`, epoch 0, not poisoned, born now, unconsumable for
+- **After**: `checkpointLive`, epoch 0, not poisoned, born now, unconsumable for
   `W` slots (juvenile).
 - **Alice sees** a checkpoint she did not necessarily create. If a stranger
   registered it, the refund address is the stranger's, for the checkpoint's
@@ -97,7 +97,7 @@ checkpoint, so that Cardano contracts can read her key state.*
 *As Hal, I want to land Alice's rotation the moment her witnesses receipt
 it, so that her checkpoint stays current and I earn the premium.*
 
-- **Before**: `Present`, bonded, pool ≥ `P`.
+- **Before**: `checkpointLive`, bonded, pool ≥ `P`.
 - **Action**: Alice runs `kli rotate`; her witnesses receipt it. Hal's
   watcher sees the new event on the witnesses listed on the board and
   submits an advance with `keep`, naming himself as payee.
@@ -117,7 +117,7 @@ it, so that her checkpoint stays current and I earn the premium.*
 and freeze her checkpoint on its old keys, so that no consumer trusts a
 stale key state and Alice comes back to pay.*
 
-- **Before**: `Present`, bonded, pool < `P`, a witnessed rotation exists on
+- **Before**: `checkpointLive`, bonded, pool < `P`, a witnessed rotation exists on
   KERI that the checkpoint has not seen.
 - **Action**: Hal submits the same evidence he would use to advance — the
   new rotation with its receipts — but as a freeze, naming himself.
@@ -165,7 +165,7 @@ its number; its disposition is in
 *As Alice, when my current keys are stolen, I want every consumer to stop
 trusting this epoch now, before I have managed to rotate.*
 
-- **Before**: `Present`, bonded, not poisoned.
+- **Before**: `checkpointLive`, bonded, not poisoned.
 - **Action**: Alice's key holders sign, with `kli sign`, a short declaration
   over the policy, the AID and the current sequence; anyone lands it.
 - **The chain checks**: signatures at the current threshold — one stolen
@@ -206,16 +206,16 @@ go back to the refund address I chose if her checkpoint is ever convicted.*
 receipted by its own witness threshold, I want to end this identity
 on chain and take its conviction bond.*
 
-- **Before**: `Present`, any bonded or poisoned state.
+- **Before**: `checkpointLive`, any bonded or poisoned state.
 - **Action**: a transaction carrying the second rotation with its receipts,
   naming Cora as payee.
 - **The chain checks**: the rival rotation names the spent sequence, names the spent identifier, satisfies the previous next-key commitment and threshold, meets its own signing threshold, meets its own receipt threshold using its derived witnesses, and differs from the complete writer event.
-- **After**: `terminationPending`, retaining the representative and key state.
+- **After**: `checkpointConvicted`, retaining the representative and key state.
   `D_reg` goes to Cora and `B` plus pool to the refund
   address. The whole booked request remains pending until its associated
   consuming Registry fold burns the representative and makes the key terminal.
 - **Conformance**: the accepted conviction in a reachable execution establishes KERI duplicity. Lean refuses a never-rotated tip because it has no predecessor. Validator evidence for inception refusal remains outstanding.
-- **Local limit**: no local action leaves pending custody. The connected
+- **Local limit**: no local action leaves a convicted checkpoint. The connected
   system player shows booking and actual fold completion.
 
 ## 10. Alice leaves under attack (retired)
@@ -230,11 +230,11 @@ its number; its disposition is in
 *As the treasury validator, I want to authorize a payment only if Alice's
 keys really are current, so I read her checkpoint as a reference input.*
 
-- **The predicate**: present; the freeze bond held; not poisoned; born at
+- **The predicate**: checkpoint live; the freeze bond held; not poisoned; born at
   least `W` slots ago; the signature on the payment satisfies the current
   threshold. Later, when validity ships: within `valid_until`.
 - **Fails closed** on: key unknown, frozen, poisoned, juvenile,
-  pending custody, key terminal.
+  checkpoint convicted, key terminal.
 - **What it cannot know**: whether Alice rotated on KERI an hour ago and no
   hunter has landed it yet. That is why the pool exists.
 
@@ -291,7 +291,7 @@ myself and stop advancing at my epoch.*
 | Live (active) | `D_reg`, `B` held | no | next keys: rotate (keep / deposit); current quorum: poison; anyone: top-up, once per key state; proof: freeze if pool < `P`, convict | after `W` slots |
 | Poisoned (active) | held | yes | next keys: rotate; anyone: top-up, once per key state; proof: convict | no |
 | Frozen (active) | `B` missing | no | next keys: rotate with deposit (unfreeze); current quorum: poison; anyone: top-up, once per key state; proof: convict | no |
-| Pending custody | no bonds or pool; representative retained | — | associated booking and consuming fold only | no |
+| Checkpoint convicted | no bonds or pool; representative retained | — | associated booking and consuming fold only | no |
 | Key terminal | representative burned at fold | — | nobody | never |
 
 ## What is deliberately not here

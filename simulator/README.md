@@ -19,8 +19,8 @@ editable actions. These are executable model adapters, not transaction builders.
 | Registry player | `Registry.stepFn` and the imported Singular economic judgments | Complete booking/transaction context, full successor world and application flow |
 | Checkpoint associated-system panel | Actual `SysStep` certificates under stored context | Registration origins, whole pending entries, exact consuming receipts, both flow records |
 
-There is no close, no parked state and no revival. Conviction is pending until the associated fold
-consumes its exact request; it does not immediately make the key terminal. The local
+There is no close, no parked state and no revival. A conviction does not immediately make the key
+terminal: the termination waits until the associated fold consumes its exact request. The local
 player cannot establish that final boundary alone. Use its **associated system**
 panel to select a connected journey, step through its full states and receipts,
 or edit the next command. An edited command has no matching Lean oracle cell

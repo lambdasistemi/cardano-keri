@@ -13,7 +13,7 @@
 //// - row 5 (convictedWhileClaimed, convict): the conviction transaction is built by the hand-written suspension tests
 //// - row 6 (convictedWhileClaimed, convict): the conviction transaction is built by the hand-written suspension tests
 //// - row 7 (convictionInstance, convict): the conviction transaction is built by the hand-written suspension tests
-//// - row 8 (ordinary, register): the application mints the checkpoint
+//// - row 8 (base, register): the application mints the checkpoint
 //// - row 118 (maintenance, poison): no checkpoint spend poisons
 //// - row 119 (maintenance, poison): no checkpoint spend poisons
 //// - row 121 (duplicity, convict): the conviction transaction is built by the hand-written suspension tests
@@ -34,7 +34,7 @@ use checkpoint_register
 use suspension_fixture.{
   advance, change_policy, checkpoint_output, claim, claim_attested, claim_policy,
   claimed, d_reg, donating, freeze, freeze_attested, freeze_bond, from_slot,
-  live, mc, network_id, nothing, opening, ordinary, paid, premium,
+  live, mc, network_id, no_record, nothing, opening, paid, premium,
   refute_earlier, rotation_attested, settle, signed_deposit, signed_new,
   signed_old, signed_sn, spending, spent_ref, stake, start, suspend, suspended,
   terminated, top_up, treasury_amount, unit, unsigned_deposit, window,
@@ -66,7 +66,7 @@ fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
 /// Whether the two consumer decoders serve of this datum, at slot `at`, what the row says.
 fn reads(raw: Data, at: Int, keys: Bool, anchors: Bool) -> Bool {
   expect Some((registered, _)) = decode_recorded(
-    ordinary(live(0, 0, False, False, False)),
+    no_record(live(0, 0, False, False, False)),
   )
   let row = SuspensionVector {
     datum: cbor.serialise(raw),
@@ -87,15 +87,15 @@ fn in_order(slots: List<Int>) -> Bool {
   }
 }
 
-test row_9_ordinary_rotate_accepted() {
+test row_9_base_rotate_accepted() {
   run_spend(
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -107,15 +107,15 @@ test row_9_ordinary_rotate_accepted() {
   )
 }
 
-test row_9_ordinary_rotate_accepted_needs_its_attestation() fail {
+test row_9_base_rotate_accepted_needs_its_attestation() fail {
   run_spend(
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -127,15 +127,15 @@ test row_9_ordinary_rotate_accepted_needs_its_attestation() fail {
   )
 }
 
-test row_10_ordinary_rotate_validator_alone_accepts() {
+test row_10_base_rotate_validator_alone_accepts() {
   run_spend(
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -152,7 +152,7 @@ test row_11_open_suspend_accepted() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -172,7 +172,7 @@ test row_11_open_suspend_accepted_needs_its_attestation() fail {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -212,7 +212,7 @@ test row_13_open_suspend_accepted() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -232,7 +232,7 @@ test row_13_open_suspend_accepted_needs_its_attestation() fail {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -272,7 +272,7 @@ test row_15_open_suspend_refused() fail {
     suspend(),
     opening(
       spending(
-        ordinary(live(2, 1, False, True, False)),
+        no_record(live(2, 1, False, True, False)),
         mc + 100 * unit,
         checkpoint_output(
           claimed(live(2, 1, False, True, False), claim(4, 4, 40, 4)),
@@ -292,7 +292,7 @@ test row_16_old_position_suspend_validator_alone_accepts() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 0, 0, 2)),
@@ -312,7 +312,7 @@ test row_17_unsigned_suspend_validator_alone_accepts() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -332,7 +332,7 @@ test row_18_uncommitted_suspend_validator_alone_accepts() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -352,7 +352,7 @@ test row_19_following_unread_suspend_accepted() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -372,7 +372,7 @@ test row_19_following_unread_suspend_accepted_needs_its_attestation() fail {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -392,7 +392,7 @@ test row_20_earlier_refutation_suspend_accepted() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
@@ -412,7 +412,7 @@ test row_20_earlier_refutation_suspend_accepted_needs_its_attestation() fail {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
@@ -436,7 +436,7 @@ test row_21_earlier_refutation_refute_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(4, 1, False, False, False)),
+            no_record(live(4, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -459,7 +459,7 @@ test row_22_earlier_refutation_rotate_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(4, 1, False, False, False)),
+            no_record(live(4, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -482,7 +482,7 @@ test row_23_earlier_refutation_refute_earlier_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -505,7 +505,7 @@ test row_23_earlier_refutation_refute_earlier_accepted_needs_its_attestation() f
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -528,7 +528,7 @@ test row_24_earlier_refutation_refute_earlier_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -551,7 +551,7 @@ test row_24_earlier_refutation_refute_earlier_accepted_needs_its_attestation() f
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -570,7 +570,7 @@ test row_25_earlier_refutation_settle_refused() fail {
     settle(1),
     from_slot(
       spending(
-        ordinary(live(2, 1, False, False, False)),
+        no_record(live(2, 1, False, False, False)),
         mc + 105 * unit,
         checkpoint_output(
           suspended(live(2, 1, False, False, False), 2, 20),
@@ -594,7 +594,7 @@ test row_27_earlier_refused_refute_earlier_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -617,7 +617,7 @@ test row_28_earlier_refused_refute_earlier_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -640,7 +640,7 @@ test row_29_earlier_refused_refute_earlier_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -663,7 +663,7 @@ test row_29_earlier_refused_refute_earlier_accepted_needs_its_attestation() fail
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -686,7 +686,7 @@ test row_30_earlier_refused_refute_earlier_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -709,7 +709,7 @@ test row_31_earlier_refused_refute_earlier_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -732,7 +732,7 @@ test row_32_earlier_refused_refute_earlier_refused() fail {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(4, 1, False, False, False)),
+            no_record(live(4, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -755,7 +755,7 @@ test row_33_earlier_refused_refute_earlier_refused() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -774,10 +774,10 @@ test row_34_earlier_refused_refute_earlier_refused() fail {
     refute_earlier(1),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -797,7 +797,7 @@ test row_35_earlier_refused_refute_earlier_refused() fail {
         suspended(live(0, 0, False, False, False), 4, 40),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 100 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -817,7 +817,7 @@ test row_36_earlier_refused_rotate_refused() fail {
         suspended(live(0, 0, False, False, False), 4, 40),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 100 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -837,7 +837,7 @@ test row_37_earlier_refused_lift_refused() fail {
         suspended(live(0, 0, False, False, False), 4, 40),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -857,7 +857,7 @@ test row_38_earlier_refused_lift_validator_alone_accepts() {
         suspended(live(0, 0, False, False, False), 4, 40),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(4, 1, False, False, False)),
+          no_record(live(4, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -878,7 +878,7 @@ test row_39_earlier_refused_refute_earlier_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(0, 1, False, False, False)),
+            no_record(live(0, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -901,7 +901,7 @@ test row_40_earlier_refused_refute_earlier_refused() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(3, 1, False, False, False)),
+            no_record(live(3, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -944,7 +944,7 @@ test row_42_earlier_refused_refute_earlier_refused() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -967,7 +967,7 @@ test row_43_earlier_refused_refute_earlier_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(1, 1, False, False, False)),
+            no_record(live(1, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -990,7 +990,7 @@ test row_44_earlier_refused_refute_earlier_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(1, 1, False, False, False)),
+            no_record(live(1, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1013,7 +1013,7 @@ test row_45_earlier_refutation_refute_earlier_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(1, 1, False, False, False)),
+            no_record(live(1, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1036,7 +1036,7 @@ test row_45_earlier_refutation_refute_earlier_accepted_needs_its_attestation() f
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(1, 1, False, False, False)),
+            no_record(live(1, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1059,7 +1059,7 @@ test row_46_earlier_refutation_refute_earlier_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(1, 1, False, False, False)),
+            no_record(live(1, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1082,7 +1082,7 @@ test row_46_earlier_refutation_refute_earlier_accepted_needs_its_attestation() f
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(1, 1, False, False, False)),
+            no_record(live(1, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1105,7 +1105,7 @@ test row_47_earlier_refutation_refute_refused() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(1, 1, False, False, False)),
+            no_record(live(1, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1128,7 +1128,7 @@ test row_48_earlier_refutation_rotate_refused() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(1, 1, False, False, False)),
+            no_record(live(1, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1147,10 +1147,10 @@ test row_49_earlier_refutation_rotate_accepted() {
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(1, 1, False, False, False)),
+          no_record(live(1, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -1167,10 +1167,10 @@ test row_49_earlier_refutation_rotate_accepted_needs_its_attestation() fail {
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(1, 1, False, False, False)),
+          no_record(live(1, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -1191,7 +1191,7 @@ test row_50_earlier_self_refutation_refute_earlier_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(4, 6 * unit)],
@@ -1214,7 +1214,7 @@ test row_50_earlier_self_refutation_refute_earlier_accepted_needs_its_attestatio
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(4, 6 * unit)],
@@ -1233,10 +1233,10 @@ test row_51_earlier_self_refutation_rotate_accepted() {
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(4, 2 * unit)],
@@ -1253,10 +1253,10 @@ test row_51_earlier_self_refutation_rotate_accepted_needs_its_attestation() fail
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(4, 2 * unit)],
@@ -1277,7 +1277,7 @@ test row_59_forged_suspension_never_settles_refute_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1300,7 +1300,7 @@ test row_59_forged_suspension_never_settles_refute_accepted_needs_its_attestatio
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1319,7 +1319,7 @@ test row_60_forged_suspension_never_settles_settle_refused() fail {
     settle(1),
     from_slot(
       spending(
-        ordinary(live(2, 1, False, False, False)),
+        no_record(live(2, 1, False, False, False)),
         mc + 105 * unit,
         checkpoint_output(
           suspended(live(2, 1, False, False, False), 2, 20),
@@ -1343,7 +1343,7 @@ test row_62_late_refutation_refute_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1366,7 +1366,7 @@ test row_62_late_refutation_refute_accepted_needs_its_attestation() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1385,7 +1385,7 @@ test row_63_late_refutation_settle_refused() fail {
     settle(1),
     from_slot(
       spending(
-        ordinary(live(2, 1, False, False, False)),
+        no_record(live(2, 1, False, False, False)),
         mc + 105 * unit,
         checkpoint_output(
           suspended(live(2, 1, False, False, False), 2, 20),
@@ -1409,7 +1409,7 @@ test row_65_advance_refutes_rotate_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1432,7 +1432,7 @@ test row_65_advance_refutes_rotate_accepted_needs_its_attestation() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1451,7 +1451,7 @@ test row_66_advance_refutes_settle_refused() fail {
     settle(1),
     from_slot(
       spending(
-        ordinary(live(2, 1, False, False, False)),
+        no_record(live(2, 1, False, False, False)),
         mc + 105 * unit,
         checkpoint_output(
           suspended(live(2, 1, False, False, False), 2, 20),
@@ -1474,7 +1474,7 @@ test row_68_advance_refutes_rotate_refused() fail {
         spending(
           claimed(signed_old(), claim(4, signed_sn(), 20, 2)),
           mc + 118 * unit,
-          checkpoint_output(ordinary(signed_new()), mc + 105 * unit),
+          checkpoint_output(no_record(signed_new()), mc + 105 * unit),
           [paid(2, 6 * unit)],
           rotation_attested(),
           3,
@@ -1494,7 +1494,7 @@ test row_69_advance_refutes_rotate_accepted() {
         spending(
           claimed(signed_old(), claim(4, signed_sn(), 20, 2)),
           mc + 118 * unit,
-          checkpoint_output(ordinary(signed_new()), mc + 105 * unit),
+          checkpoint_output(no_record(signed_new()), mc + 105 * unit),
           [paid(2, 6 * unit)],
           rotation_attested(),
           3,
@@ -1514,7 +1514,7 @@ test row_69_advance_refutes_rotate_accepted_needs_its_attestation() fail {
         spending(
           claimed(signed_old(), claim(4, signed_sn(), 20, 2)),
           mc + 118 * unit,
-          checkpoint_output(ordinary(signed_new()), mc + 105 * unit),
+          checkpoint_output(no_record(signed_new()), mc + 105 * unit),
           [paid(2, 6 * unit)],
           nothing(),
           3,
@@ -1535,7 +1535,7 @@ test row_70_self_refutation_refute_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(4, 6 * unit)],
@@ -1558,7 +1558,7 @@ test row_70_self_refutation_refute_accepted_needs_its_attestation() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(4, 6 * unit)],
@@ -1581,7 +1581,7 @@ test row_71_self_refutation_rotate_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(4, 6 * unit)],
@@ -1604,7 +1604,7 @@ test row_71_self_refutation_rotate_accepted_needs_its_attestation() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(4, 6 * unit)],
@@ -1623,10 +1623,10 @@ test row_72_self_refutation_rotate_accepted() {
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(4, 2 * unit)],
@@ -1643,10 +1643,10 @@ test row_72_self_refutation_rotate_accepted_needs_its_attestation() fail {
     advance(1, False),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(4, 2 * unit)],
@@ -1667,7 +1667,7 @@ test row_73_wrong_advance_rotate_refused() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(3, 1, False, False, False)),
+            no_record(live(3, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1690,7 +1690,7 @@ test row_74_wrong_advance_rotate_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1713,7 +1713,7 @@ test row_75_wrong_refutation_refute_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1736,7 +1736,7 @@ test row_76_wrong_refutation_refute_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1759,7 +1759,7 @@ test row_77_wrong_refutation_refute_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1782,7 +1782,7 @@ test row_78_wrong_refutation_refute_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -1884,7 +1884,7 @@ test row_89_late_lift_lift_validator_alone_accepts() {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -1904,7 +1904,7 @@ test row_90_late_lift_lift_accepted() {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -1924,7 +1924,7 @@ test row_90_late_lift_lift_accepted_needs_its_attestation() fail {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -1941,7 +1941,7 @@ test row_92_wrong_phase_settle_refused() fail {
     settle(1),
     from_slot(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           suspended(live(0, 0, False, False, False), 2, 20),
@@ -1964,7 +1964,7 @@ test row_93_wrong_phase_lift_refused() fail {
         claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
         mc + 118 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(2, 2 * unit)],
@@ -1984,7 +1984,7 @@ test row_94_wrong_phase_refute_refused() fail {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 100 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -2004,7 +2004,7 @@ test row_95_wrong_lift_lift_validator_alone_accepts() {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -2024,7 +2024,7 @@ test row_96_wrong_lift_lift_validator_alone_accepts() {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -2044,7 +2044,7 @@ test row_97_wrong_lift_lift_validator_alone_accepts() {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -2064,7 +2064,7 @@ test row_98_wrong_lift_lift_validator_alone_accepts() {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -2085,7 +2085,7 @@ test row_99_empty_pool_refute_accepted() {
           claimed(live(2, 1, False, False, False), claim(4, 4, 40, 2)),
           mc + 116 * unit,
           checkpoint_output(
-            ordinary(live(4, 2, False, False, False)),
+            no_record(live(4, 2, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 4 * unit)],
@@ -2108,7 +2108,7 @@ test row_99_empty_pool_refute_accepted_needs_its_attestation() fail {
           claimed(live(2, 1, False, False, False), claim(4, 4, 40, 2)),
           mc + 116 * unit,
           checkpoint_output(
-            ordinary(live(4, 2, False, False, False)),
+            no_record(live(4, 2, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 4 * unit)],
@@ -2150,7 +2150,7 @@ test row_101_empty_pool_lift_accepted() {
         suspended(live(2, 1, False, False, False), 4, 40),
         mc + 100 * unit,
         checkpoint_output(
-          ordinary(live(4, 2, False, False, False)),
+          no_record(live(4, 2, False, False, False)),
           mc + 105 * unit,
         ),
         [],
@@ -2170,7 +2170,7 @@ test row_101_empty_pool_lift_accepted_needs_its_attestation() fail {
         suspended(live(2, 1, False, False, False), 4, 40),
         mc + 100 * unit,
         checkpoint_output(
-          ordinary(live(4, 2, False, False, False)),
+          no_record(live(4, 2, False, False, False)),
           mc + 105 * unit,
         ),
         [],
@@ -2189,7 +2189,7 @@ test row_102_reserved_freeze_refused() fail {
       claimed(live(2, 1, False, False, False), claim(4, 4, 40, 2)),
       mc + 116 * unit,
       checkpoint_output(
-        ordinary(live(2, 1, False, True, False)),
+        no_record(live(2, 1, False, True, False)),
         mc + 100 * unit,
       ),
       [paid(2, 5 * unit)],
@@ -2206,7 +2206,7 @@ test row_103_reserved_freeze_refused() fail {
       suspended(live(2, 1, False, False, False), 4, 40),
       mc + 100 * unit,
       checkpoint_output(
-        ordinary(live(2, 1, False, True, False)),
+        no_record(live(2, 1, False, True, False)),
         mc + 100 * unit,
       ),
       [paid(2, 5 * unit)],
@@ -2224,7 +2224,7 @@ test row_104_reserved_rotate_refused() fail {
         suspended(live(2, 1, False, False, False), 4, 40),
         mc + 100 * unit,
         checkpoint_output(
-          ordinary(live(4, 2, False, False, False)),
+          no_record(live(4, 2, False, False, False)),
           mc + 100 * unit,
         ),
         [],
@@ -2241,7 +2241,7 @@ test row_105_no_reopen_settle_refused() fail {
     settle(1),
     from_slot(
       spending(
-        ordinary(live(2, 1, False, False, False)),
+        no_record(live(2, 1, False, False, False)),
         mc + 105 * unit,
         checkpoint_output(
           suspended(live(2, 1, False, False, False), 2, 20),
@@ -2261,7 +2261,7 @@ test row_106_no_reopen_settle_refused() fail {
     settle(1),
     from_slot(
       spending(
-        ordinary(live(2, 1, False, False, False)),
+        no_record(live(2, 1, False, False, False)),
         mc + 105 * unit,
         checkpoint_output(
           suspended(live(2, 1, False, False, False), 2, 20),
@@ -2285,7 +2285,7 @@ test row_109_refute_clock_refute_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2308,7 +2308,7 @@ test row_110_refute_clock_refute_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2331,7 +2331,7 @@ test row_110_refute_clock_refute_accepted_needs_its_attestation() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2354,7 +2354,7 @@ test row_113_advance_clock_rotate_validator_alone_accepts() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2377,7 +2377,7 @@ test row_114_advance_clock_rotate_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2400,7 +2400,7 @@ test row_114_advance_clock_rotate_accepted_needs_its_attestation() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2487,7 +2487,7 @@ test row_124_balance_suspend_accepted() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -2507,7 +2507,7 @@ test row_124_balance_suspend_accepted_needs_its_attestation() fail {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -2531,7 +2531,7 @@ test row_125_balance_refute_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2554,7 +2554,7 @@ test row_125_balance_refute_accepted_needs_its_attestation() fail {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2577,7 +2577,7 @@ test row_126_balance_refute_earlier_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2600,7 +2600,7 @@ test row_126_balance_refute_earlier_accepted_needs_its_attestation() fail {
           claimed(live(0, 0, False, False, False), claim(4, 4, 40, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2642,7 +2642,7 @@ test row_128_balance_lift_accepted() {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -2662,7 +2662,7 @@ test row_128_balance_lift_accepted_needs_its_attestation() fail {
         suspended(live(0, 0, False, False, False), 2, 20),
         mc + 102 * unit,
         checkpoint_output(
-          ordinary(live(2, 1, False, False, False)),
+          no_record(live(2, 1, False, False, False)),
           mc + 105 * unit,
         ),
         [paid(3, 2 * unit)],
@@ -2675,7 +2675,7 @@ test row_128_balance_lift_accepted_needs_its_attestation() fail {
 }
 
 test row_4_convicted_while_claimed_read_no_keys_no_anchors() {
-  reads(ordinary(terminated(2, 1)), 5, False, False)
+  reads(no_record(terminated(2, 1)), 5, False, False)
 }
 
 test row_26_earlier_refutation_read_no_keys_no_anchors() {
@@ -2692,11 +2692,11 @@ test row_52_stake_read_no_keys_anchors() {
 }
 
 test row_53_keys_read_no_keys_no_anchors() {
-  reads(ordinary(live(0, 0, False, False, False)), 0, False, False)
+  reads(no_record(live(0, 0, False, False, False)), 0, False, False)
 }
 
 test row_54_keys_read_keys_anchors() {
-  reads(ordinary(live(0, 0, False, False, False)), 1, True, True)
+  reads(no_record(live(0, 0, False, False, False)), 1, True, True)
 }
 
 test row_55_keys_read_no_keys_anchors() {
@@ -2713,7 +2713,7 @@ test row_56_keys_read_no_keys_no_anchors() {
 }
 
 test row_57_keys_read_no_keys_no_anchors() {
-  reads(ordinary(live(2, 1, False, True, False)), 4, False, False)
+  reads(no_record(live(2, 1, False, True, False)), 4, False, False)
 }
 
 test row_58_keys_read_no_keys_no_anchors() {
@@ -2742,7 +2742,7 @@ test row_83_settled_value_read_no_keys_no_anchors() {
 }
 
 test row_91_late_lift_read_keys_anchors() {
-  reads(ordinary(live(2, 1, False, False, False)), 9, True, True)
+  reads(no_record(live(2, 1, False, False, False)), 9, True, True)
 }
 
 test row_122_ordered_replay_refused_by_the_order() {
@@ -2754,7 +2754,7 @@ test row_122_ordered_replay_refused_each_spend_passes_alone() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -2774,7 +2774,7 @@ test row_122_ordered_replay_refused_each_spend_passes_alone() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],
@@ -2793,7 +2793,7 @@ test row_123_ordered_replay_accepted() {
     suspend(),
     opening(
       spending(
-        ordinary(live(0, 0, False, False, False)),
+        no_record(live(0, 0, False, False, False)),
         mc + 107 * unit,
         checkpoint_output(
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
@@ -2813,7 +2813,7 @@ test row_123_ordered_replay_accepted() {
           claimed(live(0, 0, False, False, False), claim(4, 2, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
-            ordinary(live(2, 1, False, False, False)),
+            no_record(live(2, 1, False, False, False)),
             mc + 105 * unit,
           ),
           [paid(2, 6 * unit)],

@@ -1,8 +1,8 @@
 {
   "version": 3,
   "model": "CardanoKeri.Registry.stepFn",
-  "surfaceSha256": "84e65ee2c7f3816afc800d4cc565c3d2cb53b4fe83d6b6042cc708776eec1c14",
-  "storiesMarkdownSha256": "439b0724aaef7f790880bfe89ba8aa8c2916c9481f8db529da33713cb00296e0",
+  "surfaceSha256": "128ebd5b1fbbac24565464dc575c6ad0aa71b27900724de4b2abdf18a982fef4",
+  "storiesMarkdownSha256": "26caca8755b4a57028f8bc92d1e66ea1ab7c4d1d513e6110c514b349910b5697",
   "clauses": [
     {
       "story": 1,
@@ -13,7 +13,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         }
       ],
       "cells": [
@@ -42,11 +42,11 @@
       "given": "A pending registration, whose inception evidence was shown when it was booked.",
       "when": "Hal spends the request and registry in a complete economic fold.",
       "then": "The destination receives the tagged carrier, the key becomes active, a token alias is allocated, and the generation advances. The fold succeeds the same with no inception evidence at hand.",
-      "scenarioSha256": "c99fd3b02a7dc95ae897786861099ec5e6b61f45cbcd085d1db861e2642de9dc",
+      "scenarioSha256": "3c7b59b9bd3aaa3104342a8e98fe1b49ced1e443007703cf036be85524ee4eb7",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -64,13 +64,13 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "no-evidence-at-the-fold",
           "index": 0,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         }
       ]
     },
@@ -79,11 +79,11 @@
       "given": "Two folders have proposals for the same registry generation.",
       "when": "One fold succeeds before the other is attempted.",
       "then": "The first delivery remains; the stale generation is refused.",
-      "scenarioSha256": "57cfe715590b303494341127fb91b09029c5a5078528c9120244b8f6449d1bcd",
+      "scenarioSha256": "845059debd55ae17fbafbfae46f2b455abc47d6e6210ae933a0d258c8462e286",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -101,7 +101,7 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "trunk",
@@ -122,11 +122,11 @@
       "given": "A key already has its first delivered carrier, and a second registration of the same key is booked.",
       "when": "A folder tries to process the duplicate, Sam tries to return it before its deadline, and Sam returns it after the deadline citing the active key.",
       "then": "Booking alone cannot replace the carrier and processing fails. Nothing spends the duplicate before its deadline; after it the return removes the request and pays the contents less the tip to its refund address.",
-      "scenarioSha256": "a7573a0d317b202a12c99382e24f77f25d9530e8d421d1731c54401d4fb6237f",
+      "scenarioSha256": "b1a42f9a1b982ec7bfd86cc1b9c41e6597dac0c6f02bd189de1aca6470cbff92",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -148,19 +148,19 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "trunk",
           "index": 2,
           "action": "bookRegistration",
-          "expectationSha256": "c02469bf71976e44b076b57afb6c76e07e5c1cfb29dc83ebc1586ab9865b8cf0"
+          "expectationSha256": "73240c28a6db0b19012cd01fbaa6b5d76783ace5c42a887be0d8e0d52e25d5a3"
         },
         {
           "branch": "trunk",
           "index": 3,
           "action": "returnRequests",
-          "expectationSha256": "75559a48c4daec50fbaa70537c0f576599555ee99f8fdfeea2e1b3494c5f5f65"
+          "expectationSha256": "9d8f446ed576fbbe7df6e661265960f42b8e8123e08878d133cdb5e2894799fe"
         },
         {
           "branch": "control-3-key-exists",
@@ -185,7 +185,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.returnRequests",
@@ -228,7 +228,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.returnRequests",
@@ -267,11 +267,11 @@
       "given": "A pending registration has a bounded processing window.",
       "when": "Hal processes a nonempty batch within that window, or tries the empty/late alternatives.",
       "then": "The valid delivery succeeds; empty and out-of-window folds refuse without a successor state.",
-      "scenarioSha256": "6d71fb77cfd2293adfc24d9c1849d8ec93a04a8bfe2f2b2df4067ef5d5154190",
+      "scenarioSha256": "6d67b4a2a004014165181444625ab07e8e75e53558be391c8f89fdd9d6b45b06",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -289,7 +289,7 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "control-1-empty-fold",
@@ -310,11 +310,11 @@
       "given": "The registry fixes its application policy.",
       "when": "A folder supplies that policy, with or without inception evidence at hand, or substitutes a different policy.",
       "then": "The correct fold succeeds; a substituted application policy is refused.",
-      "scenarioSha256": "ccba85fcf8b5335c1ef08b356ad61288ec456197eb3d1611ef59c37a8371ab4c",
+      "scenarioSha256": "9ff6a3e54ceb3d35a148a33cbd7f4b6749dacf3d1b46c564d7e059db4f3f4d86",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -332,13 +332,13 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "no-evidence-at-the-fold",
           "index": 0,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "control-1-keri-plugin-mismatch",
@@ -353,11 +353,11 @@
       "given": "A live carrier retains its token, key and min-ADA, and nobody has convicted it.",
       "when": "Sam tries to book it as a termination.",
       "then": "The booking is refused because only a convicted carrier can be booked. There is no owner exit to collect, and waiting creates no sweep entitlement.",
-      "scenarioSha256": "2f16f056d4b991a0f3ee7b99d0ee6b9a725a0a3ae0a9d56e5d11ac0c78802c55",
+      "scenarioSha256": "c2c382d22d9ceb61c4929b81c0e97294842977066be11dab67ca781cd9e08628",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -365,7 +365,7 @@
         },
         {
           "declaration": "CardanoKeri.Registry.bookTermination",
-          "sha256": "f45269df9b4c5ba96d795d46057a220340ae38a12d392d4bf7ebe4a64eebc74e"
+          "sha256": "ecd1e0c41288a20674d4046abd0ab16135fa2bbfb93ca55b6f88c82d003dee07"
         }
       ],
       "cells": [
@@ -379,7 +379,7 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "trunk",
@@ -393,12 +393,12 @@
       "story": 12,
       "given": "A live carrier has duplicity evidence at its current key.",
       "when": "Cora convicts it, Sam books its termination, and Hal processes that exact pending request.",
-      "then": "Conviction preserves pending custody; booking moves the whole entry into the request and pays the defined premium. Only the consuming fold burns the token and makes the key terminal for good.",
-      "scenarioSha256": "c68f4b99867d1aa5a4dae1bf9ce76982652b84fa33f58f20fc4d51ce7de61f46",
+      "then": "Conviction leaves the carrier convicted, with its custody; booking moves the whole entry into the request and pays the defined premium. Only the consuming fold burns the token and makes the key terminal for good.",
+      "scenarioSha256": "0b11afd92ea86fc41f8148860eefa2290373cd5d608ec7ea0fb94efd55787cd3",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -406,11 +406,11 @@
         },
         {
           "declaration": "CardanoKeri.Registry.convictCkpt",
-          "sha256": "e2b0e4339bbf46104d6de482ba0e14fbeefc36d0964a823c18727f40920c098d"
+          "sha256": "6e4823dde17e52f6569cb2e9116a98b060aee529e64149be4b655965cf3d3d1b"
         },
         {
           "declaration": "CardanoKeri.Registry.bookTermination",
-          "sha256": "f45269df9b4c5ba96d795d46057a220340ae38a12d392d4bf7ebe4a64eebc74e"
+          "sha256": "ecd1e0c41288a20674d4046abd0ab16135fa2bbfb93ca55b6f88c82d003dee07"
         }
       ],
       "cells": [
@@ -424,13 +424,13 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "trunk",
           "index": 2,
           "action": "convictCkpt",
-          "expectationSha256": "8e1f3d2e61509760f48152226f98094847e0f07698d189771b85b92f8a47297b"
+          "expectationSha256": "3d6defa81c44cd1da3fb10d19739d86e7591c9e2cac24adbd67e1aa36651aa4c"
         },
         {
           "branch": "trunk",
@@ -460,13 +460,13 @@
           "branch": "partial-other-committed-key",
           "index": 0,
           "action": "convictCkpt",
-          "expectationSha256": "8e1f3d2e61509760f48152226f98094847e0f07698d189771b85b92f8a47297b"
+          "expectationSha256": "3d6defa81c44cd1da3fb10d19739d86e7591c9e2cac24adbd67e1aa36651aa4c"
         },
         {
           "branch": "rival-witness-change",
           "index": 0,
           "action": "convictCkpt",
-          "expectationSha256": "8e1f3d2e61509760f48152226f98094847e0f07698d189771b85b92f8a47297b"
+          "expectationSha256": "3d6defa81c44cd1da3fb10d19739d86e7591c9e2cac24adbd67e1aa36651aa4c"
         },
         {
           "branch": "tip-keys-insufficient-own-threshold",
@@ -481,11 +481,11 @@
       "given": "A convicted carrier has been booked into pending termination custody.",
       "when": "Other parties try local moves, or a return of the pending termination, before the actual consuming fold.",
       "then": "The pending request remains whole until the fold consumes it. The return applies to registrations only; it is not a termination exit.",
-      "scenarioSha256": "587460c3a44b45ae2a8f387b650a68e8cfea127233f2327024c01d1cbbaa881d",
+      "scenarioSha256": "b4fbdcb3353adc4a3c5f24dbb16a3d3a21fa8370b0a556e6f0125acd5e86a79f",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -493,11 +493,11 @@
         },
         {
           "declaration": "CardanoKeri.Registry.convictCkpt",
-          "sha256": "e2b0e4339bbf46104d6de482ba0e14fbeefc36d0964a823c18727f40920c098d"
+          "sha256": "6e4823dde17e52f6569cb2e9116a98b060aee529e64149be4b655965cf3d3d1b"
         },
         {
           "declaration": "CardanoKeri.Registry.bookTermination",
-          "sha256": "f45269df9b4c5ba96d795d46057a220340ae38a12d392d4bf7ebe4a64eebc74e"
+          "sha256": "ecd1e0c41288a20674d4046abd0ab16135fa2bbfb93ca55b6f88c82d003dee07"
         },
         {
           "declaration": "CardanoKeri.Registry.returnRequests",
@@ -515,13 +515,13 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "trunk",
           "index": 2,
           "action": "convictCkpt",
-          "expectationSha256": "8e1f3d2e61509760f48152226f98094847e0f07698d189771b85b92f8a47297b"
+          "expectationSha256": "3d6defa81c44cd1da3fb10d19739d86e7591c9e2cac24adbd67e1aa36651aa4c"
         },
         {
           "branch": "trunk",
@@ -548,11 +548,11 @@
       "given": "Complete pending requests retain their own references and custody.",
       "when": "A folder processes selected requests, or tries duplicated inputs and inconsistent timestamps; the mixed-custody branch also interleaves another registration and its return after the deadline.",
       "then": "Duplicate inputs and backdated booking refuse. Completing one identity preserves the other pending entry through the mixed fold and the registration return; its own later consuming fold completes it.",
-      "scenarioSha256": "bea6262c1fc6c1cf8ad49b7e3f74ec7f43ce2cbe5d9ccee8e5f4ce473b0e8502",
+      "scenarioSha256": "12a3d46b67aa318197c01c523e7e0b8ecb3bc5e42a8259b3aa08e5cf0e409470",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
+          "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -560,11 +560,11 @@
         },
         {
           "declaration": "CardanoKeri.Registry.convictCkpt",
-          "sha256": "e2b0e4339bbf46104d6de482ba0e14fbeefc36d0964a823c18727f40920c098d"
+          "sha256": "6e4823dde17e52f6569cb2e9116a98b060aee529e64149be4b655965cf3d3d1b"
         },
         {
           "declaration": "CardanoKeri.Registry.bookTermination",
-          "sha256": "f45269df9b4c5ba96d795d46057a220340ae38a12d392d4bf7ebe4a64eebc74e"
+          "sha256": "ecd1e0c41288a20674d4046abd0ab16135fa2bbfb93ca55b6f88c82d003dee07"
         },
         {
           "declaration": "CardanoKeri.Registry.returnRequests",
@@ -582,7 +582,7 @@
           "branch": "trunk",
           "index": 1,
           "action": "fold",
-          "expectationSha256": "828a6915e61d15da027b9f060e042bdc119666792f2efd31c2993be1f3c70f23"
+          "expectationSha256": "1da6428192f1218cd3f645651b5262f7b5ff806a48f4332a391197e177261c08"
         },
         {
           "branch": "control-1-backdated-booking",
@@ -612,25 +612,25 @@
           "branch": "mixed-custody",
           "index": 2,
           "action": "fold",
-          "expectationSha256": "38eaf4ccb61602572d1b2a3fd06f667b51739d6d52050081505bc2bf677293f4"
+          "expectationSha256": "ca39e20c53c970fd755b003a74f4cc3f5157c1299ddb5608e138d54e3e71d0d3"
         },
         {
           "branch": "mixed-custody",
           "index": 3,
           "action": "convictCkpt",
-          "expectationSha256": "a9bcf2962c3d713aa74803c055cdc1a73de6c57f7479194f816f0c09cec50feb"
+          "expectationSha256": "9573487e2b51b278bfaf58e0a7995b08ecf0cf277a606680d309c0e51e49325b"
         },
         {
           "branch": "mixed-custody",
           "index": 4,
           "action": "convictCkpt",
-          "expectationSha256": "6048eb3aaeb4c4882b766dc57c453abc972ecb4d0733f55c6655f14e6fa3dc9d"
+          "expectationSha256": "9869a7da53a64ce135d45263f59c3ae8849fc5ece18f0755ce7316d39938ebe1"
         },
         {
           "branch": "mixed-custody",
           "index": 5,
           "action": "bookTermination",
-          "expectationSha256": "49bfadd73e0db288fa958dda5af6f0573cfcad8c07fedfbedc1f2dbc98af52dd"
+          "expectationSha256": "b8bac287bb6e19f1c75c8572cad133c4f5f9ae06551be5e901cc6d28578ad6ae"
         },
         {
           "branch": "mixed-custody",
@@ -648,25 +648,25 @@
           "branch": "mixed-custody",
           "index": 8,
           "action": "fold",
-          "expectationSha256": "4d2a42f4db3a64c4ff74c0dc361d539c73414987f0bf3e29cb1bbc4ece05c38c"
+          "expectationSha256": "c7a1b304edf65b8285e2497968fd55311b83cb3c25188460c08fdc0eb908ddb4"
         },
         {
           "branch": "mixed-custody",
           "index": 9,
           "action": "bookRegistration",
-          "expectationSha256": "7814743c2f9764862b9d7da3aa07a3c1a91f743fa1ef4fe537df48176684bae3"
+          "expectationSha256": "6c4baafefc24bb3ed20f3400e6d7cf69af0535ffe43af9121360896fc549a985"
         },
         {
           "branch": "mixed-custody",
           "index": 10,
           "action": "returnRequests",
-          "expectationSha256": "778a113d70ea823f55a95efdb0393d233bd9cbca2ceabcecee3c0a7b41cecb2c"
+          "expectationSha256": "25e639703fbda9ebc364801e6026301410a67ce2856d4676c9ab40b015cc548f"
         },
         {
           "branch": "mixed-custody",
           "index": 11,
           "action": "fold",
-          "expectationSha256": "ad31e71db9721fb7f6b8386353fdf328e988e685feb8533451d5fe6cf5f5c01f"
+          "expectationSha256": "955133c1e1803a1e407ee7f9a79b8a8fe7b0c33d5ed835be55bd421b98caca1f"
         }
       ]
     }

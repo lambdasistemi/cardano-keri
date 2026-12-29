@@ -50,48 +50,48 @@ theorem trace_from_key_terminal (p : Params) (env : Env) {t : Slot}
   | nil => rfl
   | cons _ hs _ => exact (T12_key_terminal_is_permanent p env hs).elim
 
-/-- Given pending custody, no local action completes it. -/
-theorem pending_step_impossible (p : Params) (env : Env) (h : Hash)
+/-- Given a convicted checkpoint, no local action completes it. -/
+theorem checkpoint_convicted_step_impossible (p : Params) (env : Env) (h : Hash)
     {a : Action} {t : Slot} {f : Flow} {s' : State}
-    (hs : Step p env a t (.terminationPending h) f s') : False := by
+    (hs : Step p env a t (.checkpointConvicted h) f s') : False := by
   cases hs
 
-/-- Pending has no local trace exit; only the associated system fold completes. -/
-theorem trace_from_pending (p : Params) (env : Env) {h : Hash} {t : Slot}
+/-- A convicted checkpoint has no local trace exit; only the associated system fold completes. -/
+theorem trace_from_checkpoint_convicted (p : Params) (env : Env) {h : Hash} {t : Slot}
     {es : List (Slot × Action)} {s' : State}
-    (hs : Trace p env t (.terminationPending h) es s') : s' = .terminationPending h := by
+    (hs : Trace p env t (.checkpointConvicted h) es s') : s' = .checkpointConvicted h := by
   cases hs with
   | nil => rfl
-  | cons _ step _ => exact (pending_step_impossible p env h step).elim
+  | cons _ step _ => exact (checkpoint_convicted_step_impossible p env h step).elim
 
-/-- **Only a conviction enters a pending termination.**
-Given any step whose successor is a pending termination at key state `h`.
+/-- **Only a conviction makes a checkpoint convicted.**
+Given any step whose successor is a convicted checkpoint at key state `h`.
 When its action and its source are read.
 Then the source is a live checkpoint, the action is a conviction, the
 checkpoint's current key state has duplicity evidence, the conviction's
 commitment entitles its payee to convict that output at that slot, and `h` is
 that key state. -/
-theorem pending_only_by_conviction (p : Params) (env : Env) {a : Action} {t : Slot}
-    {s : State} {f : Flow} {h : Hash} (hs : Step p env a t s f (.terminationPending h)) :
-    ∃ (l : Live) (payee : Addr) (c : Commitment), s = .present l ∧ a = .convict payee c ∧
+theorem checkpoint_convicted_only_by_conviction (p : Params) (env : Env) {a : Action} {t : Slot}
+    {s : State} {f : Flow} {h : Hash} (hs : Step p env a t s f (.checkpointConvicted h)) :
+    ∃ (l : Live) (payee : Addr) (c : Commitment), s = .checkpointLive l ∧ a = .convict payee c ∧
       env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee t ∧ l.hash = h := by
   cases hs with
   | convict now payee c hdup hent => exact ⟨_, payee, c, rfl, rfl, hdup, hent, rfl⟩
 
-/-- **A pending termination on a trace was entered by a conviction on it.**
-Given a trace from any state that ends in a pending termination at key state `h`.
+/-- **A convicted checkpoint on a trace comes from a conviction on it.**
+Given a trace from any state that ends in a convicted checkpoint at key state `h`.
 When its steps are read.
-Then either it started in that pending termination, or one of its steps is a
+Then either it started as that convicted checkpoint, or one of its steps is a
 conviction of a live checkpoint whose key state is `h` and has duplicity
 evidence, carrying a commitment that entitles its payee at that step's slot. -/
-theorem trace_pending_convicted (p : Params) (env : Env) {t : Slot} {s : State}
-    {es : List (Slot × Action)} {h : Hash} (tr : Trace p env t s es (.terminationPending h)) :
-    s = .terminationPending h ∨
+theorem trace_to_checkpoint_convicted (p : Params) (env : Env) {t : Slot} {s : State}
+    {es : List (Slot × Action)} {h : Hash} (tr : Trace p env t s es (.checkpointConvicted h)) :
+    s = .checkpointConvicted h ∨
       ∃ (t' : Slot) (payee : Addr) (c : Commitment) (l : Live), (t', Action.convict payee c) ∈ es ∧
         env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee t' ∧ l.hash = h := by
   suffices general : ∀ {t : Slot} {s final : State} {es : List (Slot × Action)},
-      Trace p env t s es final → final = .terminationPending h →
-      s = .terminationPending h ∨
+      Trace p env t s es final → final = .checkpointConvicted h →
+      s = .checkpointConvicted h ∨
         ∃ (t' : Slot) (payee : Addr) (c : Commitment) (l : Live), (t', Action.convict payee c) ∈ es ∧
           env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee t' ∧ l.hash = h from general tr rfl
   intro t s final es tr target
@@ -100,23 +100,23 @@ theorem trace_pending_convicted (p : Params) (env : Env) {t : Slot} {s : State}
   | @cons t₀ t₁ s₀ s₁ s₂ a f rest _ step tail ih =>
     rcases ih target with same | ⟨t', payee, c, l, mem, dup, ent, hash⟩
     · subst same
-      obtain ⟨l, payee, c, _, rfl, dup, ent, hash⟩ := pending_only_by_conviction p env step
+      obtain ⟨l, payee, c, _, rfl, dup, ent, hash⟩ := checkpoint_convicted_only_by_conviction p env step
       exact Or.inr ⟨t₁, payee, c, l, List.mem_cons_self, dup, ent, hash⟩
     · exact Or.inr ⟨t', payee, c, l, List.mem_cons_of_mem _ mem, dup, ent, hash⟩
 
-/-- **A reachable pending termination was convicted.**
-Given a pending termination at key state `h` reachable from the state in which the key is unknown.
+/-- **A reachable convicted checkpoint comes from a conviction.**
+Given a convicted checkpoint at key state `h` reachable from the state in which the key is unknown.
 When its trace is read.
 Then one of its steps is a conviction of the live checkpoint at key state `h`,
 with duplicity evidence at that key state and a commitment entitling its payee. -/
-theorem reachable_pending_convicted (p : Params) (env : Env) {h : Hash}
-    (reach : Reachable p env (.terminationPending h)) :
+theorem reachable_checkpoint_convicted (p : Params) (env : Env) {h : Hash}
+    (reach : Reachable p env (.checkpointConvicted h)) :
     ∃ (t : Slot) (es : List (Slot × Action)) (t' : Slot) (payee : Addr) (c : Commitment) (l : Live),
-      Trace p env t .keyUnknown es (.terminationPending h) ∧
+      Trace p env t .keyUnknown es (.checkpointConvicted h) ∧
       (t', Action.convict payee c) ∈ es ∧ env.acceptsRival l.epoch l.sn = true ∧
       c.entitles env l payee t' ∧ l.hash = h := by
   obtain ⟨t, es, tr⟩ := reach
-  rcases trace_pending_convicted p env tr with absurd | ⟨t', payee, c, l, mem, dup, ent, hash⟩
+  rcases trace_to_checkpoint_convicted p env tr with absurd | ⟨t', payee, c, l, mem, dup, ent, hash⟩
   · cases absurd
   · exact ⟨t, es, t', payee, c, l, tr, mem, dup, ent, hash⟩
 
@@ -128,11 +128,11 @@ theorem reachable_pending_convicted (p : Params) (env : Env) {h : Hash}
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-stepFn p env a now (.terminationPending h) = none
+stepFn p env a now (.checkpointConvicted h) = none
 -/
-theorem pending_has_no_local_exit (p : Params) (env : Env) (h : Hash)
+theorem checkpoint_convicted_has_no_local_exit (p : Params) (env : Env) (h : Hash)
     (a : Action) (now : Slot) :
-    stepFn p env a now (.terminationPending h) = none := by cases a <;> rfl
+    stepFn p env a now (.checkpointConvicted h) = none := by cases a <;> rfl
 
 /-- Given the complete parameters and hypotheses:
 
@@ -141,12 +141,12 @@ theorem pending_has_no_local_exit (p : Params) (env : Env) (h : Hash)
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-¬ consumableState p now (.terminationPending h) ∧
-    consumableStateB p now (.terminationPending h) = false
+¬ consumableState p now (.checkpointConvicted h) ∧
+    consumableStateB p now (.checkpointConvicted h) = false
 -/
-theorem pending_consumer_refused (p : Params) (now : Slot) (h : Hash) :
-    ¬ consumableState p now (.terminationPending h) ∧
-    consumableStateB p now (.terminationPending h) = false := by exact ⟨id, rfl⟩
+theorem checkpoint_convicted_consumer_refused (p : Params) (now : Slot) (h : Hash) :
+    ¬ consumableState p now (.checkpointConvicted h) ∧
+    consumableStateB p now (.checkpointConvicted h) = false := by exact ⟨id, rfl⟩
 
 /-- Given the complete parameters and hypotheses:
 
@@ -155,22 +155,22 @@ theorem pending_consumer_refused (p : Params) (now : Slot) (h : Hash) :
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-(State.terminationPending h).hasOutput = true ∧
-    (State.terminationPending h).representativeHeld = 1 ∧
-    (State.terminationPending h).leaf = .active ∧
-    (State.terminationPending h).sn? = some h.sn ∧
-    (State.terminationPending h).dregHeld p = 0 ∧
-    (State.terminationPending h).bHeld p = 0 ∧
-    (State.terminationPending h).poolHeld = 0
+(State.checkpointConvicted h).hasOutput = true ∧
+    (State.checkpointConvicted h).representativeHeld = 1 ∧
+    (State.checkpointConvicted h).leaf = .active ∧
+    (State.checkpointConvicted h).sn? = some h.sn ∧
+    (State.checkpointConvicted h).dregHeld p = 0 ∧
+    (State.checkpointConvicted h).bHeld p = 0 ∧
+    (State.checkpointConvicted h).poolHeld = 0
 -/
-theorem pending_custody_observations (p : Params) (h : Hash) :
-    (State.terminationPending h).hasOutput = true ∧
-    (State.terminationPending h).representativeHeld = 1 ∧
-    (State.terminationPending h).leaf = .keyActive ∧
-    (State.terminationPending h).sn? = some h.sn ∧
-    (State.terminationPending h).dregHeld p = 0 ∧
-    (State.terminationPending h).bHeld p = 0 ∧
-    (State.terminationPending h).poolHeld = 0 := by exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+theorem checkpoint_convicted_custody_observations (p : Params) (h : Hash) :
+    (State.checkpointConvicted h).hasOutput = true ∧
+    (State.checkpointConvicted h).representativeHeld = 1 ∧
+    (State.checkpointConvicted h).leaf = .keyActive ∧
+    (State.checkpointConvicted h).sn? = some h.sn ∧
+    (State.checkpointConvicted h).dregHeld p = 0 ∧
+    (State.checkpointConvicted h).bHeld p = 0 ∧
+    (State.checkpointConvicted h).poolHeld = 0 := by exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **T8d.** Registration is the only step from `keyUnknown`. -/
 theorem T8_key_unknown_only_registers (p : Params) (env : Env) {a : Action} {t : Slot} {f : Flow} {s' : State}
@@ -178,42 +178,42 @@ theorem T8_key_unknown_only_registers (p : Params) (env : Env) {a : Action} {t :
   cases h with
   | register => exact ⟨_, _, rfl⟩
 
-/-- Given Arbitrary parameters, environment, slot and state; state is neither keyTerminal nor any terminationPending, and a present state has not been topped up since its last rotation.
+/-- Given Arbitrary parameters, environment, slot and state; state is neither keyTerminal nor any checkpointConvicted, and a live checkpoint has not been topped up since its last rotation.
 When Ask for a local Checkpoint Step.
-Then There exists an action, flow and successor: registration from keyUnknown, a top-up from present. Pending has no local exit. A present state already topped up moves only on KERI evidence (`topped_up_moves_only_on_evidence`). Completion is a separate actual imported-fold system event with reachable origin, exact pending membership and an accepted supplied transaction. -/
-theorem local_progress_unless_pending_or_key_terminal (p : Params) (env : Env) (t : Slot) (s : State)
+Then There exists an action, flow and successor: registration from keyUnknown, a top-up from live. A convicted checkpoint has no local exit. A live checkpoint already topped up moves only on KERI evidence (`topped_up_moves_only_on_evidence`). Completion is a separate actual imported-fold system event with reachable origin, exact pending membership and an accepted supplied transaction. -/
+theorem local_progress_unless_checkpoint_convicted_or_key_terminal (p : Params) (env : Env) (t : Slot) (s : State)
     (hnot : s ≠ .keyTerminal)
-    (hnotPending : ∀ h, s ≠ .terminationPending h)
-    (hfresh : ∀ l, s = .present l → l.toppedUp = false) :
+    (hnotPending : ∀ h, s ≠ .checkpointConvicted h)
+    (hfresh : ∀ l, s = .checkpointLive l → l.toppedUp = false) :
     ∃ a f s', Step p env a t s f s' := by
   cases s with
   | keyUnknown => exact ⟨.register 0 p.P, _, _, Step.register t 0 p.P (Nat.le_refl _)⟩
-  | present l => exact ⟨.topUp p.P, _, _, Step.topUp t p.P (hfresh l rfl) (Nat.le_refl _)⟩
+  | checkpointLive l => exact ⟨.topUp p.P, _, _, Step.topUp t p.P (hfresh l rfl) (Nat.le_refl _)⟩
   | keyTerminal => exact absurd rfl hnot
-  | terminationPending h => exact absurd rfl (hnotPending h)
+  | checkpointConvicted h => exact absurd rfl (hnotPending h)
 
 /-! ## T1 — the checkpoint cannot roll back -/
 
 /-- **T1a.** No step between present states decreases the sequence. -/
 theorem T1_sn_monotone (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}
-    (h : Step p env a t (.present l) f (.present l')) : l.sn ≤ l'.sn := by
+    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) : l.sn ≤ l'.sn := by
   cases h <;> first | exact Nat.le_of_lt ‹l.sn < _› | exact Nat.le_refl _
 
 /-- **T1b.** Every rotation strictly increases the sequence. -/
 theorem T1_rotate_strict (p : Params) (env : Env) {t : Slot} {l l' : Live} {f : Flow}
     {sn' : Seq} {op : BondOp} {payee : Addr}
-    (h : Step p env (.rotate sn' op payee) t (.present l) f (.present l')) : l.sn < l'.sn := by
+    (h : Step p env (.rotate sn' op payee) t (.checkpointLive l) f (.checkpointLive l')) : l.sn < l'.sn := by
   cases h <;> exact ‹l.sn < _›
 
 /-- **T1d.** No step decreases the sequence a state records, across every
-state that records one: pending termination records the convicted
+state that records one: the convicted state records the convicted
 checkpoint's own sequence. `keyTerminal` records no sequence. -/
 theorem T1_sn_monotone_all (p : Params) (env : Env) {a : Action} {t : Slot} {s s' : State} {f : Flow}
     (h : Step p env a t s f s') (n n' : Seq) (hn : s.sn? = some n) (hn' : s'.sn? = some n') : n ≤ n' := by
   cases h <;> simp_all [State.sn?, Live.hash] <;> omega'
 
 /-- Along any trace, the sequence recorded never decreases between states
-that record one, pending termination included. -/
+that record one, the convicted state included. -/
 theorem trace_sn_monotone_all (p : Params) (env : Env) {t : Slot} {s s' : State}
     {es : List (Slot × Action)} (h : Trace p env t s es s') :
     ∀ n n', s.sn? = some n → s'.sn? = some n' → n ≤ n' := by
@@ -233,14 +233,14 @@ theorem trace_sn_monotone_all (p : Params) (env : Env) {t : Slot} {s s' : State}
 /-- **T1c.** Along any trace between present states the sequence never
 decreases. -/
 theorem T1_trace_sn_monotone (p : Params) (env : Env) {t : Slot} {l l' : Live}
-    {es : List (Slot × Action)} (h : Trace p env t (.present l) es (.present l')) : l.sn ≤ l'.sn := by
+    {es : List (Slot × Action)} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l')) : l.sn ≤ l'.sn := by
   exact trace_sn_monotone_all p env h l.sn l'.sn rfl rfl
 
 /-! ## T2 — keys change only by rotation -/
 
 /-- **T2.** The epoch changes only under a rotation, and then by one. -/
 theorem T2_epoch_only_by_rotation (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}
-    (h : Step p env a t (.present l) f (.present l')) (hne : l'.epoch ≠ l.epoch) :
+    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hne : l'.epoch ≠ l.epoch) :
     a.actor = .nextKeys ∧ l'.epoch = l.epoch + 1 := by
   cases h <;> simp_all [Action.actor]
 
@@ -249,30 +249,30 @@ theorem T2_epoch_only_by_rotation (p : Params) (env : Env) {a : Action} {t : Slo
 /-- **T3a.** A rotation always yields an unpoisoned state. -/
 theorem T3_rotation_clears (p : Params) (env : Env) {t : Slot} {l l' : Live} {f : Flow}
     {sn' : Seq} {op : BondOp} {payee : Addr}
-    (h : Step p env (.rotate sn' op payee) t (.present l) f (.present l')) : l'.poisoned = false := by
+    (h : Step p env (.rotate sn' op payee) t (.checkpointLive l) f (.checkpointLive l')) : l'.poisoned = false := by
   cases h <;> rfl
 
 /-- **T3b.** Only a rotation clears the poison. -/
 theorem T3_only_rotation_clears (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}
-    (h : Step p env a t (.present l) f (.present l'))
+    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))
     (hp : l.poisoned = true) (hc : l'.poisoned = false) : a.actor = .nextKeys := by
   cases h <;> simp_all [Action.actor]
 
 /-- **T3c.** Only the poison sets it, from a clean state, and it changes
 nothing else. -/
 theorem T3_only_poison_sets (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}
-    (h : Step p env a t (.present l) f (.present l'))
+    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))
     (hset : l.poisoned = false) (hset' : l'.poisoned = true) :
     a = .poison ∧ l' = { l with poisoned := true } ∧ f = {} := by
   cases h <;> simp_all
 
-/-- The poison bit along a trace from a present state is the fold of the
+/-- The poison bit along a trace from a live checkpoint is the fold of the
 actions over the starting bit. -/
 theorem trace_poison_fold (p : Params) (env : Env) {t : Slot} {s s' : State}
     {es : List (Slot × Action)} (h : Trace p env t s es s') :
-    ∀ l0 l, s = .present l0 → s' = .present l → l.poisoned = poisonAfter l0.poisoned es := by
-  have gen : ∀ b : Bool, (∀ l0, s = .present l0 → b = l0.poisoned) →
-      ∀ l, s' = .present l → l.poisoned = poisonAfter b es := by
+    ∀ l0 l, s = .checkpointLive l0 → s' = .checkpointLive l → l.poisoned = poisonAfter l0.poisoned es := by
+  have gen : ∀ b : Bool, (∀ l0, s = .checkpointLive l0 → b = l0.poisoned) →
+      ∀ l, s' = .checkpointLive l → l.poisoned = poisonAfter b es := by
     induction h with
     | nil t s => intro b hb l h2; subst h2; exact (hb l rfl).symm
     | cons hle hs htail ih =>
@@ -287,7 +287,7 @@ theorem trace_poison_fold (p : Params) (env : Env) {t : Slot} {s s' : State}
       | freeze => exact ih b (fun l0 h0 => by cases h0; exact (hb _ rfl).trans rfl) l h2
       | topUp => exact ih b (fun l0 h0 => by cases h0; exact (hb _ rfl).trans rfl) l h2
       | convict =>
-        have := trace_from_pending p env htail
+        have := trace_from_checkpoint_convicted p env htail
         subst this
         cases h2
   intro l0 l h1 h2
@@ -296,7 +296,7 @@ theorem trace_poison_fold (p : Params) (env : Env) {t : Slot} {s s' : State}
 /-- **T3d.** Along any trace from `keyUnknown`, the checkpoint is poisoned
 exactly when the last epoch-relevant action was a poison. -/
 theorem T3_epoch_local (p : Params) (env : Env) {t : Slot} {es : List (Slot × Action)} {l : Live}
-    (h : Trace p env t .keyUnknown es (.present l)) :
+    (h : Trace p env t .keyUnknown es (.checkpointLive l)) :
     l.poisoned = poisonSinceLastRotation es := by
   cases h with
   | cons hle hs htail =>
@@ -311,7 +311,7 @@ theorem T3_epoch_local (p : Params) (env : Env) {t : Slot} {es : List (Slot × A
 proof can freeze it. -/
 theorem T4_poisoned_blocks_quorum_and_freeze (p : Params) (env : Env) {a : Action} {t : Slot}
     {l : Live} {f : Flow} {s' : State}
-    (h : Step p env a t (.present l) f s') (hp : l.poisoned = true) :
+    (h : Step p env a t (.checkpointLive l) f s') (hp : l.poisoned = true) :
     a.actor ≠ .currentQuorum ∧ (∀ sn' payee, a ≠ .freeze sn' payee) := by
   cases h <;> simp_all [Action.actor]
 
@@ -319,7 +319,7 @@ theorem T4_poisoned_blocks_quorum_and_freeze (p : Params) (env : Env) {a : Actio
 consumable state. -/
 theorem T4_poisoned_nonrotation_inert (p : Params) (env : Env) {a : Action} {t t' : Slot}
     {l : Live} {f : Flow} {s' : State}
-    (h : Step p env a t (.present l) f s') (hp : l.poisoned = true) (hn : a.actor ≠ .nextKeys) :
+    (h : Step p env a t (.checkpointLive l) f s') (hp : l.poisoned = true) (hn : a.actor ≠ .nextKeys) :
     ¬ consumableState p t' s' := by
   cases h <;> simp_all [Action.actor, consumableState]
 
@@ -338,7 +338,7 @@ theorem T4_current_key_thief_cannot_rotate_or_freeze (p : Params) (env : Env) {a
     {l : Live} {f : Flow} {s' : State}
     (hthief : ∀ sn', env.rotationTo l.epoch l.sn sn' = false)
     (hfreeze : ∀ sn', env.freezeTo l.epoch l.sn sn' = false)
-    (h : Step p env a t (.present l) f s') :
+    (h : Step p env a t (.checkpointLive l) f s') :
     a.actor ≠ .nextKeys ∧ (∀ sn' payee, a ≠ .freeze sn' payee) := by
   cases h <;> simp_all [Action.actor]
 
@@ -351,7 +351,7 @@ keys' signature on it (D-038). -/
 theorem T5_every_bond_option (p : Params) (env : Env) (t : Slot) (l : Live) (sn' : Seq)
     (payee : Addr) (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn') :
     ∀ (op : BondOp), env.bondOpOk (l.epoch + 1) op = true →
-      ∃ (f : Flow) (l' : Live), Step p env (.rotate sn' op payee) t (.present l) f (.present l') := by
+      ∃ (f : Flow) (l' : Live), Step p env (.rotate sn' op payee) t (.checkpointLive l) f (.checkpointLive l') := by
   intro op hauth
   cases op with
   | keep =>
@@ -369,8 +369,8 @@ is the premium to the payee and nothing else, the state is `Live.rotated`
 field-by-field conclusions. -/
 theorem T5_keep_is_rotated (p : Params) (env : Env) {t : Slot} {l : Live} {f : Flow} {s' : State}
     {sn' : Seq} {payee : Addr}
-    (hk : Step p env (.rotate sn' .keep payee) t (.present l) f s') :
-    f = { hunter := p.premium l payee } ∧ s' = .present (l.rotated p sn') := by
+    (hk : Step p env (.rotate sn' .keep payee) t (.checkpointLive l) f s') :
+    f = { hunter := p.premium l payee } ∧ s' = .checkpointLive (l.rotated p sn') := by
   cases hk with
   | rotateKeepPaid _ _ _ hev hsn hpay =>
     simp [Params.premium, Live.rotated, hpay]
@@ -385,10 +385,10 @@ clear, and resets nothing (`bornAt` unchanged). -/
 theorem T5_deposit_on_full_is_keep (p : Params) (env : Env) {t : Slot} {l : Live} {f : Flow}
     {s' : State} {sn' : Seq} {payee : Addr}
     (hfull : l.frozen = false)
-    (hd : Step p env (.rotate sn' .deposit payee) t (.present l) f s') :
+    (hd : Step p env (.rotate sn' .deposit payee) t (.checkpointLive l) f s') :
     f = { hunter := p.premium l payee } ∧ f.bIn = 0 ∧ f.dregIn = 0 ∧ f.poolIn = 0 ∧
-    s' = .present (l.rotated p sn') ∧
-    ∃ l', s' = .present l' ∧ l'.bornAt = l.bornAt ∧ l'.frozen = false ∧ l'.sn = sn' ∧
+    s' = .checkpointLive (l.rotated p sn') ∧
+    ∃ l', s' = .checkpointLive l' ∧ l'.bornAt = l.bornAt ∧ l'.frozen = false ∧ l'.sn = sn' ∧
       l'.epoch = l.epoch + 1 ∧ l'.poisoned = false ∧ l'.refundTo = l.refundTo ∧
       ((p.P ≤ l.pool ∧ f.hunter = some { addr := payee, pool := p.P } ∧ l'.pool + p.P = l.pool) ∨
        (l.pool < p.P ∧ f.hunter = none ∧ l'.pool = l.pool)) := by
@@ -410,7 +410,7 @@ theorem T5_deposit_on_full_is_keep (p : Params) (env : Env) {t : Slot} {l : Live
 /-- **T5b.** Given the quorum, an unpoisoned state can be poisoned. -/
 theorem T5_poison_enabled (p : Params) (env : Env) (t : Slot) (l : Live)
     (hq : env.quorum l.epoch = true) (hclean : l.poisoned = false) :
-    ∃ l', Step p env .poison t (.present l) {} (.present l') := by
+    ∃ l', Step p env .poison t (.checkpointLive l) {} (.checkpointLive l') := by
   exact ⟨_, Step.poison t hq hclean⟩
 
 /-- **T5c.** Given a later witnessed rotation, a short pool, the freeze bond
@@ -418,7 +418,7 @@ held and no poison, the freeze is enabled. -/
 theorem T5_freeze_enabled (p : Params) (env : Env) (t : Slot) (l : Live) (sn' : Seq) (payee : Addr)
     (hev : env.freezeTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
     (hpool : l.pool < p.P) (hb : l.frozen = false) (hclean : l.poisoned = false) :
-    ∃ (f : Flow) (l' : Live), Step p env (.freeze sn' payee) t (.present l) f (.present l') := by
+    ∃ (f : Flow) (l' : Live), Step p env (.freeze sn' payee) t (.checkpointLive l) f (.checkpointLive l') := by
   exact ⟨_, _, Step.freeze t sn' payee hev hsn hpool hb hclean⟩
 
 /-- Given Every parameter, slot, source state, payee and commitment in the exact type; the enabled statements additionally assume concrete duplicity at that source state and a commitment entitling the payee at that slot.
@@ -427,7 +427,7 @@ Then The exact existing component flow and concrete duplicity guard remain; the 
 theorem T5_convict_enabled (p : Params) (env : Env) (t : Slot) (l : Live) (payee : Addr)
     (c : Commitment) (hdup : env.acceptsRival l.epoch l.sn = true)
     (hent : c.entitles env l payee t) :
-    ∃ f, Step p env (.convict payee c) t (.present l) f (.terminationPending l.hash) := by
+    ∃ f, Step p env (.convict payee c) t (.checkpointLive l) f (.checkpointConvicted l.hash) := by
   exact ⟨_, Step.convict t payee c hdup hent⟩
 
 /-- **T5g.** D-038's empty message: a keep needs no signature at all — given
@@ -435,7 +435,7 @@ the witnessed rotation it is enabled under every environment, whatever the
 new keys did or did not sign. -/
 theorem T5_keep_needs_no_intent (p : Params) (env : Env) (t : Slot) (l : Live) (sn' : Seq) (payee : Addr)
     (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn') :
-    ∃ (f : Flow) (l' : Live), Step p env (.rotate sn' .keep payee) t (.present l) f (.present l') := by
+    ∃ (f : Flow) (l' : Live), Step p env (.rotate sn' .keep payee) t (.checkpointLive l) f (.checkpointLive l') := by
   by_cases hpay : p.P ≤ l.pool
   · exact ⟨_, _, Step.rotateKeepPaid t sn' payee hev hsn hpay⟩
   · exact ⟨_, _, Step.rotateKeepUnpaid t sn' payee hev hsn (Nat.lt_of_not_le hpay)⟩
@@ -459,14 +459,14 @@ theorem T6_dreg_never_a_fee (p : Params) (env : Env) {a : Action} {t : Slot} {s 
     (h : Step p env a t s f s') :
     Payment?.dreg f.hunter = 0 ∧
     (Payment?.dreg f.refund ≠ 0 → Payment?.dreg f.refund = p.D ∧ s.dregHeld p = p.D ∧ s'.dregHeld p = 0) ∧
-    (Payment?.dreg f.convictor ≠ 0 → Payment?.dreg f.convictor = p.D ∧ s.dregHeld p = p.D ∧ ∃ l, s = .present l ∧ s' = .terminationPending l.hash) := by
+    (Payment?.dreg f.convictor ≠ 0 → Payment?.dreg f.convictor = p.D ∧ s.dregHeld p = p.D ∧ ∃ l, s = .checkpointLive l ∧ s' = .checkpointConvicted l.hash) := by
   cases h <;> simp_all [State.dregHeld, Payment?.dreg]
 
 /-- **T6h.** No unbonded on-chain state (D-040): between present states the
-conviction bond neither enters nor leaves — a present checkpoint holds it
+conviction bond neither enters nor leaves — a live checkpoint holds it
 in full before and after every step that keeps the UTxO. -/
-theorem T6_dreg_never_moves_between_present_states (p : Params) (env : Env) {a : Action} {t : Slot}
-    {l l' : Live} {f : Flow} (h : Step p env a t (.present l) f (.present l')) :
+theorem T6_dreg_never_moves_between_checkpoint_live_states (p : Params) (env : Env) {a : Action} {t : Slot}
+    {l l' : Live} {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) :
     f.dregIn = 0 ∧ Payment?.dreg f.refund = 0 ∧ Payment?.dreg f.hunter = 0 ∧ Payment?.dreg f.convictor = 0 := by
   cases h <;> simp_all [Payment?.dreg]
 
@@ -475,7 +475,7 @@ and then in full, together with the freeze bond. -/
 theorem T6_dreg_enters_only_at_birth (p : Params) (env : Env) {a : Action} {t : Slot} {s s' : State} {f : Flow}
     (h : Step p env a t s f s') (hin : f.dregIn ≠ 0) :
     (∃ refund pool0, a = .register refund pool0 ∧ s = .keyUnknown) ∧
-    f.dregIn = p.D ∧ f.bIn = p.B ∧ ∃ l', s' = .present l' ∧ l'.frozen = false ∧ l'.bornAt = t := by
+    f.dregIn = p.D ∧ f.bIn = p.B ∧ ∃ l', s' = .checkpointLive l' ∧ l'.frozen = false ∧ l'.bornAt = t := by
   cases h <;> first
     | exact ⟨⟨_, _, rfl, rfl⟩, rfl, rfl, _, rfl, rfl, rfl⟩
     | exact (hin rfl).elim
@@ -483,14 +483,14 @@ theorem T6_dreg_enters_only_at_birth (p : Params) (env : Env) {a : Action} {t : 
 /-- **T6d.** The refund address is fixed: no step between present states
 changes `refundTo`, whoever acts and whatever the keys sign. -/
 theorem T6_refund_fixed (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}
-    (h : Step p env a t (.present l) f (.present l')) : l'.refundTo = l.refundTo := by
+    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) : l'.refundTo = l.refundTo := by
   cases h <;> rfl
 
-/-- A step from a present state keeps the refund address or enters pending
+/-- A step from a live checkpoint keeps the refund address or enters pending
 termination. -/
-theorem step_from_present_keeps_refund (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live}
-    {f : Flow} {s' : State} (h : Step p env a t (.present l) f s') :
-    (∃ l', s' = .present l' ∧ l'.refundTo = l.refundTo) ∨ ∃ k, s' = .terminationPending k := by
+theorem step_from_checkpoint_live_keeps_refund (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live}
+    {f : Flow} {s' : State} (h : Step p env a t (.checkpointLive l) f s') :
+    (∃ l', s' = .checkpointLive l' ∧ l'.refundTo = l.refundTo) ∨ ∃ k, s' = .checkpointConvicted k := by
   cases h with
   | convict => exact Or.inr ⟨_, rfl⟩
   | _ => exact Or.inl ⟨_, rfl, rfl⟩
@@ -498,26 +498,26 @@ theorem step_from_present_keeps_refund (p : Params) (env : Env) {a : Action} {t 
 /-- **T6i.** Along any trace between present states the refund address never
 changes. -/
 theorem T6_refund_fixed_along_trace (p : Params) (env : Env) {t : Slot} {l l' : Live}
-    {es : List (Slot × Action)} (h : Trace p env t (.present l) es (.present l')) :
+    {es : List (Slot × Action)} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l')) :
     l'.refundTo = l.refundTo := by
   have gen : ∀ {t : Slot} {s s'' : State} {es : List (Slot × Action)}, Trace p env t s es s'' →
-      ∀ l l', s = .present l → s'' = .present l' → l'.refundTo = l.refundTo := by
+      ∀ l l', s = .checkpointLive l → s'' = .checkpointLive l' → l'.refundTo = l.refundTo := by
     intro t s s'' es h
     induction h with
     | nil t s => intro l l' h1 h2; rw [h1] at h2; cases h2; rfl
     | cons hle hs htail ih =>
       intro l l' h1 h2
       subst h1
-      rcases step_from_present_keeps_refund p env hs with ⟨l1, rfl, hr⟩ | ⟨k, rfl⟩
+      rcases step_from_checkpoint_live_keeps_refund p env hs with ⟨l1, rfl, hr⟩ | ⟨k, rfl⟩
       · exact (ih l1 l' rfl h2).trans hr
-      · rw [trace_from_pending p env htail] at h2; cases h2
+      · rw [trace_from_checkpoint_convicted p env htail] at h2; cases h2
   exact gen h l l' rfl rfl
 
 /-- **T6j.** Every live checkpoint holds the refund address its registration
-named: a trace from `keyUnknown` to a present state starts with the registration,
+named: a trace from `keyUnknown` to a live checkpoint starts with the registration,
 and that registration's address is the one held. -/
 theorem T6_refund_is_registration_address (p : Params) (env : Env) {t : Slot} {l : Live}
-    {es : List (Slot × Action)} (h : Trace p env t .keyUnknown es (.present l)) :
+    {es : List (Slot × Action)} (h : Trace p env t .keyUnknown es (.checkpointLive l)) :
     ∃ t0 pool0 rest, es = (t0, .register l.refundTo pool0) :: rest := by
   cases h with
   | cons hle hs htail =>
@@ -533,8 +533,8 @@ whole pool to exactly `r`. -/
 theorem T6_conviction_refunds_registration_address (p : Params) (env : Env) {t t0 now : Slot}
     {r : Addr} {pool0 : Value} {rest : List (Slot × Action)} {l : Live} {payee : Addr}
     {c : Commitment} {f : Flow} {s' : State}
-    (h : Trace p env t .keyUnknown ((t0, .register r pool0) :: rest) (.present l))
-    (hc : Step p env (.convict payee c) now (.present l) f s') :
+    (h : Trace p env t .keyUnknown ((t0, .register r pool0) :: rest) (.checkpointLive l))
+    (hc : Step p env (.convict payee c) now (.checkpointLive l) f s') :
     f.refund = some { addr := r, b := l.bHeld p, pool := l.pool } := by
   cases h with
   | cons hle hs htail =>
@@ -549,7 +549,7 @@ theorem T6_conviction_refunds_registration_address (p : Params) (env : Env) {t t
 (the deposit) or a freeze; poison and top-up move no bond. -/
 theorem T6_frozen_flips_only_by_rotation_or_freeze (p : Params) (env : Env) {a : Action} {t : Slot}
     {l l' : Live} {f : Flow}
-    (h : Step p env a t (.present l) f (.present l')) (hne : l'.frozen ≠ l.frozen) :
+    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hne : l'.frozen ≠ l.frozen) :
     a.actor = .nextKeys ∨ (∃ sn' payee, a = .freeze sn' payee) := by
   cases h <;> simp_all [Action.actor]
 
@@ -558,7 +558,7 @@ opens (D-038): it carries the new keys' signature on that deposit. A relayer
 with public data alone can land a keep and nothing else. -/
 theorem T6_deposit_requires_new_keys (p : Params) (env : Env) {t : Slot} {l : Live} {f : Flow}
     {s' : State} {sn' : Seq} {payee : Addr}
-    (h : Step p env (.rotate sn' .deposit payee) t (.present l) f s') :
+    (h : Step p env (.rotate sn' .deposit payee) t (.checkpointLive l) f s') :
     env.depositAuthorized (l.epoch + 1) = true := by
   cases h with
   | rotateDepositPaid _ _ _ hev hsn hauth hpay => exact hauth
@@ -569,7 +569,7 @@ keys of epoch `e + 1` signed no deposit, every next-keys step from epoch `e`
 is a keep — a relayer cannot unfreeze. (There is no owner close to make; the
 name is kept as the statement's identity.) -/
 theorem T6_relayer_cannot_park_age_or_close (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live}
-    {f : Flow} {s' : State} (h : Step p env a t (.present l) f s')
+    {f : Flow} {s' : State} (h : Step p env a t (.checkpointLive l) f s')
     (hno : env.depositAuthorized (l.epoch + 1) = false) (hact : a.actor = .nextKeys) :
     ∃ sn' payee, a = .rotate sn' .keep payee := by
   cases h with
@@ -604,12 +604,12 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
           obtain ⟨rfl, rfl⟩ := h
           exact Step.register _ _ _ hpool
         · simp at h
-      | present l => simp [stepFn] at h
+      | checkpointLive l => simp [stepFn] at h
       | keyTerminal => simp [stepFn] at h
-      | terminationPending hs => simp [stepFn] at h
+      | checkpointConvicted hs => simp [stepFn] at h
     | rotate sn' op payee =>
       cases s with
-      | present l =>
+      | checkpointLive l =>
         cases op with
         | keep =>
           simp only [stepFn, Env.bondOpOk] at h
@@ -643,10 +643,10 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
           · simp at h
       | keyUnknown => simp [stepFn] at h
       | keyTerminal => simp [stepFn] at h
-      | terminationPending hs => simp [stepFn] at h
+      | checkpointConvicted hs => simp [stepFn] at h
     | poison =>
       cases s with
-      | present l =>
+      | checkpointLive l =>
         simp only [stepFn] at h
         split at h
         · rename_i hc
@@ -657,10 +657,10 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
         · simp at h
       | keyUnknown => simp [stepFn] at h
       | keyTerminal => simp [stepFn] at h
-      | terminationPending hs => simp [stepFn] at h
+      | checkpointConvicted hs => simp [stepFn] at h
     | freeze sn' payee =>
       cases s with
-      | present l =>
+      | checkpointLive l =>
         simp only [stepFn] at h
         split at h
         · rename_i hc
@@ -671,10 +671,10 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
         · simp at h
       | keyUnknown => simp [stepFn] at h
       | keyTerminal => simp [stepFn] at h
-      | terminationPending hs => simp [stepFn] at h
+      | checkpointConvicted hs => simp [stepFn] at h
     | topUp x =>
       cases s with
-      | present l =>
+      | checkpointLive l =>
         simp only [stepFn] at h
         split at h
         · rename_i hc
@@ -685,10 +685,10 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
         · simp at h
       | keyUnknown => simp [stepFn] at h
       | keyTerminal => simp [stepFn] at h
-      | terminationPending hs => simp [stepFn] at h
+      | checkpointConvicted hs => simp [stepFn] at h
     | convict payee c =>
       cases s with
-      | present l =>
+      | checkpointLive l =>
         simp only [stepFn] at h
         split at h
         · rename_i hc
@@ -699,7 +699,7 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
         · simp at h
       | keyUnknown => simp [stepFn] at h
       | keyTerminal => simp [stepFn] at h
-      | terminationPending hs => simp [stepFn] at h
+      | checkpointConvicted hs => simp [stepFn] at h
 
 /-- Given All p/env/start-time/states and timestamped action lists.
 When Compare Trace with replay.
@@ -769,7 +769,7 @@ theorem T8_leaf_agrees_with_state (p : Params) (env : SystemEnv) {s : Sys} (h : 
 
 /-- Given Arbitrary reachable Checkpoint Sys and a successful local Step on the chosen AID with every typed parameter.
 When Apply Sys.set to that local result.
-Then The entire leaf function is unchanged iff Action.touchesLeaf is false. Only local registration has touchesLeaf=true; conviction-to-pending is false. Making the key terminal is a separate associated system event, not a local Action. -/
+Then The entire leaf function is unchanged iff Action.touchesLeaf is false. Only local registration has touchesLeaf=true; conviction is false. Making the key terminal is a separate associated system event, not a local Action. -/
 theorem T8_edges_leave_the_leaf (p : Params) (env : SystemEnv) {s : Sys} {aid : AID} {a : Action} {now : Slot}
     {f : Flow} {st' : State} (hs : SysReach p env s) (hstep : Step p (env aid) a now (s.states aid) f st') :
     (s.set aid st').leaves = s.leaves ↔ a.touchesLeaf = false := by
@@ -801,11 +801,11 @@ theorem T8_present_implies_registered (p : Params) (env : SystemEnv) {s : Sys} (
 
 /-- Given All p/env/reachable system s and AID; no assumption of live eligibility.
 When Observe the key and application state.
-Then keyActive iff present or terminationPending, in both directions; keyTerminal implies completed conviction. The pending payload retains the recorded key state; its system association retains the whole booked request. -/
+Then keyActive iff present or checkpointConvicted, in both directions; keyTerminal implies completed conviction. The pending payload retains the recorded key state; its system association retains the whole booked request. -/
 theorem T8_leaf_states (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :
     (s.leaves aid = .keyActive ↔
-      (∃ l, s.states aid = .present l) ∨
-      (∃ pending, s.states aid = .terminationPending pending)) ∧
+      (∃ l, s.states aid = .checkpointLive l) ∨
+      (∃ pending, s.states aid = .checkpointConvicted pending)) ∧
     (s.leaves aid = .keyTerminal → s.states aid = .keyTerminal) := by
   have hag := T8_leaf_agrees_with_state p env h aid
   rw [hag]
@@ -813,7 +813,7 @@ theorem T8_leaf_states (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p 
 
 /-- Given All p/env/s/aid with SysReach p env s.
 When Observe State.hasOutput and the leaf.
-Then Output existence iff active key, including present and terminationPending. The pending output retains the representative; completed conviction has neither output nor active key. -/
+Then Output existence iff active key, including present and checkpointConvicted. The convicted output retains the representative; completed conviction has neither output nor active key. -/
 theorem T8_utxo_iff_active (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :
     (s.states aid).hasOutput = true ↔ s.leaves aid = .keyActive := by
   have hag := T8_leaf_agrees_with_state p env h aid
@@ -929,7 +929,7 @@ theorem T9_juvenility_is_consumer_only (p : Params) (env : Env) (W' : Nat) {a : 
 /-- **T10a.** If the freeze bond is missing, no step by anyone but the next
 keys yields a consumable state. -/
 theorem T10_inert_without_next_keys (p : Params) (env : Env) {a : Action} {t t' : Slot} {l : Live} {f : Flow}
-    {s' : State} (h : Step p env a t (.present l) f s')
+    {s' : State} (h : Step p env a t (.checkpointLive l) f s')
     (hfrozen : l.frozen = true) (hnot : a.actor ≠ .nextKeys) :
     ¬ consumableState p t' s' := by
   cases h <;> simp_all [Action.actor, consumableState]
@@ -938,10 +938,10 @@ theorem T10_inert_without_next_keys (p : Params) (env : Env) {a : Action} {t t' 
 checkpoint, and it does not restart juvenility (D-040: the deposit is the
 unfreeze, not a bonding). -/
 theorem T10_only_deposit_restores (p : Params) (env : Env) {a : Action} {t t' : Slot} {l : Live} {f : Flow}
-    {s' : State} (h : Step p env a t (.present l) f s')
+    {s' : State} (h : Step p env a t (.checkpointLive l) f s')
     (hfrozen : l.frozen = true) (hc : consumableState p t' s') :
     (∃ sn' payee, a = .rotate sn' .deposit payee) ∧
-    ∃ l', s' = .present l' ∧ l'.frozen = false ∧ l'.bornAt = l.bornAt ∧ f.bIn = p.B := by
+    ∃ l', s' = .checkpointLive l' ∧ l'.frozen = false ∧ l'.bornAt = l.bornAt ∧ f.bIn = p.B := by
   cases h <;> first
     | exact ⟨⟨_, _, rfl⟩, _, rfl, rfl, rfl, by simp [Live.bHeld, hfrozen]⟩
     | (exfalso; simp_all [consumableState])
@@ -949,18 +949,18 @@ theorem T10_only_deposit_restores (p : Params) (env : Env) {a : Action} {t t' : 
 /-- **T10c.** The current quorum never produces a consumable state: its only
 move is the poison. -/
 theorem T10_current_quorum_never_restores (p : Params) (env : Env) {a : Action} {t t' : Slot} {l : Live}
-    {f : Flow} {s' : State} (h : Step p env a t (.present l) f s') (hq : a.actor = .currentQuorum) :
+    {f : Flow} {s' : State} (h : Step p env a t (.checkpointLive l) f s') (hq : a.actor = .currentQuorum) :
     ¬ consumableState p t' s' := by
   cases h <;> simp_all [Action.actor, consumableState]
 
 /-- **T10e.** Both bonds are positive, so the bond states are observable in
-value: a present checkpoint holds the conviction bond and neither a pending
+value: a live checkpoint holds the conviction bond and neither a pending
 state nor that of a terminal key holds any of it, so the two differ in value; a frozen
 checkpoint holds less than the full freeze bond. -/
 theorem T10_bonds_are_observable (p : Params) (l : Live) (h : Hash) :
-    (State.present l).dregHeld p ≠ (State.terminationPending h).dregHeld p ∧
-    (State.present l).dregHeld p ≠ State.keyTerminal.dregHeld p ∧
-    (l.frozen = true → (State.present l).bHeld p ≠ p.B) := by
+    (State.checkpointLive l).dregHeld p ≠ (State.checkpointConvicted h).dregHeld p ∧
+    (State.checkpointLive l).dregHeld p ≠ State.keyTerminal.dregHeld p ∧
+    (l.frozen = true → (State.checkpointLive l).bHeld p ≠ p.B) := by
   have hD := p.hD
   have hB := p.hB
   refine ⟨?_, ?_, fun hf => ?_⟩
@@ -970,7 +970,7 @@ theorem T10_bonds_are_observable (p : Params) (l : Live) (h : Hash) :
 
 /-- Given Every Params p; no transition or reachability hypothesis.
 When Compute dregHeld, bHeld and poolHeld for keyTerminal.
-Then All three quantities are zero. The pending-custody equivalents are in pending_custody_observations. -/
+Then All three quantities are zero. The pending-custody equivalents are in checkpoint_convicted_custody_observations. -/
 theorem key_terminal_holds_no_bonds_or_pool (p : Params) :
     State.keyTerminal.dregHeld p = 0 ∧ State.keyTerminal.bHeld p = 0 ∧ State.keyTerminal.poolHeld = 0 := by
   exact ⟨rfl, rfl, rfl⟩
@@ -978,10 +978,10 @@ theorem key_terminal_holds_no_bonds_or_pool (p : Params) :
 /-! ## T12 — conviction needs a proof and is exact -/
 
 /-- Given All arguments and the exact successful local Checkpoint conviction premise in the statement, against the actual source live key state.
-When Invert that local conviction into explicit terminationPending at the unchanged source key state.
+When Invert that local conviction into explicit checkpointConvicted at the unchanged source key state.
 Then For T12 inversions the pending target is arbitrary and must equal the actual source hash; a wrong pending-key successor is excluded by this owning equality. The conviction's commitment entitles its payee to convict this output at this slot. Every original action, addressed D/B/pool payment, concrete-context, event-validity, same-sequence and distinct-event clause in the full conclusion is preserved verbatim. The representative and generic key remain active at the combined booking boundary; no local burn or retirement is asserted. -/
 theorem T12_convict_exact (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live} {f : Flow} {pendingKey : Hash}
-    (h : Step p env a t (.present l) f (.terminationPending pendingKey)) :
+    (h : Step p env a t (.checkpointLive l) f (.checkpointConvicted pendingKey)) :
     pendingKey = l.hash ∧
     (∃ payee c, a = .convict payee c ∧
       f = { refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },
@@ -996,14 +996,14 @@ theorem T12_convict_exact (p : Params) (env : Env) {a : Action} {t : Slot} {l : 
 /-- **T14a.** The pool decreases between present states only by the premium
 under a paid rotation. -/
 theorem T14_pool_decreases_only_by_premium (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}
-    {f : Flow} (h : Step p env a t (.present l) f (.present l')) (hlt : l'.pool < l.pool) :
+    {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hlt : l'.pool < l.pool) :
     a.actor = .nextKeys ∧ l'.pool + p.P = l.pool ∧ Payment?.pool f.hunter = p.P := by
   cases h <;> simp_all [Action.actor, Payment?.pool] <;> omega'
 
 /-- **T14b.** The pool increases between present states only by a top-up:
 the first of its key state, of at least the premium. -/
 theorem T14_pool_increases_only_by_topup (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}
-    {f : Flow} (h : Step p env a t (.present l) f (.present l')) (hlt : l.pool < l'.pool) :
+    {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hlt : l.pool < l'.pool) :
     ∃ x, a = .topUp x ∧ l.toppedUp = false ∧ p.P ≤ x ∧ f = { poolIn := x } ∧
       l' = { l with pool := l.pool + x, toppedUp := true } := by
   cases h <;> first
@@ -1017,26 +1017,26 @@ checkpoint not yet topped up since its last rotation, and marks it topped up. -/
 theorem topUp_adds_at_least_premium (p : Params) (env : Env) {x : Value} {t : Slot} {s s' : State}
     {f : Flow} (h : Step p env (.topUp x) t s f s') :
     p.P ≤ x ∧ f = { poolIn := x } ∧
-      ∃ l, s = .present l ∧ l.toppedUp = false ∧
-        s' = .present { l with pool := l.pool + x, toppedUp := true } := by
+      ∃ l, s = .checkpointLive l ∧ l.toppedUp = false ∧
+        s' = .checkpointLive { l with pool := l.pool + x, toppedUp := true } := by
   cases h with
   | topUp _ _ hfresh hx => exact ⟨hx, rfl, _, rfl, hfresh, rfl⟩
 
 /-- A second top-up of one key state is refused. -/
 theorem second_topUp_refused (p : Params) (env : Env) {x : Value} {t : Slot} {l : Live} {f : Flow}
-    {s' : State} (hdone : l.toppedUp = true) (h : Step p env (.topUp x) t (.present l) f s') : False := by
+    {s' : State} (hdone : l.toppedUp = true) (h : Step p env (.topUp x) t (.checkpointLive l) f s') : False := by
   cases h; simp_all
 
 /-- Every rotation, keeping or restoring the deposit, paid or unpaid, clears
 the top-up mark: the next key state may be topped up once. -/
 theorem rotation_clears_topped_up (p : Params) (env : Env) {sn' : Seq} {op : BondOp} {payee : Addr}
     {t : Slot} {l l' : Live} {f : Flow}
-    (h : Step p env (.rotate sn' op payee) t (.present l) f (.present l')) : l'.toppedUp = false := by
+    (h : Step p env (.rotate sn' op payee) t (.checkpointLive l) f (.checkpointLive l')) : l'.toppedUp = false := by
   cases h <;> rfl
 
 /-- Only a top-up sets the mark. -/
 theorem topped_up_set_only_by_topUp (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}
-    {f : Flow} (h : Step p env a t (.present l) f (.present l'))
+    {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))
     (hbefore : l.toppedUp = false) (hafter : l'.toppedUp = true) : ∃ x, a = .topUp x := by
   cases h <;> first
     | exact ⟨_, rfl⟩
@@ -1044,7 +1044,7 @@ theorem topped_up_set_only_by_topUp (p : Params) (env : Env) {a : Action} {t : S
 
 /-- Only a rotation clears the mark. -/
 theorem topped_up_cleared_only_by_rotation (p : Params) (env : Env) {a : Action} {t : Slot}
-    {l l' : Live} {f : Flow} (h : Step p env a t (.present l) f (.present l'))
+    {l l' : Live} {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))
     (hbefore : l.toppedUp = true) (hafter : l'.toppedUp = false) :
     ∃ sn' op payee, a = .rotate sn' op payee := by
   cases h <;> first
@@ -1053,7 +1053,7 @@ theorem topped_up_cleared_only_by_rotation (p : Params) (env : Env) {a : Action}
 
 /-- Poison and freeze leave the mark as it is. -/
 theorem topped_up_kept_by_poison_and_freeze (p : Params) (env : Env) {a : Action} {t : Slot}
-    {l l' : Live} {f : Flow} (h : Step p env a t (.present l) f (.present l'))
+    {l l' : Live} {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))
     (ha : a = .poison ∨ ∃ sn' payee, a = .freeze sn' payee) : l'.toppedUp = l.toppedUp := by
   rcases ha with rfl | ⟨sn', payee, rfl⟩ <;> cases h <;> rfl
 
@@ -1062,7 +1062,7 @@ evidence: no step from it is open to anyone. The next touch is a rotation by
 the next keys, a poison by the current quorum, or a freeze or a conviction
 carrying a proof. -/
 theorem topped_up_moves_only_on_evidence (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live}
-    {f : Flow} {s' : State} (h : Step p env a t (.present l) f s') (hdone : l.toppedUp = true) :
+    {f : Flow} {s' : State} (h : Step p env a t (.checkpointLive l) f s') (hdone : l.toppedUp = true) :
     a.actor ≠ .anyone := by
   cases h <;> simp_all [Action.actor]
 
@@ -1093,24 +1093,24 @@ theorem at_most_one_topUp_between_rotations (p : Params) (env : Env) {t : Slot} 
     | convict =>
       cases htail with
       | nil => simp [topUpCount, State.toppedUpCount, Bool.toNat_le]
-      | cons _ hs' _ => exact (pending_step_impossible p env _ hs').elim
+      | cons _ hs' _ => exact (checkpoint_convicted_step_impossible p env _ hs').elim
 
 /-- Every live checkpoint's pool started from at least the premium: a trace
-from `keyUnknown` to a present state starts with a registration whose initial pool
+from `keyUnknown` to a live checkpoint starts with a registration whose initial pool
 is at least `P`. -/
 theorem registration_pool_at_least_premium (p : Params) (env : Env) {t : Slot} {l : Live}
-    {es : List (Slot × Action)} (h : Trace p env t .keyUnknown es (.present l)) :
+    {es : List (Slot × Action)} (h : Trace p env t .keyUnknown es (.checkpointLive l)) :
     ∃ t0 refund pool0 rest, es = (t0, .register refund pool0) :: rest ∧ p.P ≤ pool0 := by
   cases h with
   | cons hle hs htail =>
     cases hs with
     | register _ _ _ hpool => exact ⟨_, _, _, _, rfl, hpool⟩
 
-/-- **T15a.** The freeze bond leaves a present state for a present state
+/-- **T15a.** The freeze bond leaves a live checkpoint for a live checkpoint
 only by a freeze — proof of a later rotation, pool short, exactly `B` to the
 hunter, datum otherwise untouched. -/
 theorem T15_b_leaves_only_by_freeze (p : Params) (env : Env) {a : Action} {t : Slot}
-    {l l' : Live} {f : Flow} (h : Step p env a t (.present l) f (.present l'))
+    {l l' : Live} {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))
     (hheld : l.frozen = false) (hgone : l'.frozen = true) :
     ∃ sn' payee, a = .freeze sn' payee ∧ env.freezeTo l.epoch l.sn sn' = true ∧ l.pool < p.P ∧
       l' = { l with frozen := true } ∧ f = { hunter := some { addr := payee, b := p.B } } := by
@@ -1121,7 +1121,7 @@ theorem T15_b_leaves_only_by_freeze (p : Params) (env : Env) {a : Action} {t : S
 /-- **T15b.** The freeze bond returns only by a depositing rotation, and then
 in full. -/
 theorem T15_b_returns_only_by_deposit (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}
-    {f : Flow} (h : Step p env a t (.present l) f (.present l'))
+    {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))
     (hgone : l.frozen = true) (hback : l'.frozen = false) :
     (∃ sn' payee, a = .rotate sn' .deposit payee) ∧ f.bIn = p.B := by
   cases h <;> first
@@ -1131,8 +1131,8 @@ theorem T15_b_returns_only_by_deposit (p : Params) (env : Env) {a : Action} {t :
 /-- **T15c.** A freeze makes the checkpoint unconsumable — the bond is
 positive, so "missing" is observable. -/
 theorem T15_freeze_makes_inert (p : Params) (env : Env) {t t' : Slot} {l l' : Live} {f : Flow}
-    {sn' : Seq} {payee : Addr} (h : Step p env (.freeze sn' payee) t (.present l) f (.present l')) :
-    ¬ consumableState p t' (.present l') := by
+    {sn' : Seq} {payee : Addr} (h : Step p env (.freeze sn' payee) t (.checkpointLive l) f (.checkpointLive l')) :
+    ¬ consumableState p t' (.checkpointLive l') := by
   cases h with
   | freeze =>
     intro ⟨hf, _, _⟩
@@ -1156,7 +1156,7 @@ namespace CardanoKeri.Checkpoint
 theorem Step.register_iff {p : Params} {env : Env} (now : Slot) (refund : Addr) (pool0 : Value) :
     Step p env (.register refund pool0) now .keyUnknown
       { dregIn := p.D, bIn := p.B, poolIn := pool0 }
-      (.present ⟨0, 0, false, false, now, refund, pool0, false⟩) ↔ p.P ≤ pool0 := by
+      (.checkpointLive ⟨0, 0, false, false, now, refund, pool0, false⟩) ↔ p.P ≤ pool0 := by
   constructor
   · intro h
     cases h with
@@ -1166,10 +1166,10 @@ theorem Step.register_iff {p : Params} {env : Env} (now : Slot) (refund : Addr) 
 /-- Inversion for `rotateKeepPaid`. -/
 theorem Step.rotateKeepPaid_iff {p : Params} {env : Env} (l : Live) (now : Slot) (sn' : Seq)
     (payee : Addr) :
-    Step p env (.rotate sn' .keep payee) now (.present l)
+    Step p env (.rotate sn' .keep payee) now (.checkpointLive l)
       { hunter := some { addr := payee, pool := p.P } }
-      (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false,
-                         pool := l.pool - p.P }) ↔
+      (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false,
+                                pool := l.pool - p.P }) ↔
     env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ p.P ≤ l.pool := by
   constructor
   · intro h
@@ -1181,8 +1181,8 @@ theorem Step.rotateKeepPaid_iff {p : Params} {env : Env} (l : Live) (now : Slot)
 /-- Inversion for `rotateKeepUnpaid`. -/
 theorem Step.rotateKeepUnpaid_iff {p : Params} {env : Env} (l : Live) (now : Slot) (sn' : Seq)
     (payee : Addr) :
-    Step p env (.rotate sn' .keep payee) now (.present l) {}
-      (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false }) ↔
+    Step p env (.rotate sn' .keep payee) now (.checkpointLive l) {}
+      (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false }) ↔
     env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P := by
   constructor
   · intro h
@@ -1194,10 +1194,10 @@ theorem Step.rotateKeepUnpaid_iff {p : Params} {env : Env} (l : Live) (now : Slo
 /-- Inversion for `rotateDepositPaid`. -/
 theorem Step.rotateDepositPaid_iff {p : Params} {env : Env} (l : Live) (now : Slot) (sn' : Seq)
     (payee : Addr) :
-    Step p env (.rotate sn' .deposit payee) now (.present l)
+    Step p env (.rotate sn' .deposit payee) now (.checkpointLive l)
       { bIn := p.B - l.bHeld p, hunter := some { addr := payee, pool := p.P } }
-      (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false,
-                         frozen := false, toppedUp := false, pool := l.pool - p.P }) ↔
+      (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false,
+                                frozen := false, toppedUp := false, pool := l.pool - p.P }) ↔
     env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧
     env.depositAuthorized (l.epoch + 1) = true ∧ p.P ≤ l.pool := by
   constructor
@@ -1210,10 +1210,10 @@ theorem Step.rotateDepositPaid_iff {p : Params} {env : Env} (l : Live) (now : Sl
 /-- Inversion for `rotateDepositUnpaid`. -/
 theorem Step.rotateDepositUnpaid_iff {p : Params} {env : Env} (l : Live) (now : Slot) (sn' : Seq)
     (payee : Addr) :
-    Step p env (.rotate sn' .deposit payee) now (.present l)
+    Step p env (.rotate sn' .deposit payee) now (.checkpointLive l)
       { bIn := p.B - l.bHeld p }
-      (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
-                         toppedUp := false }) ↔
+      (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
+                                toppedUp := false }) ↔
     env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧
     env.depositAuthorized (l.epoch + 1) = true ∧ l.pool < p.P := by
   constructor
@@ -1225,7 +1225,7 @@ theorem Step.rotateDepositUnpaid_iff {p : Params} {env : Env} (l : Live) (now : 
 
 /-- Inversion for `poison`. -/
 theorem Step.poison_iff {p : Params} {env : Env} (l : Live) (now : Slot) :
-    Step p env .poison now (.present l) {} (.present { l with poisoned := true }) ↔
+    Step p env .poison now (.checkpointLive l) {} (.checkpointLive { l with poisoned := true }) ↔
     env.quorum l.epoch = true ∧ l.poisoned = false := by
   constructor
   · intro h
@@ -1236,9 +1236,9 @@ theorem Step.poison_iff {p : Params} {env : Env} (l : Live) (now : Slot) :
 
 /-- Inversion for `freeze`. -/
 theorem Step.freeze_iff {p : Params} {env : Env} (l : Live) (now : Slot) (sn' : Seq) (payee : Addr) :
-    Step p env (.freeze sn' payee) now (.present l)
+    Step p env (.freeze sn' payee) now (.checkpointLive l)
       { hunter := some { addr := payee, b := p.B } }
-      (.present { l with frozen := true }) ↔
+      (.checkpointLive { l with frozen := true }) ↔
     env.freezeTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧
     l.frozen = false ∧ l.poisoned = false := by
   constructor
@@ -1250,8 +1250,8 @@ theorem Step.freeze_iff {p : Params} {env : Env} (l : Live) (now : Slot) (sn' : 
 
 /-- Inversion for `topUp`: the first of its key state, of at least the premium. -/
 theorem Step.topUp_iff {p : Params} {env : Env} (l : Live) (now : Slot) (x : Value) :
-    Step p env (.topUp x) now (.present l) { poolIn := x }
-      (.present { l with pool := l.pool + x, toppedUp := true }) ↔
+    Step p env (.topUp x) now (.checkpointLive l) { poolIn := x }
+      (.checkpointLive { l with pool := l.pool + x, toppedUp := true }) ↔
     l.toppedUp = false ∧ p.P ≤ x := by
   constructor
   · intro h
@@ -1265,9 +1265,9 @@ When Execute the local conviction transition, or compare it to its complete guar
 Then The exact existing component flow and concrete duplicity guard remain; the target is pending at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked. -/
 theorem Step.convict_iff {p : Params} {env : Env} (l : Live) (now : Slot) (payee : Addr)
     (c : Commitment) :
-    Step p env (.convict payee c) now (.present l)
+    Step p env (.convict payee c) now (.checkpointLive l)
       { refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },
-        convictor := some { addr := payee, dreg := p.D } } (.terminationPending l.hash) ↔
+        convictor := some { addr := payee, dreg := p.D } } (.checkpointConvicted l.hash) ↔
     env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee now := by
   constructor
   · intro h
@@ -1314,56 +1314,56 @@ variable (p : Params) (env : Env)
 #check (Step.register_iff : ∀ (now : Slot) (refund : Addr) (pool0 : Value),
   Step p env (.register refund pool0) now .keyUnknown
     { dregIn := p.D, bIn := p.B, poolIn := pool0 }
-    (.present ⟨0, 0, false, false, now, refund, pool0, false⟩) ↔ p.P ≤ pool0)
+    (.checkpointLive ⟨0, 0, false, false, now, refund, pool0, false⟩) ↔ p.P ≤ pool0)
 
 #check (Step.rotateKeepPaid_iff : ∀ (l : Live) (now : Slot) (sn' : Seq) (payee : Addr),
-  Step p env (.rotate sn' .keep payee) now (.present l)
+  Step p env (.rotate sn' .keep payee) now (.checkpointLive l)
     { hunter := some { addr := payee, pool := p.P } }
-    (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false,
-                       pool := l.pool - p.P }) ↔
+    (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false,
+                              pool := l.pool - p.P }) ↔
   env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ p.P ≤ l.pool)
 
 #check (Step.rotateKeepUnpaid_iff : ∀ (l : Live) (now : Slot) (sn' : Seq) (payee : Addr),
-  Step p env (.rotate sn' .keep payee) now (.present l) {}
-    (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false }) ↔
+  Step p env (.rotate sn' .keep payee) now (.checkpointLive l) {}
+    (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false }) ↔
   env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P)
 
 #check (Step.rotateDepositPaid_iff : ∀ (l : Live) (now : Slot) (sn' : Seq) (payee : Addr),
-  Step p env (.rotate sn' .deposit payee) now (.present l)
+  Step p env (.rotate sn' .deposit payee) now (.checkpointLive l)
     { bIn := p.B - l.bHeld p, hunter := some { addr := payee, pool := p.P } }
-    (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false,
-                       frozen := false, toppedUp := false, pool := l.pool - p.P }) ↔
+    (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false,
+                              frozen := false, toppedUp := false, pool := l.pool - p.P }) ↔
   env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧
   env.depositAuthorized (l.epoch + 1) = true ∧ p.P ≤ l.pool)
 
 #check (Step.rotateDepositUnpaid_iff : ∀ (l : Live) (now : Slot) (sn' : Seq) (payee : Addr),
-  Step p env (.rotate sn' .deposit payee) now (.present l)
+  Step p env (.rotate sn' .deposit payee) now (.checkpointLive l)
     { bIn := p.B - l.bHeld p }
-    (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
-                       toppedUp := false }) ↔
+    (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
+                              toppedUp := false }) ↔
   env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧
   env.depositAuthorized (l.epoch + 1) = true ∧ l.pool < p.P)
 
 #check (Step.poison_iff : ∀ (l : Live) (now : Slot),
-  Step p env .poison now (.present l) {} (.present { l with poisoned := true }) ↔
+  Step p env .poison now (.checkpointLive l) {} (.checkpointLive { l with poisoned := true }) ↔
   env.quorum l.epoch = true ∧ l.poisoned = false)
 
 #check (Step.freeze_iff : ∀ (l : Live) (now : Slot) (sn' : Seq) (payee : Addr),
-  Step p env (.freeze sn' payee) now (.present l)
+  Step p env (.freeze sn' payee) now (.checkpointLive l)
     { hunter := some { addr := payee, b := p.B } }
-    (.present { l with frozen := true }) ↔
+    (.checkpointLive { l with frozen := true }) ↔
   env.freezeTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧
   l.frozen = false ∧ l.poisoned = false)
 
 #check (Step.topUp_iff : ∀ (l : Live) (now : Slot) (x : Value),
-  Step p env (.topUp x) now (.present l) { poolIn := x }
-    (.present { l with pool := l.pool + x, toppedUp := true }) ↔
+  Step p env (.topUp x) now (.checkpointLive l) { poolIn := x }
+    (.checkpointLive { l with pool := l.pool + x, toppedUp := true }) ↔
   l.toppedUp = false ∧ p.P ≤ x)
 
 #check (Step.convict_iff : ∀ (l : Live) (now : Slot) (payee : Addr) (c : Commitment),
-  Step p env (.convict payee c) now (.present l)
+  Step p env (.convict payee c) now (.checkpointLive l)
     { refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },
-      convictor := some { addr := payee, dreg := p.D } } (.terminationPending l.hash) ↔
+      convictor := some { addr := payee, dreg := p.D } } (.checkpointConvicted l.hash) ↔
   env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee now)
 
 end CheckpointInversionExactTypes

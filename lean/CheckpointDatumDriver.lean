@@ -4,7 +4,7 @@ import CardanoKeri.CheckpointDatumVectors
 derived by the Lean. `--check FILE`: verify every committed row against the
 decoder and the consumer predicate, require every changed field to fail and
 every node of every accepted datum changed in kind to be refused, and every
-pending-termination datum within the size bound's premises to meet it. -/
+convicted datum within the size bound's premises to meet it. -/
 open CardanoKeri.CheckpointDatum.Vectors
 
 def main (args : List String) : IO Unit := do

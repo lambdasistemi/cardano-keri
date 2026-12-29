@@ -100,13 +100,13 @@ def cases : Except String (List Case) := do
   let other ← contextFor aidE2
   let third ← contextFor aidB
   let rival ← ConsumerIdentity.Bytes.Vectors.context ⟨policyHex, ConsumerIdentity.Bytes.Vectors.applicationHex, txHex, 1, aidE⟩
-  let live ← checkpointOutput c c.aid (.present mature) 1
-  let frozen ← checkpointOutput c c.aid (.present { mature with frozen := true }) 1
-  let poisoned ← checkpointOutput c c.aid (.present { mature with poisoned := true }) 1
-  let convicted ← checkpointOutput c c.aid (.terminationPending ⟨3, 7⟩) 2
+  let live ← checkpointOutput c c.aid (.checkpointLive mature) 1
+  let frozen ← checkpointOutput c c.aid (.checkpointLive { mature with frozen := true }) 1
+  let poisoned ← checkpointOutput c c.aid (.checkpointLive { mature with poisoned := true }) 1
+  let convicted ← checkpointOutput c c.aid (.checkpointConvicted ⟨3, 7⟩) 2
   let request := requestOutput c 3
-  let foreignDatum ← checkpointOutput c other.aid (.present mature) 1
-  let foreignPending ← checkpointOutput c other.aid (.terminationPending ⟨3, 7⟩) 2
+  let foreignDatum ← checkpointOutput c other.aid (.checkpointLive mature) 1
+  let foreignPending ← checkpointOutput c other.aid (.checkpointConvicted ⟨3, 7⟩) 2
   let k := i.keyOf c.aid
   let k2 := i.keyOf other.aid
   let k3 := i.keyOf third.aid
@@ -122,39 +122,39 @@ def cases : Except String (List Case) := do
   let row (id note : String) (evidence : Evidence) (now : Slot := 200) : Case :=
     { id, note, now, evidence }
   pure [
-    row "active-holding-only" "one live checkpoint holds the asset; no history"
+    row "checkpoint-live-holding-only" "one live checkpoint holds the asset; no history"
       (ev (held [live]) none),
-    row "active-with-history" "one live checkpoint holds the asset and the history registers the key"
+    row "checkpoint-live-with-history" "one live checkpoint holds the asset and the history registers the key"
       (ev (held [live]) (told activeHistory)),
-    row "active-young" "a live checkpoint read before its juvenility window ends: active, not eligible"
+    row "checkpoint-live-young" "a live checkpoint read before its juvenility window ends: checkpoint live, not eligible"
       (ev (held [live]) none) 105,
-    row "active-frozen" "a live checkpoint whose bond is frozen: active, not eligible"
+    row "checkpoint-live-frozen" "a live checkpoint whose bond is frozen: checkpoint live, not eligible"
       (ev (held [frozen]) none),
-    row "active-poisoned" "a live checkpoint its current keys have poisoned: active, not eligible"
+    row "checkpoint-live-poisoned" "a live checkpoint its current keys have poisoned: checkpoint live, not eligible"
       (ev (held [poisoned]) none),
-    row "active-history-observed-elsewhere" "a live checkpoint here and a history through another point that terminates the key: the history establishes nothing here"
+    row "checkpoint-live-history-observed-elsewhere" "a live checkpoint here and a history through another point that terminates the key: the history establishes nothing here"
       (ev (held [live]) (some { historyAt c terminalHistory with point := elsewhere })),
-    row "pending-convicted" "the convicted checkpoint holds the asset; no history"
+    row "checkpoint-convicted-convicted-output" "the convicted checkpoint holds the asset; no history"
       (ev (held [convicted]) none),
-    row "pending-convicted-with-history" "the convicted checkpoint holds the asset and the history registers the key"
+    row "checkpoint-convicted-convicted-output-with-history" "the convicted checkpoint holds the asset and the history registers the key"
       (ev (held [convicted]) (told activeHistory)),
-    row "pending-requested" "the termination request holds the asset; no history"
+    row "checkpoint-convicted-termination-request" "the termination request holds the asset; no history"
       (ev (held [request]) none),
-    row "pending-requested-with-history" "the termination request holds the asset and the history registers the key"
+    row "checkpoint-convicted-termination-request-with-history" "the termination request holds the asset and the history registers the key"
       (ev (held [request]) (told activeHistory)),
-    row "active-incomplete-history" "a live checkpoint and a history that misses the fold that registered the key: the holder decides alone"
+    row "checkpoint-live-incomplete-history" "a live checkpoint and a history that misses the fold that registered the key: the holder decides alone"
       (ev (held [live]) (some { historyAt c [[registers k2]] with complete := false })),
-    row "active-incomplete-history-starting-late" "a live checkpoint and a history that starts after the registrations, so its first fold terminates another key it never saw registered: a registry before it makes it replay, so a gap and not a contradiction"
+    row "checkpoint-live-incomplete-history-starting-late" "a live checkpoint and a history that starts after the registrations, so its first fold terminates another key it never saw registered: a registry before it makes it replay, so a gap and not a contradiction"
       (ev (held [live]) (part [[terminates k2]])),
-    row "active-incomplete-history-registering-the-key" "a live checkpoint and an incomplete history that holds the key's registration and another key's registration and termination"
+    row "checkpoint-live-incomplete-history-registering-the-key" "a live checkpoint and an incomplete history that holds the key's registration and another key's registration and termination"
       (ev (held [live]) (part [[registers k2], [registers k, terminates k2]])),
-    row "active-history-of-another-registry" "a live checkpoint and the complete history of another registry that terminates the key: it replays, and establishes nothing here"
+    row "checkpoint-live-history-of-another-registry" "a live checkpoint and the complete history of another registry that terminates the key: it replays, and establishes nothing here"
       (ev (held [live]) (some { historyAt c terminalHistory with registry := registryAsset i rival })),
-    row "active-incomplete-history-observed-elsewhere" "a live checkpoint here and an incomplete history through another point that terminates the key: it replays, and establishes nothing here"
+    row "checkpoint-live-incomplete-history-observed-elsewhere" "a live checkpoint here and an incomplete history through another point that terminates the key: it replays, and establishes nothing here"
       (ev (held [live]) (some { historyAt c [[terminates k]] with point := elsewhere, complete := false })),
-    row "pending-convicted-incomplete-history" "the convicted checkpoint and an incomplete history that terminates another key"
+    row "checkpoint-convicted-convicted-output-incomplete-history" "the convicted checkpoint and an incomplete history that terminates another key"
       (ev (held [convicted]) (part [[terminates k3], [registers k2]])),
-    row "pending-requested-incomplete-history" "the termination request and a history that is not complete: the holder decides alone"
+    row "checkpoint-convicted-termination-request-incomplete-history" "the termination request and a history that is not complete: the holder decides alone"
       (ev (held [request]) (some { historyAt c [[registers k2]] with complete := false })),
     row "terminal-history-and-no-holder" "the history registers the key and a later fold terminates it beside another registration; no output holds the asset"
       (ev (held []) (told terminalHistory)),
@@ -246,7 +246,7 @@ def cases : Except String (List Case) := do
       (ev (held [{ live with datum := .empty }]) none),
     row "holder-of-another-identifier" "the holder's datum is a live datum of another identifier"
       (ev (held [foreignDatum]) none),
-    row "convicted-holder-of-another-identifier" "the holder's datum is a pending-termination datum of another identifier"
+    row "convicted-holder-of-another-identifier" "the holder's datum is a convicted datum of another identifier"
       (ev (held [foreignPending]) none),
     row "request-with-another-approval" "the termination request's shape with the approval of another identifier's key"
       (ev (held [{ request with assets := [(representativeAsset i c, 1),
@@ -268,7 +268,7 @@ def cases : Except String (List Case) := do
       (ev (held [request]) (told terminalHistory)),
     row "registered-history-and-no-holder" "the history registers the key and never terminates it, and no output holds the asset"
       (ev (held []) (told activeHistory)),
-    row "registered-history-only" "the history registers the key; no holding observation: live or pending is not decided"
+    row "registered-history-only" "the history registers the key; no holding observation: checkpoint live or checkpoint convicted is not decided"
       (ev none (told activeHistory))]
 
 /-! ## Rendering -/
@@ -310,13 +310,13 @@ def statusJson (status : Status) : Json := toJson status.word
 
 def custodyJson : Custody → Json
   | .notEstablished => "not-established"
-  | .absent => "absent"
-  | .live l => Json.mkObj [("live", Json.mkObj [("sn", natJson l.sn), ("epoch", natJson l.epoch),
+  | .noHolder => "no-holder"
+  | .checkpointLive l => Json.mkObj [("checkpoint-live", Json.mkObj [("sn", natJson l.sn), ("epoch", natJson l.epoch),
       ("poisoned", toJson l.poisoned), ("frozen", toJson l.frozen), ("bornAt", natJson l.bornAt),
       ("refundTo", hexJson (unpack l.refundTo)), ("toppedUp", toJson l.toppedUp)])]
-  | .convicted h => Json.mkObj [("convicted", Json.mkObj [("sn", natJson h.sn),
+  | .checkpointConvicted h => Json.mkObj [("checkpoint-convicted", Json.mkObj [("sn", natJson h.sn),
       ("epoch", natJson h.epoch)])]
-  | .request => "request"
+  | .terminationRequest => "termination-request"
   | .inconsistent => "inconsistent"
 
 def optionJson {α : Type} (f : α → Json) : Option α → Json
@@ -380,7 +380,7 @@ def table : Except String Json := do
       ("answer.leaf", toJson "the leaf of the identifier's key replayed from a complete history: unknown, active or terminal; null when no leaf is established"),
       ("answer.admitsHolder", toJson "false when the history of the registry through the point refuses a holder: no members before its folds, none for a complete history, make them replay and leave the key active; true otherwise, and with no such history"),
       ("datum", toJson "empty, or the inline datum bytes of an application datum"),
-      ("answer.custody", toJson "not-established, absent, live with the datum facts, convicted with the key state, request or inconsistent"),
+      ("answer.custody", toJson "not-established, no-holder, checkpoint-live with the datum facts, checkpoint-convicted with the key state, termination-request or inconsistent"),
       ("answer.holder", toJson "the reference of the one recognised holder, or null"),
       ("answer.eligible", toJson "the consumer predicate on that holder at the row's slot, or null")]),
     ("context", contextJson aidE c),
@@ -391,8 +391,8 @@ def table : Except String Json := do
       ("terminationApproval", tokenJson (SingularApplicationHeld.terminationApproval i.hash i.code
         c.release (registryAsset i c) (i.keyOf c.aid)))]),
     ("params", Json.mkObj [("W", natJson params.W)]),
-    ("statuses", toJson ([Status.active, .pendingTermination, .terminal, .neverRegistered,
-      .unavailable].map Status.word)),
+    ("statuses", toJson ([Status.checkpointLive, .checkpointConvicted, .keyTerminal, .neverRegistered,
+      .readUnavailable].map Status.word)),
     ("rows", Json.arr rows.toArray)])
 
 /-! ## Reading a scenario -/
@@ -516,8 +516,8 @@ def fieldControls (c : Context) (rs : Array Json) : Except String Nat := do
 
 /-- The rows of each status, which must each be at least one. -/
 def statusCounts (rs : Array Json) : Except String (List (String × Nat)) := do
-  let names := [Status.active, .pendingTermination, .terminal, .neverRegistered,
-    .unavailable].map Status.word
+  let names := [Status.checkpointLive, .checkpointConvicted, .keyTerminal, .neverRegistered,
+    .readUnavailable].map Status.word
   let counted ← names.mapM fun name => do
     let n := (← rs.toList.filterM fun row => do pure ((← str row ["answer", "status"]) == name)).length
     if n == 0 then throw s!"no row is answered {name}"

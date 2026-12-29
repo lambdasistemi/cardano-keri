@@ -9,7 +9,7 @@
 ////
 //// - both read it as a live datum, and agree on the AID, the sequence number,
 ////   the epoch, the flags, `born_at`, `refund_to` and the top-up mark;
-//// - both read it as a pending termination (the light reader names no live datum);
+//// - both read it as a convicted datum (the light reader names no live datum);
 //// - both refuse it: the light reader names no live datum and the codec aborts
 ////   (the light reader decodes the codec's own type, key material included);
 //// - the bytes are not one whole datum and never reach either reader.
@@ -19,7 +19,7 @@
 use aiken/cbor
 use cardano_keri/application/inception.{facts_of}
 use cardano_keri/application/row_vectors as rows
-use cardano_keri/checkpoint/datum.{Live, TerminationPending}
+use cardano_keri/checkpoint/datum.{CheckpointConvicted, CheckpointLive}
 use cardano_keri/consumer_checkpoint_datum_check.{DatumVector}
 use cardano_keri/consumer_checkpoint_datum_vectors as vectors
 
@@ -37,11 +37,11 @@ fn raw(vector: DatumVector) -> Data {
 }
 
 /// Whether the light reader and the codec read `raw` as the same live facts, or
-/// as no live datum (a pending termination) together.
+/// as no live datum (a convicted one) together.
 fn agree(raw: Data) -> Bool {
   when (datum.read(raw), facts_of(raw)) is {
     (
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -63,7 +63,7 @@ fn agree(raw: Data) -> Bool {
         facts.refund_to == refund_to,
         facts.topped_up == topped_up,
       }
-    (TerminationPending { .. }, None) -> True
+    (CheckpointConvicted { .. }, None) -> True
     _ -> False
   }
 }
@@ -106,12 +106,12 @@ test the_readers_agree_on_born_at_negative() {
   agree(raw(vectors.vector_born_at_negative()))
 }
 
-test the_readers_agree_on_pending_termination() {
-  agree(raw(vectors.vector_pending_termination()))
+test the_readers_agree_on_a_convicted_datum() {
+  agree(raw(vectors.vector_checkpoint_convicted()))
 }
 
-test the_readers_agree_on_pending_negative_epoch() {
-  agree(raw(vectors.vector_pending_negative_epoch()))
+test the_readers_agree_on_convicted_negative_epoch() {
+  agree(raw(vectors.vector_convicted_negative_epoch()))
 }
 
 test the_readers_agree_on_the_initial_datums_of_the_rows() {
@@ -214,13 +214,13 @@ test the_codec_refuses_live_ten_fields() fail {
   )
 }
 
-test the_light_reader_names_no_live_datum_in_pending_with_keys() {
-  facts_of(raw(vectors.vector_pending_with_keys())) == None
+test the_light_reader_names_no_live_datum_in_convicted_with_keys() {
+  facts_of(raw(vectors.vector_convicted_with_keys())) == None
 }
 
-test the_codec_refuses_pending_with_keys() fail {
-  datum.read(raw(vectors.vector_pending_with_keys())) == datum.read(
-    raw(vectors.vector_pending_with_keys()),
+test the_codec_refuses_convicted_with_keys() fail {
+  datum.read(raw(vectors.vector_convicted_with_keys())) == datum.read(
+    raw(vectors.vector_convicted_with_keys()),
   )
 }
 

@@ -234,9 +234,10 @@ theorem terminal_fold_traces_to_conviction {p env d edges s aid} {association : 
   cases selected
   exact accepted
 
-/-- Given a system path and any next step that newly records conviction for
-an identifier, that very step completed an executed fold for the identifier.
-The consumed registry entry identifies its earlier accepted checkpoint spend. -/
+/-- Given a system path and any next step on which an identifier's key newly
+becomes terminal, that very step completed an executed fold for the identifier; the
+conviction it completes was recorded earlier. The consumed registry entry identifies
+its earlier accepted checkpoint spend. -/
 theorem newly_terminal_key_has_recorded_fold {p env d edges s next aid}
     (history : SystemHistory p env d edges s) (step : SysStep p env s next)
     (wasLive : s.leaves aid ≠ .keyTerminal) (retired : next.leaves aid = .keyTerminal) :

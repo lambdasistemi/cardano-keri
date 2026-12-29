@@ -44,7 +44,7 @@
     "lean/CardanoKeri/CheckpointSuspensionWitnesses.lean": "534bdd6418171b0363b90cc9d75a7eb5f7c871d6ee059b1ec80f6b1e16db2d70",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/CheckpointSystemFixtures.lean": "e34fa54c113b6a0d6e7107ace18c699e3c5c954acf1f982cbca19ae251e9a8ca",
-    "lean/CardanoKeri/CheckpointSystemHistory.lean": "8d277f4066bb5536fbcd25d7f0c25d12947de6cf3c02a6d1755062b3c3f3cb1d",
+    "lean/CardanoKeri/CheckpointSystemHistory.lean": "fc993e882533c9e4a14a3a1862ccececcdff185605dea620949a1d44a64c3a82",
     "lean/CardanoKeri/CheckpointSystemWire.lean": "a1e5180c184b9415682aa325615488e20b7623d0be50ac2689ea9d1afd48b8e2",
     "lean/CardanoKeri/CheckpointTraceWire.lean": "067c96bcb19b1103193bbb097055c3191b93b1ef68af10a71ea61f1b36cccda1",
     "lean/CardanoKeri/CheckpointValue.lean": "12a4776d1573392be005152180fd0186a5a354a8752348fee26e786a02a26b89",
@@ -9644,21 +9644,21 @@
     {
       "declaration": "CardanoKeri.Checkpoint.newly_terminal_key_has_recorded_fold",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 240,
+      "line": 241,
       "statement": "theorem newly_terminal_key_has_recorded_fold {p env d edges s next aid}\n    (history : SystemHistory p env d edges s) (step : SysStep p env s next)\n    (wasLive : s.leaves aid ≠ .keyTerminal) (retired : next.leaves aid = .keyTerminal) :\n    ∃ (association : PendingAssociation)\n      (receipt : Registry.FoldReceipt association.origin.parameters association.origin.environment\n        association.origin.configuration),\n      ReceiptMatches s aid association receipt ∧ next = s.finish aid ∧\n      RecordedConviction p env edges aid association receipt",
       "statementSha256": "e778dcbcad65fb19b032bc28e32b07ff6653bac3185757216c7263edeb92c4aa",
-      "sourceStory": "Given a system path and any next step that newly records conviction for\nan identifier, that very step completed an executed fold for the identifier.\nThe consumed registry entry identifies its earlier accepted checkpoint spend.",
+      "sourceStory": "Given a system path and any next step on which an identifier's key newly\nbecomes terminal, that very step completed an executed fold for the identifier; the\nconviction it completes was recorded earlier. The consumed registry entry identifies\nits earlier accepted checkpoint spend.",
       "story": {
         "given": "{p env d edges s next aid}\n    (history : SystemHistory p env d edges s) (step : SysStep p env s next)\n    (wasLive : s.leaves aid ≠ .keyTerminal) (retired : next.leaves aid = .keyTerminal)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "∃ (association : PendingAssociation)\n      (receipt : Registry.FoldReceipt association.origin.parameters association.origin.environment\n        association.origin.configuration),\n      ReceiptMatches s aid association receipt ∧ next = s.finish aid ∧\n      RecordedConviction p env edges aid association receipt"
       },
-      "storySha256": "8e1db59d4af4d8b7e99df8e546de964d0f574e97e3b9dfa560a5074101e10e8a"
+      "storySha256": "13197883788ae640414d3d6d799423b1260440fc3c5b18f8b5e56090746a17bf"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.initial_writer_qualified",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 287,
+      "line": 288,
       "statement": "private theorem initial_writer_qualified {s : Sys} {env : Env} {aid datum history}\n    (installed : s.initialHistory env aid datum = some history) :\n    s.witnessProfile.qualified aid history = true",
       "statementSha256": "b82ffbf358401c7c87ff777819ec3dde4e244dc8771253af14caa3c8ca8ccc5e",
       "sourceStory": "",
@@ -9672,7 +9672,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.rotation_writer_qualified",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 295,
+      "line": 296,
       "statement": "private theorem rotation_writer_qualified {s : Sys} {env : Env} {aid sn history}\n    (prior : WritersQualified s) (accepted : s.rotationHistory env aid sn = some history) :\n    s.witnessProfile.qualified aid history = true",
       "statementSha256": "14ab2a21380c67103056410722c04be6e930fdd6ce7ef854048d427e3bd98536",
       "sourceStory": "",
@@ -9686,7 +9686,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.local_writer_qualified",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 305,
+      "line": 306,
       "statement": "private theorem local_writer_qualified {s : Sys} {env : Env} {aid action history}\n    (prior : WritersQualified s) (stored : (s.localWriter env aid action).join = some history) :\n    s.witnessProfile.qualified aid history = true",
       "statementSha256": "970d7fb51eba60618eb9419b8d8f7bf404783fb3cb66208197472e373971717f",
       "sourceStory": "",
@@ -9700,7 +9700,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.set_writers_qualified",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 317,
+      "line": 318,
       "statement": "private theorem set_writers_qualified {s : Sys} {aid st writer}\n    (prior : WritersQualified s)\n    (valid : ∀ h : EventHistory, writer = some h → s.witnessProfile.qualified aid h = true) :\n    WritersQualified (s.set aid st writer)",
       "statementSha256": "2092045bcad5fdb18c3056b97d74f17c65d3df2c2ea802fefb86605b929c281a",
       "sourceStory": "",
@@ -9714,7 +9714,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.reachable_writer_qualified",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 330,
+      "line": 331,
       "statement": "theorem reachable_writer_qualified {p : Params} {env : SystemEnv} {s : Sys}\n    (reachable : SysReach p env s) {aid history} (stored : s.writers aid = some history) :\n    s.witnessProfile.qualified aid history = true",
       "statementSha256": "454d38fdf1b1558f6ff54c637d08026ada8c39f519dcdde16e60111c6c69c1af",
       "sourceStory": "Given a system reachable from its deployment, when the stored writer of\nan identifier is read, then every event back to its registration authenticates\nunder that identifier and the predecessor installed by the preceding event.",
@@ -9728,7 +9728,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.reachable_writer_authenticated",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 363,
+      "line": 364,
       "statement": "theorem reachable_writer_authenticated {p : Params} {env : SystemEnv} {s : Sys}\n    (reachable : SysReach p env s) {aid history} (stored : s.writers aid = some history) :\n    history.authenticated aid = true",
       "statementSha256": "26c9f857db7c3a6f5b6b6d35a2aafeedfc70d99d6dcb9a0eb16f0c5cad9b0fa6",
       "sourceStory": "Given an installed writer, the profile-specific history check implies ordinary authentication.",
@@ -9742,7 +9742,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.rotated_tip_accepts_iff_duplicity",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 371,
+      "line": 372,
       "statement": "theorem rotated_tip_accepts_iff_duplicity {p env s aid previous writer}\n    (reachable : SysReach p env s) (stored : s.writers aid = some (.rotation previous writer))\n    {reads : KeyReads} {tip : CheckpointConviction.Tip}\n    (bound : reads.matches aid (.rotation previous writer) tip = true)\n    (rival : Duplicity.SignedEvent) :\n    CheckpointConviction.accepts tip rival = true ↔\n    Duplicity.duplicityAt tip.epoch tip.sn ⟨previous.epoch + 1, previous.predecessor, writer⟩ rival = true",
       "statementSha256": "323aadb32f39c9a243f0b4176017f3385fe20577403c8eb57c599cf86f88c011",
       "sourceStory": "Given a reachable rotated writer and the datum bound to it, when one rival\nis presented, then the conviction comparison accepts exactly KERI duplicity\nat the spent position. The writer's earlier advance establishes its validity.",
@@ -9756,7 +9756,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.set_live_writers",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 406,
+      "line": 407,
       "statement": "private theorem set_live_writers {s : Sys} {aid state writer} (old : LiveWriters s)\n    (here : ∀ live, state = .present live →\n      WriterAt (writer.orElse (fun _ => s.writers aid)) live.hash) :\n    LiveWriters (s.set aid state writer)",
       "statementSha256": "d6cb5caa3fca070e694a8344d6f7f6df3ec8d2b02847cc474dbb7f8061f10ae4",
       "sourceStory": "Given matching writers at all live identifiers, when one state is updated with its matching writer, then all live identifiers still have matching writers.",
@@ -9770,7 +9770,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.inception_position",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 417,
+      "line": 418,
       "statement": "private theorem inception_position {env : Env} {aid datum history}\n    (found : env.initialHistory aid datum = some history) : WriterAt (some history) ⟨0, 0⟩",
       "statementSha256": "0ccccdb87c268c449027345ac860efada4335370a67967b0eb7630d9a5b68ee9",
       "sourceStory": "Given an admitted inception read, when the initial history is installed, then it has epoch and native sequence zero.",
@@ -9784,7 +9784,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.rotation_position",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 425,
+      "line": 426,
       "statement": "private theorem rotation_position {s : Sys} {env aid sn history live}\n    (present : s.states aid = .present live) (found : s.rotationHistory env aid sn = some history) :\n    WriterAt (some history) ⟨live.epoch + 1, sn⟩",
       "statementSha256": "08364baf97f807f502b1a21680237bb4a939203780ef7438d0efb9f2d33ea70c",
       "sourceStory": "Given the live source, when its authenticated rotation history is found, then the writer advances one epoch and records the proposed native sequence.",
@@ -9798,7 +9798,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.local_position",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 439,
+      "line": 440,
       "statement": "private theorem local_position {p env s aid action now flow state} (old : LiveWriters s)\n    (ordinary : ∀ refund pool, action ≠ .register refund pool)\n    (executed : Step p env action now (s.states aid) flow state)\n    (writer : (s.localWriter env aid action).isSome = true) :\n    ∀ live, state = .present live →\n      WriterAt ((s.localWriter env aid action).join.orElse (fun _ => s.writers aid)) live.hash",
       "statementSha256": "70ecc1ecdeddf98234eb030e0882c3d65718aad1844592d20e9adddf5c3d23e8",
       "sourceStory": "Given matching live writers, when an ordinary local step produces a live output, then its selected writer has that output’s native position.",
@@ -9812,7 +9812,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.reachable_live_writers",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 466,
+      "line": 467,
       "statement": "private theorem reachable_live_writers {p env s} (reach : SysReach p env s) : LiveWriters s",
       "statementSha256": "f4d52096588d7b34c4458e24e576acb1eeb1516fd43f1e4d5e51e5b8c0feac92",
       "sourceStory": "Given a complete execution from deployment, when its live outputs are read, then each has a stored writer for its position.",
@@ -9826,7 +9826,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.live_has_authenticated_writer",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 500,
+      "line": 501,
       "statement": "theorem live_has_authenticated_writer {p env s aid live} (reach : SysReach p env s)\n    (present : s.states aid = .present live) :\n    ∃ history, s.writers aid = some history ∧ history.authenticated aid = true ∧\n      history.epoch = live.epoch ∧ history.writer.event.sn = live.sn",
       "statementSha256": "895c28fb65c5244219fcfddf628eab1665acc15459f63740a86888dd9ca796d4",
       "sourceStory": "Given a reachable system, when an identifier has a live checkpoint, then\nits stored writer exists, authenticates back to that identifier's inception,\nand has exactly the epoch and native sequence of this live output.",
@@ -9840,7 +9840,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.set_data_matches",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 513,
+      "line": 514,
       "statement": "private theorem set_data_matches {s : Sys} {aid st w spend}\n    (prior : DataMatches s) (extendsPrior : ExtendsWriter s aid w) :\n    DataMatches (s.set aid st w spend)",
       "statementSha256": "1dd6149511003fd41e14188dd43d9a713febedf0fe7ef14eccd21b8c70a07c70",
       "sourceStory": "",
@@ -9854,7 +9854,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.registration_extends",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 529,
+      "line": 530,
       "statement": "private theorem registration_extends {env : Env} {aid raw h}\n    (installed : env.initialHistory aid raw = some h) (s : Sys) :\n    ExtendsWriter s aid (some h)",
       "statementSha256": "2dfa4c8de143b4f43d5cc351ce17f967607a0b736b5bfb2dea12a219b43bb953",
       "sourceStory": "",
@@ -9868,7 +9868,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.local_extends",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 536,
+      "line": 537,
       "statement": "private theorem local_extends (s : Sys) (env : Env) (aid : AID) (action : Action) :\n    ExtendsWriter s aid (s.localWriter env aid action).join",
       "statementSha256": "69ebc55b2b76e669cbe7c587f9e9f0f7cd8fff0dd13dc64ccf665ab4998cdf01",
       "sourceStory": "",
@@ -9882,7 +9882,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.reachable_writer_datum",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 550,
+      "line": 551,
       "statement": "theorem reachable_writer_datum {p env s} (reach : SysReach p env s) (aid : AID) :\n    s.writerData aid = (s.writers aid).map EventHistory.datum",
       "statementSha256": "944553017695b2d2e8e35f994b96509ffbaf4b16a46a7a3306c78f538a74b7d7",
       "sourceStory": "Given any reachable system, the bounded datum actually carried for an\nidentifier agrees with its registration and subsequent writer history.",
@@ -9896,7 +9896,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.rotated_writer_accepts_with_encoding",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 579,
+      "line": 580,
       "statement": "theorem rotated_writer_accepts_with_encoding {p env s aid live previous writer rival}\n    (reach : SysReach p env s) (present : s.states aid = .present live)\n    (stored : s.writers aid = some (.rotation previous writer))\n    (valid : Duplicity.rotationValid previous.predecessor rival = true)\n    (same : writer.event.sn = rival.event.sn) (conflict : writer.event.eventDigest ≠ rival.event.eventDigest)\n    {reads : KeyReads} (encoding : KeyEncoding reads) :\n    let tip := (EventHistory.rotation previous writer).datum.tip encoding live.epoch\n    (s.writerData aid).any (fun d => reads.matchesDatum aid live.epoch d tip) = true ∧\n      (CheckpointConviction.Comparison.mk tip rival).acceptsAt live.epoch live.sn = true",
       "statementSha256": "69e601e818e06ea20630bf9bcef18e2a5bb83dd01a95b5acdcc8f7d41688708c",
       "sourceStory": "Given the reachable writer and a valid sibling with a distinct own digest\nat its sequence, each faithful key encoding constructs a tip that matches the\nsystem datum and accepts the comparison. Actual presentation is a later premise.",
@@ -9910,7 +9910,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.reachable_conflict_has_accepted_comparison",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 609,
+      "line": 610,
       "statement": "theorem reachable_conflict_has_accepted_comparison {p env s aid live previous writer rival}\n    (reach : SysReach p env s) (present : s.states aid = .present live)\n    (stored : s.writers aid = some (.rotation previous writer))\n    (valid : Duplicity.rotationValid previous.predecessor rival = true)\n    (same : writer.event.sn = rival.event.sn) (conflict : writer.event.eventDigest ≠ rival.event.eventDigest) :\n    ∃ tip, (s.writerData aid).any (fun d => KeyReads.symbolic.matchesDatum aid live.epoch d tip) = true ∧\n      (CheckpointConviction.Comparison.mk tip rival).acceptsAt live.epoch live.sn = true",
       "statementSha256": "07481ff79ae0da2ac6e31f3d50e06e81913344afce5ccc865fb229c7e27a9f20",
       "sourceStory": "For every reachable live rotated writer, a valid conflict at its position\nhas a matching input accepted by the decoded comparison. The construction\nrequires neither a supplied matching tip nor a transaction observation.",
@@ -9924,7 +9924,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.presented_conflict_passes_system_comparison",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 621,
+      "line": 622,
       "statement": "theorem presented_conflict_passes_system_comparison {p env s aid live previous writer rival}\n    (reach : SysReach p env s) (present : s.states aid = .present live)\n    (stored : s.writers aid = some (.rotation previous writer))\n    (valid : Duplicity.rotationValid previous.predecessor rival = true)\n    (same : writer.event.sn = rival.event.sn) (conflict : writer.event.eventDigest ≠ rival.event.eventDigest)\n    (encoding : KeyEncoding (env aid).keyReads) (output : Singular.OutRef) :\n    let tip := (EventHistory.rotation previous writer).datum.tip encoding live.epoch\n    let observed : Registry.Conviction := ⟨output, ⟨tip, rival⟩⟩\n    (env aid).presentedSpend live.epoch live.sn = some observed →\n    (env aid).attestationMinted observed = true →\n    s.comparisonMatchesWriter (env aid) aid = true ∧\n      (env aid).acceptsRival live.epoch live.sn = true",
       "statementSha256": "7e221423fba53be805a1fa7a16fd7e07ad87f968010e7ab284495a1b815db3c7",
       "sourceStory": "When the convictor presents the constructed comparison at the actual\noutput and the environment attests that claim, both system evidence checks\naccept. Commitment, payout and time are separate conditions of the spend.",
@@ -9938,7 +9938,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.conviction_spends_authenticated_writer",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 648,
+      "line": 649,
       "statement": "theorem conviction_spends_authenticated_writer {p env before after aid key}\n    (reach : SysReach p env before) (edge : ConvictionEdge p env aid key before after) :\n    ∃ history, before.writers aid = some history ∧ history.authenticated aid = true ∧\n      history.epoch = key.epoch ∧ history.writer.event.sn = key.sn",
       "statementSha256": "b967aabce998d773ad6fa6fbf9fe51d22f7c2153848e8da7bb16d709af7f2f18",
       "sourceStory": "Given a reachable system and the conviction edge for one key state,\nwhen its live input is spent, then its stored writer authenticates under\nthe selected identifier and has the native position named by that edge.",
@@ -9952,7 +9952,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.conviction_compares_authenticated_writer",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 658,
+      "line": 659,
       "statement": "theorem conviction_compares_authenticated_writer {p env before after aid key}\n    (reach : SysReach p env before) (edge : ConvictionEdge p env aid key before after) :\n    ∃ writer comparison, before.writers aid = some writer ∧ writer.authenticated aid = true ∧\n      (env aid).comparison key.epoch key.sn = some comparison ∧\n      (env aid).keyReads.matches aid writer comparison.tip = true ∧\n      comparison.tip.epoch = key.epoch ∧ comparison.tip.sn = key.sn ∧\n      CheckpointConviction.accepts comparison.tip comparison.rival = true",
       "statementSha256": "77f83455328df500b6c1e6c9cf5a8a1dd47adfa7a0f88740b6c5d04c151294d7",
       "sourceStory": "Given a conviction edge with a reachable source, when its comparison is\nread, then the checkpoint's stored authenticated writer agrees with every\nspent key field and the conviction mint accepted the rival at that exact position.",
@@ -9966,7 +9966,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.rotated_conviction_is_duplicity",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 674,
+      "line": 675,
       "statement": "theorem rotated_conviction_is_duplicity {p env before after aid key previous writer comparison}\n    (reach : SysReach p env before) (edge : ConvictionEdge p env aid key before after)\n    (stored : before.writers aid = some (.rotation previous writer))\n    (selected : (env aid).comparison key.epoch key.sn = some comparison) :\n    Duplicity.duplicityAt key.epoch key.sn\n      ⟨previous.epoch + 1, previous.predecessor, writer⟩ comparison.rival = true",
       "statementSha256": "2cb4b7809c9b62bcb6e0275ebe80cf8b753be073bc02ce8fa734f4a98335baf9",
       "sourceStory": "Given an executed conviction of a rotated identifier in a reachable history,\nthen the single rival selected by that spend establishes KERI duplicity at that\nposition. The conclusion needs no rival-validity or decoding hypothesis.",
@@ -9980,7 +9980,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.inception_conviction_refused",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 691,
+      "line": 692,
       "statement": "theorem inception_conviction_refused {p env before after aid key event witnesses}\n    (reach : SysReach p env before)\n    (stored : before.writers aid = some (.inception event witnesses)) :\n    ¬ ConvictionEdge p env aid key before after",
       "statementSha256": "4970215c67bad8273e40f2675442b4c0f3e5d37c3fa87aea7722a4cd136e7aa0",
       "sourceStory": "Given an executed reachable conviction, when its input writer is inspected,\nit cannot be the inception. That datum has no preceding commitments.",
@@ -9994,7 +9994,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.conviction_establishes_duplicity",
       "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
-      "line": 707,
+      "line": 708,
       "statement": "theorem conviction_establishes_duplicity {p env before after aid key}\n    (reach : SysReach p env before) (edge : ConvictionEdge p env aid key before after) :\n    ∃ previous writer, ∃ (observed : Registry.Conviction),\n      before.writers aid = some (.rotation previous writer) ∧\n      (env aid).presentedSpend key.epoch key.sn = some observed ∧\n      (env aid).attestationMinted observed = true ∧\n      observed.comparison.tip.previous = some previous.predecessor ∧\n      Duplicity.duplicityAt key.epoch key.sn\n        ⟨previous.epoch + 1, previous.predecessor, writer⟩ observed.comparison.rival = true",
       "statementSha256": "61f2dbba755462b857f1d680bd7d4183fd8bcf9953c422b0709b95f8f7d0ebec",
       "sourceStory": "Given only reachability and an executed conviction, its own transaction\nmint, carried predecessor, authenticated writer and single presented rival can\nbe recovered. The KERI judgment holds for that rival at the spent position.",

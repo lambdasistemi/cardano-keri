@@ -10,7 +10,8 @@ const shipped=path.join(root,'simulator/checkpoint-simulator.html');
 let served=null; // the page's text when a control serves a changed one
 const server=http.createServer((req,res)=>{try{const file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));if(!file.startsWith(root+'/'))throw Error('path');res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':'application/octet-stream');res.end(file===shipped&&served!==null?served:fs.readFileSync(file));}catch{res.statusCode=404;res.end('missing');}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const browser=await chromium.launch({channel:"chromium",headless:true,args:['--no-sandbox'],...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
+// no zygote: its forked children call capset, and the CI runners' service kills a process that does
+const browser=await chromium.launch({channel:"chromium",headless:true,args:['--no-sandbox','--no-zygote'],...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
 // every assertion the page must pass against a corpus; `shots` is the directory for its screenshots, none for a control
 async function check(corpus,shots){
  assert(corpus.journey.length&&corpus.fields.length,'the committed corpus holds no query');

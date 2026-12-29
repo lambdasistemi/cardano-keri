@@ -141,6 +141,48 @@ lake build CardanoKeriFreshness   # zero sorry; CI audits its axioms
 `freshness-mutants/run.sh` reruns the mutation campaign. The playable
 simulation is `simulator/freshness/`.
 
+## The same model under other names
+
+`names/run.sh OLD-LEAN-DIR NEW-LEAN-DIR MAP [ALLOWANCE]` says whether a new build of the model is
+the old one under other names, and names every difference. Both directories are built first
+(`lake build CardanoKeri CardanoKeriStatements CardanoKeriFreshness`). It compares the compiled
+declarations of the modules under `CardanoKeri`: the kind (abbreviation, unsafe, partial and
+registration as an instance included), the type with its texts, the value of a definition, the
+constructors and fields in their order.
+
+`MAP` has one line for each renamed declaration, `old full name → new full name`. What the compiler
+derives from a renamed declaration follows it. A declaration written by hand under a renamed name
+(`T.lemma` when `T` is renamed) needs a line of its own, and so does a derived instance whose own
+name changes. A map that gives a declaration the name another old declaration had is refused. Only
+the project's own declarations are renamed: a constant of Singular or of Lean is never moved.
+
+A value of a definition that differs only in a text it holds, as a derived instance does, is listed
+in `ALLOWANCE`, one line for each occurrence: the old declaration, the number of the occurrence
+among the texts of that value, the old text and the new one, separated by tabs. A line is used once;
+a second occurrence that it matches is refused. A text in a type is never allowed.
+
+The two builds must rest on the same foundations: `lakefile.lean`, `lake-manifest.json`,
+`lean-toolchain` and the files under `retired-singular/` are equal, none of them nor any module of
+the model is a link or a special file, the checkout of Singular is at the pinned revision with no
+changed file, every source module is built from its present source, and both builds load the same
+modules beside the project's own.
+
+The run lists every declaration that moved, old and new full name, as given by the map or derived
+from it. The list is for the reader of a renaming; it checks nothing.
+
+The comparison does not see proofs (the build checks them), attributes other than the registration
+of an instance (a `simp` set among them), notations, or a source file that no library contains.
+A definition's equation lemmas are generated where a proof asks for them, so a change of a proof
+can add or remove some; they are reported as new or missing, like any other declaration.
+`names/selftest.sh` shows each difference it must refuse, planted in a copy of the model.
+
+The hosted job "Names" runs that self-test on every change. A change of `names/renaming.map` claims a
+renaming, and `names/since-base.sh BASE-REVISION` then holds it to the claim: the model is compared
+under the map, with `names/renaming.allowance` when there is one, and `names/contracts.sh` requires
+the title, hash and compiled code of every script of the blueprint to be the base's.
+`names/contracts-selftest.sh` shows that a changed constant is refused. The map stays in the tree; the
+next renaming replaces its content.
+
 ## Pinned Singular dependency (#381; successor to #478)
 
 KERI pins public Singular main commit

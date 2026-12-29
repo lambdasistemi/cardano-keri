@@ -132,7 +132,7 @@ theorem committed_step : SysStep p env rotated committed := by
   exact ⟨commitment, rfl, by decide, rfl⟩
 
 /-- Given the registered and rotated checkpoint, when its payee convicts at
-slot five, the checked transition consumes the open marker and produces pending. -/
+slot five, the checked transition consumes the open marker and leaves the checkpoint convicted. -/
 private theorem conviction_at_five : (ClosingEvent.convict 11 7 5).Occurs p env committed checkpointConvicted commitment := by
   refine ⟨
     { refund := some { addr := 42, b := 2, pool := 4 },
@@ -228,7 +228,7 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-SysStep p env committed pending
+SysStep p env committed checkpointConvicted
 -/
 theorem checkpoint_convicted_step : SysStep p env committed checkpointConvicted :=
   ClosingEvent.system_step (event := .convict 11 7 5) conviction_at_five
@@ -333,7 +333,7 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-SysStep p env pending booked
+SysStep p env checkpointConvicted booked
 -/
 theorem booked_step : SysStep p env checkpointConvicted booked := .book booked_event
 
@@ -540,7 +540,7 @@ theorem stored_context_conviction_refused :
 
 /-- Given the reachable rotated checkpoint and its open commitment, when the
 convictor supplies the same observed rival with no separate two-event history
-lookup, then the local spend enters pending at the rotated position. -/
+lookup, then the local spend leads to the convicted checkpoint at the rotated position. -/
 theorem rotated_spend_uses_one_rival :
     let localEnv := { env 11 with convictionContext := fun _ _ => none, convictionRival := fun _ _ => none }
     stepFn p localEnv (.convict 7 commitment) 5 (.checkpointLive rotatedLive) =

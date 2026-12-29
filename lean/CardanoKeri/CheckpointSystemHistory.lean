@@ -24,7 +24,7 @@ theorem reachable_has_system_history {p : Params} {env : SystemEnv} {s : Sys}
 
 /-- A conviction of this identifier and key state inside one system edge.
 The conviction transaction consumes the live input of this identifier, the local step enters
-pending at its key state, and the system consumes its open commitment. -/
+the convicted state at its key state, and the system consumes its open commitment. -/
 def ConvictionEdge (p : Params) (env : SystemEnv) (aid : AID) (key : KeyState)
     (before after : Sys) : Prop :=
   ∃ live now payee commitment flow,
@@ -79,7 +79,7 @@ private theorem checkpoint_convicted_step_origin {p : Params} {env : SystemEnv} 
     exact Or.inl ⟨pending, rfl⟩
 
 /-- Given an execution from system initialization, when an identifier is
-pending at a particular key state, then an edge of that very execution
+convicted at a particular key state, then an edge of that very execution
 convicted the same identifier's live checkpoint at that exact key state. -/
 theorem checkpoint_convicted_has_spend_in_system_history {p : Params} {env : SystemEnv}
     {d : Deployment} {edges : List (Sys × Sys)} {s : Sys} {aid : AID} {key : KeyState}

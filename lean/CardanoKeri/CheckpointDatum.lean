@@ -214,8 +214,8 @@ def keyMaterialData (k : KeyMaterial) : Data :=
 
 /-- The version 2 datum of a checkpoint state that has an output, for the AID
 it carries and, when live, its key material. A state without an output has no
-datum. The pool is not written: it is an amount held in the value. A pending
-termination carries no key material. -/
+datum. The pool is not written: it is an amount held in the value. A convicted
+checkpoint carries no key material. -/
 def datum (aid : AID) (k : KeyMaterial) : State → Option Data
   | .checkpointLive l => some (.constr 1 [.constr 0 [.bytes (unpack aid), .int l.sn, .int l.epoch,
       boolData l.poisoned, boolData l.frozen, .int l.bornAt, .bytes (unpack l.refundTo),

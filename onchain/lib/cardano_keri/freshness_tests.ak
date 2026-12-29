@@ -649,7 +649,7 @@ test checkpoint_that_does_not_decode_is_not_checkpoint_state() {
 
 // Given a convicted checkpoint at the attestation's own position and facts that name empty key sets, as a
 // reader that invented key material for it would produce; when judged with the token held; then refused as not naming
-// the checkpoint state: a pending checkpoint is no checkpoint state whatever the facts say, whatever form the
+// the checkpoint state: a convicted checkpoint is no checkpoint state whatever the facts say, whatever form the
 // empty key sets take.
 test a_convicted_checkpoint_names_no_facts() {
   let p = facts(3)

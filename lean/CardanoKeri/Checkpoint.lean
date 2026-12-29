@@ -557,7 +557,7 @@ structure Sys where
   commitments : Marker → Option Commitment
   writerData : AID → Option WriterDatum := fun _ => none
   writers : AID → Option EventHistory
-  -- Historical observation of the producing spend while the carrier is pending.
+  -- Historical observation of the producing spend while the checkpoint is convicted.
   convictions : AID → Option Registry.Conviction := fun _ => none
 
 def Sys.init (d : Deployment) (profile : WitnessProfile := .abandoned) : Sys :=
@@ -845,7 +845,7 @@ def bookingSharesConviction (s : Sys) (aid : AID) (origin : Origin) (ref : Singu
   | none => false
 
 -- The request association is fixed by an actual booking in this origin's
--- extending Registry history, while this checkpoint is already pending.
+-- extending Registry history, while this checkpoint is already convicted.
 def BookingEvent (s s' : Sys) : Prop :=
   ∃ (aid : AID) (h : Hash) (origin : Origin)
     (before booked : CardanoKeri.Registry.Sys)
@@ -949,7 +949,8 @@ checkpoint cannot advance either, so its suspension is true in effect.
 
 One identifier in one new registry. Wrap the local checkpoint machine so
 ordinary spends use its exact guards and payments. Separate constructors
-make a pending stake and an already paid suspension mutually exclusive.
+make an open claim, its stake still held, and an already paid suspension
+mutually exclusive.
 A freeze pays immediately for a witnessed rotation when the pool is low.
 Suspension reserves that same B, regardless of pool, until settlement.
 The stored Live is the tip before payout. Only the bond view marks B gone.

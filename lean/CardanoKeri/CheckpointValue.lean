@@ -89,8 +89,8 @@ def State.valueFloor (p : Params) (rp : CardanoKeri.Registry.Params) : State →
   | .keyUnknown | .keyTerminal => 0
 
 /-- The state a holding's datum facts and its lovelace determine: a live
-checkpoint's pool is what the value holds above its floor; a pending
-termination holds exactly the minimum ADA. -/
+checkpoint's pool is what the value holds above its floor; a convicted
+checkpoint holds exactly the minimum ADA. -/
 def State.withValue (p : Params) (rp : CardanoKeri.Registry.Params) (s : State)
     (lovelace : Value) : Option State :=
   match s with
@@ -112,7 +112,7 @@ theorem checkpoint_live_held_value (p : Params) (rp : CardanoKeri.Registry.Param
 /-- Given any parameters and key state.
 When the lovelace of a convicted output is computed.
 Then it is exactly the registry's minimum ADA, the amount the termination booking
-requires of the pending carrier; keyUnknown and keyTerminal checkpoints have no output
+requires of the convicted carrier; keyUnknown and keyTerminal checkpoints have no output
 and hold nothing. -/
 theorem checkpoint_convicted_holds_minimum_ada (p : Params) (rp : CardanoKeri.Registry.Params) (h : Hash) :
     (State.checkpointConvicted h).heldValue p rp = rp.Mc ∧

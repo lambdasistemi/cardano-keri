@@ -60,7 +60,7 @@ predicate holds, and active means exactly one custody location in both
 directions. Prebooking checkpointConvicted carriers count as carriers. No
 ignored extra holding, duplicate pending record or free parallel World is
 allowed. Required trace contains two registrations and two convictions,
-books one while leaving the other carrier pending, then books the second. -/
+books one while leaving the other carrier unbooked, then books the second. -/
 theorem reachable_wellFormed (p : Params) (env : Env) (cfg : Singular.Config)
     {s : Sys} (h : Reach p env cfg s) : WellFormed p s := by
   induction h with

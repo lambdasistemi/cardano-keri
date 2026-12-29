@@ -142,7 +142,7 @@ theorem wrong_datum_aid_refused (i : IdentityInterpretation) (c : Context) (e : 
 
 /-- CI11. Given any decoded state refused by old consumableState; when the
 stronger holding predicate is checked; then refuse for every identity and
-quantity. Covers keyUnknown/pending/keyTerminal/frozen/poisoned/juvenile. -/
+quantity. Covers keyUnknown/convicted/keyTerminal/frozen/poisoned/juvenile. -/
 theorem ineligible_state_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (d : DecodedDatum)
     (datum : decoded i c o = some d) (bad : ¬ consumableState p now d.state) :

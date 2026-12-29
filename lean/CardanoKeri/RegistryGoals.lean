@@ -313,7 +313,7 @@ predicate holds, and active means exactly one custody location in both
 directions. Prebooking checkpointConvicted carriers count as carriers. No
 ignored extra holding, duplicate pending record or free parallel World is
 allowed. Required trace contains two registrations and two convictions,
-books one while leaving the other carrier pending, then books the second. -/
+books one while leaving the other carrier unbooked, then books the second. -/
 theorem total_projection (s : Sys) :
     s.toWorld.registry = {
       config := s.config, trie := s.trie,

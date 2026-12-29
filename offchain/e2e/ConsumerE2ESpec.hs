@@ -456,7 +456,7 @@ spec =
                     settle
                 )
             it
-                "#350 books the termination of a convicted identity with a third party's fee, folds it with another party, reads the terminal key back, and refuses each clause's violation, a second booking and a registration of the terminal key; the consumer reads the standing checkpoint, settled, the pending output its conviction left, refused, and no checkpoint after the terminating fold"
+                "#350 books the termination of a convicted identity with a third party's fee, folds it with another party, reads the terminal key back, and refuses each clause's violation, a second booking and a registration of the terminal key; the consumer reads the standing checkpoint, settled, the convicted output its conviction left, refused, and no checkpoint after the terminating fold"
                 ( \env -> do
                     (observer, settle) <- convictedReading env
                     terminationJourney env observer

@@ -1483,7 +1483,7 @@ theorem exists_pos_of_sum_pos {l : List Int} (h : 0 < l.sum) : ∃ x ∈ l, 0 < 
   omega
 
 /-- **The convicted output a booking spends is a conviction's.**
-Given an output the termination booking accepts as the convicted pending
+Given an output the termination booking accepts as the convicted
 output of `key` under a configuration record.
 When its fields are read.
 Then it sits at the checkpoint validator's credential the record names, holds
@@ -1511,7 +1511,7 @@ Given a transaction the KERI application accepts, with a termination booking
 of `key` under `registry` naming an input and an output.
 When the booking is read.
 Then the registry's configuration record is read by reference and its state
-policy is `state(A_keri)`; the input, spent once, is the convicted pending
+policy is `state(A_keri)`; the input, spent once, is the convicted
 output of the key at the checkpoint validator's credential (exactly the
 minimum ADA and the active token, a convicted datum of an AID whose
 key is `key`); the output is the termination request the terminating fold
@@ -1655,7 +1655,7 @@ checkpoint model).
 When the application's mint is read.
 Then the transaction spends the convicted output of an AID whose key is `key`,
 and that AID's checkpoint was convicted: its trace has a conviction step of the
-live checkpoint at the pending key state, with duplicity evidence at that key
+live checkpoint at the convicted key state, with duplicity evidence at that key
 state and a commitment entitling its payee at that step's slot. -/
 theorem termination_approval_requires_conviction (i : Interpretation) (env : Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)

@@ -312,7 +312,7 @@
   "failure": "answer-changed checkpoint-live-holding-only",
   "owner": "CardanoKeri.ReaderStatus.checkpointLive_iff",
   "test": "ReaderStatusChecks",
-  "detail": "active refused without a history"
+  "detail": "checkpoint live refused without a history"
  },
  {
   "id": "checkpoint-live-with-leaf-refused",
@@ -321,7 +321,7 @@
   "failure": "answer-changed checkpoint-live-with-history",
   "owner": "CardanoKeri.ReaderStatus.checkpointLive_iff",
   "test": "ReaderStatusChecks",
-  "detail": "active refused against an active leaf"
+  "detail": "checkpoint live refused against an active leaf"
  },
  {
   "id": "convicted-read-checkpoint-live",
@@ -366,7 +366,7 @@
   "failure": "answer-changed terminal-history-only",
   "owner": "CardanoKeri.ReaderStatus.keyTerminal_iff, CardanoKeri.ReaderStatus.history_decides_alone",
   "test": "ReaderStatusChecks",
-  "detail": "terminal refused without a holding observation"
+  "detail": "key terminal refused without a holding observation"
  },
  {
   "id": "terminal-read-never-registered",
@@ -393,7 +393,7 @@
   "failure": "answer-changed never-registered-history-and-no-holder",
   "owner": "CardanoKeri.ReaderStatus.neverRegistered_iff, CardanoKeri.ReaderStatus.keyTerminal_iff",
   "test": "ReaderStatusChecks",
-  "detail": "an unknown leaf answered terminal"
+  "detail": "an unknown leaf answered key terminal"
  },
  {
   "id": "missing-token-terminal",
@@ -402,7 +402,7 @@
   "failure": "answer-changed missing-token-alone",
   "owner": "CardanoKeri.ReaderStatus.missing_token_alone_read_unavailable, CardanoKeri.ReaderStatus.keyTerminal_iff",
   "test": "ReaderStatusChecks",
-  "detail": "terminal from a missing token"
+  "detail": "key terminal from a missing token"
  },
  {
   "id": "missing-token-never-registered",
@@ -429,7 +429,7 @@
   "failure": "answer-changed live-holder-terminal-history",
   "owner": "CardanoKeri.ReaderStatus.holder_against_leaf_read_unavailable",
   "test": "ReaderStatusChecks",
-  "detail": "active against a terminal leaf"
+  "detail": "checkpoint live against a terminal leaf"
  },
  {
   "id": "live-against-unknown-leaf",
@@ -438,7 +438,7 @@
   "failure": "answer-changed live-holder-unregistered-history",
   "owner": "CardanoKeri.ReaderStatus.holder_against_leaf_read_unavailable",
   "test": "ReaderStatusChecks",
-  "detail": "active against an unknown leaf"
+  "detail": "checkpoint live against an unknown leaf"
  },
  {
   "id": "convicted-against-terminal-leaf",
@@ -447,7 +447,7 @@
   "failure": "answer-changed convicted-holder-terminal-history",
   "owner": "CardanoKeri.ReaderStatus.holder_against_leaf_read_unavailable, CardanoKeri.ReaderStatus.keyTerminal_iff",
   "test": "ReaderStatusChecks",
-  "detail": "terminal with a holder still seen"
+  "detail": "key terminal with a holder still seen"
  },
  {
   "id": "request-against-terminal-leaf",
@@ -456,7 +456,7 @@
   "failure": "answer-changed request-holder-terminal-history",
   "owner": "CardanoKeri.ReaderStatus.holder_against_leaf_read_unavailable, CardanoKeri.ReaderStatus.keyTerminal_iff",
   "test": "ReaderStatusChecks",
-  "detail": "terminal with the request still seen"
+  "detail": "key terminal with the request still seen"
  },
  {
   "id": "active-leaf-alone",
@@ -465,7 +465,7 @@
   "failure": "answer-changed registered-history-only",
   "owner": "CardanoKeri.ReaderStatus.active_leaf_without_holder_read_unavailable, CardanoKeri.ReaderStatus.checkpointLive_iff",
   "test": "ReaderStatusChecks",
-  "detail": "active from the leaf alone"
+  "detail": "checkpoint live from the leaf alone"
  },
  {
   "id": "active-leaf-no-holder",
@@ -483,7 +483,7 @@
   "failure": "answer-changed holder-quantity-two",
   "owner": "CardanoKeri.ReaderStatus.unrecognised_holder_read_unavailable, CardanoKeri.ReaderStatus.two_holders_read_unavailable",
   "test": "ReaderStatusChecks",
-  "detail": "active from an inconsistent holding"
+  "detail": "checkpoint live from an inconsistent holding"
  },
  {
   "id": "convicted-holder-unnamed",
@@ -492,7 +492,7 @@
   "failure": "answer-changed checkpoint-convicted-convicted-output",
   "owner": "CardanoKeri.ReaderStatus.holder_eq_some_iff",
   "test": "ReaderStatusChecks",
-  "detail": "the holder of a pending termination not named"
+  "detail": "the holder of a convicted checkpoint not named"
  },
  {
   "id": "checkpoint-live-holder-unnamed",

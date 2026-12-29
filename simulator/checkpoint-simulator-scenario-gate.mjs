@@ -175,11 +175,11 @@ function checkExactNat(core, corpus) {
     }
     for (const f of each('convicted datum fields corrupted', ['epoch', 'sn'])) {
       const pk = pendingSt({ [f]: v });
-      refusal(`step convict on a pending state with ${f}=${tag}`, () => core.step(P, okEnv, { convict: { payee: 3, commitment: core.commitmentFor(live().checkpointLive.l, 3, 0) } }, 1, pk), 'invalid-nat', f);
-      refusal(`step topUp on a pending state with ${f}=${tag} (before checkpoint-convicted)`, () => core.step(P, okEnv, NOP, 1, pk), 'invalid-nat', f);
-      refusal(`replay with no steps from a pending state with ${f}=${tag}`, () => core.replay(P, okEnv, 0, pk, []), 'invalid-nat', f);
-      verdict(`consumable on a pending state with ${f}=${tag}`, () => core.consumable(P, 5, pk), 'invalid-nat', f);
-      refusal(`attempt topUp on a pending AID with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), state: pk, leaves: { 1: 'keyActive' } }, NOP, 0).record, 'invalid-nat', f);
+      refusal(`step convict on a convicted state with ${f}=${tag}`, () => core.step(P, okEnv, { convict: { payee: 3, commitment: core.commitmentFor(live().checkpointLive.l, 3, 0) } }, 1, pk), 'invalid-nat', f);
+      refusal(`step topUp on a convicted state with ${f}=${tag} (before checkpoint-convicted)`, () => core.step(P, okEnv, NOP, 1, pk), 'invalid-nat', f);
+      refusal(`replay with no steps from a convicted state with ${f}=${tag}`, () => core.replay(P, okEnv, 0, pk, []), 'invalid-nat', f);
+      verdict(`consumable on a convicted state with ${f}=${tag}`, () => core.consumable(P, 5, pk), 'invalid-nat', f);
+      refusal(`attempt topUp on a convicted AID with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), state: pk, leaves: { 1: 'keyActive' } }, NOP, 0).record, 'invalid-nat', f);
     }
     // ---- every entry point that takes an evidence table refuses a corrupted
     // entry of any predicate, whether or not the action consults it
@@ -215,7 +215,7 @@ function checkExactNat(core, corpus) {
       mutate(c => { c.grid.cells.find(x => x.s === applied.s && x.a === applied.a && x.e === applied.e).result.flow.poolIn = v; }, 'grid cell result flow poolIn', 'poolIn');
       mutate(c => { const st = c.traces[0].steps.find(s => s.result && core.stateKind(s.result.state) === 'checkpointLive'); st.result.state.checkpointLive.l.pool = v; }, 'trace result state pool', 'pool');
       mutate(c => { const st = c.stories[0].steps.find(s => s.result && core.stateKind(s.result.state) === 'checkpointLive'); st.result.state.checkpointLive.l.bornAt = v; }, 'story cell result state bornAt', 'bornAt');
-      mutate(c => { const st = c.grid.states.find(s => core.stateKind(s) === 'checkpointConvicted'); st.checkpointConvicted.h.sn = v; }, 'grid pending state sn', 'sn');
+      mutate(c => { const st = c.grid.states.find(s => core.stateKind(s) === 'checkpointConvicted'); st.checkpointConvicted.h.sn = v; }, 'grid convicted state sn', 'sn');
       mutate(c => { c.grid.actions[0] = { topUp: { x: v } }; }, 'grid action x', 'x');
       mutate(c => { c.grid.now = v; }, 'grid now', 'now');
       mutate(c => { c.grid.consumable[0].now = v; }, 'grid consumability probe now', 'now');
@@ -306,7 +306,7 @@ function checkLocalSessions(core, corpus) {
   const acceptedRecord = compareSession(recorded);
   const replayed = core.replay(P, recorded, 0, selected.state, [[2, action]], aid);
   if (!replayed.ok || core.canon(replayed.state) !== core.canon(acceptedRecord.state))
-    problems.push('selected AID 12: replay must reach the same pending checkpoint as the session');
+    problems.push('selected AID 12: replay must reach the same convicted checkpoint as the session');
   if (!acceptedRecord.ok || !acceptedRecord.state.checkpointConvicted ||
       !acceptedRecord.theorems.T5_convict_enabled.exhibited || [...each.noting('theorems of the recorded conviction', Object.values(acceptedRecord.theorems), problems)].some(t => !t.holds))
     problems.push('selected AID 12: matching recorded conviction must reach checkpoint convicted with its theorem checks: ' + (acceptedRecord.reason || 'theorem mismatch'));
@@ -820,7 +820,7 @@ function checkClauses(core, clausesDoc, storiesMd, scenarioTimelines, leanRoot) 
       }
       if (c.kind === 'post-state' && c.updates !== undefined) {
         const lp = core.liveOf(rec.pre), lq = core.liveOf(rec.state);
-        if (!lp || !lq) { fail(`${hit.file} step ${hit.step} is not a present → present step; an untouched-except claim needs one`); continue; }
+        if (!lp || !lq) { fail(`${hit.file} step ${hit.step} is not a live → live step; an untouched-except claim needs one`); continue; }
         const outside = [...each.noting('live fields compared across a claimed step', [...core.LIVE_NATS, ...core.LIVE_BOOLS], problems)].filter(k => lp[k] !== lq[k] && !c.updates.includes(k));
         if (outside.length) { fail(`${hit.file} step ${hit.step} changes ${outside.join(', ')}, outside the claimed updates ${c.updates.join(', ')}`); continue; }
       }
@@ -999,7 +999,7 @@ function pageSmoke(core, html) {
   const datumText = (($('#datum') || {}).textContent || '') + ' ' + (($('#where') || {}).textContent || '');
   if (!/retained output holds key state/i.test(datumText) || !/representative \+ min-ADA retained/i.test(datumText) || !/registry key\s*active/i.test(datumText) || !/epoch 1/i.test(datumText) || !/sn 1/i.test(datumText)) problems.push('the convicted page state does not show the key state retained by the convicted output (key state epoch 1, sn 1): ' + datumText.slice(0, 200));
   const offered = doc.querySelectorAll('#next-moves .act[data-kind]').map(b => b.dataset.kind);
-  if ([...each.noting('moves offered when convicted', offered, problems)].some(k => k === 'rotate' || k === 'freeze' || k === 'poison' || k === 'topUp')) problems.push('pending custody offers a move that requires a live checkpoint: ' + offered.join(','));
+  if ([...each.noting('moves offered when convicted', offered, problems)].some(k => k === 'rotate' || k === 'freeze' || k === 'poison' || k === 'topUp')) problems.push('a convicted checkpoint offers a move that requires a live one: ' + offered.join(','));
   const treeNodes = doc.querySelectorAll('#tree .node');
   if (treeNodes.length !== win.CK.app.nodes.length) problems.push(`the tree draws ${treeNodes.length} nodes for ${win.CK.app.nodes.length}`);
   const forkNode = treeNodes.filter(g => g.querySelector('.fork')).pop();   // the poisoned state's fork (Cora without the second rotation), the last one on story 9
@@ -1451,7 +1451,7 @@ async function selftest(work) {
       make: () => ({ core: mutant('m-rotate-payee', [["      if (p.P <= l.pool) return some({ bIn, hunter: payment(payee, 0, 0, p.P) }, checkpointLive({ ...next, pool: l.pool - p.P }));", "      if (p.P <= l.pool) return some({ bIn, hunter: payment(l.refundTo, 0, 0, p.P) }, checkpointLive({ ...next, pool: l.pool - p.P }));"]]), skipBuild: true }) },
     { name: 'core guard flipped: a checkpoint is convicted without a proof against its key state', expect: /expected ok=false, got ok=true|theorem VIOLATED: .*T(12|5|7)/,
       make: () => ({ core: mutant('m-convict', [["      if (!envAcceptsRival(env, l.epoch, l.sn, aid)) return refuse('no-duplicity-proof');\n", ""]]), skipBuild: true }) },
-    { name: 'core guard flipped: a convicted checkpoint takes a local step', expect: /expected reason «checkpoint-convicted»|expected ok=false, got ok=true|theorem VIOLATED: .*pending/,
+    { name: 'core guard flipped: a convicted checkpoint takes a local step', expect: /expected reason «checkpoint-convicted»|expected ok=false, got ok=true/,
       make: () => ({ core: mutant('m-convicted-local', [["  if (sk === 'checkpointConvicted') return refuse('checkpoint-convicted');\n", "  if (sk === 'checkpointConvicted') return refuse('key-unknown-needs-register');\n"]]), skipBuild: true }) },
     { name: 'core effect changed: a deposit restarts juvenility (D-040 says it does not)', expect: /live datum mismatch|theorem VIOLATED: .*T(5|10|7)/,
       make: () => ({ core: mutant('m-deposit-ages', [["      if (op === 'deposit') next.frozen = false;", "      if (op === 'deposit') { next.frozen = false; next.bornAt = now; }"]]), skipBuild: true }) },

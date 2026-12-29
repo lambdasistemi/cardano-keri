@@ -215,7 +215,7 @@ No additional local parameters; use the definitions in this module.
 When observe the Registry transition, projection or custody relation named by this theorem.
 Then the complete conclusion is:
 
-convictCkpt env registered 11 = .ok ({}, afterConviction)
+convictCkpt env registered 11 = .ok ({}, checkpointConvicted)
 -/
 theorem conviction_success :
     convictCkpt env registered 11 = .ok ({}, checkpointConvicted) := by rfl
@@ -226,7 +226,7 @@ No additional local parameters; use the definitions in this module.
 When observe the Registry transition, projection or custody relation named by this theorem.
 Then the complete conclusion is:
 
-bookTermination p afterConviction 11 7 1 termination =
+bookTermination p checkpointConvicted 11 7 1 termination =
       .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, terminationBooked)
 -/
 theorem termination_booked :
@@ -370,7 +370,7 @@ No additional local parameters; use the definitions in this module.
 When observe the Registry transition, projection or custody relation named by this theorem.
 Then the complete conclusion is:
 
-Reach p env cfg afterConviction
+Reach p env cfg checkpointConvicted
 -/
 theorem checkpoint_convicted_reachable : Reach p env cfg checkpointConvicted :=
   Reach.next registered_reachable (action := .convictCkpt 11) conviction_success

@@ -8,32 +8,32 @@
     "lean/CardanoKeri/ApplicationBookedHistory.lean": "9674baf59ffc4609b5bd9e06e941fc6098e6aff11b1c53b531fe9c2e0dac57d6",
     "lean/CardanoKeri/ApplicationCreationChecks.lean": "c799446b7b448c9181517b04f33cd4e0737adc08b28bfcf7889a4ff69930de1c",
     "lean/CardanoKeri/ApplicationCreationGoals.lean": "3c0635eef2fd19c5a3791d0255a917ee4c01ff797c585a24c054ec02d1751057",
-    "lean/CardanoKeri/ApplicationCustodyExample.lean": "c48d962427ac1cc1a4de7d59aad0f3672d3b17cd933bc171775ac74cc3cf2746",
-    "lean/CardanoKeri/ApplicationCustodyHistory.lean": "9ca399981b9ea0aa9c4ed42cabd3c843f94922d1d26aed06504ce2ad70a6f1a0",
-    "lean/CardanoKeri/ApplicationGoals.lean": "b0ba503f8e056d5a4ef2e5f8a2d02f58c6d060419541f1fd415e8b16e6f98fc4",
+    "lean/CardanoKeri/ApplicationCustodyExample.lean": "3327e1723597db0d0763f366c4f83bc949c562c5ed6ef08096c86dfdbe9549ae",
+    "lean/CardanoKeri/ApplicationCustodyHistory.lean": "fc49f44e36bad494e0323d0dc8b474d55f2485406cc04d66cd91b28750e45842",
+    "lean/CardanoKeri/ApplicationGoals.lean": "5da6440d7cee0ebb924330d9d178308893ee61e528238d004f213dc4ef8992e4",
     "lean/CardanoKeri/ApplicationRotationRefusals.lean": "eb7d72c316e3e347a8432de85025ccbb7f2cce14626c604e63dc1eba02fb3b02",
-    "lean/CardanoKeri/ApplicationSpendAcceptance.lean": "d9eb611b2d825bedb6cab9b8b1d719f2a2ef6bf4e461533c06cf80fcfcf59e8e",
+    "lean/CardanoKeri/ApplicationSpendAcceptance.lean": "bd863eb24e6a8dbaeb929820beb5049005ecb223c76d0b6a8712dd2a92d91d8b",
     "lean/CardanoKeri/ApplicationSpendRefusals.lean": "ed36d9c15695e59b4779c243f31694a904e91236662c66a140a3d82b8765ede3",
     "lean/CardanoKeri/ApplicationVectors.lean": "6b99f637a08b469182bbdeb32152b694daf64c24a15f99f3555309da7114a21e",
     "lean/CardanoKeri/ApplicationWholeAddress.lean": "d30ccc2f7f84bfa3757ea1e397b791a31f35743c026c11d6beb6a59172da313d",
     "lean/CardanoKeri/Attestation.lean": "cc268dfbd8e98e7c8932eefc36dd032a04073ae5280bd97e6523fed2e68e2954",
     "lean/CardanoKeri/AttestationFixtures.lean": "4984063fac0e6773442598f3898bafed46b4884f0bd3300fa9bb958109732a7e",
     "lean/CardanoKeri/AttestationGoals.lean": "87b4eb97ae6b14a2d7588c2f0431fb8f095aac7b7001d79b93a4a49a2a3bb805",
-    "lean/CardanoKeri/Checkpoint.lean": "b642e64738b53ac4d69889426fea02ed7848b00989f42f6f576b8aaa6f280776",
+    "lean/CardanoKeri/Checkpoint.lean": "9009148b2a4059acf41961dea63c897d13cfbc5c48256dd0f1cdedd37aae3bdf",
     "lean/CardanoKeri/CheckpointCertificate.lean": "84e153704ca22bb012360b6334deebe1edf006db46d10a160b7dcfdb292a58a8",
-    "lean/CardanoKeri/CheckpointCommitmentGoals.lean": "67eff4384905ff5ae8b48a1b3f858bdfe2769397d16526830f66524b55f2d41e",
+    "lean/CardanoKeri/CheckpointCommitmentGoals.lean": "e142550a3a8e29405a2a18dd06ad95647c3a3c4ab1ad32426716ba3c1eee599a",
     "lean/CardanoKeri/CheckpointCommitmentVectors.lean": "d00f7396b9e6a13bd4e58709ab3627b0355361923d16606784aad15be9152519",
     "lean/CardanoKeri/CheckpointCompletionGoals.lean": "7f29632c1f80bf7d9ce9aa3bb91bfcb50994f9de4a0b69d742d4d8f4844c0038",
     "lean/CardanoKeri/CheckpointConviction.lean": "964b3d7b4fbfea96ce6db73e9355eb4c234cf6f8a8c9e5ab3b3c3966bec3ff7a",
-    "lean/CardanoKeri/CheckpointDatum.lean": "a2faf5cc9abb50bf1a6fb5d1594d789a53954b8b885b2a9b9f68be56ee7950f6",
+    "lean/CardanoKeri/CheckpointDatum.lean": "c53811e434051048f8614a3f342192338fd8d6b87bbeaa05e5eeec87dc9149aa",
     "lean/CardanoKeri/CheckpointDatumGoals.lean": "f9f0b64ce3234b212b3bdfed1d45cb9c48c15e0f41c62d0139454df1d9aed605",
     "lean/CardanoKeri/CheckpointDatumVectors.lean": "5573ce7c0a1e7a6cf8a2f4e80ec5faf108f79c0a0a7b7136fedd099e343aa703",
     "lean/CardanoKeri/CheckpointDeposit.lean": "6ce03d0e88ee7cc55de194df185f067995e9b8d943f2478282934e691db13a68",
     "lean/CardanoKeri/CheckpointDepositGoals.lean": "5f50020e389a213701309c7bd8deac568f5f4b3f7c01bae189d78bff74b95cf7",
     "lean/CardanoKeri/CheckpointDepositVectors.lean": "f082f23afc11eb3f24969e1e57310152bb8c2aa2bad7898f64e51c3f3b4489fc",
     "lean/CardanoKeri/CheckpointEventHistory.lean": "4edcbd860839f57f21371ed117724391c50340b6a064e2cc6f58c00c46263898",
-    "lean/CardanoKeri/CheckpointGoals.lean": "14730232a103d5b3701ed0de9c1f93d54412d890eccc14e355a5f70822ba2d19",
-    "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "bf574a4c16177c322ec4ae2a05bc9865091a4a39743ca3feca58e98bf294b025",
+    "lean/CardanoKeri/CheckpointGoals.lean": "a3c7fc0005d3a320ecca331a5c5b1af973fc53c27bba205d16d7390d96bf284f",
+    "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "b2b76433a3ec99be28da0a9a328df138ad5d3657433e0dc2e23732f211c85f5a",
     "lean/CardanoKeri/CheckpointReceiptCheck.lean": "d3f17db4e033f649285c025fd86e19e13dfb6ba02101b1fc12c7ae1f69b96769",
     "lean/CardanoKeri/CheckpointSuspensionDatum.lean": "ff0d6d9fbd2a6769999dc00ef17fdd7bf6abe7fa5a741040572f405f1a49ed91",
     "lean/CardanoKeri/CheckpointSuspensionDatumGoals.lean": "122ab6e67e348339464a452ac0a85921a541b40d4df6e351e3f9d0c2a4a1b6da",
@@ -44,11 +44,11 @@
     "lean/CardanoKeri/CheckpointSuspensionWitnesses.lean": "d24d6ff41cf45e0eb2115e9dfd3c9eea7776ca5a0f9dc9a0f9b9f87462fca5e5",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/CheckpointSystemFixtures.lean": "bd30c2a8a7e598b4cbbb03e8f78b5cbe84df84b926fc7488b3f230b72b6c042c",
-    "lean/CardanoKeri/CheckpointSystemHistory.lean": "03d109b3eb5b9c124479c922b1881b5d5e6c92032a7dcb6e441d0787c8f082f7",
+    "lean/CardanoKeri/CheckpointSystemHistory.lean": "8cb902b9897492bdea57077c873a6ee9f1870db22d8ea637977b521c1d8849cb",
     "lean/CardanoKeri/CheckpointSystemWire.lean": "4b1efa17001095ebf32a915490f9562b6f991ed50bd73caa48cf4e8599426b6a",
     "lean/CardanoKeri/CheckpointTraceWire.lean": "067c96bcb19b1103193bbb097055c3191b93b1ef68af10a71ea61f1b36cccda1",
-    "lean/CardanoKeri/CheckpointValue.lean": "0683a68a26426f2343bf0ea708bee82869eb7a6dbeff2c6125a568916b69c6ff",
-    "lean/CardanoKeri/CheckpointValueGoals.lean": "46cecf912321ab3b54c1ed13812ccc6d188745a13fe647c769c0cade6cbc5a3e",
+    "lean/CardanoKeri/CheckpointValue.lean": "a726ffff81f4bc17f8fa598cb2389d50a7bdd54b2c89fb4b45e97bc57e120bf2",
+    "lean/CardanoKeri/CheckpointValueGoals.lean": "e4f69031b4617ee4429a8526dd0b96d96230e4cd1acd39c801a00c904a8af76c",
     "lean/CardanoKeri/CheckpointValueVectors.lean": "3e1e7424fe7d132482f53ef483b18809c4b120df66e05c2d8ba0f3717050caa0",
     "lean/CardanoKeri/ConcreteConvictionGoals.lean": "166281fac67969c91179b423daa25b18007e8d0ff41f1965e3a67d76295db24c",
     "lean/CardanoKeri/ConsumerBytes.lean": "2d60c53ac1829f67f603ff2d0af65234a7950fe0dcdec37b76e73a008cd4f9e4",
@@ -56,7 +56,7 @@
     "lean/CardanoKeri/ConsumerBytesVectors.lean": "1e175b893a0e6427734ce7b7e59334d2b48060325810458b4809d29e493e890f",
     "lean/CardanoKeri/ConsumerControls.lean": "100dc3df31f0e3315cb5f9092a0d6a7f490412d24be2e6b257847cf01f958f13",
     "lean/CardanoKeri/ConsumerFixtures.lean": "b7f508f7e24fce4bac87be5630e070b15ff5a04f9ad97a8e342cfdf31b3df5c9",
-    "lean/CardanoKeri/ConsumerGoals.lean": "26eae70f62f33eeb634264c64784c3e3c295f5519e1dd2a54a77293100f82091",
+    "lean/CardanoKeri/ConsumerGoals.lean": "60bad4d7e0429048935934356010bd00f35f537369aa62be049993199d092566",
     "lean/CardanoKeri/ConsumerIdentity.lean": "adcd0d9007a8041a778c79f91409c43771ce07545ec6b8ebe1e3cc6b8309b03d",
     "lean/CardanoKeri/ConsumerJourney.lean": "4c76fcdb229cba909037add520ba0daf4fc020a1579875ebed048c4011db2f15",
     "lean/CardanoKeri/ConsumerWire.lean": "96efe71d02bfbafb035c5407113aae8d6330f21b7ebcaee7bc6e5b663d960e23",
@@ -74,17 +74,17 @@
     "lean/CardanoKeri/RegistryAuthorization.lean": "a68ca1f4615e28a7fc0016caef5450c92739e79d92d0c81f4d4892d275f6f92e",
     "lean/CardanoKeri/RegistryBurns.lean": "1c892b7ff7bb2ce8fbe2741687eaf46b9774eaae11d5879bcf93a75017951f90",
     "lean/CardanoKeri/RegistryCompleteness.lean": "629d11eeffda1af3d367c9333e3c7ef4e15f4f9fdb5b5cab9a8994a1b105dc52",
-    "lean/CardanoKeri/RegistryCustody.lean": "5c0da0f6dd7ffb92be395504db9dcb9739b0143ff53ef2417cab389b5a142f68",
+    "lean/CardanoKeri/RegistryCustody.lean": "923df1c11085af51c017e04aef8b19e77019ea995188455401d4b049e760d987",
     "lean/CardanoKeri/RegistryFold.lean": "ba0f3413d339fe19c13731512e42a5915f46fc0ba449093b55eaf15188e8114c",
-    "lean/CardanoKeri/RegistryGoals.lean": "a76c80671ba646b7d4337b75a03da8c196c3a079f057d18fbe9dbd0b6944056e",
+    "lean/CardanoKeri/RegistryGoals.lean": "b3e4d0c33499595a558f9193d424eee7b554c6a38ae2d3f3e8c959791489bf30",
     "lean/CardanoKeri/RegistryInception.lean": "ef6c60326cfbf3602b99281d59fad8136db804156cd7f44fbcc446775b629d57",
     "lean/CardanoKeri/RegistryInvariant.lean": "6046b2b3bddceb4a471aa5105db03d4419779082b235952ff5b5f0ac673a8fd2",
-    "lean/CardanoKeri/RegistryLifecycleExamples.lean": "2629a0dc9f7f6edce6a6b3dd6547343c4585ccc7c93b014edfb9cc5989d12ca1",
+    "lean/CardanoKeri/RegistryLifecycleExamples.lean": "66e3237fc8b545939567bb7eb5f057dd948d9d36908e5ab217d14cceccbe3055",
     "lean/CardanoKeri/RegistryMetadata.lean": "f5727e2328bed1df06308c80ae8b9d2c61e9ea69038e317b4c725fa23a69f56b",
-    "lean/CardanoKeri/RegistryReach.lean": "17ffa524dfdbe07e27a572ff5d246ef5dc2edda4dbf8568bcef7b402e252a6e2",
+    "lean/CardanoKeri/RegistryReach.lean": "0a54f2fffef31dc471603db2ed6a89dee81dffbd97e5f8df4d1a39b4928ba7d1",
     "lean/CardanoKeri/RegistryReplay.lean": "9b3bfde641498235e5945b9e4475b3d5e436533af2a3cc9827474cb14c904d6a",
     "lean/CardanoKeri/RegistryRequestLifecycle.lean": "d0771f3b92614b6834a949bacc0ad6abcc22d8d6f59cefd4f58e2703f7001d95",
-    "lean/CardanoKeri/RegistryScenarioFixtures.lean": "2965966cbd7535bc27957ba704c409f2bc3b7966ca47db06a36bd3172f7bdc3c",
+    "lean/CardanoKeri/RegistryScenarioFixtures.lean": "cad272fb1294aa705736040e0894723c773b263aa97f98403ae1edb565a950bd",
     "lean/CardanoKeri/RegistryTermination.lean": "fba772e1018706fd0d39c389322e0c0b308b829f80afadd90a56606d06be5b9a",
     "lean/CardanoKeri/RegistryTraceWire.lean": "85300b3caa8f3913c5ff13469322bc08620b23674b956f6647c27248dd3b7746",
     "lean/CardanoKeri/ReleaseEconomics.lean": "c627ba5b4300e63902e58b240aeaa33315e5e961fe7d2975c956ef96bf6f1615",
@@ -589,13 +589,13 @@
       "line": 563,
       "statement": "theorem rotated_booking_compares_its_writer :\n    ∃ writer comparison, committed.writers 11 = some writer ∧ writer.authenticated 11 = true ∧\n      (env 11).comparison 1 1 = some comparison ∧\n      (env 11).keyReads.matches 11 writer comparison.tip = true ∧\n      comparison.tip.epoch = 1 ∧ comparison.tip.sn = 1 ∧\n      CheckpointConviction.accepts comparison.tip comparison.rival = true",
       "statementSha256": "6ebb75d36574d78155e62fd294d1d8c688a003d2524b2cd85a54df6339e5d620",
-      "sourceStory": "Given the public history ending at the rotated checkpoint, when its\nconviction spends that state, then its accepted comparison uses the\nauthenticated writer and native position of the produced pending carrier.",
+      "sourceStory": "Given the public history ending at the rotated checkpoint, when its\nconviction spends that state, then its accepted comparison uses the\nauthenticated writer and native position of the produced convicted carrier.",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "∃ writer comparison, committed.writers 11 = some writer ∧ writer.authenticated 11 = true ∧\n      (env 11).comparison 1 1 = some comparison ∧\n      (env 11).keyReads.matches 11 writer comparison.tip = true ∧\n      comparison.tip.epoch = 1 ∧ comparison.tip.sn = 1 ∧\n      CheckpointConviction.accepts comparison.tip comparison.rival = true"
       },
-      "storySha256": "6386d9792580e040061bcd7c5275fe97a18d5a1834212f93ece84d54b63a92d1"
+      "storySha256": "32316c813b50945010ea111517d07bf907b78bc36f0832b6e148ca3eef630332"
     },
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.witnessed_shared_conviction",
@@ -701,13 +701,13 @@
       "line": 283,
       "statement": "theorem convicted_output_has_both_mints {p env i token aid edges s w out key}\n    (path : CarrierHistory p env i token aid edges s w out)\n    (pending : checkpointDatum i out = some ⟨aid, .checkpointConvicted key⟩) :\n    ∃ (before after : CandidateWorld) (tx : Transaction before after) (old : ObservedOutput),\n      tx.creates out ∧ namedInput tx.observation old.reference = some old ∧\n      let policies := (env aid).convictionReads.policies\n      let claim := Attestation.Claim.spend .convict old.credential old.reference\n      Assets.mintQty tx.observation.assets (policies.enforcement.asset claim) = 1 ∧\n      Assets.mintQty tx.observation.assets (policies.entitlement.asset claim) = 1",
       "statementSha256": "a145c693f33a32ea71071b95e9e3f0317220aa9efeabb707e571edc1b1fee183",
-      "sourceStory": "Given a reachable pending carrier, when its actual producer is recovered,\nthen the same ledger transaction spends the named checkpoint and mints both\nattestations for its script and spent reference.",
+      "sourceStory": "Given a reachable convicted carrier, when its actual producer is recovered,\nthen the same ledger transaction spends the named checkpoint and mints both\nattestations for its script and spent reference.",
       "story": {
         "given": "{p env i token aid edges s w out key}\n    (path : CarrierHistory p env i token aid edges s w out)\n    (pending : checkpointDatum i out = some ⟨aid, .checkpointConvicted key⟩)",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "∃ (before after : CandidateWorld) (tx : Transaction before after) (old : ObservedOutput),\n      tx.creates out ∧ namedInput tx.observation old.reference = some old ∧\n      let policies := (env aid).convictionReads.policies\n      let claim := Attestation.Claim.spend .convict old.credential old.reference\n      Assets.mintQty tx.observation.assets (policies.enforcement.asset claim) = 1 ∧\n      Assets.mintQty tx.observation.assets (policies.entitlement.asset claim) = 1"
       },
-      "storySha256": "5a579ad02cdae249b348a11cb079f88e6d566794cf9a56bb53a1f84b4b6bfa91"
+      "storySha256": "d1cbb55119e66a70920b1a27dfcd736cd9b6f5ed83069248469bbd06d797c0fb"
     },
     {
       "declaration": "CardanoKeri.Application.Custody.convicted_output_producer",
@@ -743,13 +743,13 @@
       "line": 334,
       "statement": "theorem booked_carrier_shares_observation {p env i token aid edges s next w out association}\n    (path : CarrierHistory p env i token aid edges s w out)\n    (book : BookingEvent s next) (empty : s.pending aid = none)\n    (installed : next.pending aid = some association) :\n    ∃ observed before after, (before, after, out) ∈ edges ∧\n      ConvictionEdge p env aid association.keyState before after ∧\n      (env aid).convictionSpend association.keyState.epoch association.keyState.sn = some observed ∧\n      association.origin.environment.conviction aid = some observed ∧ observed.output = out.reference ∧\n      association.entry.payload.spend = ⟨out.reference, aid, association.keyState⟩ ∧\n      Registry.ConvictionOrigin association.origin.parameters association.origin.environment\n        association.origin.configuration aid association.entry.payload.token\n        (some association.entry.payload.spend) association.entry.payload.original",
       "statementSha256": "bc936befe21bce77910ba211ff7a21e58bfe185e137ff212e342cd8cc98c63fc",
-      "sourceStory": "Given a pending carrier and its new booking association, when the record\nis read, the economic conviction used the exact observation of the checkpoint\nedge that created this output. The receipt names the same outpoint and position.",
+      "sourceStory": "Given a convicted carrier and its new booking association, when the record\nis read, the economic conviction used the exact observation of the checkpoint\nedge that created this output. The receipt names the same outpoint and position.",
       "story": {
         "given": "{p env i token aid edges s next w out association}\n    (path : CarrierHistory p env i token aid edges s w out)\n    (book : BookingEvent s next) (empty : s.pending aid = none)\n    (installed : next.pending aid = some association)",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "∃ observed before after, (before, after, out) ∈ edges ∧\n      ConvictionEdge p env aid association.keyState before after ∧\n      (env aid).convictionSpend association.keyState.epoch association.keyState.sn = some observed ∧\n      association.origin.environment.conviction aid = some observed ∧ observed.output = out.reference ∧\n      association.entry.payload.spend = ⟨out.reference, aid, association.keyState⟩ ∧\n      Registry.ConvictionOrigin association.origin.parameters association.origin.environment\n        association.origin.configuration aid association.entry.payload.token\n        (some association.entry.payload.spend) association.entry.payload.original"
       },
-      "storySha256": "df307dc12193f09d9d339a10daa08ef05cef9edbd478388087f1dbf4f3d64912"
+      "storySha256": "b8980e7a51dc14ff10811948b78d1e677c159536e82c51624e2e56ed18ec8e82"
     },
     {
       "declaration": "CardanoKeri.Application.Custody.carrier_identifier",
@@ -799,13 +799,13 @@
       "line": 444,
       "statement": "theorem approval_spends_conviction_output\n    {p env} {i : Interpretation} {aid edges s world next carrier}\n    (registry : PublicRegistry) (release : PublishedRelease) (commit : TrieCommit)\n    (history : HistoryPremises i.hash i.code commit release world registry (i.keyOf aid))\n    (path : CarrierHistory p env i (activeAsset i.hash i.code registry.identity (i.keyOf aid))\n      aid edges s world carrier)\n    (tx : Transaction world next) (aenv : Application.Env) (rp : Registry.Params)\n    (ok : accepted i aenv rp p release tx.observation = true)\n    (unique : ∀ preimage, i.hash (i.code preimage) =\n      i.hash (i.code (.terminationApproval registry.identity (i.keyOf aid))) →\n      preimage = .terminationApproval registry.identity (i.keyOf aid))\n    (minted : 0 < SingularApplicationHeld.Assets.mintQty tx.observation.assets\n      (terminationApproval i.hash i.code release registry.identity (i.keyOf aid))) :\n    ∃ index key before after,\n      Application.Action.bookTermination carrier.reference index registry.identity (i.keyOf aid) ∈ tx.observation.actions ∧\n      namedInput tx.observation carrier.reference = some carrier ∧\n      checkpointDatum i carrier = some ⟨aid, .checkpointConvicted key⟩ ∧\n      (before, after, carrier) ∈ edges ∧ ConvictionEdge p env aid key before after",
       "statementSha256": "a22bbafd1ac60c1c5640dde70d0e3c428b8881a8c72a57de8b0c430e81453286",
-      "sourceStory": "Given a reachable public registry and an observed checkpoint history of\nits active token, when a ledger transaction accepted by the application mints\nthe key's termination approval, then its booking spends the exact output\ncreated in that history by the conviction of this identifier and key state.\nThe ledger supplies the UTxO transition and the public encoding premises give\nthe active-token supply bound. The mint checks the named pending input.",
+      "sourceStory": "Given a reachable public registry and an observed checkpoint history of\nits active token, when a ledger transaction accepted by the application mints\nthe key's termination approval, then its booking spends the exact output\ncreated in that history by the conviction of this identifier and key state.\nThe ledger supplies the UTxO transition and the public encoding premises give\nthe active-token supply bound. The mint checks the named convicted input.",
       "story": {
         "given": "{p env} {i : Interpretation} {aid edges s world next carrier}\n    (registry : PublicRegistry) (release : PublishedRelease) (commit : TrieCommit)\n    (history : HistoryPremises i.hash i.code commit release world registry (i.keyOf aid))\n    (path : CarrierHistory p env i (activeAsset i.hash i.code registry.identity (i.keyOf aid))\n      aid edges s world carrier)\n    (tx : Transaction world next) (aenv : Application.Env) (rp : Registry.Params)\n    (ok : accepted i aenv rp p release tx.observation = true)\n    (unique : ∀ preimage, i.hash (i.code preimage) =\n      i.hash (i.code (.terminationApproval registry.identity (i.keyOf aid))) →\n      preimage = .terminationApproval registry.identity (i.keyOf aid))\n    (minted : 0 < SingularApplicationHeld.Assets.mintQty tx.observation.assets\n      (terminationApproval i.hash i.code release registry.identity (i.keyOf aid)))",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "∃ index key before after,\n      Application.Action.bookTermination carrier.reference index registry.identity (i.keyOf aid) ∈ tx.observation.actions ∧\n      namedInput tx.observation carrier.reference = some carrier ∧\n      checkpointDatum i carrier = some ⟨aid, .checkpointConvicted key⟩ ∧\n      (before, after, carrier) ∈ edges ∧ ConvictionEdge p env aid key before after"
       },
-      "storySha256": "e6e41c5aed7fa24d51ad0c6d69742d608fe5677b15c34eda9eb665189940d93a"
+      "storySha256": "5e16271cf51d84ad60776c8aa47debffbf0fdbba61dad3694338de18f3d6445a"
     },
     {
       "declaration": "CardanoKeri.Application.Custody.booking_receipt_provenance",
@@ -1821,13 +1821,13 @@
       "line": 1492,
       "statement": "theorem convictedOutput_inversion {i : Interpretation} {rp : CardanoKeri.Registry.Params}\n    {c : Configuration} {registry : TokenId} {key : Key} {input : ObservedOutput}\n    (h : convictedOutput i rp c registry key input = true) :\n    input.credential = c.checkpointCredential ∧ input.lovelace = rp.Mc ∧\n      quantity input (activeAsset i.hash i.code registry key) = 1 ∧\n      ∃ d k, checkpointDatum i input = some d ∧ i.keyOf d.aid = key ∧\n        d.state = .checkpointConvicted k",
       "statementSha256": "77e2aaddf98a7d977a81f645f1d41ad67cb50cf687ea11c1785323ac20195338",
-      "sourceStory": "**The convicted output a booking spends is a conviction's.**\nGiven an output the termination booking accepts as the convicted pending\noutput of `key` under a configuration record.\nWhen its fields are read.\nThen it sits at the checkpoint validator's credential the record names, holds\nexactly the registry's minimum ADA and one active token of the key, and\ncarries the convicted datum of an AID whose key is `key`.",
+      "sourceStory": "**The convicted output a booking spends is a conviction's.**\nGiven an output the termination booking accepts as the convicted\noutput of `key` under a configuration record.\nWhen its fields are read.\nThen it sits at the checkpoint validator's credential the record names, holds\nexactly the registry's minimum ADA and one active token of the key, and\ncarries the convicted datum of an AID whose key is `key`.",
       "story": {
         "given": "{i : Interpretation} {rp : CardanoKeri.Registry.Params}\n    {c : Configuration} {registry : TokenId} {key : Key} {input : ObservedOutput}\n    (h : convictedOutput i rp c registry key input = true)",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "input.credential = c.checkpointCredential ∧ input.lovelace = rp.Mc ∧\n      quantity input (activeAsset i.hash i.code registry key) = 1 ∧\n      ∃ d k, checkpointDatum i input = some d ∧ i.keyOf d.aid = key ∧\n        d.state = .checkpointConvicted k"
       },
-      "storySha256": "9b3307650eaf5aa661977bbc5d32cd30fb64d3dfa651c6492afd1a0c5062b7a0"
+      "storySha256": "3f87f9fea35d501d6eb1ee34955fceb3321ac727130b5de36d1b831252359972"
     },
     {
       "declaration": "CardanoKeri.Application.termination_booking_inversion",
@@ -1835,13 +1835,13 @@
       "line": 1522,
       "statement": "theorem termination_booking_inversion (i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation)\n    (ok : accepted i env rp cp release o = true)\n    {ref : OutRef} {index : Nat} {registry : TokenId} {key : Key}\n    (booked : Action.bookTermination ref index registry key ∈ o.actions) :\n    ∃ c input output, configurationOf i release registry o = some c ∧\n      namedInput o ref = some input ∧ o.outputs[index]? = some output ∧\n      registry.policy = release.statePolicy ∧\n      convictedOutput i rp c registry key input = true ∧\n      terminationShape .none i.hash i.code release output registry key = true ∧\n      output.lovelace = terminationLovelace rp c.parameters ∧\n      SingularApplicationHeld.Assets.mintQty o.assets\n        (terminationApproval i.hash i.code release registry key) = 1",
       "statementSha256": "1e1e5c8e134850fc4bd0c319be45bcb78c4d37d94c11f8298a7bfe5f17aef7e8",
-      "sourceStory": "**A termination booking spends a convicted output and places the\nrequest the terminating fold consumes.**\nGiven a transaction the KERI application accepts, with a termination booking\nof `key` under `registry` naming an input and an output.\nWhen the booking is read.\nThen the registry's configuration record is read by reference and its state\npolicy is `state(A_keri)`; the input, spent once, is the convicted pending\noutput of the key at the checkpoint validator's credential (exactly the\nminimum ADA and the active token, a convicted datum of an AID whose\nkey is `key`); the output is the termination request the terminating fold\naccepts (`terminationShape`: the application address, an empty datum, exactly\nthe active token and the termination approval) holding exactly `Mr` plus the\nminimum tip; exactly one termination approval of the registry and key is\nminted.",
+      "sourceStory": "**A termination booking spends a convicted output and places the\nrequest the terminating fold consumes.**\nGiven a transaction the KERI application accepts, with a termination booking\nof `key` under `registry` naming an input and an output.\nWhen the booking is read.\nThen the registry's configuration record is read by reference and its state\npolicy is `state(A_keri)`; the input, spent once, is the convicted\noutput of the key at the checkpoint validator's credential (exactly the\nminimum ADA and the active token, a convicted datum of an AID whose\nkey is `key`); the output is the termination request the terminating fold\naccepts (`terminationShape`: the application address, an empty datum, exactly\nthe active token and the termination approval) holding exactly `Mr` plus the\nminimum tip; exactly one termination approval of the registry and key is\nminted.",
       "story": {
         "given": "(i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (release : PublishedRelease) (o : Observation)\n    (ok : accepted i env rp cp release o = true)\n    {ref : OutRef} {index : Nat} {registry : TokenId} {key : Key}\n    (booked : Action.bookTermination ref index registry key ∈ o.actions)",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "∃ c input output, configurationOf i release registry o = some c ∧\n      namedInput o ref = some input ∧ o.outputs[index]? = some output ∧\n      registry.policy = release.statePolicy ∧\n      convictedOutput i rp c registry key input = true ∧\n      terminationShape .none i.hash i.code release output registry key = true ∧\n      output.lovelace = terminationLovelace rp c.parameters ∧\n      SingularApplicationHeld.Assets.mintQty o.assets\n        (terminationApproval i.hash i.code release registry key) = 1"
       },
-      "storySha256": "796c966b8f7d15e3b1ff91cb4e768416cd28a790685eb547eb8eaf7d15bcf5de"
+      "storySha256": "c137f4084a687b94a2923418b2d1ec76d5338982bacfad0ba306c387da9c67a5"
     },
     {
       "declaration": "CardanoKeri.Application.termination_approval_requires_booking",
@@ -1877,13 +1877,13 @@
       "line": 1660,
       "statement": "theorem termination_approval_requires_conviction (i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (cenv : CardanoKeri.Checkpoint.Env) (release : PublishedRelease) (o : Observation)\n    (ok : accepted i env rp cp release o = true) {registry : TokenId} {key : Key}\n    (unique : ∀ p, i.hash (i.code p) = i.hash (i.code (.terminationApproval registry key)) →\n      p = .terminationApproval registry key)\n    (realized : ∀ c input d, configurationOf i release registry o = some c → input ∈ o.inputs →\n      input.credential = c.checkpointCredential → checkpointDatum i input = some d →\n      CardanoKeri.Checkpoint.Reachable cp cenv d.state)\n    (minted : 0 < SingularApplicationHeld.Assets.mintQty o.assets\n      (terminationApproval i.hash i.code release registry key)) :\n    ∃ input d k, input ∈ o.inputs ∧ checkpointDatum i input = some d ∧ i.keyOf d.aid = key ∧\n      d.state = .checkpointConvicted k ∧\n      ∃ (t : CardanoKeri.Checkpoint.Slot) (es : List (CardanoKeri.Checkpoint.Slot × CardanoKeri.Checkpoint.Action))\n        (t' : CardanoKeri.Checkpoint.Slot) (payee : CardanoKeri.Checkpoint.Addr)\n        (c : CardanoKeri.Checkpoint.Commitment) (l : CardanoKeri.Checkpoint.Live),\n        CardanoKeri.Checkpoint.Trace cp cenv t .keyUnknown es (.checkpointConvicted k) ∧\n        (t', CardanoKeri.Checkpoint.Action.convict payee c) ∈ es ∧\n        cenv.acceptsRival l.epoch l.sn = true ∧ c.entitles cenv l payee t' ∧ l.hash = k",
       "statementSha256": "29e2aea1566b82183855b97d637991dc2d6d19e3e1a8afd82814f5d81c9c6883",
-      "sourceStory": "**No termination approval without a conviction of that key.**\nGiven a transaction the KERI application accepts that mints a positive\nquantity of the termination approval of `key` under `registry`, that no other\npreimage hashes to that approval's name, and that every checkpoint output at\nthe checkpoint validator's credential carries a state the checkpoint model\nreaches from the state in which the key is unknown (the checkpoint validator realizes the\ncheckpoint model).\nWhen the application's mint is read.\nThen the transaction spends the convicted output of an AID whose key is `key`,\nand that AID's checkpoint was convicted: its trace has a conviction step of the\nlive checkpoint at the pending key state, with duplicity evidence at that key\nstate and a commitment entitling its payee at that step's slot.",
+      "sourceStory": "**No termination approval without a conviction of that key.**\nGiven a transaction the KERI application accepts that mints a positive\nquantity of the termination approval of `key` under `registry`, that no other\npreimage hashes to that approval's name, and that every checkpoint output at\nthe checkpoint validator's credential carries a state the checkpoint model\nreaches from the state in which the key is unknown (the checkpoint validator realizes the\ncheckpoint model).\nWhen the application's mint is read.\nThen the transaction spends the convicted output of an AID whose key is `key`,\nand that AID's checkpoint was convicted: its trace has a conviction step of the\nlive checkpoint at the convicted key state, with duplicity evidence at that key\nstate and a commitment entitling its payee at that step's slot.",
       "story": {
         "given": "(i : Interpretation) (env : Env)\n    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)\n    (cenv : CardanoKeri.Checkpoint.Env) (release : PublishedRelease) (o : Observation)\n    (ok : accepted i env rp cp release o = true) {registry : TokenId} {key : Key}\n    (unique : ∀ p, i.hash (i.code p) = i.hash (i.code (.terminationApproval registry key)) →\n      p = .terminationApproval registry key)\n    (realized : ∀ c input d, configurationOf i release registry o = some c → input ∈ o.inputs →\n      input.credential = c.checkpointCredential → checkpointDatum i input = some d →\n      CardanoKeri.Checkpoint.Reachable cp cenv d.state)\n    (minted : 0 < SingularApplicationHeld.Assets.mintQty o.assets\n      (terminationApproval i.hash i.code release registry key))",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "∃ input d k, input ∈ o.inputs ∧ checkpointDatum i input = some d ∧ i.keyOf d.aid = key ∧\n      d.state = .checkpointConvicted k ∧\n      ∃ (t : CardanoKeri.Checkpoint.Slot) (es : List (CardanoKeri.Checkpoint.Slot × CardanoKeri.Checkpoint.Action))\n        (t' : CardanoKeri.Checkpoint.Slot) (payee : CardanoKeri.Checkpoint.Addr)\n        (c : CardanoKeri.Checkpoint.Commitment) (l : CardanoKeri.Checkpoint.Live),\n        CardanoKeri.Checkpoint.Trace cp cenv t .keyUnknown es (.checkpointConvicted k) ∧\n        (t', CardanoKeri.Checkpoint.Action.convict payee c) ∈ es ∧\n        cenv.acceptsRival l.epoch l.sn = true ∧ c.entitles cenv l payee t' ∧ l.hash = k"
       },
-      "storySha256": "335a0b3f700d71dc7b5cbeb577f10b3a5ed260238cf9b0b65b2ee7f3c507032b"
+      "storySha256": "01c6d8f8584b44721c211f90eca4a5e424f4f67046cd429c17d90f80dd0e4e0a"
     },
     {
       "declaration": "CardanoKeri.Application.convicted_output_released_only_into_booking",
@@ -2577,13 +2577,13 @@
       "line": 364,
       "statement": "theorem honest_conviction_of_a_claimed_checkpoint_is_carried :\n    ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),\n      s.action = .base (.convict 7 conviction) ∧ s.before = .checkpointClaimed moved movedClaim ∧\n      s.old = movedClaimedOut ∧ tx.observation =\n        observation (redeemers := 5) [movedClaimedOut]\n          [checkpointAt 206 4 915, payment 206 1 6 5 921, payment 206 2 7 100 921,\n            payment 206 3 4 11 921]",
       "statementSha256": "bd4fa3409a018cec9ac62ff7426cf9a356783c18b7c3579ec4d468b0e04a5099",
-      "sourceStory": "Given a claimed checkpoint and the scenario's conviction evidence, which the machine accepts at the\nkey state after the move, when it is convicted, then a transaction carries the spend: the pending\noutput holds the minimum ADA, the conviction pays its refund and its convictor, and the claimant has\nthe stake back.",
+      "sourceStory": "Given a claimed checkpoint and the scenario's conviction evidence, which the machine accepts at the\nkey state after the move, when it is convicted, then a transaction carries the spend: the convicted\noutput holds the minimum ADA, the conviction pays its refund and its convictor, and the claimant has\nthe stake back.",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),\n      s.action = .base (.convict 7 conviction) ∧ s.before = .checkpointClaimed moved movedClaim ∧\n      s.old = movedClaimedOut ∧ tx.observation =\n        observation (redeemers := 5) [movedClaimedOut]\n          [checkpointAt 206 4 915, payment 206 1 6 5 921, payment 206 2 7 100 921,\n            payment 206 3 4 11 921]"
       },
-      "storySha256": "8c01a1260cbbc6246b94ba7544a36ca85bf484845692fc4362538aef3d5ae1d1"
+      "storySha256": "d8196b725a4849b1c835ce4b2737842528f677456a00ec985dd65c6c1172ce52"
     },
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.liftLedger",
@@ -4789,13 +4789,13 @@
       "line": 472,
       "statement": "private theorem conviction_closing_event (p : Params) (env : SystemEnv) {s s' : Sys}\n    (h : SysStep p env s s') {aid : AID} {l : Live} {k : Hash}\n    (hlive : s.states aid = .checkpointLive l) (hpending : s'.states aid = .checkpointConvicted k) :\n    ∃ (payee : Addr) (c : Commitment) (now : Slot),\n      s.commitments c.marker = some c ∧ c.aid = aid ∧ c.deployment = s.deployment ∧\n      c.entitles (env aid) l payee now ∧ s'.commitments c.marker = none ∧ (ClosingEvent.convict aid payee now).Occurs p env s s' c",
       "statementSha256": "19e6c88e4ebd169fa628ba7b3b5cb4fed97af5d17c24f94edc2c5ab39a650d76",
-      "sourceStory": "Given a transition from live to pending, when its system rule is inverted,\nthe conviction command, spent marker, entitlement and successor belong to the\nsame local transaction.",
+      "sourceStory": "Given a transition from live to convicted, when its system rule is inverted,\nthe conviction command, spent marker, entitlement and successor belong to the\nsame local transaction.",
       "story": {
         "given": "(p : Params) (env : SystemEnv) {s s' : Sys}\n    (h : SysStep p env s s') {aid : AID} {l : Live} {k : Hash}\n    (hlive : s.states aid = .checkpointLive l) (hpending : s'.states aid = .checkpointConvicted k)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "∃ (payee : Addr) (c : Commitment) (now : Slot),\n      s.commitments c.marker = some c ∧ c.aid = aid ∧ c.deployment = s.deployment ∧\n      c.entitles (env aid) l payee now ∧ s'.commitments c.marker = none ∧ (ClosingEvent.convict aid payee now).Occurs p env s s' c"
       },
-      "storySha256": "45580b0c2ea9b63c986c116454573fee5af110949519371f86b7b1940005788d"
+      "storySha256": "2f1d56c05f30833591c1e821bf0e2739b21e57bbbc652e05d49f29fe9605731d"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.sys_conviction_consumes_commitment",
@@ -4831,13 +4831,13 @@
       "line": 551,
       "statement": "theorem exists_conviction_after_opening_of_checkpoint_convicted (p : Params) (env : SystemEnv) {s s' : Sys}\n    (reach : SysReach p env s) (h : SysStep p env s s') {aid : AID} {l : Live} {k : Hash}\n    (hlive : s.states aid = .checkpointLive l) (hpending : s'.states aid = .checkpointConvicted k) :\n    ∃ (payee : Addr) (c : Commitment) (now : Slot),\n      (ClosingEvent.convict aid payee now).Occurs p env s s' c ∧\n      s.commitments c.marker = some c ∧ c.entitles (env aid) l payee now ∧ c.openedAt < now",
       "statementSha256": "624604743cb96c716b38d99769f1fd83f37caae57a47142316ce0ac256f12fcb",
-      "sourceStory": "Given a reachable live checkpoint and a system step leaving it pending, there\nexists a conviction between those states, with an open commitment entitling its\npayee at a slot strictly after opening. The step leaves that slot existential.",
+      "sourceStory": "Given a reachable live checkpoint and a system step leaving it convicted, there\nexists a conviction between those states, with an open commitment entitling its\npayee at a slot strictly after opening. The step leaves that slot existential.",
       "story": {
         "given": "(p : Params) (env : SystemEnv) {s s' : Sys}\n    (reach : SysReach p env s) (h : SysStep p env s s') {aid : AID} {l : Live} {k : Hash}\n    (hlive : s.states aid = .checkpointLive l) (hpending : s'.states aid = .checkpointConvicted k)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "∃ (payee : Addr) (c : Commitment) (now : Slot),\n      (ClosingEvent.convict aid payee now).Occurs p env s s' c ∧\n      s.commitments c.marker = some c ∧ c.entitles (env aid) l payee now ∧ c.openedAt < now"
       },
-      "storySha256": "b730a0084f4719bac96f45605781e9d8447206b8e24869713ea1dee9a4e052a7"
+      "storySha256": "509224f8a5c113636801eb4f23fb63be8883371ff98f64e60e879555ebfab5ba"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.commitment_closes_in_or_after_window",
@@ -6791,13 +6791,13 @@
       "line": 166,
       "statement": "theorem checkpoint_convicted_custody_observations (p : Params) (h : Hash) :\n    (State.checkpointConvicted h).hasOutput = true ∧\n    (State.checkpointConvicted h).representativeHeld = 1 ∧\n    (State.checkpointConvicted h).leaf = .keyActive ∧\n    (State.checkpointConvicted h).sn? = some h.sn ∧\n    (State.checkpointConvicted h).dregHeld p = 0 ∧\n    (State.checkpointConvicted h).bHeld p = 0 ∧\n    (State.checkpointConvicted h).poolHeld = 0",
       "statementSha256": "a76eb0e5da0adf508a92f05a6edb9609466428e1ca521644c626d1b5deb470a8",
-      "sourceStory": "Given the complete parameters and hypotheses:\n\n(p : Params) (h : Hash)\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\n(State.checkpointConvicted h).hasOutput = true ∧\n    (State.checkpointConvicted h).representativeHeld = 1 ∧\n    (State.checkpointConvicted h).leaf = .active ∧\n    (State.checkpointConvicted h).sn? = some h.sn ∧\n    (State.checkpointConvicted h).dregHeld p = 0 ∧\n    (State.checkpointConvicted h).bHeld p = 0 ∧\n    (State.checkpointConvicted h).poolHeld = 0",
+      "sourceStory": "Given the complete parameters and hypotheses:\n\n(p : Params) (h : Hash)\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\n(State.checkpointConvicted h).hasOutput = true ∧\n    (State.checkpointConvicted h).representativeHeld = 1 ∧\n    (State.checkpointConvicted h).leaf = .keyActive ∧\n    (State.checkpointConvicted h).sn? = some h.sn ∧\n    (State.checkpointConvicted h).dregHeld p = 0 ∧\n    (State.checkpointConvicted h).bHeld p = 0 ∧\n    (State.checkpointConvicted h).poolHeld = 0",
       "story": {
         "given": "(p : Params) (h : Hash)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "(State.checkpointConvicted h).hasOutput = true ∧\n    (State.checkpointConvicted h).representativeHeld = 1 ∧\n    (State.checkpointConvicted h).leaf = .keyActive ∧\n    (State.checkpointConvicted h).sn? = some h.sn ∧\n    (State.checkpointConvicted h).dregHeld p = 0 ∧\n    (State.checkpointConvicted h).bHeld p = 0 ∧\n    (State.checkpointConvicted h).poolHeld = 0"
       },
-      "storySha256": "4748c14bb683d73171bf16fb427232d36f256eb65d4154bb6ce651cf9f320f05"
+      "storySha256": "99554304e2f3a84ce79379c14171e11181b325d9effc571a936ad7ec38f71d55"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T8_key_unknown_only_registers",
@@ -6833,13 +6833,13 @@
       "line": 198,
       "statement": "theorem T1_sn_monotone (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}\n    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) : l.sn ≤ l'.sn",
       "statementSha256": "1f269be95028423160014354a9662fb83a185819796da73a003a2a473d763f4f",
-      "sourceStory": "**T1a.** No step between present states decreases the sequence.",
+      "sourceStory": "**T1a.** No step between live states decreases the sequence.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}\n    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "l.sn ≤ l'.sn"
       },
-      "storySha256": "cabb88cc76cb01e8087b4445cd02fbfdf3c254e0ec5c4c82ac2da939492fb966"
+      "storySha256": "3bcadc5f511ada2033073d095898b9157283568ec6c39007aba0214a3a454edf"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T1_rotate_strict",
@@ -6889,13 +6889,13 @@
       "line": 235,
       "statement": "theorem T1_trace_sn_monotone (p : Params) (env : Env) {t : Slot} {l l' : Live}\n    {es : List (Slot × Action)} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l')) : l.sn ≤ l'.sn",
       "statementSha256": "aca56f5932839ec5933f272a6b064aa150d2f7f7571f60a72781fb092bb7afcd",
-      "sourceStory": "**T1c.** Along any trace between present states the sequence never\ndecreases.",
+      "sourceStory": "**T1c.** Along any trace between live states the sequence never\ndecreases.",
       "story": {
         "given": "(p : Params) (env : Env) {t : Slot} {l l' : Live}\n    {es : List (Slot × Action)} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l'))",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "l.sn ≤ l'.sn"
       },
-      "storySha256": "ef9e25804570d72ae6920ff4f86adcb480e0fc0d8e1bbe4c48a857b5840c844f"
+      "storySha256": "943407ee554ff9569fb76c3c3df7717a5337d3b707d1edb035a354494dd3533e"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T2_epoch_only_by_rotation",
@@ -7113,13 +7113,13 @@
       "line": 427,
       "statement": "theorem T5_convict_enabled (p : Params) (env : Env) (t : Slot) (l : Live) (payee : Addr)\n    (c : Commitment) (hdup : env.acceptsRival l.epoch l.sn = true)\n    (hent : c.entitles env l payee t) :\n    ∃ f, Step p env (.convict payee c) t (.checkpointLive l) f (.checkpointConvicted l.hash)",
       "statementSha256": "73f70c6e57f02e5527b6733bf621c2a84ca64763f2bb6b7ccc886c48b6a41291",
-      "sourceStory": "Given Every parameter, slot, source state, payee and commitment in the exact type; the enabled statements additionally assume concrete duplicity at that source state and a commitment entitling the payee at that slot.\nWhen Execute the local conviction transition, or compare it to its complete guard in the iff statements.\nThen The exact existing component flow and concrete duplicity guard remain; the target is pending at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked.",
+      "sourceStory": "Given Every parameter, slot, source state, payee and commitment in the exact type; the enabled statements additionally assume concrete duplicity at that source state and a commitment entitling the payee at that slot.\nWhen Execute the local conviction transition, or compare it to its complete guard in the iff statements.\nThen The exact existing component flow and concrete duplicity guard remain; the target is checkpoint convicted at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked.",
       "story": {
         "given": "(p : Params) (env : Env) (t : Slot) (l : Live) (payee : Addr)\n    (c : Commitment) (hdup : env.acceptsRival l.epoch l.sn = true)\n    (hent : c.entitles env l payee t)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "∃ f, Step p env (.convict payee c) t (.checkpointLive l) f (.checkpointConvicted l.hash)"
       },
-      "storySha256": "b5a39f782f63b8e225b887fe190228b2bc036d895308dd3dd319677d9950efae"
+      "storySha256": "f0b2a411382083030bb6b678f52ff414b59e0de87836165c7190d248fb9acb28"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T5_keep_needs_no_intent",
@@ -7155,13 +7155,13 @@
       "line": 458,
       "statement": "theorem T6_dreg_never_a_fee (p : Params) (env : Env) {a : Action} {t : Slot} {s s' : State} {f : Flow}\n    (h : Step p env a t s f s') :\n    Payment?.dreg f.hunter = 0 ∧\n    (Payment?.dreg f.refund ≠ 0 → Payment?.dreg f.refund = p.D ∧ s.dregHeld p = p.D ∧ s'.dregHeld p = 0) ∧\n    (Payment?.dreg f.convictor ≠ 0 → Payment?.dreg f.convictor = p.D ∧ s.dregHeld p = p.D ∧ ∃ l, s = .checkpointLive l ∧ s' = .checkpointConvicted l.hash)",
       "statementSha256": "ef29614f15f547fb7f104f2f1c343e4c9cabce91ca1707762e4719b0d75ab8a6",
-      "sourceStory": "Given Every parameter/environment/action/time/state/flow and an actual local Step.\nWhen Inspect D payments to hunter, refund and convictor.\nThen Hunter receives zero D; every nonzero refund is exactly D from a D-holding source to a zero-D successor; every nonzero convictor payment is exactly D from a D-holding live source, and the target is pending at that same source hash. All original amount/source/non-fee clauses remain.",
+      "sourceStory": "Given Every parameter/environment/action/time/state/flow and an actual local Step.\nWhen Inspect D payments to hunter, refund and convictor.\nThen Hunter receives zero D; every nonzero refund is exactly D from a D-holding source to a zero-D successor; every nonzero convictor payment is exactly D from a D-holding live source, and the successor is the convicted checkpoint at that same source hash. All original amount/source/non-fee clauses remain.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot} {s s' : State} {f : Flow}\n    (h : Step p env a t s f s')",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "Payment?.dreg f.hunter = 0 ∧\n    (Payment?.dreg f.refund ≠ 0 → Payment?.dreg f.refund = p.D ∧ s.dregHeld p = p.D ∧ s'.dregHeld p = 0) ∧\n    (Payment?.dreg f.convictor ≠ 0 → Payment?.dreg f.convictor = p.D ∧ s.dregHeld p = p.D ∧ ∃ l, s = .checkpointLive l ∧ s' = .checkpointConvicted l.hash)"
       },
-      "storySha256": "ceb40fe838ef5e495feabd78f710d2467edece917a6dd38fb46466559c35fd73"
+      "storySha256": "7f36ddfe0668287f5d6c83b48391fa658c9976a321c5f89eb588ec17fbd4c9b2"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T6_dreg_never_moves_between_checkpoint_live_states",
@@ -7169,13 +7169,13 @@
       "line": 468,
       "statement": "theorem T6_dreg_never_moves_between_checkpoint_live_states (p : Params) (env : Env) {a : Action} {t : Slot}\n    {l l' : Live} {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) :\n    f.dregIn = 0 ∧ Payment?.dreg f.refund = 0 ∧ Payment?.dreg f.hunter = 0 ∧ Payment?.dreg f.convictor = 0",
       "statementSha256": "f7a6334bbe7598991873e6401d3ee81ada41163679def16d77daf2dca9dc8f82",
-      "sourceStory": "**T6h.** No unbonded on-chain state (D-040): between present states the\nconviction bond neither enters nor leaves — a live checkpoint holds it\nin full before and after every step that keeps the UTxO.",
+      "sourceStory": "**T6h.** No unbonded on-chain state (D-040): between live states the\nconviction bond neither enters nor leaves — a live checkpoint holds it\nin full before and after every step that keeps the UTxO.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot}\n    {l l' : Live} {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "f.dregIn = 0 ∧ Payment?.dreg f.refund = 0 ∧ Payment?.dreg f.hunter = 0 ∧ Payment?.dreg f.convictor = 0"
       },
-      "storySha256": "0f65484b7ad85f95d61088f3985226740d6d0ea5f7de7d5d48ca21b32caff663"
+      "storySha256": "e8c427e8554c351a364c26625648d153b90d8c98c8c32d0b59cb6c04bc728530"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T6_dreg_enters_only_at_birth",
@@ -7197,13 +7197,13 @@
       "line": 485,
       "statement": "theorem T6_refund_fixed (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}\n    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) : l'.refundTo = l.refundTo",
       "statementSha256": "f2bad9251bbe785581e57f6b707f71167f60d6753b1cec0a4f54126dfdc80f59",
-      "sourceStory": "**T6d.** The refund address is fixed: no step between present states\nchanges `refundTo`, whoever acts and whatever the keys sign.",
+      "sourceStory": "**T6d.** The refund address is fixed: no step between live states\nchanges `refundTo`, whoever acts and whatever the keys sign.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}\n    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l'))",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "l'.refundTo = l.refundTo"
       },
-      "storySha256": "c9494d1f289d37d725bb66430991df3bfd6d2dde3b2cf5da3de7967129763c72"
+      "storySha256": "ef6383965fb44964cf5c8fd7d3e5ed68a58f3da81ea209f4b2d5de0f329c3e9e"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.step_from_checkpoint_live_keeps_refund",
@@ -7211,13 +7211,13 @@
       "line": 491,
       "statement": "theorem step_from_checkpoint_live_keeps_refund (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live}\n    {f : Flow} {s' : State} (h : Step p env a t (.checkpointLive l) f s') :\n    (∃ l', s' = .checkpointLive l' ∧ l'.refundTo = l.refundTo) ∨ ∃ k, s' = .checkpointConvicted k",
       "statementSha256": "ba3f776363360a63b361269fc13318d58a153a0b8cd9141c0735114b49d37534",
-      "sourceStory": "A step from a live checkpoint keeps the refund address or enters pending\ntermination.",
+      "sourceStory": "A step from a live checkpoint leads to a live one with the same refund\naddress, or to a convicted one.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot} {l : Live}\n    {f : Flow} {s' : State} (h : Step p env a t (.checkpointLive l) f s')",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "(∃ l', s' = .checkpointLive l' ∧ l'.refundTo = l.refundTo) ∨ ∃ k, s' = .checkpointConvicted k"
       },
-      "storySha256": "7d247d54ecc6f64ef330208179ef204d1f6e37ab2f36dfabf270e268d58d819f"
+      "storySha256": "af226da6a5cc6a9a88732c58e00454a641dae01f82df550b72a9b32d26caab3d"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T6_refund_fixed_along_trace",
@@ -7225,13 +7225,13 @@
       "line": 500,
       "statement": "theorem T6_refund_fixed_along_trace (p : Params) (env : Env) {t : Slot} {l l' : Live}\n    {es : List (Slot × Action)} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l')) :\n    l'.refundTo = l.refundTo",
       "statementSha256": "e7094d0ebc6b02d87af88e9c45c9f6052e66bf137915d8899e20c4a3baa89b8d",
-      "sourceStory": "**T6i.** Along any trace between present states the refund address never\nchanges.",
+      "sourceStory": "**T6i.** Along any trace between live states the refund address never\nchanges.",
       "story": {
         "given": "(p : Params) (env : Env) {t : Slot} {l l' : Live}\n    {es : List (Slot × Action)} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l'))",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "l'.refundTo = l.refundTo"
       },
-      "storySha256": "e143c2dc55764be7b3958247dab5f70b83a6361ff33e1c7c2a15ff85cffbde97"
+      "storySha256": "57553fd51d63c9635d1d195b18d6117d2871cb5eb8d389eda99c959b9e54bff7"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T6_refund_is_registration_address",
@@ -7267,13 +7267,13 @@
       "line": 550,
       "statement": "theorem T6_frozen_flips_only_by_rotation_or_freeze (p : Params) (env : Env) {a : Action} {t : Slot}\n    {l l' : Live} {f : Flow}\n    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hne : l'.frozen ≠ l.frozen) :\n    a.actor = .nextKeys ∨ (∃ sn' payee, a = .freeze sn' payee)",
       "statementSha256": "092ec3d9b990b7b1e12c6e1b33160eb6f0011430cb80f6db2197347de962375e",
-      "sourceStory": "**T6e.** The freeze bond moves between present states only by a rotation\n(the deposit) or a freeze; poison and top-up move no bond.",
+      "sourceStory": "**T6e.** The freeze bond moves between live states only by a rotation\n(the deposit) or a freeze; poison and top-up move no bond.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot}\n    {l l' : Live} {f : Flow}\n    (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hne : l'.frozen ≠ l.frozen)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "a.actor = .nextKeys ∨ (∃ sn' payee, a = .freeze sn' payee)"
       },
-      "storySha256": "7b6f5d1b503feb52d32e03897bc071911be27baec9ca1bf03ad15995c76fc1d5"
+      "storySha256": "d94445f78e18b2328ec666d3e43f9c0c6c768af4a62c2d68d6b805207a303646"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T6_deposit_requires_new_keys",
@@ -7379,13 +7379,13 @@
       "line": 805,
       "statement": "theorem T8_leaf_states (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :\n    (s.leaves aid = .keyActive ↔\n      (∃ l, s.states aid = .checkpointLive l) ∨\n      (∃ pending, s.states aid = .checkpointConvicted pending)) ∧\n    (s.leaves aid = .keyTerminal → s.states aid = .keyTerminal)",
       "statementSha256": "e448441919cd282c70578a8f825d53e9ae86478a33b8e60cb0e722fc0997ca6e",
-      "sourceStory": "Given All p/env/reachable system s and AID; no assumption of live eligibility.\nWhen Observe the key and application state.\nThen keyActive iff present or checkpointConvicted, in both directions; keyTerminal implies completed conviction. The pending payload retains the recorded key state; its system association retains the whole booked request.",
+      "sourceStory": "Given All p/env/reachable system s and AID; no assumption of live eligibility.\nWhen Observe the key and application state.\nThen keyActive iff checkpointLive or checkpointConvicted, in both directions; keyTerminal implies completed conviction. The convicted payload retains the recorded key state; once booked, its system association retains the whole request.",
       "story": {
         "given": "(p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "(s.leaves aid = .keyActive ↔\n      (∃ l, s.states aid = .checkpointLive l) ∨\n      (∃ pending, s.states aid = .checkpointConvicted pending)) ∧\n    (s.leaves aid = .keyTerminal → s.states aid = .keyTerminal)"
       },
-      "storySha256": "1b3241536df13312021af66555757ac1064908c33b6fe198e31376af3345e3ef"
+      "storySha256": "33a3765828317fcd35483e565a7985aeb3190f9bc182dc8765d5389e38169c9d"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T8_utxo_iff_active",
@@ -7393,13 +7393,13 @@
       "line": 817,
       "statement": "theorem T8_utxo_iff_active (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :\n    (s.states aid).hasOutput = true ↔ s.leaves aid = .keyActive",
       "statementSha256": "ccab0473831fa0c3893d6949c3f3225ce6b173b99420c414ecfc0655c454fe10",
-      "sourceStory": "Given All p/env/s/aid with SysReach p env s.\nWhen Observe State.hasOutput and the leaf.\nThen Output existence iff active key, including present and checkpointConvicted. The convicted output retains the representative; completed conviction has neither output nor active key.",
+      "sourceStory": "Given All p/env/s/aid with SysReach p env s.\nWhen Observe State.hasOutput and the leaf.\nThen Output existence iff active key, including checkpointLive and checkpointConvicted. The convicted output retains the representative until the booking; completed conviction has neither output nor active key.",
       "story": {
         "given": "(p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "(s.states aid).hasOutput = true ↔ s.leaves aid = .keyActive"
       },
-      "storySha256": "af1394d2e4fc06aac977e6fe22402b21f4f2289e25252ae647209c36f743946d"
+      "storySha256": "f58458a5e9c35d6067edb3efce5bc016dae6ec1b6bcf3c648cd796491bff0840"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T8_leaf_never_key_unknown_again",
@@ -7463,13 +7463,13 @@
       "line": 907,
       "statement": "theorem consumableStateB_iff (p : Params) (now : Slot) (s : State) :\n    consumableStateB p now s = true ↔ consumableState p now s",
       "statementSha256": "03f17965ac55258d8879ffe2a917f88b1ec90b745ae58b3c4baacfdb7ff35849",
-      "sourceStory": "Given All Params, slots and State values.\nWhen Evaluate the Boolean and proposition.\nThen Boolean is true iff the full proposition holds, both directions; the explicit pending branch remains false.",
+      "sourceStory": "Given All Params, slots and State values.\nWhen Evaluate the Boolean and proposition.\nThen Boolean is true iff the full proposition holds, both directions; the explicit convicted branch remains false.",
       "story": {
         "given": "(p : Params) (now : Slot) (s : State)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "consumableStateB p now s = true ↔ consumableState p now s"
       },
-      "storySha256": "e041334242b1685c0140b1c16e4c51fee7f1b71d604c102a592872e3167d3482"
+      "storySha256": "47796c012850cd766dd80e6b983a60dbbc1803848fe4e14971e5a6c623645716"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T9_juvenility_is_consumer_only",
@@ -7533,13 +7533,13 @@
       "line": 960,
       "statement": "theorem T10_bonds_are_observable (p : Params) (l : Live) (h : Hash) :\n    (State.checkpointLive l).dregHeld p ≠ (State.checkpointConvicted h).dregHeld p ∧\n    (State.checkpointLive l).dregHeld p ≠ State.keyTerminal.dregHeld p ∧\n    (l.frozen = true → (State.checkpointLive l).bHeld p ≠ p.B)",
       "statementSha256": "ab0c1fc3f3fa2f3c1e5249537a42710827e8449cd3bf4962d924a8b9f35659a9",
-      "sourceStory": "**T10e.** Both bonds are positive, so the bond states are observable in\nvalue: a live checkpoint holds the conviction bond and neither a pending\nstate nor that of a terminal key holds any of it, so the two differ in value; a frozen\ncheckpoint holds less than the full freeze bond.",
+      "sourceStory": "**T10e.** Both bonds are positive, so the bond states are observable in\nvalue: a live checkpoint holds the conviction bond and neither a convicted\ncheckpoint nor that of a terminal key holds any of it, so the two differ in value; a frozen\ncheckpoint holds less than the full freeze bond.",
       "story": {
         "given": "(p : Params) (l : Live) (h : Hash)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "(State.checkpointLive l).dregHeld p ≠ (State.checkpointConvicted h).dregHeld p ∧\n    (State.checkpointLive l).dregHeld p ≠ State.keyTerminal.dregHeld p ∧\n    (l.frozen = true → (State.checkpointLive l).bHeld p ≠ p.B)"
       },
-      "storySha256": "4ad636fe4fe02d67b1bbac415df228aa4279f5d97e0e6d1ada766a89323ddb17"
+      "storySha256": "9a6cc13a2e6042b48facc2905e8e476b802fb926f0f2d033253082b9800f8cae"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.key_terminal_holds_no_bonds_or_pool",
@@ -7547,13 +7547,13 @@
       "line": 974,
       "statement": "theorem key_terminal_holds_no_bonds_or_pool (p : Params) :\n    State.keyTerminal.dregHeld p = 0 ∧ State.keyTerminal.bHeld p = 0 ∧ State.keyTerminal.poolHeld = 0",
       "statementSha256": "7a91cd32a084af31ae2a5f29db1e3fc07571ea8ef81cce4ec4ba1eafe8c29094",
-      "sourceStory": "Given Every Params p; no transition or reachability hypothesis.\nWhen Compute dregHeld, bHeld and poolHeld for keyTerminal.\nThen All three quantities are zero. The pending-custody equivalents are in checkpoint_convicted_custody_observations.",
+      "sourceStory": "Given Every Params p; no transition or reachability hypothesis.\nWhen Compute dregHeld, bHeld and poolHeld for keyTerminal.\nThen All three quantities are zero. The convicted-custody equivalents are in checkpoint_convicted_custody_observations.",
       "story": {
         "given": "(p : Params)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "State.keyTerminal.dregHeld p = 0 ∧ State.keyTerminal.bHeld p = 0 ∧ State.keyTerminal.poolHeld = 0"
       },
-      "storySha256": "38d168e4d740dd43a51bd5bb5d4e31b0bde25042cc06b6678bcabee00c78e4e7"
+      "storySha256": "3c818f1ee1025d00402e30ae1b4e1c5782c07575554b8969efb645cd1bfcac53"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T12_convict_exact",
@@ -7561,13 +7561,13 @@
       "line": 983,
       "statement": "theorem T12_convict_exact (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live} {f : Flow} {pendingKey : Hash}\n    (h : Step p env a t (.checkpointLive l) f (.checkpointConvicted pendingKey)) :\n    pendingKey = l.hash ∧\n    (∃ payee c, a = .convict payee c ∧\n      f = { refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },\n            convictor := some { addr := payee, dreg := p.D } } ∧\n      c.entitles env l payee t) ∧\n    env.acceptsRival l.epoch l.sn = true",
       "statementSha256": "73f32db9c2d36fb850972f356a814d75c386fd2af1a87928b75bd17ca6c83879",
-      "sourceStory": "Given All arguments and the exact successful local Checkpoint conviction premise in the statement, against the actual source live key state.\nWhen Invert that local conviction into explicit checkpointConvicted at the unchanged source key state.\nThen For T12 inversions the pending target is arbitrary and must equal the actual source hash; a wrong pending-key successor is excluded by this owning equality. The conviction's commitment entitles its payee to convict this output at this slot. Every original action, addressed D/B/pool payment, concrete-context, event-validity, same-sequence and distinct-event clause in the full conclusion is preserved verbatim. The representative and generic key remain active at the combined booking boundary; no local burn or retirement is asserted.",
+      "sourceStory": "Given All arguments and the exact successful local Checkpoint conviction premise in the statement, against the actual source live key state.\nWhen Invert that local conviction into explicit checkpointConvicted at the unchanged source key state.\nThen For T12 inversions the convicted target is arbitrary and must equal the actual source hash; a wrong convicted-key successor is excluded by this owning equality. The conviction's commitment entitles its payee to convict this output at this slot. Every original action, addressed D/B/pool payment, concrete-context, event-validity, same-sequence and distinct-event clause in the full conclusion is preserved verbatim. The representative and generic key remain active at the combined booking boundary; no local burn or retirement is asserted.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot} {l : Live} {f : Flow} {pendingKey : Hash}\n    (h : Step p env a t (.checkpointLive l) f (.checkpointConvicted pendingKey))",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "pendingKey = l.hash ∧\n    (∃ payee c, a = .convict payee c ∧\n      f = { refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },\n            convictor := some { addr := payee, dreg := p.D } } ∧\n      c.entitles env l payee t) ∧\n    env.acceptsRival l.epoch l.sn = true"
       },
-      "storySha256": "5d05abf88e5cf4a738626454b1ecdbc6033ce88931e117b2fb8a9d9286a0f6cd"
+      "storySha256": "687449c10ed23ab3cc64717055f057c8dee51bd352eb08041627a39534ee5c4e"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T14_pool_decreases_only_by_premium",
@@ -7575,13 +7575,13 @@
       "line": 998,
       "statement": "theorem T14_pool_decreases_only_by_premium (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}\n    {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hlt : l'.pool < l.pool) :\n    a.actor = .nextKeys ∧ l'.pool + p.P = l.pool ∧ Payment?.pool f.hunter = p.P",
       "statementSha256": "a3cdd89cee52353ac918a04fd06b94a0ddee8a69e500726c536867da408a189f",
-      "sourceStory": "**T14a.** The pool decreases between present states only by the premium\nunder a paid rotation.",
+      "sourceStory": "**T14a.** The pool decreases between live states only by the premium\nunder a paid rotation.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}\n    {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hlt : l'.pool < l.pool)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "a.actor = .nextKeys ∧ l'.pool + p.P = l.pool ∧ Payment?.pool f.hunter = p.P"
       },
-      "storySha256": "ec7977cf6ea7ff0f68c8fbb1b5898bc1a86da51056727997870e0bd078af4f62"
+      "storySha256": "f961b89c46c26a90f6b2b278e0266885a3bab019fea5e09ddba844dc59c0031a"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.T14_pool_increases_only_by_topup",
@@ -7589,13 +7589,13 @@
       "line": 1005,
       "statement": "theorem T14_pool_increases_only_by_topup (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}\n    {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hlt : l.pool < l'.pool) :\n    ∃ x, a = .topUp x ∧ l.toppedUp = false ∧ p.P ≤ x ∧ f = { poolIn := x } ∧\n      l' = { l with pool := l.pool + x, toppedUp := true }",
       "statementSha256": "506b76bd08f4e92d8bbceeba487acf6a22d7b0a53bd53796b0d07807a8da1159",
-      "sourceStory": "**T14b.** The pool increases between present states only by a top-up:\nthe first of its key state, of at least the premium.",
+      "sourceStory": "**T14b.** The pool increases between live states only by a top-up:\nthe first of its key state, of at least the premium.",
       "story": {
         "given": "(p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}\n    {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hlt : l.pool < l'.pool)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "∃ x, a = .topUp x ∧ l.toppedUp = false ∧ p.P ≤ x ∧ f = { poolIn := x } ∧\n      l' = { l with pool := l.pool + x, toppedUp := true }"
       },
-      "storySha256": "02fd3ca7d1a7348386b8b0aecd7616e3821bf70dea62e8b28ac06f6a2e3b505e"
+      "storySha256": "368e2fd3e8da3d08adc820daf22ad01291a58384e7f8f555c5013b4078e951fc"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.topUp_adds_at_least_premium",
@@ -7603,13 +7603,13 @@
       "line": 1017,
       "statement": "theorem topUp_adds_at_least_premium (p : Params) (env : Env) {x : Value} {t : Slot} {s s' : State}\n    {f : Flow} (h : Step p env (.topUp x) t s f s') :\n    p.P ≤ x ∧ f = { poolIn := x } ∧\n      ∃ l, s = .checkpointLive l ∧ l.toppedUp = false ∧\n        s' = .checkpointLive { l with pool := l.pool + x, toppedUp := true }",
       "statementSha256": "b6834338a6e7beee64d560ad44d8b49e0ca48fb06191e970683d8d70845989c6",
-      "sourceStory": "A top-up adds at least the premium, exactly what it carries, to a present\ncheckpoint not yet topped up since its last rotation, and marks it topped up.",
+      "sourceStory": "A top-up adds at least the premium, exactly what it carries, to a live\ncheckpoint not yet topped up since its last rotation, and marks it topped up.",
       "story": {
         "given": "(p : Params) (env : Env) {x : Value} {t : Slot} {s s' : State}\n    {f : Flow} (h : Step p env (.topUp x) t s f s')",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "p.P ≤ x ∧ f = { poolIn := x } ∧\n      ∃ l, s = .checkpointLive l ∧ l.toppedUp = false ∧\n        s' = .checkpointLive { l with pool := l.pool + x, toppedUp := true }"
       },
-      "storySha256": "7dac0e969027c249ed7e101f1209298d4ef7931273b91cf28442be443b6c8cfe"
+      "storySha256": "7d030339908d2f01d8dbe908be6aac9763d0b13938b4281696a2b1864514e9ef"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.second_topUp_refused",
@@ -7897,13 +7897,13 @@
       "line": 1266,
       "statement": "theorem Step.convict_iff {p : Params} {env : Env} (l : Live) (now : Slot) (payee : Addr)\n    (c : Commitment) :\n    Step p env (.convict payee c) now (.checkpointLive l)\n      { refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },\n        convictor := some { addr := payee, dreg := p.D } } (.checkpointConvicted l.hash) ↔\n    env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee now",
       "statementSha256": "8e2f338ff9a1b1aeb0eb000c9c0b4b656e014381432fd9a63c03c2e15b0135b3",
-      "sourceStory": "Given Every parameter, slot, source state, payee and commitment in the exact type; the enabled statements additionally assume concrete duplicity at that source state and a commitment entitling the payee at that slot.\nWhen Execute the local conviction transition, or compare it to its complete guard in the iff statements.\nThen The exact existing component flow and concrete duplicity guard remain; the target is pending at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked.",
+      "sourceStory": "Given Every parameter, slot, source state, payee and commitment in the exact type; the enabled statements additionally assume concrete duplicity at that source state and a commitment entitling the payee at that slot.\nWhen Execute the local conviction transition, or compare it to its complete guard in the iff statements.\nThen The exact existing component flow and concrete duplicity guard remain; the target is checkpoint convicted at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked.",
       "story": {
         "given": "{p : Params} {env : Env} (l : Live) (now : Slot) (payee : Addr)\n    (c : Commitment)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "Step p env (.convict payee c) now (.checkpointLive l)\n      { refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },\n        convictor := some { addr := payee, dreg := p.D } } (.checkpointConvicted l.hash) ↔\n    env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee now"
       },
-      "storySha256": "478aa35748a7e69abe16316385ac381c8b5ad408861bd717a6093a44b1ff93c3"
+      "storySha256": "b16cbbb1782a5a7ea85a1e7900a9a41e8f9fd5e020ddbed1992c7ecec10e2652"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.delivered_origin",
@@ -7967,13 +7967,13 @@
       "line": 136,
       "statement": "private theorem conviction_at_five : (ClosingEvent.convict 11 7 5).Occurs p env committed checkpointConvicted commitment",
       "statementSha256": "9c6503ba077951a5389baa331ffabba35015c929cb8f920e4ac4e446ddebdb26",
-      "sourceStory": "Given the registered and rotated checkpoint, when its payee convicts at\nslot five, the checked transition consumes the open marker and produces pending.",
+      "sourceStory": "Given the registered and rotated checkpoint, when its payee convicts at\nslot five, the checked transition consumes the open marker and leaves the checkpoint convicted.",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "(ClosingEvent.convict 11 7 5).Occurs p env committed checkpointConvicted commitment"
       },
-      "storySha256": "462ca419a1e8b8c39b6719970b4b119d106faf0a33359b6993bf44884c3dde03"
+      "storySha256": "c98e860432815e92c71fea0059e25eca8d5f695d8c4fa815edbe57befd64785c"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.checkpoint_convicted_step",
@@ -7981,13 +7981,13 @@
       "line": 233,
       "statement": "theorem checkpoint_convicted_step : SysStep p env committed checkpointConvicted",
       "statementSha256": "9f70abdba449cc92787eef3db9c3a1789f5b94af7e47f09638590a039f301224",
-      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env committed pending",
+      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env committed checkpointConvicted",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "SysStep p env committed checkpointConvicted"
       },
-      "storySha256": "c95f36a4e63a1d506ddeb44b3dbcb0c1a41e6c56e49df5461a86651a9b2898b0"
+      "storySha256": "ea1163b83073ddc8d884204c00c341bb72c73c36664eb930a98916ad246d51e3"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.registry_convicted",
@@ -8093,13 +8093,13 @@
       "line": 338,
       "statement": "theorem booked_step : SysStep p env checkpointConvicted booked",
       "statementSha256": "c4902b34cdc86d0e75355b0fc795c7071fa09e82f8160a14e94f93275ad3272b",
-      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env pending booked",
+      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env checkpointConvicted booked",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "SysStep p env checkpointConvicted booked"
       },
-      "storySha256": "2349dd9bcfebfce65874089325b687000e94f2f97748b1c37a3232245346ea25"
+      "storySha256": "f4c983ca3947bc8236a2c57b6d018469a2550887d63591b644a80402f2cbaf1c"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.receipt_matches",
@@ -8219,13 +8219,13 @@
       "line": 544,
       "statement": "theorem rotated_spend_uses_one_rival :\n    let localEnv := { env 11 with convictionContext := fun _ _ => none, convictionRival := fun _ _ => none }\n    stepFn p localEnv (.convict 7 commitment) 5 (.checkpointLive rotatedLive) =\n      some ({ refund := some { addr := 42, b := 2, pool := 4 }, convictor := some { addr := 7, dreg := 3 } },\n        .checkpointConvicted rotatedLive.hash)",
       "statementSha256": "e771aa65bba4eacd5709c1facbe8ca2c6fcb9ce29b7808ec3962486c9674472c",
-      "sourceStory": "Given the reachable rotated checkpoint and its open commitment, when the\nconvictor supplies the same observed rival with no separate two-event history\nlookup, then the local spend enters pending at the rotated position.",
+      "sourceStory": "Given the reachable rotated checkpoint and its open commitment, when the\nconvictor supplies the same observed rival with no separate two-event history\nlookup, then the local spend leads to the convicted checkpoint at the rotated position.",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "let localEnv := { env 11 with convictionContext := fun _ _ => none, convictionRival := fun _ _ => none }\n    stepFn p localEnv (.convict 7 commitment) 5 (.checkpointLive rotatedLive) =\n      some ({ refund := some { addr := 42, b := 2, pool := 4 }, convictor := some { addr := 7, dreg := 3 } },\n        .checkpointConvicted rotatedLive.hash)"
       },
-      "storySha256": "b3f780a0fea1eb541fd84e84452dd955c093aec90235430a6f85d9d423c0247c"
+      "storySha256": "ae9045e5de4db4c40ecf0dde74870584d6cdec21ea6baf43d4c3309d7adb94ad"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.conviction_mint_bound_to_output",
@@ -9549,13 +9549,13 @@
       "line": 84,
       "statement": "theorem checkpoint_convicted_has_spend_in_system_history {p : Params} {env : SystemEnv}\n    {d : Deployment} {edges : List (Sys × Sys)} {s : Sys} {aid : AID} {key : KeyState}\n    (history : SystemHistory p env d edges s) (pending : s.states aid = .checkpointConvicted key) :\n    ∃ before after, (before, after) ∈ edges ∧ ConvictionEdge p env aid key before after ∧\n      s.convictions aid = (env aid).convictionSpend key.epoch key.sn",
       "statementSha256": "460f58bad138334a89bd49c7eb63025773c72b9f3c2fb0cf057798e8d4151d35",
-      "sourceStory": "Given an execution from system initialization, when an identifier is\npending at a particular key state, then an edge of that very execution\nconvicted the same identifier's live checkpoint at that exact key state.",
+      "sourceStory": "Given an execution from system initialization, when an identifier is\nconvicted at a particular key state, then an edge of that very execution\nconvicted the same identifier's live checkpoint at that exact key state.",
       "story": {
         "given": "{p : Params} {env : SystemEnv}\n    {d : Deployment} {edges : List (Sys × Sys)} {s : Sys} {aid : AID} {key : KeyState}\n    (history : SystemHistory p env d edges s) (pending : s.states aid = .checkpointConvicted key)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "∃ before after, (before, after) ∈ edges ∧ ConvictionEdge p env aid key before after ∧\n      s.convictions aid = (env aid).convictionSpend key.epoch key.sn"
       },
-      "storySha256": "a477dbfc8126926864662ed40799f2f86cc6856c8ce8a975ced3cefcb643d2fc"
+      "storySha256": "c58b7f4e24ab3429503185128b9620a8a12942f7325afa178b96b05bc5b00261"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.checkpoint_convicted_has_conviction_in_system_history",
@@ -10081,13 +10081,13 @@
       "line": 117,
       "statement": "theorem checkpoint_convicted_holds_minimum_ada (p : Params) (rp : CardanoKeri.Registry.Params) (h : Hash) :\n    (State.checkpointConvicted h).heldValue p rp = rp.Mc ∧\n    State.keyUnknown.heldValue p rp = 0 ∧ State.keyTerminal.heldValue p rp = 0",
       "statementSha256": "dedc2a066b418a56eea10ce52af8f435b297593c83cc002ba1c9fb08cc03c794",
-      "sourceStory": "Given any parameters and key state.\nWhen the lovelace of a convicted output is computed.\nThen it is exactly the registry's minimum ADA, the amount the termination booking\nrequires of the pending carrier; keyUnknown and keyTerminal checkpoints have no output\nand hold nothing.",
+      "sourceStory": "Given any parameters and key state.\nWhen the lovelace of a convicted output is computed.\nThen it is exactly the registry's minimum ADA, the amount the termination booking\nrequires of the convicted carrier; keyUnknown and keyTerminal checkpoints have no output\nand hold nothing.",
       "story": {
         "given": "(p : Params) (rp : CardanoKeri.Registry.Params) (h : Hash)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "(State.checkpointConvicted h).heldValue p rp = rp.Mc ∧\n    State.keyUnknown.heldValue p rp = 0 ∧ State.keyTerminal.heldValue p rp = 0"
       },
-      "storySha256": "bb2d6cd4fa282a6ade16708ac10b23e8779472c48b7be261d924c41d47b6e9a3"
+      "storySha256": "31560f7f6e27c2bdb178f15fdc5f2c7e8b9fc9b35105207cd47afeb9fd89a0dc"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.registration_holds_carrier",
@@ -10207,13 +10207,13 @@
       "line": 58,
       "statement": "theorem short_holding_refused (i : IdentityInterpretation) (c : Context) (p : Params)\n    (rp : CardanoKeri.Registry.Params) (s : State) (o : AH.ObservedOutput)\n    (short : o.lovelace < s.valueFloor p rp) : ¬ realizesState i c p rp s o",
       "statementSha256": "83f78e14e91f58656c1d68e2edd961d852ad48ab16f313b949a31c04aed43008",
-      "sourceStory": "Given any interpretation, context and parameters, and a holding whose lovelace\nis below the floor of a state: the minimum ADA plus the deposit plus the freeze\nbond a live state's datum says is held, or the minimum ADA of a pending one.\nWhen it is checked against that state.\nThen it does not realize it, whatever its pool: a holding missing part of a bond\nis refused.",
+      "sourceStory": "Given any interpretation, context and parameters, and a holding whose lovelace\nis below the floor of a state: the minimum ADA plus the deposit plus the freeze\nbond a live state's datum says is held, or the minimum ADA of a convicted one.\nWhen it is checked against that state.\nThen it does not realize it, whatever its pool: a holding missing part of a bond\nis refused.",
       "story": {
         "given": "(i : IdentityInterpretation) (c : Context) (p : Params)\n    (rp : CardanoKeri.Registry.Params) (s : State) (o : AH.ObservedOutput)\n    (short : o.lovelace < s.valueFloor p rp)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "¬ realizesState i c p rp s o"
       },
-      "storySha256": "f00102d0e6b4d60eab65bc388dfda8671fd7a762897281426881f285fb9b7dd2"
+      "storySha256": "c6841a6eb0827729defd5cfbb7ad240a0fc986e8451291f24118bb7cf5c3bb06"
     },
     {
       "declaration": "CardanoKeri.ConsumerIdentity.missing_bond_lovelace_refused",
@@ -10837,13 +10837,13 @@
       "line": 146,
       "statement": "theorem ineligible_state_refused (i : IdentityInterpretation) (c : Context) (e : Environment)\n    (p : Params) (now : Slot) (o : AH.ObservedOutput) (d : DecodedDatum)\n    (datum : decoded i c o = some d) (bad : ¬ consumableState p now d.state) :\n    ¬ consumableHolding i c e p now o",
       "statementSha256": "c5e8e0198e8c0fc24da8735842881c9c737f5fe1187a5c15402bae3e5d414637",
-      "sourceStory": "CI11. Given any decoded state refused by old consumableState; when the\nstronger holding predicate is checked; then refuse for every identity and\nquantity. Covers keyUnknown/pending/keyTerminal/frozen/poisoned/juvenile.",
+      "sourceStory": "CI11. Given any decoded state refused by old consumableState; when the\nstronger holding predicate is checked; then refuse for every identity and\nquantity. Covers keyUnknown/convicted/keyTerminal/frozen/poisoned/juvenile.",
       "story": {
         "given": "(i : IdentityInterpretation) (c : Context) (e : Environment)\n    (p : Params) (now : Slot) (o : AH.ObservedOutput) (d : DecodedDatum)\n    (datum : decoded i c o = some d) (bad : ¬ consumableState p now d.state)",
         "when": "Evaluate the exact consumer holding, naming premises or bounded joint bridge named by this theorem.",
         "then": "¬ consumableHolding i c e p now o"
       },
-      "storySha256": "bed3476ce5d016b52bcb975733c8a665cb851e0246200f08b54062631cb66acf"
+      "storySha256": "c9c2e7bc43bba2335432e6cb2b61f023c70e3e434d726d53927f6335d49f001b"
     },
     {
       "declaration": "CardanoKeri.ConsumerIdentity.retained_custody_refused",
@@ -13553,13 +13553,13 @@
       "line": 253,
       "statement": "theorem active_custody_iff (p : Params) (env : Env) (cfg : Singular.Config)\n    {s : Sys} (h : Reach p env cfg s) (aid : Nat) :\n    Singular.trieGet s.trie aid = .known .active ↔\n      ((s.carriers.filter (fun c => c.aid == aid)).length = 1 ∧\n       (s.terminations.filter (fun e => e.payload.aid == aid)).length = 0) ∨\n      ((s.carriers.filter (fun c => c.aid == aid)).length = 0 ∧\n       (s.terminations.filter (fun e => e.payload.aid == aid)).length = 1)",
       "statementSha256": "3a3cec52f32030a6885dd90843b9e4e940c21272d2b0e358a85db0f6a09415e2",
-      "sourceStory": "Given any Sys for projection, or a Reach derivation from actual init/stepFn\nfor the latter two; when observing the entire current system; then every\nprojected field is the actual stored field, the complete named WellFormed\npredicate holds, and active means exactly one custody location in both\ndirections. Prebooking checkpointConvicted carriers count as carriers. No\nignored extra holding, duplicate pending record or free parallel World is\nallowed. Required trace contains two registrations and two convictions,\nbooks one while leaving the other carrier pending, then books the second.",
+      "sourceStory": "Given any Sys for projection, or a Reach derivation from actual init/stepFn\nfor the latter two; when observing the entire current system; then every\nprojected field is the actual stored field, the complete named WellFormed\npredicate holds, and active means exactly one custody location in both\ndirections. Prebooking checkpointConvicted carriers count as carriers. No\nignored extra holding, duplicate pending record or free parallel World is\nallowed. Required trace contains two registrations and two convictions,\nbooks one while leaving the other carrier unbooked, then books the second.",
       "story": {
         "given": "(p : Params) (env : Env) (cfg : Singular.Config)\n    {s : Sys} (h : Reach p env cfg s) (aid : Nat)",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
         "then": "Singular.trieGet s.trie aid = .known .active ↔\n      ((s.carriers.filter (fun c => c.aid == aid)).length = 1 ∧\n       (s.terminations.filter (fun e => e.payload.aid == aid)).length = 0) ∨\n      ((s.carriers.filter (fun c => c.aid == aid)).length = 0 ∧\n       (s.terminations.filter (fun e => e.payload.aid == aid)).length = 1)"
       },
-      "storySha256": "dca34a4420335d096bac67385498b6d89cd6a3e3df2664b7fa9c769c87f53f0d"
+      "storySha256": "d1d46b03427edabdbb243f17dff4130e24fe7e883172e00db1c3ae8ec1437913"
     },
     {
       "declaration": "CardanoKeri.Registry.booking_keeps_active_supply",
@@ -14043,13 +14043,13 @@
       "line": 317,
       "statement": "theorem total_projection (s : Sys) :\n    s.toWorld.registry = {\n      config := s.config, trie := s.trie,\n      held := s.carriers.map (·.original) } ∧\n    s.toWorld.pending = s.registrations ∧\n    s.toWorld.terminations = s.terminations.map (·.booking) ∧\n    s.toWorld.treasury = s.treasury",
       "statementSha256": "eef9ef33833fd5c8b72a7661399ef8ec0427e6a065e02bdf5e5f1e26bad976b7",
-      "sourceStory": "Given any Sys for projection, or a Reach derivation from actual init/stepFn\nfor the latter two; when observing the entire current system; then every\nprojected field is the actual stored field, the complete named WellFormed\npredicate holds, and active means exactly one custody location in both\ndirections. Prebooking checkpointConvicted carriers count as carriers. No\nignored extra holding, duplicate pending record or free parallel World is\nallowed. Required trace contains two registrations and two convictions,\nbooks one while leaving the other carrier pending, then books the second.",
+      "sourceStory": "Given any Sys for projection, or a Reach derivation from actual init/stepFn\nfor the latter two; when observing the entire current system; then every\nprojected field is the actual stored field, the complete named WellFormed\npredicate holds, and active means exactly one custody location in both\ndirections. Prebooking checkpointConvicted carriers count as carriers. No\nignored extra holding, duplicate pending record or free parallel World is\nallowed. Required trace contains two registrations and two convictions,\nbooks one while leaving the other carrier unbooked, then books the second.",
       "story": {
         "given": "(s : Sys)",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
         "then": "s.toWorld.registry = {\n      config := s.config, trie := s.trie,\n      held := s.carriers.map (·.original) } ∧\n    s.toWorld.pending = s.registrations ∧\n    s.toWorld.terminations = s.terminations.map (·.booking) ∧\n    s.toWorld.treasury = s.treasury"
       },
-      "storySha256": "def4c0cc9126a91110cde379ef8ed2b019a452ab4e6d81e458f4c75e26f50b5f"
+      "storySha256": "23d809e8c5178b7e6ba80491bbe1ba4e783a5829cb222e2026b25e7eef8018e4"
     },
     {
       "declaration": "CardanoKeri.Registry.convictCkpt_iff",
@@ -14813,13 +14813,13 @@
       "line": 220,
       "statement": "theorem conviction_success :\n    convictCkpt env registered 11 = .ok ({}, checkpointConvicted)",
       "statementSha256": "cf0c0063c2d6ed0b0ca2e50e8049fb15a538551cb0816f9552ff940bbf60823f",
-      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the Registry transition, projection or custody relation named by this theorem.\nThen the complete conclusion is:\n\nconvictCkpt env registered 11 = .ok ({}, afterConviction)",
+      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the Registry transition, projection or custody relation named by this theorem.\nThen the complete conclusion is:\n\nconvictCkpt env registered 11 = .ok ({}, checkpointConvicted)",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
         "then": "convictCkpt env registered 11 = .ok ({}, checkpointConvicted)"
       },
-      "storySha256": "5eaced6045f32070d9955f01825fc57fcbfeb61085158dbe915fbaf67ad48abe"
+      "storySha256": "ae3f875ef873038991251fbdc880f65d37d23e5e3a1c47c341fdb4a7beb65c50"
     },
     {
       "declaration": "CardanoKeri.Registry.Examples.termination_booked",
@@ -14827,13 +14827,13 @@
       "line": 232,
       "statement": "theorem termination_booked :\n    bookTermination p checkpointConvicted 11 7 1 termination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, terminationBooked)",
       "statementSha256": "82fe097bde2493ed48525d4a9a5150425069a69364df014821492dee85581f44",
-      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the Registry transition, projection or custody relation named by this theorem.\nThen the complete conclusion is:\n\nbookTermination p afterConviction 11 7 1 termination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, terminationBooked)",
+      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the Registry transition, projection or custody relation named by this theorem.\nThen the complete conclusion is:\n\nbookTermination p checkpointConvicted 11 7 1 termination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, terminationBooked)",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
         "then": "bookTermination p checkpointConvicted 11 7 1 termination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, terminationBooked)"
       },
-      "storySha256": "e510a6a9fdf217b4fbf87c8593679164b8e9abf1fce967d95683b3ede7ba56f1"
+      "storySha256": "4a65c8268c4988f995e1be3ac772160ce6684485cc85a5a01025f44ec9ede1f8"
     },
     {
       "declaration": "CardanoKeri.Registry.Examples.termination_folded",
@@ -14897,13 +14897,13 @@
       "line": 375,
       "statement": "theorem checkpoint_convicted_reachable : Reach p env cfg checkpointConvicted",
       "statementSha256": "bf1b8bfb928ac0586240f60edc912a11373728ceb399260181c162f163e0242a",
-      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the Registry transition, projection or custody relation named by this theorem.\nThen the complete conclusion is:\n\nReach p env cfg afterConviction",
+      "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the Registry transition, projection or custody relation named by this theorem.\nThen the complete conclusion is:\n\nReach p env cfg checkpointConvicted",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
         "then": "Reach p env cfg checkpointConvicted"
       },
-      "storySha256": "366a399a3a75b40c0236112d404e615b27a5df7460da6f6f6c3262723c23c190"
+      "storySha256": "bb02db0b5a3051b4ddb0813d16e4b4ee93d2606de361a8246b09059c17700101"
     },
     {
       "declaration": "CardanoKeri.Registry.Examples.termination_booked_reachable",
@@ -15079,13 +15079,13 @@
       "line": 64,
       "statement": "theorem reachable_wellFormed (p : Params) (env : Env) (cfg : Singular.Config)\n    {s : Sys} (h : Reach p env cfg s) : WellFormed p s",
       "statementSha256": "0245ab7fa6bb50ccca4152bdb5c91b29c91df74d24529ed5000edc2ba55eec8b",
-      "sourceStory": "Given any Sys for projection, or a Reach derivation from actual init/stepFn\nfor the latter two; when observing the entire current system; then every\nprojected field is the actual stored field, the complete named WellFormed\npredicate holds, and active means exactly one custody location in both\ndirections. Prebooking checkpointConvicted carriers count as carriers. No\nignored extra holding, duplicate pending record or free parallel World is\nallowed. Required trace contains two registrations and two convictions,\nbooks one while leaving the other carrier pending, then books the second.",
+      "sourceStory": "Given any Sys for projection, or a Reach derivation from actual init/stepFn\nfor the latter two; when observing the entire current system; then every\nprojected field is the actual stored field, the complete named WellFormed\npredicate holds, and active means exactly one custody location in both\ndirections. Prebooking checkpointConvicted carriers count as carriers. No\nignored extra holding, duplicate pending record or free parallel World is\nallowed. Required trace contains two registrations and two convictions,\nbooks one while leaving the other carrier unbooked, then books the second.",
       "story": {
         "given": "(p : Params) (env : Env) (cfg : Singular.Config)\n    {s : Sys} (h : Reach p env cfg s)",
         "when": "Observe the Registry transition, projection or custody relation named by this theorem.",
         "then": "WellFormed p s"
       },
-      "storySha256": "9f4be667088fc26618003f69bd46b6cddfc652d24f4ee488db8d17fed622ea89"
+      "storySha256": "b8448381b4beb4f7e8970721ad39602eadd19d77b2aac984cb9ce97c748c60a9"
     },
     {
       "declaration": "CardanoKeri.Registry.reachable_binding_domain",

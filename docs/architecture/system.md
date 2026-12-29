@@ -172,7 +172,7 @@ The application must:
 3. apply the consumer predicate. The version 1 design requires the bare ACTIVE
    role address. The accepted design checks the authenticated context, the
    output credential, the representative asset quantity of one and the
-   decoded AID and lifecycle. The checkpoint must be present, unfrozen and
+   decoded AID and lifecycle. The checkpoint must be live, unfrozen and
    unpoisoned, and its age must be at least the juvenility window (the age a checkpoint
    must reach before a consumer trusts it);
 4. verify its operation-specific controller authorization; and

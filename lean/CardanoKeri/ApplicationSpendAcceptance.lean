@@ -358,7 +358,7 @@ private theorem convictionLedger : LedgerObservationCorrespondence convictionWor
   constructor <;> first | rfl | decide
 
 /-- Given a claimed checkpoint and the scenario's conviction evidence, which the machine accepts at the
-key state after the move, when it is convicted, then a transaction carries the spend: the pending
+key state after the move, when it is convicted, then a transaction carries the spend: the convicted
 output holds the minimum ADA, the conviction pays its refund and its convictor, and the claimant has
 the stake back. -/
 theorem honest_conviction_of_a_claimed_checkpoint_is_carried :

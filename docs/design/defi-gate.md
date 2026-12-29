@@ -129,7 +129,7 @@ revocation status** as KEL-anchored seals and MPF-rooted TEL registries — and 
       revalidated by the consuming tx).
 
     **Lifecycle / freeze are not caller-supplied flags.** The
-    `CheckpointDatum` carries the AID/sequence binding, the poison and freeze bits and the current weighted key state, and only the validated steps change them (in version 1 the token's role address carried the lifecycle). A consumer accepts only a present, unfrozen, unpoisoned checkpoint at least `W` old (in version 1, only the current **ACTIVE** checkpoint); claimed, suspended, convicted, missing, duplicated, or stale candidates all reject. There is no separate shared
+    `CheckpointDatum` carries the AID/sequence binding, the poison and freeze bits and the current weighted key state, and only the validated steps change them (in version 1 the token's role address carried the lifecycle). A consumer accepts only a live, unfrozen, unpoisoned checkpoint at least `W` old (in version 1, only the current **ACTIVE** checkpoint); claimed, suspended, convicted, missing, duplicated, or stale candidates all reject. There is no separate shared
     freeze registry.
 
 ### Gate flow

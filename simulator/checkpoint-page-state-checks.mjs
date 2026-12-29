@@ -5,7 +5,7 @@
  * compared with the state the model's core computes for that step. The overview of the states as
  * rooms is read back by position: each room holds its own state's name, and the edges drawn are
  * the ones listed below, each with its label drawn at it. They are the seven steps the overview
- * draws, not every step of the model: a conviction can take a poisoned checkpoint to pending
+ * draws, not every step of the model: a conviction can take a poisoned checkpoint to convicted
  * custody, and the page draws no arrow for that.
  * Compared: the checkpoint machine has no step into keyTerminal, so no story draws that state. For
  * it, and for every other place, the words the page's own script compares with a state are read

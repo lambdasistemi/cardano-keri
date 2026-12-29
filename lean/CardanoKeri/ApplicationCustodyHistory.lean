@@ -277,7 +277,7 @@ theorem convicted_output_observation {p env i token aid edges s w out key}
       ⟨opened, by simpa [Sys.localWriter] using writer⟩, by simp [State.producingSpend]⟩, (created.2.2 _ rfl).1⟩
   | retain _ _ _ _ _ ih => exact ih pending
 
-/-- Given a reachable pending carrier, when its actual producer is recovered,
+/-- Given a reachable convicted carrier, when its actual producer is recovered,
 then the same ledger transaction spends the named checkpoint and mints both
 attestations for its script and spent reference. -/
 theorem convicted_output_has_both_mints {p env i token aid edges s w out key}
@@ -328,7 +328,7 @@ theorem carrier_datum {p env i token aid edges s w out}
     simpa [Sys.set] using datum.2
   | retain _ _ _ _ frame ih => rwa [frame]
 
-/-- Given a pending carrier and its new booking association, when the record
+/-- Given a convicted carrier and its new booking association, when the record
 is read, the economic conviction used the exact observation of the checkpoint
 edge that created this output. The receipt names the same outpoint and position. -/
 theorem booked_carrier_shares_observation {p env i token aid edges s next w out association}
@@ -440,7 +440,7 @@ its active token, when a ledger transaction accepted by the application mints
 the key's termination approval, then its booking spends the exact output
 created in that history by the conviction of this identifier and key state.
 The ledger supplies the UTxO transition and the public encoding premises give
-the active-token supply bound. The mint checks the named pending input. -/
+the active-token supply bound. The mint checks the named convicted input. -/
 theorem approval_spends_conviction_output
     {p env} {i : Interpretation} {aid edges s world next carrier}
     (registry : PublicRegistry) (release : PublishedRelease) (commit : TrieCommit)
@@ -485,7 +485,7 @@ def Transaction.bookingSpend {world next : CandidateWorld} (tx : Transaction wor
   else none
 
 /-- Project a booking observed at the application mint into the economic
-transition. The request and its named pending input belong to this one
+transition. The request and its named convicted input belong to this one
 transaction. The public folder only needs the embedded Singular booking. -/
 def Transaction.economicBooking {world next : CandidateWorld} (tx : Transaction world next)
     (i : Interpretation) (release : PublishedRelease) (rp : Registry.Params)

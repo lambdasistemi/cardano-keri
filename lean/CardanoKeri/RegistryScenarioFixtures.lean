@@ -16,7 +16,7 @@ def cfg : Singular.Config := {
   root := Singular.rootOf [], minimumTip := 1,
   processTime := 5, retractTime := 0, applicationPolicy := 7, activePolicy := 8,
   registryId := 9, registrationCost := 2, bookingWidth := 1 }
-/-- A finite observer read for the economic examples. Each pending carrier
+/-- A finite observer read for the economic examples. Each convicted carrier
 has its own producing transaction and the specified native position. -/
 def convictionFixture (aid epoch sn : Nat) : Conviction :=
   ⟨⟨105 + (aid - 11), 0⟩, CheckpointConviction.Fixtures.comparison aid epoch sn⟩

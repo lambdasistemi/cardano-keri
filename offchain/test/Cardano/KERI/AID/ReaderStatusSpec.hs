@@ -180,7 +180,7 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
             statusOfRow r `shouldBe` NeverRegistered
         it "the same row with no leaf established answers read unavailable" $
             withLeaf Nothing `shouldBe` ReadUnavailable
-        it "the same row with the terminal leaf answers terminal, with the active leaf unavailable" $ do
+        it "the same row with the terminal leaf answers key terminal, with the active leaf read unavailable" $ do
             withLeaf (Just LeafTerminal) `shouldBe` KeyTerminal
             withLeaf (Just LeafActive) `shouldBe` ReadUnavailable
 

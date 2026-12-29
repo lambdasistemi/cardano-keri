@@ -51,7 +51,7 @@ theorem realizes_determines_state (i : IdentityInterpretation) (c : Context) (p 
 
 /-- Given any interpretation, context and parameters, and a holding whose lovelace
 is below the floor of a state: the minimum ADA plus the deposit plus the freeze
-bond a live state's datum says is held, or the minimum ADA of a pending one.
+bond a live state's datum says is held, or the minimum ADA of a convicted one.
 When it is checked against that state.
 Then it does not realize it, whatever its pool: a holding missing part of a bond
 is refused. -/

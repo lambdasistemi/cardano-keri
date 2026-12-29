@@ -1,7 +1,7 @@
 # path	how	argument	reason, see check-standalone-files.sh
 ApplicationChecks.lean	run	application-vectors.json	Recomputes every committed row of the application; the subject of the application mutation campaign.
 ApplicationDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
-ApplicationPendingReadChecks.lean	run		Reads a pending input through the checkpoint datum codec; a subject of the application mutation campaign.
+ApplicationPendingReadChecks.lean	run		Reads a convicted input through the checkpoint datum codec; a subject of the application mutation campaign.
 AttestationChecks.lean	check		Guards on the mint of a depositing rotation and on the two policies of a conviction.
 AxiomInventory.lean	elsewhere	scripts/check-lean-traceability.sh	Lists the axioms of every declaration; takes minutes.
 CheckpointAtomChecks.lean	run		Fixed observations of the checkpoint; the subject of the checkpoint atom mutation campaign.

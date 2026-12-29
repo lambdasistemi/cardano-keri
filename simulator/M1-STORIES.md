@@ -288,7 +288,7 @@ myself and stop advancing at my epoch.*
 | State | Bonds | Poisoned | Who can act | Consumable |
 |---|---|---|---|---|
 | Key unknown | — | — | anyone: register | no |
-| Live (active) | `D_reg`, `B` held | no | next keys: rotate (keep / deposit); current quorum: poison; anyone: top-up, once per key state; proof: freeze if pool < `P`, convict | after `W` slots |
+| Live | `D_reg`, `B` held | no | next keys: rotate (keep / deposit); current quorum: poison; anyone: top-up, once per key state; proof: freeze if pool < `P`, convict | after `W` slots |
 | Poisoned (active) | held | yes | next keys: rotate; anyone: top-up, once per key state; proof: convict | no |
 | Frozen (active) | `B` missing | no | next keys: rotate with deposit (unfreeze); current quorum: poison; anyone: top-up, once per key state; proof: convict | no |
 | Checkpoint convicted | no bonds or pool; representative retained | — | associated booking and consuming fold only | no |

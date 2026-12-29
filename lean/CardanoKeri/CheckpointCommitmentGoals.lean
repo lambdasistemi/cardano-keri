@@ -466,7 +466,7 @@ theorem conviction_event_after_opening {p env s s' aid payee c now l}
   have formed := (ledger_well_formed p env reach c.marker c held).2
   exact ⟨held, entitled, (commitment_eligible_from_next_slot formed now).mp entitled.2.2.2.1⟩
 
-/-- Given a transition from live to pending, when its system rule is inverted,
+/-- Given a transition from live to convicted, when its system rule is inverted,
 the conviction command, spent marker, entitlement and successor belong to the
 same local transaction. -/
 private theorem conviction_closing_event (p : Params) (env : SystemEnv) {s s' : Sys}
@@ -545,7 +545,7 @@ theorem sys_conviction_after_opening_slot (p : Params) (env : SystemEnv) {s s' :
     s.commitments c.marker = some c ∧ c.entitles (env aid) l payee now ∧ c.openedAt < now :=
   conviction_event_after_opening reach live actual
 
-/-- Given a reachable live checkpoint and a system step leaving it pending, there
+/-- Given a reachable live checkpoint and a system step leaving it convicted, there
 exists a conviction between those states, with an open commitment entitling its
 payee at a slot strictly after opening. The step leaves that slot existential. -/
 theorem exists_conviction_after_opening_of_checkpoint_convicted (p : Params) (env : SystemEnv) {s s' : Sys}

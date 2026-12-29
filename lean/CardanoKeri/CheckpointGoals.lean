@@ -157,7 +157,7 @@ Then the complete conclusion is:
 
 (State.checkpointConvicted h).hasOutput = true ∧
     (State.checkpointConvicted h).representativeHeld = 1 ∧
-    (State.checkpointConvicted h).leaf = .active ∧
+    (State.checkpointConvicted h).leaf = .keyActive ∧
     (State.checkpointConvicted h).sn? = some h.sn ∧
     (State.checkpointConvicted h).dregHeld p = 0 ∧
     (State.checkpointConvicted h).bHeld p = 0 ∧
@@ -194,7 +194,7 @@ theorem local_progress_unless_checkpoint_convicted_or_key_terminal (p : Params) 
 
 /-! ## T1 — the checkpoint cannot roll back -/
 
-/-- **T1a.** No step between present states decreases the sequence. -/
+/-- **T1a.** No step between live states decreases the sequence. -/
 theorem T1_sn_monotone (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}
     (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) : l.sn ≤ l'.sn := by
   cases h <;> first | exact Nat.le_of_lt ‹l.sn < _› | exact Nat.le_refl _
@@ -230,7 +230,7 @@ theorem trace_sn_monotone_all (p : Params) (env : Env) {t : Slot} {s s' : State}
       subst this
       simp [State.sn?] at h2
 
-/-- **T1c.** Along any trace between present states the sequence never
+/-- **T1c.** Along any trace between live states the sequence never
 decreases. -/
 theorem T1_trace_sn_monotone (p : Params) (env : Env) {t : Slot} {l l' : Live}
     {es : List (Slot × Action)} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l')) : l.sn ≤ l'.sn := by
@@ -423,7 +423,7 @@ theorem T5_freeze_enabled (p : Params) (env : Env) (t : Slot) (l : Live) (sn' : 
 
 /-- Given Every parameter, slot, source state, payee and commitment in the exact type; the enabled statements additionally assume concrete duplicity at that source state and a commitment entitling the payee at that slot.
 When Execute the local conviction transition, or compare it to its complete guard in the iff statements.
-Then The exact existing component flow and concrete duplicity guard remain; the target is pending at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked. -/
+Then The exact existing component flow and concrete duplicity guard remain; the target is checkpoint convicted at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked. -/
 theorem T5_convict_enabled (p : Params) (env : Env) (t : Slot) (l : Live) (payee : Addr)
     (c : Commitment) (hdup : env.acceptsRival l.epoch l.sn = true)
     (hent : c.entitles env l payee t) :
@@ -454,7 +454,7 @@ theorem T6_component_conservation (p : Params) (env : Env) {a : Action} {t : Slo
 
 /-- Given Every parameter/environment/action/time/state/flow and an actual local Step.
 When Inspect D payments to hunter, refund and convictor.
-Then Hunter receives zero D; every nonzero refund is exactly D from a D-holding source to a zero-D successor; every nonzero convictor payment is exactly D from a D-holding live source, and the target is pending at that same source hash. All original amount/source/non-fee clauses remain. -/
+Then Hunter receives zero D; every nonzero refund is exactly D from a D-holding source to a zero-D successor; every nonzero convictor payment is exactly D from a D-holding live source, and the successor is the convicted checkpoint at that same source hash. All original amount/source/non-fee clauses remain. -/
 theorem T6_dreg_never_a_fee (p : Params) (env : Env) {a : Action} {t : Slot} {s s' : State} {f : Flow}
     (h : Step p env a t s f s') :
     Payment?.dreg f.hunter = 0 ∧
@@ -462,7 +462,7 @@ theorem T6_dreg_never_a_fee (p : Params) (env : Env) {a : Action} {t : Slot} {s 
     (Payment?.dreg f.convictor ≠ 0 → Payment?.dreg f.convictor = p.D ∧ s.dregHeld p = p.D ∧ ∃ l, s = .checkpointLive l ∧ s' = .checkpointConvicted l.hash) := by
   cases h <;> simp_all [State.dregHeld, Payment?.dreg]
 
-/-- **T6h.** No unbonded on-chain state (D-040): between present states the
+/-- **T6h.** No unbonded on-chain state (D-040): between live states the
 conviction bond neither enters nor leaves — a live checkpoint holds it
 in full before and after every step that keeps the UTxO. -/
 theorem T6_dreg_never_moves_between_checkpoint_live_states (p : Params) (env : Env) {a : Action} {t : Slot}
@@ -480,14 +480,14 @@ theorem T6_dreg_enters_only_at_birth (p : Params) (env : Env) {a : Action} {t : 
     | exact ⟨⟨_, _, rfl, rfl⟩, rfl, rfl, _, rfl, rfl, rfl⟩
     | exact (hin rfl).elim
 
-/-- **T6d.** The refund address is fixed: no step between present states
+/-- **T6d.** The refund address is fixed: no step between live states
 changes `refundTo`, whoever acts and whatever the keys sign. -/
 theorem T6_refund_fixed (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow}
     (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) : l'.refundTo = l.refundTo := by
   cases h <;> rfl
 
-/-- A step from a live checkpoint keeps the refund address or enters pending
-termination. -/
+/-- A step from a live checkpoint leads to a live one with the same refund
+address, or to a convicted one. -/
 theorem step_from_checkpoint_live_keeps_refund (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live}
     {f : Flow} {s' : State} (h : Step p env a t (.checkpointLive l) f s') :
     (∃ l', s' = .checkpointLive l' ∧ l'.refundTo = l.refundTo) ∨ ∃ k, s' = .checkpointConvicted k := by
@@ -495,7 +495,7 @@ theorem step_from_checkpoint_live_keeps_refund (p : Params) (env : Env) {a : Act
   | convict => exact Or.inr ⟨_, rfl⟩
   | _ => exact Or.inl ⟨_, rfl, rfl⟩
 
-/-- **T6i.** Along any trace between present states the refund address never
+/-- **T6i.** Along any trace between live states the refund address never
 changes. -/
 theorem T6_refund_fixed_along_trace (p : Params) (env : Env) {t : Slot} {l l' : Live}
     {es : List (Slot × Action)} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l')) :
@@ -545,7 +545,7 @@ theorem T6_conviction_refunds_registration_address (p : Params) (env : Env) {t t
       simp only at hr
       rw [hr]
 
-/-- **T6e.** The freeze bond moves between present states only by a rotation
+/-- **T6e.** The freeze bond moves between live states only by a rotation
 (the deposit) or a freeze; poison and top-up move no bond. -/
 theorem T6_frozen_flips_only_by_rotation_or_freeze (p : Params) (env : Env) {a : Action} {t : Slot}
     {l l' : Live} {f : Flow}
@@ -801,7 +801,7 @@ theorem T8_present_implies_registered (p : Params) (env : SystemEnv) {s : Sys} (
 
 /-- Given All p/env/reachable system s and AID; no assumption of live eligibility.
 When Observe the key and application state.
-Then keyActive iff present or checkpointConvicted, in both directions; keyTerminal implies completed conviction. The pending payload retains the recorded key state; its system association retains the whole booked request. -/
+Then keyActive iff checkpointLive or checkpointConvicted, in both directions; keyTerminal implies completed conviction. The convicted payload retains the recorded key state; once booked, its system association retains the whole request. -/
 theorem T8_leaf_states (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :
     (s.leaves aid = .keyActive ↔
       (∃ l, s.states aid = .checkpointLive l) ∨
@@ -813,7 +813,7 @@ theorem T8_leaf_states (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p 
 
 /-- Given All p/env/s/aid with SysReach p env s.
 When Observe State.hasOutput and the leaf.
-Then Output existence iff active key, including present and checkpointConvicted. The convicted output retains the representative; completed conviction has neither output nor active key. -/
+Then Output existence iff active key, including checkpointLive and checkpointConvicted. The convicted output retains the representative until the booking; completed conviction has neither output nor active key. -/
 theorem T8_utxo_iff_active (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :
     (s.states aid).hasOutput = true ↔ s.leaves aid = .keyActive := by
   have hag := T8_leaf_agrees_with_state p env h aid
@@ -903,7 +903,7 @@ theorem T8_sysstep_partition (p : Params) (env : SystemEnv) {s s' : Sys}
 
 /-- Given All Params, slots and State values.
 When Evaluate the Boolean and proposition.
-Then Boolean is true iff the full proposition holds, both directions; the explicit pending branch remains false. -/
+Then Boolean is true iff the full proposition holds, both directions; the explicit convicted branch remains false. -/
 theorem consumableStateB_iff (p : Params) (now : Slot) (s : State) :
     consumableStateB p now s = true ↔ consumableState p now s := by
   cases s <;> simp [consumableStateB, consumableState, and_assoc]
@@ -954,8 +954,8 @@ theorem T10_current_quorum_never_restores (p : Params) (env : Env) {a : Action} 
   cases h <;> simp_all [Action.actor, consumableState]
 
 /-- **T10e.** Both bonds are positive, so the bond states are observable in
-value: a live checkpoint holds the conviction bond and neither a pending
-state nor that of a terminal key holds any of it, so the two differ in value; a frozen
+value: a live checkpoint holds the conviction bond and neither a convicted
+checkpoint nor that of a terminal key holds any of it, so the two differ in value; a frozen
 checkpoint holds less than the full freeze bond. -/
 theorem T10_bonds_are_observable (p : Params) (l : Live) (h : Hash) :
     (State.checkpointLive l).dregHeld p ≠ (State.checkpointConvicted h).dregHeld p ∧
@@ -970,7 +970,7 @@ theorem T10_bonds_are_observable (p : Params) (l : Live) (h : Hash) :
 
 /-- Given Every Params p; no transition or reachability hypothesis.
 When Compute dregHeld, bHeld and poolHeld for keyTerminal.
-Then All three quantities are zero. The pending-custody equivalents are in checkpoint_convicted_custody_observations. -/
+Then All three quantities are zero. The convicted-custody equivalents are in checkpoint_convicted_custody_observations. -/
 theorem key_terminal_holds_no_bonds_or_pool (p : Params) :
     State.keyTerminal.dregHeld p = 0 ∧ State.keyTerminal.bHeld p = 0 ∧ State.keyTerminal.poolHeld = 0 := by
   exact ⟨rfl, rfl, rfl⟩
@@ -979,7 +979,7 @@ theorem key_terminal_holds_no_bonds_or_pool (p : Params) :
 
 /-- Given All arguments and the exact successful local Checkpoint conviction premise in the statement, against the actual source live key state.
 When Invert that local conviction into explicit checkpointConvicted at the unchanged source key state.
-Then For T12 inversions the pending target is arbitrary and must equal the actual source hash; a wrong pending-key successor is excluded by this owning equality. The conviction's commitment entitles its payee to convict this output at this slot. Every original action, addressed D/B/pool payment, concrete-context, event-validity, same-sequence and distinct-event clause in the full conclusion is preserved verbatim. The representative and generic key remain active at the combined booking boundary; no local burn or retirement is asserted. -/
+Then For T12 inversions the convicted target is arbitrary and must equal the actual source hash; a wrong convicted-key successor is excluded by this owning equality. The conviction's commitment entitles its payee to convict this output at this slot. Every original action, addressed D/B/pool payment, concrete-context, event-validity, same-sequence and distinct-event clause in the full conclusion is preserved verbatim. The representative and generic key remain active at the combined booking boundary; no local burn or retirement is asserted. -/
 theorem T12_convict_exact (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live} {f : Flow} {pendingKey : Hash}
     (h : Step p env a t (.checkpointLive l) f (.checkpointConvicted pendingKey)) :
     pendingKey = l.hash ∧
@@ -993,14 +993,14 @@ theorem T12_convict_exact (p : Params) (env : Env) {a : Action} {t : Slot} {l : 
 
 /-! ## T14, T15 — the pool and the freeze bond -/
 
-/-- **T14a.** The pool decreases between present states only by the premium
+/-- **T14a.** The pool decreases between live states only by the premium
 under a paid rotation. -/
 theorem T14_pool_decreases_only_by_premium (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}
     {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hlt : l'.pool < l.pool) :
     a.actor = .nextKeys ∧ l'.pool + p.P = l.pool ∧ Payment?.pool f.hunter = p.P := by
   cases h <;> simp_all [Action.actor, Payment?.pool] <;> omega'
 
-/-- **T14b.** The pool increases between present states only by a top-up:
+/-- **T14b.** The pool increases between live states only by a top-up:
 the first of its key state, of at least the premium. -/
 theorem T14_pool_increases_only_by_topup (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live}
     {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) (hlt : l.pool < l'.pool) :
@@ -1012,7 +1012,7 @@ theorem T14_pool_increases_only_by_topup (p : Params) (env : Env) {a : Action} {
 
 /-! ## The bounded top-up: once per key state, at least the premium -/
 
-/-- A top-up adds at least the premium, exactly what it carries, to a present
+/-- A top-up adds at least the premium, exactly what it carries, to a live
 checkpoint not yet topped up since its last rotation, and marks it topped up. -/
 theorem topUp_adds_at_least_premium (p : Params) (env : Env) {x : Value} {t : Slot} {s s' : State}
     {f : Flow} (h : Step p env (.topUp x) t s f s') :
@@ -1262,7 +1262,7 @@ theorem Step.topUp_iff {p : Params} {env : Env} (l : Live) (now : Slot) (x : Val
 
 /-- Given Every parameter, slot, source state, payee and commitment in the exact type; the enabled statements additionally assume concrete duplicity at that source state and a commitment entitling the payee at that slot.
 When Execute the local conviction transition, or compare it to its complete guard in the iff statements.
-Then The exact existing component flow and concrete duplicity guard remain; the target is pending at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked. -/
+Then The exact existing component flow and concrete duplicity guard remain; the target is checkpoint convicted at the source hash. Both iff directions remain obligations. Enabled clauses are local applicability only, not a claim that an arbitrary economic request can be booked. -/
 theorem Step.convict_iff {p : Params} {env : Env} (l : Live) (now : Slot) (payee : Addr)
     (c : Commitment) :
     Step p env (.convict payee c) now (.checkpointLive l)

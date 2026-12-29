@@ -137,7 +137,7 @@ def enumL (l : List α) : List (Nat × α) := (List.range l.length).zip l
 
 /-! ## The boundary grid: every guarded comparison at −1 / = / +1, every action, every state -/
 
-/-- Present states around the guards: `poisoned` and `frozen` both ways;
+/-- Live states around the guards: `poisoned` and `frozen` both ways;
 `pool` at one below, exactly, one above the premium. The base datum is at
 epoch 1, sequence 1, born at 10, refund address 1. -/
 def gridCheckpointLive (p : Params) (toppedUp : Bool) : List State :=

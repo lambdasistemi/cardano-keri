@@ -559,7 +559,7 @@ theorem economic_entry_for_rotated_checkpoint :
 
 /-- Given the public history ending at the rotated checkpoint, when its
 conviction spends that state, then its accepted comparison uses the
-authenticated writer and native position of the produced pending carrier. -/
+authenticated writer and native position of the produced convicted carrier. -/
 theorem rotated_booking_compares_its_writer :
     ∃ writer comparison, committed.writers 11 = some writer ∧ writer.authenticated 11 = true ∧
       (env 11).comparison 1 1 = some comparison ∧

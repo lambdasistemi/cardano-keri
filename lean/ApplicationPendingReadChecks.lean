@@ -1,6 +1,6 @@
 import CardanoKeri.ApplicationVectors
 
-/-! The pending-input read through the concrete checkpoint datum codec. The
+/-! The convicted-input read through the concrete checkpoint datum codec. The
 epoch and native sequence differ so exchanging the fields changes the result. -/
 open CardanoKeri CardanoKeri.Application CardanoKeri.Application.Vectors
 open CardanoKeri.ConsumerIdentity.Bytes (aidOfCesr)

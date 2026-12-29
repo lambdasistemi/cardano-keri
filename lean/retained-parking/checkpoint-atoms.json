@@ -192,7 +192,7 @@
       "CP-32"
     ],
     "kind": "observation",
-    "detail": "replacement fault: pending key made terminal too early; the parked-key fault is retired with the parked state"
+    "detail": "replacement fault: the key of a convicted checkpoint made terminal too early; the parked-key fault is retired with the parked state"
   },
   {
     "id": "CP-33",

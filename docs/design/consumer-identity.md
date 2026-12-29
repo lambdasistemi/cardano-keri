@@ -360,7 +360,7 @@ clause, in the Lean order: authenticated network, complete release and checkpoin
 credential, the holding at the checkpoint validator's address (its credential with no stake
 credential, not the application's), a total quantity of one for the
 representative asset, and a decoded datum for the intended AID in a consumable
-state (present, unfrozen, unpoisoned, at least `W` old). The registry and
+state (live, unfrozen, unpoisoned, at least `W` old). The registry and
 representative asset names follow `registryAsset` and `representativeAsset`.
 The network, release, checkpoint credential, seed and AID are arguments fixed by
 the relying contract; the environment carries the credential the integration

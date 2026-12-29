@@ -54,7 +54,7 @@ eligible holding iff authenticated network, release and checkpoint credential
                  ∧ output at that credential
                  ∧ expected representative asset quantity = 1
                  ∧ datum decodes for the release and names the expected AID
-                 ∧ state is present, unfrozen and unpoisoned
+                 ∧ state is live, unfrozen and unpoisoned
                  ∧ born_at + W ≤ now
 ```
 

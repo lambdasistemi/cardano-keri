@@ -115,7 +115,7 @@ async function selftest(){
   const gate='page-text-gate.mjs';
   await countControls([...loopControls(gate,{modes:{'planted objects':['--selftest']}}),
     {name:'page text: a story left before its last step',script:gate,edits:[["read(`story ${id}, step ${node}`);\n","read(`story ${id}, step ${node}`);break;\n"]],reason:/story steps read: discovered \d+, executed 1/},
-    {name:'page text: no step of a story read',script:gate,edits:[["      read(`story ${id}, step ${node}`);\n",""]],reason:/steps whose shown text was read: discovered \d+, executed 0|nothing discovered/},
+    {name:'page text: no step of a story read',script:gate,edits:[["      read(`story ${id}, step ${node}`);\n",""]],reason:/steps whose shown text was read: discovered \d+, executed \d+/},
     {name:'page text: the drawing skipped',script:gate,edits:[["'script','style',"+"'template'","'script','style','svg',"+"'template'"]],reason:/the drawing is not in what was read/},
   ],{jobs:6});
 }

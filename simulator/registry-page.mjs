@@ -165,8 +165,8 @@ const actorOfNode = n => n.actorId || null;
    (the folder, the reaper, the wallets). */
 const layout = {
   'actor:alice': { x: 80, y: 110 }, 'actor:bob': { x: 190, y: 110 }, witnesses: { x: 135, y: 200 }, 'actor:cora': { x: 80, y: 330 }, 'actor:mallory': { x: 190, y: 330 }, keri: { x: 135, y: 470 },
-  registry: { x: 400, y: 150 }, inbox: { x: 610, y: 150 }, 'ckpt:11': { x: 360, y: 330 }, 'ckpt:12': { x: 480, y: 330 }, 'ckpt:13': { x: 600, y: 330 }, ckpts: { x: 480, y: 330 },
-  validator: { x: 500, y: 460 }, tray: { x: 500, y: 545 }, clock: { x: 500, y: 40 },
+  registry: { x: 400, y: 150 }, inbox: { x: 610, y: 150 }, 'ckpt:11': { x: 360, y: 290 }, 'ckpt:12': { x: 480, y: 290 }, 'ckpt:13': { x: 600, y: 290 }, ckpts: { x: 480, y: 290 },
+  validator: { x: 500, y: 432 }, tray: { x: 500, y: 530 }, clock: { x: 500, y: 40 },
   'actor:hal': { x: 860, y: 110 }, 'actor:sam': { x: 860, y: 230 }, wallets: { x: 860, y: 360 },
 };
 const walletPos = i => ({ x: 862, y: 330 + i * 40 });
@@ -196,11 +196,18 @@ function drawScene() {
   const requests=pendingOf(sess);
   parts.push(box('inbox',510,65,203,'requests · '+requests.length,requests.slice(0,5).map(m=>m.kind+' · '+m.booking.request.key),'tray'));
   const holders=[...st.carriers.map(c=>({aid:c.aid,token:c.token,k:c.pendingSpend?.position,state:c.pendingSpend?'pending':'live',min:c.minAda})),...st.terminations.map(e=>({aid:e.payload.aid,token:e.payload.token,k:e.payload.spend.position,state:'booked termination',min:e.booking.request.contents.lovelace}))];
-  holders.slice(0,3).forEach((c,i)=>{const x=288+i*143;layout['ckpt:'+c.aid]={x:x+65,y:330};parts.push(box('ckpt:'+c.aid,x,280,138,'AID '+c.aid,[c.state,'token '+c.token+(c.k?' · '+c.k.epoch+'/'+c.k.sn:''),'retained '+c.min],'ck'));});
-  if(!holders.length)parts.push(s('text',{class:'hint',x:305,y:330},'No retained carrier or booked termination'));
-  parts.push(box('validator',300,423,400,'Transaction judgment',['admit or refuse these complete observations'],'tray'));
-  const rows=Object.entries(sess.env).flatMap(([key,xs])=>xs.map(x=>key+' '+(Array.isArray(x)?x.join('/') : x)));
-  parts.push(box('tray',300,505,400,'Evidence table',[rows.slice(0,3).join(' · ')||'none presented'],'tray'));
+  holders.slice(0,3).forEach((c,i)=>{const x=288+i*143;layout['ckpt:'+c.aid]={x:x+65,y:290};parts.push(box('ckpt:'+c.aid,x,240,138,'AID '+c.aid,[c.state,'token '+c.token+(c.k?' · '+c.k.epoch+'/'+c.k.sn:''),'retained '+c.min],'ck'));});
+  if(!holders.length)parts.push(s('text',{class:'hint',x:305,y:290},'No retained carrier or booked termination'));
+  parts.push(box('validator',300,395,400,'Transaction judgment',['admit or refuse these complete observations'],'tray'));
+  // one line an entry of the evidence, in the words of the evidence drawer; one of each kind first, so three lines show what is presented
+  const at=ref=>'output '+ref.tx+'#'+ref.index;
+  const kinds=[sess.env.convictions.map(r=>'signed rival · AID '+r.comparison.tip.aid+' · '+at(r.output)),
+    sess.env.convictionTransactions.map(r=>'conviction mint · '+at(r.output)),
+    sess.env.bookings.map(b=>'booking mint · transaction '+b.identity)];
+  const rows=[];
+  for(let i=0;kinds.some(lines=>i<lines.length);i++)for(const lines of kinds)if(i<lines.length)rows.push(lines[i]);
+  const held=rows.length ? ' · '+(rows.length>3?'3 of ':'')+rows.length+(rows.length===1?' entry':' entries') : '';
+  parts.push(box('tray',300,478,400,'Evidence table'+held,rows.length?rows.slice(0,3):['none presented'],'tray'));
   const bal=balancesAlong(pathTo(app.cursor).map(node));
   parts.push(box('wallets',750,340,230,'Application payments',Object.entries(bal).flatMap(([a,b])=>[nameOf(a),b.refunds+' returned · '+b.premium+' premium']),'wallet'));
   parts.push(s('g',{dataset:{obj:'clock',key:'clock'}},s('text',{class:'clock-t',x:500,y:45},'proposal slot '+(sess.now??0))));

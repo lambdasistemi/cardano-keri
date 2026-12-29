@@ -4,13 +4,17 @@
  * Shown: every step of every story is replayed in the built page and what the page shows is
  * compared with the state the model's core computes for that step. The overview of the states as
  * rooms is read back by position: each room holds its own state's name, and the edges drawn are
- * the ones listed below.
+ * the ones listed below, each with its label drawn at it. They are the seven steps the overview
+ * draws, not every step of the model: a conviction can take a poisoned checkpoint to pending
+ * custody, and the page draws no arrow for that.
  * Compared: the checkpoint machine has no step into keyTerminal, so no story draws that state. For
  * it, and for every other place, the words the page's own script compares with a state are read
- * from the built page and each must be one of the model's.
+ * from the built page, in any quotes, and each must be one of the model's. The places that name a
+ * renamed state are listed one by one below.
  * The old word of a renamed state is then planted in each place that names it, one at a time, and
  * one of the two must fail. Pages that are wrong while every word stays the model's are planted
- * too, and each must be refused by what it shows.
+ * too, and each must be refused by what it shows. Where no step of a story shows the difference,
+ * the page must be refused by its words and places.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,8 +24,17 @@ import { STATE_WORDS, stateWord, liveOf } from './checkpoint-simulator-core.mjs'
 
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const BEFORE = { keyUnknown: 'absent', keyTerminal: 'convicted' };
-// How many places of the page's own script name a renamed state.
-const PLACES = 18;
+// The places of the page's own script that name a renamed state: the function or table each stands
+// in, and its word.
+const PLACES = [
+  ['RUNGS', 'keyUnknown'], ['RUNGS', 'keyTerminal'],
+  ['drawScene', 'keyUnknown'], ['drawScene', 'keyTerminal'], ['drawScene', 'keyUnknown'], ['drawScene', 'keyUnknown'],
+  ['drawScene', 'keyUnknown'], ['drawScene', 'keyTerminal'], ['drawScene', 'keyTerminal'],
+  ['renderNext', 'keyTerminal'],
+  ['HUB', 'keyUnknown'], ['HUB', 'keyTerminal'], ['HUB_EDGES', 'keyUnknown'], ['HUB_EDGES', 'keyTerminal'],
+  ['renderHub', 'keyTerminal'], ['renderHub', 'keyTerminal'],
+  ['renderCheckpoint', 'keyTerminal'], ['renderCast', 'keyTerminal'],
+];
 // What the overview must draw: one room a state, holding that state's name, and these edges.
 const roomName = state => STATE_WORDS[state] + (state === 'keyTerminal' ? ' · sealed' : '');
 const EDGES = [
@@ -30,43 +43,74 @@ const EDGES = [
   ['terminationPending', 'keyTerminal', 'consuming fold'],
 ];
 const ARROW = 'url(#hub-arrow)';
+// How far from its arrow a label may be drawn, in the overview's own units.
+const AT_ARROW = 14;
 
 // The page's own script: the built page without the blocks the build writes from the sources,
 // which are the blocks that are empty in the page template.
 const generated = [...read('./page-template/page-template.html')
   .matchAll(/\/\* @@([A-Za-z:-]+)@@ \*\/\n\/\* @@\1:END@@ \*\//g)].map(m => m[1]);
 assert(generated.length >= 5, 'the page template names no generated block');
-const ownScript = html => generated.reduce((text, name) => {
-  const from = text.indexOf(`/* @@${name}@@ */`), to = text.indexOf(`/* @@${name}:END@@ */`);
+const blocks = html => generated.map(name => {
+  const from = html.indexOf(`/* @@${name}@@ */`), to = html.indexOf(`/* @@${name}:END@@ */`);
   assert(from >= 0 && to > from, 'the built page lacks the block ' + name);
-  return text.slice(0, from) + text.slice(to);
-}, html);
+  return [from, to];
+}).sort((a, b) => a[0] - b[0]);
+const ownScript = html => blocks(html).reduceRight((text, [from, to]) => text.slice(0, from) + text.slice(to), html);
 
-// Every word the page's own script compares with a state, or uses as the name of one.
+// Every word the page's own script compares with a state, or uses as the name of one, in any quotes.
+const QUOTE = '[\'"`]', WORD = QUOTE + '([^\'"`]*)' + QUOTE;
 function comparedWords(html) {
   const own = ownScript(html), found = [];
   const take = (text, re, ...groups) => { for (const m of text.matchAll(re)) for (const g of groups) found.push(m[g]); };
-  take(own, /stateKind\([^()]*(?:\([^()]*\))?[^()]*\)\s*[!=]==\s*'([^']*)'/g, 1);
+  take(own, new RegExp('stateKind\\([^()]*(?:\\([^()]*\\))?[^()]*\\)\\s*[!=]==?\\s*' + WORD, 'g'), 1);
   // In the functions that hold a state in `k`; elsewhere `k` names actions and attributes.
   const holding = own.split(/^(?=function )/m)
     .filter(fn => /\bk = stateKind\(|const k of Object\.keys\(HUB\)/.test(fn));
   assert.equal(holding.length, 2, 'the functions that hold a state in k');
-  for (const fn of holding) take(fn, /\bk [!=]== '([^']*)'/g, 1);
+  for (const fn of holding) take(fn, new RegExp('\\bk [!=]==? ' + WORD, 'g'), 1);
   const table = name => {
     const m = own.match(new RegExp(`^const ${name} = [\\s\\S]*?;$`, 'm'));
     assert(m, 'no table ' + name);
     return m[0];
   };
-  take(table('HUB'), /(\w+): \[/g, 1);
-  take(table('HUB_EDGES'), /\['(\w+)', '(\w+)', '[^']*'\]/g, 1, 2);
-  take(table('RUNGS'), /\['(\w+)', '[^']*'\]/g, 1);
+  take(table('HUB'), new RegExp('(\\w+)' + QUOTE + '?: \\[', 'g'), 1);
+  take(table('HUB_EDGES'), new RegExp('\\[' + WORD + ', ' + WORD + ', ' + WORD + '\\]', 'g'), 1, 2);
+  take(table('RUNGS'), new RegExp('\\[' + WORD + ', ' + WORD + '\\]', 'g'), 1);
   return found;
 }
 const modelWords = [...Object.keys(STATE_WORDS), 'present'];
 const strangers = html => comparedWords(html).filter(w => !modelWords.includes(w));
 
+// The places that name a renamed state, each with the top-level declaration it stands in.
+function placesOf(html) {
+  const cut = blocks(html);
+  return [...html.matchAll(/keyUnknown|keyTerminal/g)]
+    .filter(m => !cut.some(([from, to]) => m.index >= from && m.index < to))
+    .map(m => {
+      const before = html.slice(0, m.index);
+      const owner = [...before.matchAll(/^(?:async )?(?:function|const|let) (\w+)/gm)].at(-1)?.[1];
+      const line = before.slice(before.lastIndexOf('\n') + 1) + html.slice(m.index).split('\n', 1)[0];
+      return { at: m.index, word: m[0], owner, line };
+    });
+}
+// What differs between the places found and the places listed; empty when they are the same.
+function misplaced(html) {
+  const left = placesOf(html).map(p => `${p.owner} ${p.word}`), lost = [];
+  for (const entry of PLACES.map(p => p.join(' '))) {
+    const i = left.indexOf(entry);
+    if (i < 0) lost.push(entry); else left.splice(i, 1);
+  }
+  return lost.length || left.length ? `places lost: ${lost.join(', ') || 'none'}; places more than listed: ${left.join(', ') || 'none'}` : '';
+}
+
 // The overview as drawn: the room a point lies in, the text of each room, and for each edge the
-// rooms its two ends touch, the label that follows it and the arrow at its end.
+// rooms its two ends touch, the labels drawn at it and the arrow at its end. A label is drawn at
+// the arrow nearest to it, when that one is close and no other is as near.
+const distance = (x, y, [ax, ay, bx, by]) => {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+};
 function overview(all) {
   const num = (el, name) => Number(el.getAttribute(name));
   const rooms = all('#hub rect.room').map(r => ({ state: r.dataset.state, x: num(r, 'x'), y: num(r, 'y'), w: num(r, 'width'), h: num(r, 'height') }));
@@ -74,16 +118,20 @@ function overview(all) {
     const hit = rooms.filter(r => x >= r.x - margin && x <= r.x + r.w + margin && y >= r.y - margin && y <= r.y + r.h + margin);
     return hit.length === 1 ? hit[0].state : 'no single room';
   };
-  const labels = all('#hub text.elbl').map(t => t.textContent);
+  const paths = all('#hub path.edge').map(path => {
+    const ends = String(path.getAttribute('d')).match(/^M (\S+) (\S+) L (\S+) (\S+)$/);
+    return { line: ends ? ends.slice(1).map(Number) : [NaN, NaN, NaN, NaN], marker: path.getAttribute('marker-end') };
+  });
+  const labels = all('#hub text.elbl').map(t => {
+    const far = paths.map(p => distance(num(t, 'x'), num(t, 'y'), p.line)), near = Math.min(...far);
+    return { text: t.textContent, at: near <= AT_ARROW && far.filter(f => f - near < 1).length === 1 ? far.indexOf(near) : -1 };
+  });
   const names = all('#hub text')
     .filter(t => !t.classList.contains('elbl') && !t.classList.contains('hub-hint'))
     .map(t => [roomAt(num(t, 'x'), num(t, 'y'), 0), t.textContent]);
-  const edges = all('#hub path.edge').map((path, i) => {
-    const ends = String(path.getAttribute('d')).match(/^M (\S+) (\S+) L (\S+) (\S+)$/);
-    const [ax, ay, bx, by] = ends ? ends.slice(1).map(Number) : [NaN, NaN, NaN, NaN];
-    // an end stops a little outside its room
-    return [roomAt(ax, ay, 10), roomAt(bx, by, 10), labels[i], path.getAttribute('marker-end')];
-  });
+  // an end stops a little outside its room
+  const edges = paths.map(({ line: [ax, ay, bx, by], marker }, i) =>
+    [roomAt(ax, ay, 10), roomAt(bx, by, 10), labels.filter(l => l.at === i).map(l => l.text).join(' + '), marker]);
   return { rooms: rooms.map(r => r.state), names, edges, labels: labels.length };
 }
 const sorted = rows => JSON.stringify(rows.map(row => JSON.stringify(row)).sort());
@@ -155,14 +203,8 @@ const straight = disagreements(html, stories);
 assert.deepEqual(straight.problems.slice(0, 8), [], 'the page disagrees with the model');
 assert.deepEqual(strangers(html), [], "words compared with a state that are not the model's");
 
-// The places that name a renamed state, in the page's own script.
-const places = [];
-for (const line of new Set(ownScript(html).split('\n').filter(l => /keyUnknown|keyTerminal/.test(l)))) {
-  const at = html.indexOf('\n' + line + '\n');
-  if (at < 0) continue; // a line cut at the edge of a generated block
-  for (const m of line.matchAll(/keyUnknown|keyTerminal/g)) places.push({ at: at + 1 + m.index, word: m[0], line });
-}
-assert.equal(places.length, PLACES, "the places of the page's own script that name a renamed state");
+assert.equal(misplaced(html), '', "the places of the page's own script that name a renamed state");
+const places = placesOf(html);
 const unobserved = [], seenBy = { word: 0, shown: 0 };
 for (const p of places) {
   const old = html.slice(0, p.at) + BEFORE[p.word] + html.slice(p.at + p.word.length);
@@ -174,22 +216,42 @@ for (const p of places) {
   if (!byWord && !shown) unobserved.push(`${p.word} in: ${p.line.trim().slice(0, 100)}`);
 }
 assert.deepEqual(unobserved, [], 'the old word planted here changes nothing this check sees');
-// Wrong pages in which every compared word is still the model's: the text to change, which must
-// be in the page once, and what takes its place.
-const WRONG = [
-  ['the lit room says Convicted', '}, STATE_WORDS[k] + (k', "}, (on ? 'Convicted' : STATE_WORDS[k]) + (k"],
-  ['the consuming fold leads back to Live', "['terminationPending', 'keyTerminal', 'consuming fold']", "['terminationPending', 'live', 'consuming fold']"],
-  ['the drawing says Convicted', 'x: 430, y: 108 }, STATE_WORDS[word]', "x: 430, y: 108 }, 'Convicted'"],
-  ['the summary line says Convicted', "word === 'poisoned' ? ' poisoned' : '') }, STATE_WORDS[word]));", "word === 'poisoned' ? ' poisoned' : '') }, 'Convicted'));"],
-  ['the recap says Convicted', 'bits.push(STATE_WORDS[stateWord(sess.params, sess.state)]', "bits.push('Convicted'"],
+// Wrong pages: the texts to change, each of which must be in the page once, what takes their place,
+// and what the refusal must say. In the first list every compared word is still the model's, and
+// only what the page shows can refuse them.
+const SHOWN = [
+  ['the lit room says Convicted', [['}, STATE_WORDS[k] + (k', "}, (on ? 'Convicted' : STATE_WORDS[k]) + (k"]], /the names in the rooms: .*Convicted/],
+  ['the consuming fold leads back to Live', [["['terminationPending', 'keyTerminal', 'consuming fold']", "['terminationPending', 'live', 'consuming fold']"]], /the edges drawn: .*"terminationPending","live","consuming fold"/],
+  ['the drawing says Convicted', [['x: 430, y: 108 }, STATE_WORDS[word]', "x: 430, y: 108 }, 'Convicted'"]], /the state named in the drawing/],
+  ['the summary line says Convicted', [["word === 'poisoned' ? ' poisoned' : '') }, STATE_WORDS[word]));", "word === 'poisoned' ? ' poisoned' : '') }, 'Convicted'));"]], /the state in the summary line/],
+  ['the recap says Convicted', [['bits.push(STATE_WORDS[stateWord(sess.params, sess.state)]', "bits.push('Convicted'"]], /the state in the recap line/],
+  ['every edge label is drawn on the registration arrow', [['x: (ax + bx) / 2 + nx * 8, y: (ay + by) / 2 + ny * 8 + 3', 'x: 145, y: 119']], /the edges drawn: .*register \+ poison/],
+  ['the labels of two opposite arrows change places', [['x: (ax + bx) / 2 + nx * 8, y: (ay + by) / 2 + ny * 8 + 3', 'x: (ax + bx) / 2 + nx * (8 - 3 * off), y: (ay + by) / 2 + ny * (8 - 3 * off) + 3']], /the edges drawn: .*\["live","poisoned","rotate"\]/],
 ];
-for (const [what, from, to] of WRONG) {
-  assert.equal(html.split(from).length, 2, `the page does not hold once the text to change: ${what}`);
-  const wrong = html.replace(from, () => to);
+// In these no step of a story shows the difference: the page's own words and places refuse them.
+const TWICE = ["const terminal = stateKind(sess.state) === 'keyTerminal';", "const terminal = stateKind(sess.state) === 'keyTerminal' || stateKind(sess.state) === 'keyTerminal';"];
+const WRITTEN = [
+  ['the terminal datum display asks for an old word, another comparison written twice',
+    [["stateKind(sess.state) === 'keyTerminal') dat.append", 'stateKind(sess.state) === "convicted") dat.append'], TWICE],
+    /compared with a state: convicted\n.*places lost: renderCheckpoint keyTerminal; places more than listed: renderNext keyTerminal/],
+  ['the terminal datum display asks for Live, another comparison written twice',
+    [["stateKind(sess.state) === 'keyTerminal') dat.append", "stateKind(sess.state) === 'live') dat.append"], TWICE],
+    /places lost: renderCheckpoint keyTerminal; places more than listed: renderNext keyTerminal/],
+];
+const changed = (what, changes) => changes.reduce((page, [from, to]) => {
+  assert.equal(page.split(from).length, 2, `the page does not hold once the text to change: ${what}`);
+  return page.replace(from, () => to);
+}, html);
+const spelt = page => [...strangers(page).map(w => `compared with a state: ${w}`), misplaced(page)].filter(Boolean);
+for (const [what, changes, why] of SHOWN) {
+  const wrong = changed(what, changes);
   assert.deepEqual(strangers(wrong), [], `${what}: refused by spelling, which proves nothing about what is shown`);
-  assert(disagreements(wrong, stories, true).problems.length > 0, `${what}: this check passes the page`);
+  assert.match(disagreements(wrong, stories, true).problems.join('\n'), why, `${what}: this check does not refuse the page for that`);
+}
+for (const [what, changes, why] of WRITTEN) {
+  assert.match(spelt(changed(what, changes)).join('\n'), why, `${what}: this check does not refuse the page for that`);
 }
 console.log(`GREEN: ${straight.steps} steps of ${stories.length} stories show the model's state; ` +
   `${comparedWords(html).length} words compared with a state are the model's; the old word planted in each of ` +
   `${places.length} places turns this check red (by the word ${seenBy.word}, by what is shown ${seenBy.shown}); ` +
-  `${WRONG.length} wrong pages in the model's words are refused by what they show`);
+  `${SHOWN.length} wrong pages in the model's words are refused by what they show and ${WRITTEN.length} more by their words and places`);

@@ -1,8 +1,8 @@
 [
   {
     "id": "pending-consumer-accepted",
-    "before": "  | .terminationPending _ => false\n  | .absent | .convicted => false",
-    "after": "  | .terminationPending _ => true\n  | .absent | .convicted => false",
+    "before": "  | .terminationPending _ => false\n  | .keyUnknown | .keyTerminal => false",
+    "after": "  | .terminationPending _ => true\n  | .keyUnknown | .keyTerminal => false",
     "failure": "pending-consumer-refused",
     "owner": "CardanoKeri.Checkpoint.pending_consumer_refused, CardanoKeri.Checkpoint.consumableStateB_iff",
     "test": "CheckpointRetentionChecks"
@@ -18,7 +18,7 @@
   {
     "id": "live-premature-retirement",
     "before": "              .terminationPending l.hash)",
-    "after": "              .convicted)",
+    "after": "              .keyTerminal)",
     "failure": "live-conviction-pending-key",
     "owner": "CardanoKeri.Checkpoint.T12_convict_exact",
     "test": "CheckpointRetentionChecks"

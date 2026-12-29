@@ -209,7 +209,7 @@ def registerCertificate (current : CertifiedSys) (p : Params) (env : SystemEnv)
     (rp : CardanoKeri.Registry.Params) (re : CardanoKeri.Registry.Env) (cfg : Singular.Config)
     (certificate : FoldCertificate) (booking : Singular.RegistrationBooking) (index : Nat) :
     Except String (CertificateResult current p env) := do
-  if absent : current.state.leaves aid = .absent then
+  if absent : current.state.leaves aid = .keyUnknown then
     if unbound : current.state.origins aid = none then
       match executed : stepFn p (env aid) (.register refund pool) now (current.state.states aid) with
       | none => throw "checkpoint-local-refused"

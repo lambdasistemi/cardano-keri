@@ -20,7 +20,7 @@ inductive LedgerInputs (r : Registry) (p : Params) (env : SystemEnv) (aid : AID)
       (booking : Singular.RegistrationBooking) (origin : Origin)
       (funding : BookedFacts p rp booking now refund pool)
       (delivery : DeliveredOrigin receipt booking aid origin)
-      (economics : Step p (env aid) (.register refund pool) now .absent flow st)
+      (economics : Step p (env aid) (.register refund pool) now .keyUnknown flow st)
       (opening : (env aid).initialHistory aid booking.request.datum = some (.inception e ws))
       (bound : origin.inception = .inception e ws) :
       LedgerInputs r p env aid (.inception e ws)

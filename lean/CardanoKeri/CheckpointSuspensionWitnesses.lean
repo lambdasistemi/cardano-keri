@@ -57,7 +57,7 @@ def settledFlow : SFlow :=
 /-- Given that the log puts R1 before R2, when the controller claims R2 over the
 tip, then the claim opens, and R1 is jointly confirmed and available. -/
 theorem chain_side_admits_the_reused_claim :
-    replay p reuse 0 (.ordinary .absent) attack = some (.claimed tip bet) ∧
+    replay p reuse 0 (.ordinary .keyUnknown) attack = some (.claimed tip bet) ∧
       reuse.follows 0 0 second = false ∧ reuse.jointBy 2 tip first = true := by
   decide
 
@@ -152,7 +152,7 @@ theorem refuted_claimant_loses_the_stake (payee : Addr) (stranger : payee ≠ 6)
 /-- Given the refuted claim, when anyone submits settlement at any later slot,
 then it is refused. -/
 theorem refuted_reused_claim_cannot_settle (t : Slot) :
-    replay p reuse 0 (.ordinary .absent)
+    replay p reuse 0 (.ordinary .keyUnknown)
         (attack ++ [(3, .refuteEarlier first 2)]) = some (.ordinary (.present moved)) ∧
     stepFn p reuse .settle t (.ordinary (.present moved)) = none := by
   exact ⟨by decide, by simp [stepFn]⟩
@@ -194,7 +194,7 @@ next keys and has no receipts, so a new claim over it, with a new stake, opens
 and settles. The suspension that results is true in effect, since R2 lacks its
 quorum. -/
 theorem earlier_refuted_rotation_can_be_claimed_again :
-    replay p reuse 0 (.ordinary .absent)
+    replay p reuse 0 (.ordinary .keyUnknown)
         (attack ++ [(3, .refuteEarlier first 2), (4, .suspend second 6),
           (7, .settle)]) = some (.suspended moved second) ∧
     stepFn p reuse (.suspend second 6) 4 (.ordinary (.present moved)) =
@@ -213,7 +213,7 @@ premise holds, R1 is the first establishment event after the tip, and the claim
 is reachable. -/
 theorem soundness_premises_are_satisfiable :
     SingleLog reuse tip reuseLog ∧ FirstAfter reuseLog tip.sn first.sn ∧
-    replay p reuse 0 (.ordinary .absent) (booked ++ [(2, .suspend first 4)]) =
+    replay p reuse 0 (.ordinary .keyUnknown) (booked ++ [(2, .suspend first 4)]) =
       some (.claimed tip ⟨4, first, 2, 11⟩) := by
   have positions : establishmentSns reuseLog = [4, 2, 0] := by decide
   refine ⟨fun t r joint => ?_, ?_, by decide⟩
@@ -253,7 +253,7 @@ takes the honest claimant's stake, where the accepted machine refuses both a
 refutation and an advance. The same fork advances the unclaimed checkpoint
 today. -/
 theorem colluding_fork_refutes_an_honest_claim :
-    replay p fork 0 (.ordinary .absent) (booked ++ [(2, .suspend first 4)]) =
+    replay p fork 0 (.ordinary .keyUnknown) (booked ++ [(2, .suspend first 4)]) =
       some (.claimed tip honestClaim) ∧
     stepFn p fork (.refute forked 2) 3 (.claimed tip honestClaim) = none ∧
     stepFn p fork (.base (.rotate 1 .keep 2)) 3 (.claimed tip honestClaim) = none ∧
@@ -266,7 +266,7 @@ theorem colluding_fork_refutes_an_honest_claim :
 nothing at any slot and the claim settles. The suspension is true in effect:
 the authentic next rotation, R1, lacks its quorum. -/
 theorem unconfirmed_r1_lets_the_reused_claim_settle (t : Slot) (payee : Addr) :
-    replay p unconfirmed 0 (.ordinary .absent) attack =
+    replay p unconfirmed 0 (.ordinary .keyUnknown) attack =
       some (.claimed tip bet) ∧
     stepFn p unconfirmed (.refuteEarlier first payee) t (.claimed tip bet) = none ∧
     stepFn p unconfirmed .settle 5 (.claimed tip bet) =

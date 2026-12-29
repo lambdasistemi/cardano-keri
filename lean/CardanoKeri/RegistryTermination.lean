@@ -1,6 +1,6 @@
 import CardanoKeri.RegistryCustody
 
-/-! Exact selected-request retirement through actual imported folds. -/
+/-! Exact selected-request termination through actual imported folds. -/
 namespace CardanoKeri.Registry
 
 /-- An admitted imported termination ends at the terminal leaf. -/
@@ -114,7 +114,8 @@ theorem installMembers_binding_other (p : Params) (before acc after : Sys)
       rw [equal]; exact List.mem_cons_self
 
 /-- A successful fold preserves every existing alias exactly, including the
-alias of a key whose token this fold permanently retires. -/
+alias of a key when this fold burns the token and makes the key terminal for
+good. -/
 theorem fold_old_binding (p : Params) {s s' : Sys} (hw : WellFormed p s)
     {gen plugin : Nat} {u : Singular.EconomicUtxo} {tx : Singular.EconomicTransaction}
     {f : Flow} (hs : fold p s gen plugin u tx = .ok (f, s'))

@@ -102,7 +102,7 @@ def terminationUnspent : Singular.EconomicUtxo :=
   Singular.terminationWitnessUnspent terminationBooked.toWorld 1
 def terminationTransaction : Singular.EconomicTransaction :=
   Singular.terminationWitnessTransaction terminationBooked.toWorld termination 20 1 1
-def retired : Sys := {
+def keyTerminal : Sys := {
   terminationBooked with
   gen := 2,
   config := { cfg with root := Singular.rootOf [(11, .known .terminal)] },
@@ -248,11 +248,11 @@ When observe the Registry transition, projection or custody relation named by th
 Then the complete conclusion is:
 
 fold p terminationBooked 1 cfg.applicationPolicy terminationUnspent terminationTransaction =
-      .ok ({}, retired)
+      .ok ({}, keyTerminal)
 -/
 theorem termination_folded :
     fold p terminationBooked 1 cfg.applicationPolicy terminationUnspent terminationTransaction =
-      .ok ({}, retired) := by
+      .ok ({}, keyTerminal) := by
   simp +decide [
     Singular.foldMemberRefusal,
     Singular.foldPrerequisite,
@@ -295,7 +295,7 @@ theorem termination_folded :
     terminationRequest,
     terminationTransaction,
     terminationUnspent,
-    retired,
+    keyTerminal,
     pending,
     pendingAt,
     Singular.terminationWitnessTransaction,
@@ -392,9 +392,9 @@ No additional local parameters; use the definitions in this module.
 When observe the Registry transition, projection or custody relation named by this theorem.
 Then the complete conclusion is:
 
-Reach p env cfg retired
+Reach p env cfg keyTerminal
 -/
-theorem retired_reachable : Reach p env cfg retired :=
+theorem key_terminal_reachable : Reach p env cfg keyTerminal :=
   Reach.next termination_booked_reachable
     (action := .fold 1 cfg.applicationPolicy terminationUnspent terminationTransaction) termination_folded
 /-- Given the complete parameters and hypotheses:
@@ -404,7 +404,7 @@ No additional local parameters; use the definitions in this module.
 When observe the Registry transition, projection or custody relation named by this theorem.
 Then the complete conclusion is:
 
-∃ registered pending booked retired,
+∃ registered pending booked terminal,
       ∃ (b : CardanoKeri.Registry.TerminationBooking) (u : Singular.EconomicUtxo)
         (tx : Singular.EconomicTransaction) (f : Flow),
       RegistrationJourney registered ∧
@@ -415,14 +415,14 @@ Then the complete conclusion is:
       bookTermination p pending 11 7 1 b =
         .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, booked) ∧
       Singular.worldSingularSupply booked.toWorld 11 = 1 ∧
-      fold p booked booked.gen cfg.applicationPolicy u tx = .ok (f, retired) ∧
-      Singular.trieGet retired.trie 11 = .known .terminal ∧
-      Singular.worldSingularSupply retired.toWorld 11 = 0 ∧
+      fold p booked booked.gen cfg.applicationPolicy u tx = .ok (f, terminal) ∧
+      Singular.trieGet terminal.trie 11 = .known .terminal ∧
+      Singular.worldSingularSupply terminal.toWorld 11 = 0 ∧
       tx.transaction.donation = 2 ∧ Singular.foldCarrierLovelace tx.outputs = 0 ∧
-      pendingAt retired ⟨200, 0⟩ = none
+      pendingAt terminal ⟨200, 0⟩ = none
 -/
 theorem W5_connected_termination :
-    ∃ registered pending booked retired,
+    ∃ registered pending booked terminal,
       ∃ (b : CardanoKeri.Registry.TerminationBooking) (u : Singular.EconomicUtxo)
         (tx : Singular.EconomicTransaction) (f : Flow),
       RegistrationJourney registered ∧
@@ -433,12 +433,12 @@ theorem W5_connected_termination :
       bookTermination p pending 11 7 1 b =
         .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, booked) ∧
       Singular.worldSingularSupply booked.toWorld 11 = 1 ∧
-      fold p booked booked.gen cfg.applicationPolicy u tx = .ok (f, retired) ∧
-      Singular.trieGet retired.trie 11 = .known .terminal ∧
-      Singular.worldSingularSupply retired.toWorld 11 = 0 ∧
+      fold p booked booked.gen cfg.applicationPolicy u tx = .ok (f, terminal) ∧
+      Singular.trieGet terminal.trie 11 = .known .terminal ∧
+      Singular.worldSingularSupply terminal.toWorld 11 = 0 ∧
       tx.transaction.donation = 2 ∧ Singular.foldCarrierLovelace tx.outputs = 0 ∧
-      pendingAt retired ⟨200, 0⟩ = none := by
-  refine ⟨registered, pending, terminationBooked, retired, termination,
+      pendingAt terminal ⟨200, 0⟩ = none := by
+  refine ⟨registered, pending, terminationBooked, keyTerminal, termination,
     terminationUnspent, terminationTransaction, {}, registration_journey, conviction_success, ?_⟩
   exact ⟨by decide, by decide, rfl, termination_booked, by decide,
     termination_folded, by decide, by decide, by decide, by decide, by decide⟩
@@ -449,7 +449,7 @@ When a booker presents the termination booking of this module for it.
 Then the booking is refused with `keri-conviction-required`, and the carrier,
 its minimum ADA and its active registry key are all still there. This is the
 reachable witness of `live_cannot_book`: there is no owner exit, so a live
-checkpoint cannot be booked for retirement. -/
+checkpoint cannot be booked for termination. -/
 theorem W6_live_booking_refused :
     Reach p env cfg registered ∧ carrierAt registered 11 = some liveCarrier ∧
       liveCarrier.st = .live ∧

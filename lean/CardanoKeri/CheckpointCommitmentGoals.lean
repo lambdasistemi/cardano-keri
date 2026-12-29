@@ -10,7 +10,7 @@ marker is the burn every exit performs (`Sys.retire`). The conviction step
 requires the commitment it reveals to name the convicted output's key state, the
 evidence the conviction shows and the payee paid, and the conviction slot to lie
 in the commitment's window. The system step requires that commitment to be open
-and to name the convicted AID and the system's deployment, and burns it.
+and to name the convicted checkpoint's AID and the system's deployment, and burns it.
 
 A commitment names no checkpoint output. Every step that keeps the key state (a
 top-up, a freeze, a poison) therefore keeps it entitling, and a rotation, which
@@ -302,8 +302,8 @@ theorem trace_key_state (p : Params) (env : Env) {t : Slot} {s s' : State}
       have := trace_from_pending p env htail
       subst this
       cases hl'
-    | absent => cases hs
-    | convicted => cases hs
+    | keyUnknown => cases hs
+    | keyTerminal => cases hs
 
 /-- **A commitment survives every trace without a rotation.**
 Given a trace from a live output `l` to a live output `l'` in which no action is a

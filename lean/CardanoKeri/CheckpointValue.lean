@@ -35,12 +35,12 @@ theorem present_held_amounts (p : Params) (l : Live) :
     (State.present l).heldAmounts p = p.D + (if l.frozen then 0 else p.B) + l.pool := rfl
 
 /-- Given any parameters and key state.
-When the held amounts of a pending termination, an absent and a convicted
-checkpoint are computed.
+When the held amounts of a pending termination, of the state in which the key is
+unknown and of the one in which it is terminal are computed.
 Then all three hold none of the deposit, the freeze bond or the pool. -/
 theorem no_amounts_without_live_checkpoint (p : Params) (h : Hash) :
     (State.terminationPending h).heldAmounts p = 0 ∧
-    State.absent.heldAmounts p = 0 ∧ State.convicted.heldAmounts p = 0 := ⟨rfl, rfl, rfl⟩
+    State.keyUnknown.heldAmounts p = 0 ∧ State.keyTerminal.heldAmounts p = 0 := ⟨rfl, rfl, rfl⟩
 
 /-- Given every successful step over arbitrary parameters, environment, action,
 time and states.
@@ -86,7 +86,7 @@ deposit and freeze bond its state says it holds. -/
 def State.valueFloor (p : Params) (rp : CardanoKeri.Registry.Params) : State → Value
   | .present l => rp.Mc + p.D + l.bHeld p
   | .terminationPending _ => rp.Mc
-  | .absent | .convicted => 0
+  | .keyUnknown | .keyTerminal => 0
 
 /-- The state a holding's datum facts and its lovelace determine: a live
 checkpoint's pool is what the value holds above its floor; a pending
@@ -99,7 +99,7 @@ def State.withValue (p : Params) (rp : CardanoKeri.Registry.Params) (s : State)
         some (.present { l with pool := lovelace - s.valueFloor p rp })
       else none
   | .terminationPending _ => if lovelace = rp.Mc then some s else none
-  | .absent | .convicted => none
+  | .keyUnknown | .keyTerminal => none
 
 /-- Given any parameters and a live checkpoint.
 When the lovelace its output holds is computed.
@@ -112,11 +112,11 @@ theorem present_held_value (p : Params) (rp : CardanoKeri.Registry.Params) (l : 
 /-- Given any parameters and key state.
 When the lovelace of a pending termination output is computed.
 Then it is exactly the registry's minimum ADA, the amount the termination booking
-requires of the pending carrier; absent and convicted checkpoints have no output
+requires of the pending carrier; keyUnknown and keyTerminal checkpoints have no output
 and hold nothing. -/
 theorem pending_holds_minimum_ada (p : Params) (rp : CardanoKeri.Registry.Params) (h : Hash) :
     (State.terminationPending h).heldValue p rp = rp.Mc ∧
-    State.absent.heldValue p rp = 0 ∧ State.convicted.heldValue p rp = 0 := by
+    State.keyUnknown.heldValue p rp = 0 ∧ State.keyTerminal.heldValue p rp = 0 := by
   simp [State.heldValue, State.hasOutput, State.heldAmounts, State.dregHeld, State.bHeld,
     State.poolHeld]
 
@@ -154,7 +154,7 @@ theorem withValue_heldValue (p : Params) (rp : CardanoKeri.Registry.Params) (s :
     (output : s.hasOutput = true) :
     s.datumFacts.withValue p rp (s.heldValue p rp) = some s := by
   cases s with
-  | absent | convicted => simp [State.hasOutput] at output
+  | keyUnknown | keyTerminal => simp [State.hasOutput] at output
   | terminationPending h => simp [State.datumFacts, State.withValue, State.heldValue, State.hasOutput,
       State.heldAmounts, State.dregHeld, State.bHeld, State.poolHeld]
   | present l =>
@@ -175,7 +175,7 @@ theorem withValue_iff (p : Params) (rp : CardanoKeri.Registry.Params) (s : State
   constructor
   · intro h
     cases s with
-    | absent | convicted => simp [State.hasOutput] at output
+    | keyUnknown | keyTerminal => simp [State.hasOutput] at output
     | terminationPending k =>
       simp only [State.datumFacts, State.withValue] at h
       split at h

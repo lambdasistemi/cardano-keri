@@ -14,8 +14,8 @@ config:
   root: [203, 242, 156, 228, 132, 34, 35, 37]
 id: 12
 slug: cora-convicts-bob
-story: "Conviction becomes permanent through the consuming fold"
-narrative: "Conviction first leaves a pending carrier. Booking retains complete request custody; only its actual consuming fold burns and retires the key."
+story: "A convicted identifier's key becomes terminal through the consuming fold"
+narrative: "Conviction first leaves a pending carrier. Booking retains complete request custody; only its actual consuming fold burns the token and makes the key terminal."
 params:
   D: 10
   Mc: 4
@@ -340,7 +340,7 @@ step:
 fork:
   id: control-6-key-exists
   at: 5
-  title: "Try registering the permanently retired AID again"
+  title: "Try registering the AID whose key is terminal again"
   expectFinal:
     bindings:
       - [11, 0]

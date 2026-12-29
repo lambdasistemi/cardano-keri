@@ -2616,7 +2616,7 @@
     {
       "module": "CardanoKeri.Registry",
       "path": "lean/CardanoKeri/Registry.lean",
-      "sha256": "a788790a2df0c79e34b206d41938b21c1ce43bc022ea0b7885ae44b890fb1e9d"
+      "sha256": "10b86ac8f1fe64e89394b8dd67a8d22a3e789a416ebfb2de08f6a49a963854ea"
     },
     {
       "module": "Singular.Economics.Booking",
@@ -2836,8 +2836,8 @@
       "declaration": "CardanoKeri.Registry.bookRegistration",
       "module": "CardanoKeri.Registry",
       "line": 181,
-      "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd",
-      "source": "def bookRegistration (p : Params) (env : Env) (s : Sys)\n    (b : Singular.RegistrationBooking) : Except String Result := do\n  if ¬ registrationShape p s.config b then throw \"keri-registration-value-mismatch\"\n  if !env.inception s.config.applicationPolicy b then throw \"keri-inception-refused\"\n  let world ← Singular.book s.toWorld b\n  let after := { s with registrations := b :: s.registrations }\n  if after.toWorld ≠ world then throw \"keri-registration-reconstruction-mismatch\"\n  pure ({ deposited := b.request.contents.lovelace }, after)\n\n-- Rename the old tomb stage to explicit pending: it is an extant convicted\n-- carrier awaiting booking, not a retired registry key. This retains the\n-- two-stage transport boundary and does not invent atomic CP equivalence."
+      "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd",
+      "source": "def bookRegistration (p : Params) (env : Env) (s : Sys)\n    (b : Singular.RegistrationBooking) : Except String Result := do\n  if ¬ registrationShape p s.config b then throw \"keri-registration-value-mismatch\"\n  if !env.inception s.config.applicationPolicy b then throw \"keri-inception-refused\"\n  let world ← Singular.book s.toWorld b\n  let after := { s with registrations := b :: s.registrations }\n  if after.toWorld ≠ world then throw \"keri-registration-reconstruction-mismatch\"\n  pure ({ deposited := b.request.contents.lovelace }, after)\n\n-- Rename the old tomb stage to explicit pending: it is an extant convicted\n-- carrier awaiting booking, not a terminal registry key. This retains the\n-- two-stage transport boundary and does not invent atomic CP equivalence."
     },
     {
       "declaration": "CardanoKeri.Registry.convictCkpt",

@@ -115,7 +115,7 @@ stateDiagram-v2
 - **Freeze.** When the pool is below one premium, anyone holding the controller's later witnessed rotation may freeze the checkpoint and take the freeze bond. The keys stay as they were. A rotation that deposits the bond again unfreezes it.
 - **Top-up.** Anyone may add at least one premium to the pool, once between two rotations, with no signature.
 - **Conviction.** A convictor first opens a commitment naming the identifier, the deployment and the key state, then reveals it inside its window together with a rival rotation. The convictor's payee takes the deposit, and the freeze bond still held and the pool go to the refund address. The checkpoint becomes a pending termination that consumers refuse. In 0.7.0 the validator judges the rival against the spent checkpoint: the same identifier and position, the revealed keys, a quorum under the checkpoint's signing rule, receipts under its witness rule, and a different next commitment. The rule of the model, a rival valid under its own rules against the previous commitments, is in the on-chain library and tested against the model, and no validator calls it yet.
-- **Termination.** Anyone books the termination of a convicted checkpoint, and any folder folds it: the registry marks the identifier terminal for good, and the treasury receives the request less the tip.
+- **Termination.** Anyone books the termination of a convicted checkpoint, and any folder folds it: the registry marks the key terminal for good, and the treasury receives the request less the tip.
 
 ## How a payment arrives
 

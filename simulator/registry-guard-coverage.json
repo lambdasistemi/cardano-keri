@@ -5,8 +5,8 @@
     "path": "lean/CardanoKeri/RegistryAdapterFacts.lean",
     "sha256": "212cb4a5a5710404e3b5c52733feb127720f9141f5deb379e4e50ce6345ea425"
   },
-  "surfaceSha256": "d87c4684332f82b9500692ec7d445d6025f86a70059ab9d9985e7ba292687289",
-  "corpusSha256": "ccaa0b1385d5cd89b24497ce8aa183c8bf48a31cc29232ac0a1ba46d107fbe3f",
+  "surfaceSha256": "e6675f18f62febb3c8c8ec949f8d944b293c770633d5d383778ea828986fc3a8",
+  "corpusSha256": "376daececad214d9f009bd87071569f7379c11cfb1c50d531c24173e5412982d",
   "rows": [
     {
       "reason": "approval-mismatch",
@@ -2226,8 +2226,8 @@
       "witnesses": [
         {
           "index": 9,
-          "name": "retired-fold-refused",
-          "sha256": "5f148a9c43b6828c6e565e0209b8ca4b3c79fa8b69665dee4bc3f8b1dd1a40c4"
+          "name": "key-terminal-fold-refused",
+          "sha256": "694a1ea523c18caea8c4db89e9805c8d86df29902fd17429dff9d96e81e4ed27"
         },
         {
           "index": 417,
@@ -2959,8 +2959,8 @@
       "witnesses": [
         {
           "index": 393,
-          "name": "termination-key-retired",
-          "sha256": "ff333a632eaa28ed32b036f3973ed4c5353acc3aaec801a1ec47eb4d1f11d89e"
+          "name": "termination-key-terminal",
+          "sha256": "eedfdd0e7dd9e62d0cffca1fc874b373c6799f2b0d8fd737d71798aa1262078b"
         }
       ]
     },

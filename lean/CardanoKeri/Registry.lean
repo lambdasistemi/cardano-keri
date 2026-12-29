@@ -188,7 +188,7 @@ def bookRegistration (p : Params) (env : Env) (s : Sys)
   pure ({ deposited := b.request.contents.lovelace }, after)
 
 -- Rename the old tomb stage to explicit pending: it is an extant convicted
--- carrier awaiting booking, not a retired registry key. This retains the
+-- carrier awaiting booking, not a terminal registry key. This retains the
 -- two-stage transport boundary and does not invent atomic CP equivalence.
 def convictCkpt (env : Env) (s : Sys) (aid : Nat) : Except String Result := do
   let some c := carrierAt s aid | throw "keri-carrier-missing"

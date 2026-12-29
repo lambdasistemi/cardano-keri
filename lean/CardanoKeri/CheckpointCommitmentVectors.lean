@@ -147,7 +147,7 @@ def runCells (start : Machine) (commands : List (String × Command)) : List Json
         ("open", toJson ([1, 2].filter fun m => (state.commitments m).isSome)),
         ("checkpoint", match state.states 11 with
           | .present _ => toJson "live" | .terminationPending _ => toJson "pending"
-          | .absent => toJson "absent" | .convicted => toJson "convicted")]], next))
+          | .keyUnknown => toJson "key-unknown" | .keyTerminal => toJson "key-terminal")]], next))
     ([], start)).1
 
 open SystemWire SystemFixtures in

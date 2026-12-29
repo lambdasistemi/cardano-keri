@@ -34,7 +34,7 @@ flowchart TD
   Fold --> Live[Live carrier and active key]
   Live -->|Checkpoint spend accepts one conflicting rival against the spent tip| Pending[Termination-pending carrier]
   Pending --> Booked[Whole pending termination entry]
-  Booked -->|Matching consuming fold| Retired[Retired key and burned token]
+  Booked -->|Matching consuming fold| KeyTerminal[Key terminal and burned token]
 ```
 
 In the Lean model, a reachable conviction establishes duplicity for the rival
@@ -64,7 +64,7 @@ receipt, the complete booking and the original carrier metadata.
 | Registration fold | Reachable state, the matching generation/plugin and an accepted imported economic transaction. No inception evidence: the booking showed it | `fold` consumes the booking | A carrier and permanent AID/token binding are installed with the committed holding. |
 | Convict carrier | A live carrier and an observation of its checkpoint spend with an accepted rival | `convictCkpt` accepts | Retain a termination-pending carrier and the active registry key. |
 | Book termination | That pending carrier and an exactly matching generic booking | `bookTermination` accepts | Move custody into the whole pending entry; retain its token/key/original holding association. |
-| Complete termination | A reachable pending entry and accepted consuming fold | `fold` consumes that request | Remove that pending entry, burn its active token and retire its key. Unconsumed entries remain whole. |
+| Complete termination | A reachable pending entry and accepted consuming fold | `fold` consumes that request | Remove that pending entry, burn its active token and make its key terminal. Unconsumed entries remain whole. |
 | Registration return | A booked registration that was not folded, a transaction whose whole validity interval starts at or after the request's deadline (booking validity upper bound plus the processing window), and an accepted imported rejection | `returnRequests` accepts, with no signature; before the deadline it refuses, and a pending termination is never a member | The refund address receives, in the outputs that name the returned request, at least the contents less the declared tip (the builders pay one ada-only output with a small inline datum; several returns to one address are several outputs); only the returned registrations leave the pool and all other custody is unchanged. |
 
 Registration booking reads `Env.inception` from the mint indexed by the
@@ -110,7 +110,7 @@ stated by the model; it is a premise of the technical layer, declared here.
 
 Given a reachable Registry state, the model preserves unique carrier and
 pending custody, permanent bindings and the imported world's invariant.
-A second successful first-registration cannot replace an active or retired
+A second successful first-registration cannot replace an active or terminal
 key. There is no park and no revival, so no local step mints a new
 incarnation. These guarantees are scoped to one model registry.
 
@@ -118,10 +118,10 @@ incarnation. These guarantees are scoped to one model registry.
 `RegistryCustody.lean` proves custody: a successful action that does not
 consume a pending request leaves its stored record unchanged; in a well-formed
 state a pending request has its token binding, an active leaf and exactly one
-token, and a retired key has no carrier and no pending request; in a reachable
+token, and a terminal key has no carrier and no pending request; in a reachable
 state an active key is held in exactly one place. `RegistryBurns.lean` proves
 what a fold that consumes a pending request does: the entry is removed, the key
-is retired, one unit of its Singular tag is burned and no output carries that
+is terminal, one unit of its Singular tag is burned and no output carries that
 tag. That only a fold changes a leaf is proved in `RegistryGoals.lean`.
 `RegistryMetadata.lean` separates the application-owned clauses of
 well-formedness and recovers the whole invariant from them when the imported
@@ -148,7 +148,7 @@ the signed deposit intent (an environment premise whose bytes are in
 `CheckpointDeposit.lean`), conviction and freeze bonds, pool, refund address,
 poison, freeze and juvenility. There is no `close` and no `reopen`: a
 checkpoint leaves the live states only by conviction. The proved
-`consumableStateB` mirror refuses pending and convicted states.
+`consumableStateB` mirror refuses a pending termination and the state of a terminal key.
 
 `SysStep` adds the actual registered origin and pending request association.
 `CheckpointCertificate.lean` replays Registry history under the stored
@@ -333,14 +333,14 @@ flowchart LR
   Checkpoint --> Lifecycle[Advance, conviction, freeze, top-up by the checkpoint validator; poison is modelled, no spend arm yet]
 ```
 
-### Retiring a convicted identity
+### Making a convicted checkpoint's key terminal
 
-As a relying party, I want an identity convicted under KERI's duplicity rule to
-become permanently terminal in its registry, so that no checkpoint for its key
-can ever be served again, and I want nobody to be able to end an identity that
-was not convicted. As anyone watching the chain, I can carry a convicted checkpoint's termination through the booking and the fold myself, without anyone's signature, and keep what the booking frees as my premium.
+As a relying party, I want the key of a checkpoint convicted under KERI's duplicity
+rule to become terminal for good in its registry, so that no checkpoint for its key
+can ever be served again, and I want nobody to be able to end an identity whose
+checkpoint was not convicted. As anyone watching the chain, I can carry a convicted checkpoint's termination through the booking and the fold myself, without anyone's signature, and keep what the booking frees as my premium.
 
-Retirement takes three transactions. A conviction, on the checkpoint
+The key becoming terminal takes three transactions. A conviction, on the checkpoint
 validator, pays the convictor and the refund address, each in outputs that name the convicted checkpoint, and leaves a pending
 output at the checkpoint validator's address: a pending-termination datum,
 exactly the registry's minimum ADA and the registry's active token. A
@@ -371,7 +371,7 @@ sequenceDiagram
   Registry-->>Registry: burns the approval and the active token, the key becomes terminal
 ```
 
-The guarantees, each a theorem of `lean/CardanoKeri/ApplicationGoals.lean`, under the premises of its statement: an accepted application observation; that no other preimage hashes to the termination approval's name, where the approval is read; a checkpoint state realized as reachable, where the conviction is read; and an accepted step of the public registry's history with the finite encoding and collision-freedom premises for the key's active role, where retirement and permanence are read:
+The guarantees, each a theorem of `lean/CardanoKeri/ApplicationGoals.lean`, under the premises of its statement: an accepted application observation; that no other preimage hashes to the termination approval's name, where the approval is read; a checkpoint state realized as reachable, where the conviction is read; and an accepted step of the public registry's history with the finite encoding and collision-freedom premises for the key's active role, where the terminal key and its permanence are read:
 
 - **No termination without a conviction.** A termination approval is minted
   only by a booking of exactly that registry and key, which spends, once, an
@@ -395,8 +395,8 @@ The guarantees, each a theorem of `lean/CardanoKeri/ApplicationGoals.lean`, unde
   booking puts into the request and the booker keeps the economic premium
   (`termination_booking_matches_reap`, when the registry's economic tip is the configuration record's minimum tip); the fold's donation is the economic
   termination donation, the carrier, for a booking whose request holds exactly the termination lovelace and declares the minimum tip (`termination_donation_matches_economic`).
-- **The key retires for good.** A terminating fold that is a step of the public
-  registry's history makes the key terminal (`termination_fold_retires_key`);
+- **The key is terminal for good.** A terminating fold that is a step of the public
+  registry's history makes the key terminal (`termination_fold_makes_key_terminal`);
   no later transaction, whatever it is, makes it anything else or mints its
   active token (`terminal_key_permanent`). A termination booking of a terminal
   key is refused, because no unspent output holds its active token
@@ -416,7 +416,7 @@ stateDiagram-v2
 
 The registry key stays active from the conviction through the booking: the
 pending output and then the request hold its one active token. Only the
-terminating fold retires it.
+terminating fold makes it terminal.
 
 Two approvals that are the same token name the same deployment, registry seed,
 AID, holding address, initial datum hash and deposit, under the finite encoding
@@ -436,8 +436,8 @@ gives the approval bytes, the configuration record with its checkpoint
 validator credential, and accepted and refused configuration creations,
 bookings, folds, returns, termination spends and spends of a delivered
 checkpoint for the on-chain approval and checkpoint creation
-([#348](https://github.com/lambdasistemi/cardano-keri/issues/348)). For the
-retirement of a convicted identity
+([#348](https://github.com/lambdasistemi/cardano-keri/issues/348)). For making
+a convicted checkpoint's key terminal
 ([#350](https://github.com/lambdasistemi/cardano-keri/issues/350)) it adds the
 termination approval bytes, accepted and refused termination bookings and
 terminating folds, and the checkpoint validator's release verdicts. The

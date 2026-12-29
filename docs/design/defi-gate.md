@@ -171,8 +171,8 @@ trade: the **acting entity's** signature(s) meeting the weighted threshold of th
 current keys in its **sovereign per-AID checkpoint** (read as a CIP-31 reference
 input); that exactly one referenced checkpoint is the **current eligible UTxO in
 the accepted lineage** (in version 1, the ACTIVE one); and non-revocation across the credential chain's issuer
-TELs. Frozen, poisoned, juvenile, pending-termination, convicted, missing, duplicated, or stale candidates fail
-closed (in version 1, ARMED and FROZEN). Lifecycle is enforced by the checkpoint's datum and the registry's token (in version 1, by its role address and lineage),
+TELs. Frozen, poisoned, juvenile, pending-termination, missing, duplicated, or stale candidates fail
+closed (in version 1, ARMED and FROZEN), as does an identity whose key is terminal. Lifecycle is enforced by the checkpoint's datum and the registry's token (in version 1, by its role address and lineage),
 not by a separate shared registry.
 
 !!! danger "Correction from the case analysis"

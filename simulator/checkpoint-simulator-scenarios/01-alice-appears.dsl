@@ -72,7 +72,7 @@ step:
           refundTo: 6
           pool: 10
           toppedUp: false
-    exhibits: [T3_epoch_local, T6_component_conservation, T6_dreg_enters_only_at_birth, T6_dreg_never_a_fee, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T8_absent_only_registers, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_pending_or_retired, registration_pool_at_least_premium]
+    exhibits: [T3_epoch_local, T6_component_conservation, T6_dreg_enters_only_at_birth, T6_dreg_never_a_fee, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T8_key_unknown_only_registers, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_pending_or_key_terminal, registration_pool_at_least_premium]
 step:
   slot: 9
   who: treasury
@@ -98,10 +98,10 @@ fork:
         x: 3
     expect:
       ok: false
-      reason: absent-needs-register
+      reason: key-unknown-needs-register
       verdict: not-present
       modelResult: null
-      exhibits: [T7_step_iff_stepFn, T8_absent_only_registers, T9_juvenility_is_consumer_only, consumableStateB_iff]
+      exhibits: [T7_step_iff_stepFn, T8_key_unknown_only_registers, T9_juvenility_is_consumer_only, consumableStateB_iff]
 fork:
   id: short-pool
   at: 0
@@ -119,7 +119,7 @@ fork:
       reason: pool-below-premium
       verdict: not-present
       modelResult: null
-      exhibits: [T7_step_iff_stepFn, T8_absent_only_registers, T9_juvenility_is_consumer_only, consumableStateB_iff]
+      exhibits: [T7_step_iff_stepFn, T8_key_unknown_only_registers, T9_juvenility_is_consumer_only, consumableStateB_iff]
 fork:
   id: zero-bond
   at: 0

@@ -20,7 +20,7 @@
 ////   rotationTo evidenced    the rotation evidence; when it is not, the evidence
 ////                           carries no signature and no receipt
 ////   termination pending     a termination-pending datum
-////   absent, convicted       no checkpoint output to spend: 12 cells, not realizable
+////   keyUnknown, keyTerminal no checkpoint output to spend: 12 cells, not realizable
 ////                           as a transaction
 
 use advance_attestation

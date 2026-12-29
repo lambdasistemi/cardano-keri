@@ -183,8 +183,8 @@
   },
   {
     "id": "CP-32",
-    "before": "  | .present _ | .terminationPending _ => .active",
-    "after": "  | .terminationPending _ => .retired\n  | .present _ => .active",
+    "before": "  | .present _ | .terminationPending _ => .keyActive",
+    "after": "  | .terminationPending _ => .keyTerminal\n  | .present _ => .keyActive",
     "failure": "ATOM:CP-32",
     "owner": "CardanoKeri.Checkpoint.T8_leaf_states, CardanoKeri.Checkpoint.T8_utxo_iff_active",
     "test": "CheckpointAtomChecks",
@@ -192,12 +192,12 @@
       "CP-32"
     ],
     "kind": "observation",
-    "detail": "replacement fault: pending key prematurely retired; the parked-key fault is retired with the parked state"
+    "detail": "replacement fault: pending key made terminal too early; the parked-key fault is retired with the parked state"
   },
   {
     "id": "CP-33",
-    "before": "| .convicted => .retired",
-    "after": "| .convicted => .active",
+    "before": "| .keyTerminal => .keyTerminal",
+    "after": "| .keyTerminal => .keyActive",
     "failure": "ATOM:CP-33",
     "owner": "CardanoKeri.Checkpoint.T8_leaf_states",
     "test": "CheckpointAtomChecks",
@@ -205,7 +205,7 @@
       "CP-33"
     ],
     "kind": "observation",
-    "detail": "replacement fault: completed conviction active instead of permanently retired"
+    "detail": "replacement fault: completed conviction leaves the key active instead of terminal"
   },
   {
     "id": "CP-35",
@@ -394,7 +394,7 @@
     "before": "              .present ⟨0, 0, false, false, now, refund, pool0, false⟩)",
     "after": "              .present ⟨0, 0, false, false, now, refund, pool0, true⟩)",
     "failure": "ATOM:registration-starts-topped-up",
-    "owner": "CardanoKeri.Checkpoint.Step.register_iff, CardanoKeri.Checkpoint.local_progress_unless_pending_or_retired",
+    "owner": "CardanoKeri.Checkpoint.Step.register_iff, CardanoKeri.Checkpoint.local_progress_unless_pending_or_key_terminal",
     "test": "CheckpointAtomChecks",
     "args": [
       "registration-starts-topped-up"

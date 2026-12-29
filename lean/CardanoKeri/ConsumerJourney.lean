@@ -36,7 +36,7 @@ def requestHolding (reference : Singular.OutRef) (lovelace : Nat) : AH.ObservedO
 raw datum numbers are fresh fixture labels, not derived ledger artifacts.
 Once the termination is booked the holding is the termination request, at the
 reference the system records for the booking: the booking spends the
-checkpoint. No holding is created for absent or terminal states. -/
+checkpoint. No holding is created for keyUnknown or keyTerminal states. -/
 def observe (initial : AH.ObservedOutput) (st : State) (pending : Option PendingAssociation)
     (serial : Nat) : Option AH.ObservedOutput :=
   if serial == 0 then some initial
@@ -166,19 +166,19 @@ def journey : Except String Journey := do
   let (u, tx) ← connectStateReference q.fullFold.after.state.reference u tx
   let completion : FoldCertificate := ⟨[], u, tx⟩
   let terminal ← advance booked (.complete context.aid completion)
-  unless decide (terminal.certified.state.states context.aid = .convicted) &&
-      decide (terminal.certified.state.leaves context.aid = .retired) do throw "completion-not-terminal"
+  unless decide (terminal.certified.state.states context.aid = .keyTerminal) &&
+      decide (terminal.certified.state.leaves context.aid = .keyTerminal) do throw "completion-not-terminal"
   let frames := frames ++ [snapshot "termination-pending" r.holding pending (serial + 1) 36,
     snapshot "termination-booked" r.holding booked (serial + 2) 37,
-    snapshot "retired-after-matching-fold" r.holding terminal (serial + 3) 40]
+    snapshot "key-terminal-after-matching-fold" r.holding terminal (serial + 3) 40]
   let events := events ++ [
     (SystemWire.cell "open-commitment" cp [(context.aid, evidence)] live (.openCommitment commitment)).1,
     (SystemWire.cell "convict" cp [(context.aid, evidence)] committed (.local context.aid 36 (.convict 7 commitment))).1,
     (SystemWire.cell "book" cp [(context.aid, evidence)] pending (.book context.aid 7 1 history booking)).1,
     (SystemWire.cell "pending-rotation-refused" cp [(context.aid, evidence)] booked (.local context.aid 38 (.rotate 11 .keep 7))).1,
     (SystemWire.cell "complete" cp [(context.aid, evidence)] booked (.complete context.aid completion)).1,
-    (SystemWire.cell "retired-registration-refused" cp [(context.aid, evidence)] terminal (registrationCommand q)).1,
-    (SystemWire.cell "retired-rotation-refused" cp [(context.aid, evidence)] terminal (.local context.aid 42 (.rotate 11 .keep 7))).1]
+    (SystemWire.cell "key-terminal-registration-refused" cp [(context.aid, evidence)] terminal (registrationCommand q)).1,
+    (SystemWire.cell "key-terminal-rotation-refused" cp [(context.aid, evidence)] terminal (.local context.aid 42 (.rotate 11 .keep 7))).1]
   pure ⟨q, r, registered, live, pending, booked, terminal, booking, completion, frames, events⟩
 
 end CardanoKeri.ConsumerIdentity.Witness

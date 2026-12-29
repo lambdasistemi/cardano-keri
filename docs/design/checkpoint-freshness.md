@@ -204,7 +204,8 @@ bond of the previous ruling are what bound that.
 
 The mechanism ruled above, from the superseded rotation to the rollback, is
 named suspension; "conviction" stays reserved for
-proven duplicity (final, the checkpoint retired from the registry). A suspended
+proven duplicity (final: the checkpoint is convicted, and the consuming fold that
+follows makes the key terminal in the registry). A suspended
 checkpoint is not burnt and stays in the registry: it is refused as keys from
 the commitment of the evidence; after the window unrefuted, the suspender
 is paid and the checkpoint stays suspended without its bond; presenting the
@@ -330,7 +331,8 @@ stateDiagram-v2
     Following: Following the log<br/>keys and anchors accepted, subject to each consumer's freshness
     Claimed: Claim open<br/>keys refused, anchors accepted
     Suspended: Suspended<br/>keys and anchors refused
-    Convicted: Convicted for duplicity<br/>retired from the registry
+    Convicted: Convicted, pending custody<br/>the key still active
+    KeyTerminal: Key terminal
     [*] --> Following: registration
     Following --> Following: advance, every rotation on the way with the outgoing quorum
     Following --> Claimed: suspend, a rotation later than the checkpoint signed by the committed next keys, 22 ADA stake locked
@@ -339,6 +341,7 @@ stateDiagram-v2
     Claimed --> Following: advance to the claimed rotation with its digest, the same split
     Claimed --> Suspended: settle once the seven-day window has elapsed, freeze bond and stake to the suspender
     Claimed --> Convicted: convict for duplicity, the stake returns to the suspender
+    Convicted --> KeyTerminal: the consuming fold of its termination
     Suspended --> Following: lift by the settled rotation with joint confirmation, the freeze bond posted again
 ```
 
@@ -867,6 +870,6 @@ pays the claimant the freeze bond and the stake, leaves the deposit `D` in place
 uses. The claimant receives the freeze bond and the stake as one output, holding only ada and a small inline datum that names the claimed input it spends; this is the code after issue 757, not release 0.12.0 or an earlier one ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). Anyone who brings the settled rotation's receipts and posts a new freeze bond can lift
 the suspension. The ordinary rotation premium still depends on the pool.
 
-A separate conviction for duplicity can retire a checkpoint after settlement; its refund
-excludes the bond already paid. The refund is paid by an output that names the spent checkpoint, like every other payment of the machine ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). A conviction during an open claim convicts as it would
+A separate conviction for duplicity can convict the checkpoint after settlement, and the consuming
+fold that follows makes the key terminal; the refund at the conviction excludes the bond already paid. The refund is paid by an output that names the spent checkpoint, like every other payment of the machine ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). A conviction during an open claim convicts as it would
 without the claim and returns the stake to the suspender.

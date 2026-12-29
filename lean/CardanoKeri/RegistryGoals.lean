@@ -401,7 +401,7 @@ theorem fold_plugin_swap_refused (p : Params) (s : Sys) (gen plugin : Nat)
 alive and not convicted, and any booker, fee and termination booking.
 When anyone books the termination of that identifier.
 Then the booking is refused with `keri-conviction-required`: only a convicted
-checkpoint, in pending termination, can be booked for retirement. There is no
+checkpoint, in pending termination, can be booked for termination. There is no
 owner exit that books a live checkpoint. Reachable witness: the registered
 live carrier of `RegistryLifecycleExamples`. -/
 theorem live_cannot_book (p : Params) (s : Sys) (aid booker fee : Nat)
@@ -708,7 +708,7 @@ theorem booking_stores_spend {p s after aid booker fee b f}
 
 /-- Given an actual reachable/executed FoldReceipt and exact Completes relation;
 when using it for a Checkpoint focused completion; then actual imported
-acceptance, exact removal/retirement/supply/alias effects hold. If its tx did
+acceptance, exact removal/terminal key/supply/alias effects hold. If its tx did
 not consume the reference, that receipt cannot complete it. Wrong AID or alias
 must fail the full lookup binding; unrelated receipt and wrong pending-key
 controls are distinct. Full transactions remain authoritative over all their
@@ -770,9 +770,9 @@ theorem config_and_generation_frame (p : Params) (env : Env) {s s' : Sys}
     obtain ⟨gen, config, trie⟩ := nonfold_frame p env hs hn
     exact ⟨by simp [config], Or.inl gen, fun _ => ⟨gen, config, trie⟩⟩
 
-/-- Given an actual transition and changed leaf, or a reachable already-retired
+/-- Given an actual transition and changed leaf, or a reachable already-terminal
 key, or the exact lookup/state premises of the refusals; when taking/attempting
-the action; then only an actual fold can change a leaf, retirement cannot be
+the action; then only an actual fold can change a leaf, a terminal key cannot be
 re-registered, and unconvicted live booking is not admitted. An absent carrier after booking is separately refused
 by carrier-missing. No far-slot convention protects termination; its actual
 state and the generic request kind do. Positive registered/convicted/booked/folded

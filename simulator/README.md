@@ -20,7 +20,7 @@ editable actions. These are executable model adapters, not transaction builders.
 | Checkpoint associated-system panel | Actual `SysStep` certificates under stored context | Registration origins, whole pending entries, exact consuming receipts, both flow records |
 
 There is no close, no parked state and no revival. Conviction is pending until the associated fold
-consumes its exact request; it does not immediately retire the key. The local
+consumes its exact request; it does not immediately make the key terminal. The local
 player cannot establish that final boundary alone. Use its **associated system**
 panel to select a connected journey, step through its full states and receipts,
 or edit the next command. An edited command has no matching Lean oracle cell
@@ -91,6 +91,7 @@ node simulator/checkpoint-simulator-build.mjs
 node simulator/registry-simulator-build.mjs
 node simulator/scenario-dsl-gate.mjs
 node simulator/checkpoint-simulator-scenario-gate.mjs --selftest
+node simulator/checkpoint-page-state-checks.mjs
 node simulator/registry-simulator-scenario-gate.mjs --selftest
 node simulator/checkpoint-simulator-trace-gate.mjs --selftest
 node simulator/registry-simulator-trace-gate.mjs --selftest
@@ -109,6 +110,11 @@ The local property gate has one declared row per local theorem or inversion;
 system rows are checked against the associated system. Fabricated violations
 check that those property checkers can fail. Story clauses and source digests
 must be refreshed only after checking their actual meaning.
+
+`checkpoint-page-state-checks.mjs` holds the words the checkpoint page's own script compares with a
+state to the model's words, and what the page shows to the state of each story step: the state's
+name wherever it is written, the rooms of the states and the edges between them. The hosted step
+"Exact consumer model and simulator" runs it.
 
 After source changes, regenerate both pages and rerun the affected trace,
 scenario, CLI, template and browser checks. `--check` on each builder detects

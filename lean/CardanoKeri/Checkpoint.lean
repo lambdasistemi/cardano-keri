@@ -269,20 +269,20 @@ def Live.rotated (p : Params) (l : Live) (sn' : Seq) : Live :=
 
 inductive State where
 
-  | absent
+  | keyUnknown
 
   | present (l : Live)
 
   | terminationPending (h : Hash)
 
-  | convicted
+  | keyTerminal
   deriving Repr, DecidableEq
 
 def State.sn? : State → Option Seq
   | .present l => some l.sn
   | .terminationPending h => some h.sn
-  | .absent => none
-  | .convicted => none
+  | .keyUnknown => none
+  | .keyTerminal => none
 
 structure Payment where
   addr : Addr
@@ -334,17 +334,17 @@ def Payment?.pool : Option Payment → Value
 def consumableState (p : Params) (now : Slot) : State → Prop
   | .present l => l.frozen = false ∧ l.poisoned = false ∧ l.bornAt + p.W ≤ now
   | .terminationPending _ => False
-  | .absent | .convicted => False
+  | .keyUnknown | .keyTerminal => False
 
 def consumableStateB (p : Params) (now : Slot) : State → Bool
   | .present l => l.frozen == false && l.poisoned == false && decide (l.bornAt + p.W ≤ now)
   | .terminationPending _ => false
-  | .absent | .convicted => false
+  | .keyUnknown | .keyTerminal => false
 
 inductive Step (p : Params) (env : Env) : Action → Slot → State → Flow → State → Prop
 
   | register (now : Slot) (refund : Addr) (pool0 : Value) (hpool : p.P ≤ pool0) :
-      Step p env (.register refund pool0) now .absent
+      Step p env (.register refund pool0) now .keyUnknown
         { dregIn := p.D, bIn := p.B, poolIn := pool0 }
         (.present ⟨0, 0, false, false, now, refund, pool0, false⟩)
 
@@ -407,7 +407,7 @@ inductive Step (p : Params) (env : Env) : Action → Slot → State → Flow →
 
 def stepFn (p : Params) (env : Env) (a : Action) (now : Slot) (s : State) : Option (Flow × State) :=
   match a, s with
-  | .register refund pool0, .absent =>
+  | .register refund pool0, .keyUnknown =>
       if p.P ≤ pool0 then
         some ({ dregIn := p.D, bIn := p.B, poolIn := pool0 },
               .present ⟨0, 0, false, false, now, refund, pool0, false⟩)
@@ -471,7 +471,7 @@ def replay (p : Params) (env : Env) : Slot → State → List (Slot × Action) �
       else none
 
 def Reachable (p : Params) (env : Env) (s : State) : Prop :=
-  ∃ t es, Trace p env t .absent es s
+  ∃ t es, Trace p env t .keyUnknown es s
 
 def poisonAfter : Bool → List (Slot × Action) → Bool
   | b, [] => b
@@ -499,19 +499,19 @@ def State.toppedUpCount : State → Nat
   | _ => 0
 
 inductive Leaf where
-  | absent
-  | active
-  | retired
+  | keyUnknown
+  | keyActive
+  | keyTerminal
   deriving DecidableEq, Repr
 
 def State.leaf : State → Leaf
-  | .absent => .absent
-  | .present _ | .terminationPending _ => .active
-  | .convicted => .retired
+  | .keyUnknown => .keyUnknown
+  | .present _ | .terminationPending _ => .keyActive
+  | .keyTerminal => .keyTerminal
 
 def State.hasOutput : State → Bool
   | .present _ | .terminationPending _ => true
-  | .absent | .convicted => false
+  | .keyUnknown | .keyTerminal => false
 
 def State.representativeHeld (s : State) : Nat := if s.hasOutput then 1 else 0
 
@@ -559,7 +559,7 @@ structure Sys where
   convictions : AID → Option Registry.Conviction := fun _ => none
 
 def Sys.init (d : Deployment) (profile : WitnessProfile := .abandoned) : Sys :=
-  { witnessProfile := profile, deployment := d, leaves := fun _ => .absent, states := fun _ => .absent,
+  { witnessProfile := profile, deployment := d, leaves := fun _ => .keyUnknown, states := fun _ => .keyUnknown,
     origins := fun _ => none, pending := fun _ => none, commitments := fun _ => none, writers := fun _ => none }
 
 /-- Only a live checkpoint exposes establishment data. The retained writer
@@ -600,7 +600,7 @@ def Sys.associate (s : Sys) (aid : AID) (association : PendingAssociation) : Sys
   { s with pending := fun a => if a = aid then some association else s.pending a }
 
 def Sys.finish (s : Sys) (aid : AID) : Sys :=
-  { s.set aid .convicted with pending := fun a => if a = aid then none else s.pending a }
+  { s.set aid .keyTerminal with pending := fun a => if a = aid then none else s.pending a }
 
 -- A real registration's tagged output supplies the origin. The generic datum
 -- observation is opaque; no encoding of Checkpoint fields is asserted here.
@@ -647,7 +647,7 @@ def RegistrationEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
   ∃ (aid : AID) (now : Slot) (refund : Addr) (pool0 : Value) (f : Flow) (st : State)
     (rp : CardanoKeri.Registry.Params) (re : CardanoKeri.Registry.Env) (cfg : Singular.Config)
     (receipt : CardanoKeri.Registry.FoldReceipt rp re cfg) (b : Singular.RegistrationBooking) (origin : Origin),
-    s.leaves aid = .absent ∧ s.origins aid = none ∧
+    s.leaves aid = .keyUnknown ∧ s.origins aid = none ∧
     Step p (env aid) (.register refund pool0) now (s.states aid) f st ∧
     DeliveredOrigin receipt b aid origin ∧ (BookedFacts p rp b now refund pool0 ∧
       s.initialHistory (env aid) aid b.request.datum = some origin.inception) ∧
@@ -971,7 +971,7 @@ claimant is needed. A settler reads the claim from the spent output.
 As in Checkpoint, a slot abstracts ledger time. Only ordered accepted spends
 change the history. Availability of a receipt is distinct from submission.
 No claim about inclusion, network access, economic deterrence, serialization,
-registry retirement, consumer token selection or deployed scripts is made.
+terminal key in a registry, consumer token selection or deployed scripts is made.
 One Freshness advance may correspond to several local rotations. Its first
 rotation must clear the claim. See docs/design/checkpoint-freshness.md.
 -/
@@ -1181,6 +1181,6 @@ def replay (p : SParams) (e : SEnv) : Slot → SState → History → Option SSt
       replay p e u next rest
 
 def Reachable (p : SParams) (e : SEnv) (s : SState) : Prop :=
-  ∃ h, replay p e 0 (.ordinary .absent) h = some s
+  ∃ h, replay p e 0 (.ordinary .keyUnknown) h = some s
 
 end CardanoKeri.Checkpoint.Suspension

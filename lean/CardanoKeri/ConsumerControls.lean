@@ -91,7 +91,7 @@ def fieldQueries (j : Journey) (immediate : Registered) : List (String × Wire.Q
     ("table-missing-code", { anchor with tables.codes := [] }),
     ("table-missing-hash", { anchor with tables.hashes := [] }),
     ("table-ambiguous-key", { anchor with tables.keys := [(11, 11), (11, 12)] })]
-  for (name, state) in [("absent-datum", State.absent), ("terminal-datum", State.convicted)] do
+  for (name, state) in [("key-unknown-datum", State.keyUnknown), ("key-terminal-datum", State.keyTerminal)] do
     rows := rows ++ [(name, { anchor with tables := tables state })]
   return rows
 
@@ -242,7 +242,7 @@ def associationEvents (j : Journey) : Except String (List Json) := do
   let _ ← CardanoKeri.Registry.fold j.input.registryParams s4 s4.gen s4.config.applicationPolicy fu ft
   unless (advance j.booked foreign).toOption.isNone do throw "foreign-completion-accepted"
   let terminal ← advance j.booked mixed
-  unless decide (terminal.certified.state.states context.aid = .convicted) do throw "mixed-completion-not-terminal"
+  unless decide (terminal.certified.state.states context.aid = .keyTerminal) do throw "mixed-completion-not-terminal"
   pure [(SystemWire.cell "valid-foreign-fold-refused" cp [(context.aid, evidence)] j.booked foreign).1,
     (SystemWire.cell "mixed-fold-completes-recorded-request" cp [(context.aid, evidence)] j.booked mixed).1]
 

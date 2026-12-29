@@ -6,7 +6,7 @@ import CardanoKeri.CheckpointEventHistory
 Each equivalence specifies acceptance in both directions. Fix the given
 inputs, submit the named spend and compare the entire flow and successor.
 The local Step in the base cases includes all of Checkpoint's guards.
-Histories start absent unless the statement supplies a prefix explicitly.
+Histories start at `keyUnknown` unless the statement supplies a prefix explicitly.
 
 The claim is checked as a script can check it. A rotation earlier than the
 claimed one, jointly confirmed, is the second way out of a claim on a later
@@ -217,7 +217,7 @@ private def backed (e : SEnv) (l : Live) (r : Rotation) : Prop :=
   e.opensNext l.epoch l.sn r = true ∧ e.signed r = true
 
 private def valid (p : SParams) (e : SEnv) (n : Seq) : SState → Prop
-  | .ordinary .absent => n = 0
+  | .ordinary .keyUnknown => n = 0
   | .ordinary (.present live) => n ≤ live.sn
   | .ordinary _ => True
   | .claimed live claim => n ≤ live.sn ∧ backed e live claim.rotation ∧ claim.stake = p.stake
@@ -278,7 +278,7 @@ private theorem valid_replay {n : Seq} {h : History} (v : valid p e n s)
 
 private theorem valid_reachable (reach : Reachable p e s) : valid p e 0 s := by
   obtain ⟨_, done⟩ := reach
-  exact valid_replay (s := .ordinary .absent) rfl done
+  exact valid_replay (s := .ordinary .keyUnknown) rfl done
 
 /-- Given a reachable claim, when the checkpoint is read, then it still
 holds the creation stake and B against a later, committed, signed rotation
@@ -437,10 +437,10 @@ private theorem settlement_prefix {h : History}
 /-- Given an ordered history from registration, when suspension is observed,
 then a real claim matured and settled on that history. Maintenance can follow. -/
 theorem suspension_only_by_settlement {h : History}
-    (done : replay p e 0 (.ordinary .absent) h = some (.suspended l r)) :
+    (done : replay p e 0 (.ordinary .keyUnknown) h = some (.suspended l r)) :
     ∃ before after slot live claim,
       h = before ++ (slot, SAction.settle) :: after ∧
-      replay p e 0 (.ordinary .absent) before = some (.claimed live claim) ∧
+      replay p e 0 (.ordinary .keyUnknown) before = some (.claimed live claim) ∧
       claim.rotation = r ∧ claim.openedAt + p.window ≤ slot ∧
       replay p e slot (.suspended live r) after = some (.suspended l r) := by
   exact (settlement_prefix done).resolve_left (by simp)

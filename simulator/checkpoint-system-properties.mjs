@@ -5,9 +5,9 @@
 import {evidenceFor} from './checkpoint-system-core.mjs';
 import {equal} from './registry-economic-core.mjs';
 import {stateKind,leafOf,hasOutput,actionKind,entitles} from './checkpoint-simulator-core.mjs';
-export const SYSTEM_THEOREMS=['T8_leaf_agrees_with_state','T8_edges_leave_the_leaf','T8_present_implies_registered','T8_leaf_states','T8_utxo_iff_active','T8_leaf_never_absent_again','T8_mint_once','T8_sysstep_partition','sys_conviction_consumes_commitment','sys_conviction_after_opening_slot','commitment_closes_in_or_after_window',
+export const SYSTEM_THEOREMS=['T8_leaf_agrees_with_state','T8_edges_leave_the_leaf','T8_present_implies_registered','T8_leaf_states','T8_utxo_iff_active','T8_leaf_never_key_unknown_again','T8_mint_once','T8_sysstep_partition','sys_conviction_consumes_commitment','sys_conviction_after_opening_slot','commitment_closes_in_or_after_window',
   'registration_installs_booked_facts','local_event_uses_own_authorization','sys_step_keeps_deployment','sys_commitment_survives_key_state_step','sys_conviction_refused_for_other_deployment'];
-const rowAt=(state,aid)=>state.aids.find(r=>equal(r.aid,aid))??{aid,state:'absent',leaf:'absent',status:'never-registered',origin:null,pending:null};
+const rowAt=(state,aid)=>state.aids.find(r=>equal(r.aid,aid))??{aid,state:'keyUnknown',leaf:'keyUnknown',status:'never-registered',origin:null,pending:null};
 export function systemProperties(cell,result=cell.result) {
   const kind=Object.keys(cell.command)[0],command=cell.command[kind],before=cell.input;
   const after=result.ok?.state??before,old=rowAt(before,command.aid),next=rowAt(after,command.aid),accepted=!!result.ok;
@@ -16,10 +16,10 @@ export function systemProperties(cell,result=cell.result) {
   row('T8_leaf_agrees_with_state',true,()=>after.aids.every(r=>r.leaf===leafOf(r.state)));
   const localKind=kind==='register'?'register':kind==='local'?actionKind(command.action):null;
   row('T8_edges_leave_the_leaf',accepted&&localKind!==null,()=>equal(before.aids.map(r=>[r.aid,r.leaf]),after.aids.map(r=>[r.aid,r.leaf]))===(localKind!=='register'));
-  row('T8_present_implies_registered',after.aids.some(r=>r.state!=='absent'),()=>after.aids.every(r=>r.state==='absent'||r.leaf!=='absent'));
-  row('T8_leaf_states',true,()=>after.aids.every(r=>(r.leaf==='active')===hasOutput(r.state)&&(r.leaf!=='retired'||r.state==='convicted')));
-  row('T8_utxo_iff_active',true,()=>after.aids.every(r=>hasOutput(r.state)===(r.leaf==='active')));
-  row('T8_leaf_never_absent_again',accepted&&before.aids.some(r=>r.leaf!=='absent'),()=>before.aids.every(r=>{const n=rowAt(after,r.aid);return(r.leaf==='absent'||n.leaf!=='absent')&&(r.leaf!=='retired'||n.leaf==='retired');}));
+  row('T8_present_implies_registered',after.aids.some(r=>r.state!=='keyUnknown'),()=>after.aids.every(r=>r.state==='keyUnknown'||r.leaf!=='keyUnknown'));
+  row('T8_leaf_states',true,()=>after.aids.every(r=>(r.leaf==='keyActive')===hasOutput(r.state)&&(r.leaf!=='keyTerminal'||r.state==='keyTerminal')));
+  row('T8_utxo_iff_active',true,()=>after.aids.every(r=>hasOutput(r.state)===(r.leaf==='keyActive')));
+  row('T8_leaf_never_key_unknown_again',accepted&&before.aids.some(r=>r.leaf!=='keyUnknown'),()=>before.aids.every(r=>{const n=rowAt(after,r.aid);return(r.leaf==='keyUnknown'||n.leaf!=='keyUnknown')&&(r.leaf!=='keyTerminal'||n.leaf==='keyTerminal');}));
   row('registration_installs_booked_facts', accepted && kind === 'register', () => {
     const live = next.state.present?.l;
     const booking = command.booking.request;
@@ -39,7 +39,7 @@ export function systemProperties(cell,result=cell.result) {
       e === live.epoch && sn === live.sn && target === action["sn'"]) &&
       (action.op !== 'deposit' || evidence.depositAuthorized.some(([e]) => e === live.epoch + 1));
   });
-  row('T8_mint_once',accepted&&localKind==='register',()=>old.leaf==='absent');
+  row('T8_mint_once',accepted&&localKind==='register',()=>old.leaf==='keyUnknown');
   // The complete oracle result includes both value flows and every stored
   // origin/association field; success was constructed with the actual event.
   row('T8_sysstep_partition',accepted,()=>['register','local','book','complete','openCommitment','reveal','sweep'].includes(kind)&&equal(result,cell.result));

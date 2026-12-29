@@ -38,7 +38,7 @@ Every other case fails closed: no checkpoint; multiple ACTIVE candidates; a
 stale or already spent outref; a wrong policy or asset; a malformed or
 mismatched datum; ARMED; or FROZEN.
 
-A convicted identity (the terminal state after a duplicity proof) is not a
+An identity whose key is terminal (after a duplicity proof) is not a
 further role to reject. In version 1 conviction burned the AID token, so it left nothing to resolve and the application met the no-checkpoint case. There is no identity-root inclusion proof and no separate
 Freeze-registry absence proof: Freeze changes the sovereign checkpoint's own
 role address.
@@ -60,8 +60,8 @@ eligible holding iff authenticated network, release and checkpoint credential
 
 The lifecycle check accepts a present checkpoint when its frozen and poisoned
 bits are clear and its age is at least the juvenility window (`born_at + W ≤ now`,
-equality included). A frozen, poisoned, juvenile, pending-termination or convicted
-checkpoint is refused, and so is an absent one. There is no parked state: a
+equality included). A frozen, poisoned, juvenile or pending-termination
+checkpoint is refused, and so is an identity with no checkpoint, its key unknown or terminal. There is no parked state: a
 checkpoint is alive until it is convicted. The relying application checks
 authorization for its own operation separately.
 
@@ -76,9 +76,9 @@ Three consequences an integrator should plan for:
   incarnation per AID, ever within that registry, so "exactly one candidate" is enforced on chain
   instead of being a residual the consumer carries.
 - **Conviction is the only end, and it is terminal.** The chain follows
-  KERI: no key event un-duplicates an identifier, so `Convicted` has no
-  exit. There is no owner exit either, so a registered AID is alive until it
-  is convicted. An application must not expect a convicted one to return.
+  KERI: no key event un-duplicates an identifier, so a terminal key has no
+  exit. There is no owner exit either, so a registered AID is alive until its
+  checkpoint is convicted. An application must not expect a terminal key to return.
 
 ## Pending Singular registry integration
 
@@ -233,11 +233,11 @@ produces no output to resolve at all.
 | Poisoned | the owner's current quorum | any witnessed rotation |
 | Frozen | a freeze, which pays `B` to the payee it names, because the pool of advance funds was below the premium | a rotation with `deposit` (the unfreeze) |
 | Juvenile | time, after a registration | `W` slots elapse |
-| Pending termination | anyone, with a duplicity proof and an eligible commitment | its associated consuming Registry fold completes retirement |
-| Convicted | the associated fold after a duplicity proof | never |
+| Pending termination | anyone, with a duplicity proof and an eligible commitment | its associated consuming Registry fold makes the key terminal |
+| Key terminal | the associated fold after a duplicity proof | never |
 
 An application should not treat any of these as an error condition to retry.
-Each is a statement that the identity is currently unfit to authorize, and each clears by its own rule in the table (a witnessed rotation, a depositing rotation, or time) — except the last two rows: a pending termination ends only when the matching fold consumes its termination request, and a convicted identity never returns.
+Each is a statement that the identity is currently unfit to authorize, and each clears by its own rule in the table (a witnessed rotation, a depositing rotation, or time) — except the last two rows: a pending termination ends only when the matching fold consumes its termination request, and a terminal key never returns.
 
 ## Compromised controller keys
 

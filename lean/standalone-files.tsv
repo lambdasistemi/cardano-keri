@@ -5,6 +5,7 @@ ApplicationPendingReadChecks.lean	run		Reads a convicted input through the check
 AttestationChecks.lean	check		Guards on the mint of a depositing rotation and on the two policies of a conviction.
 AxiomInventory.lean	elsewhere	scripts/check-lean-traceability.sh	Lists the axioms of every declaration; takes minutes.
 CheckpointAtomChecks.lean	run		Fixed observations of the checkpoint; the subject of the checkpoint atom mutation campaign.
+CheckpointBoundedRivalVectors.lean	check		The conviction rows of a registry with a fault bound; no other implementation reads them yet.
 CheckpointCommitmentDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
 CheckpointDatumDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
 CheckpointDepositDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.

@@ -38,7 +38,7 @@ which does not build a fold for a key the registry already holds. Neither
 refusal changes a checkpoint or the registry's root, and a fold of a new key
 folds. That the registry holds each key once is the rule of the public
 [Singular registry](https://github.com/lambdasistemi/singular/issues/742), at
-commit `d69ab005c3b710aeebf033d3c5cd08c56feb5643`.
+commit `e5562680587c098f6d3f82acfdde9f7078c5e05e`.
 
 **The key of a convicted checkpoint is terminated.** A conviction leaves the identity's
 pending output at the checkpoint validator's address, holding the registry's

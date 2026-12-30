@@ -407,6 +407,10 @@ the whole stake to the refuter); the rule the checkpoint follows is in
   accepts a spend only by a key that was the controller's current key within
   its maximum age, unless the rotation retiring that key was made earlier and
   still lacked the outgoing quorum at that age: the suspension's case.
+  This assumes that a witness reports every event it receipted. The witness of
+  keripy does not, for a rotation that removes it
+  ([#736](https://github.com/lambdasistemi/cardano-keri/issues/736)), so for such
+  a rotation the bound is not established.
   The bound is
   computable from the checkpoint and the registry alone. Four lagging
   witnesses of twelve satisfy a minimum of four and not of five; a rotation that replaces the

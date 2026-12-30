@@ -169,10 +169,12 @@ juvenility window (the age a checkpoint must reach before a consumer trusts it)
 
 The release fixes `W` at 5 minutes, 300,000 milliseconds, the same on every
 network, and every consumer applies it as a floor. The exposure it covers is a
-fact of the design. Advance accepts receipts from the rotation's own, incoming,
-witness set. If the chain lags behind a rotation whose revealed keys later leak,
-an attacker holding those keys can fork the identity with witnesses they
-control. `W` is the window in which anyone watching can present the genuine
+fact of the design. Advance asks for receipts from the rotation's own, incoming,
+witness set and from [enough of the former
+witnesses](joint-witness-confirmation.md). If the chain lags behind a rotation
+whose revealed keys later leak, an attacker holding those keys can fork the
+identity if that many former witnesses also sign the attacker's rotation.
+`W` is the window in which anyone watching can present the genuine
 rotation. If the KEL's witnesses are unreachable during that window, no hunter
 can present it, and the fork is convicted only once the KEL is available again.
 
@@ -506,7 +508,7 @@ events.
 
 ## Threat summary
 
-The **State** column marks whether the response is that of the earlier deployed design (*shipped*) or of the accepted design (*designed*).
+The **State** column says whose response it is. *Shipped* is version 1, whose validators are no longer in the source tree. *Designed* is the accepted design, which the present validators enforce with two differences: they have no poison, and they judge a rival rotation by another rule ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
 
 | Attempt | Response | State |
 |---|---|---|
@@ -518,7 +520,7 @@ The **State** column marks whether the response is that of the earlier deployed 
 | Authorize a value operation with stolen current keys | **No rejection is available** — those keys are the current authority | shipped |
 | Close the checkpoint with stolen current keys | **No rejection was available** — close was a current-controller operation | shipped (earlier deployed design) |
 | Close the checkpoint under the accepted design | No close exists: the model has no owner exit, so there is nothing to authorize | designed |
-| Register a second checkpoint for one AID | **No rejection is available today** | shipped |
+| Register a second checkpoint for one AID | **No rejection was available** | shipped |
 | Same, under the accepted design | Reject: the registry insert needs an absence proof | designed |
 | A relayer unfreezes the owner using her public rotation | Reject: the deposit is unsigned by the new keys | designed |
 | Anyone, the controllers included, moves the refund address after registration | Reject: no step changes the refund address | designed |

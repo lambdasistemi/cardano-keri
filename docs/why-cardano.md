@@ -69,21 +69,25 @@ worth separating, because the first is available today and the second is not.
 This is the property most people miss, and it does not require anyone to build
 a credential layer or a wallet bridge first.
 
-Every move in the lifecycle may be submitted by anyone, and the submitter has
-**no discretion whatsoever**. "Anyone" does not mean "anyone may choose the
-next state"; it means anyone may pay the fee to relay public evidence whose
-result is **already determined**. Registration, rotation, the poison
+Every move in the lifecycle may be submitted by anyone, and the submitter
+**cannot choose the keys**. "Anyone" does not mean "anyone may choose the next
+state"; it means anyone may pay the fee to relay public evidence, and the
+evidence decides which keys the checkpoint holds next. What a submitter does
+choose is money: who receives a premium or a freeze bond, and, for whoever pays
+a registration, its refund address and its pool. Registration, rotation, the poison
 declaration (the owner's own lock on the checkpoint), the freeze, the top-up,
 and the conviction
 are each open to any submitter, and in each case the evidence decides the
-outcome — not the relayer, and not any operator. If one relayer refuses,
+key state — not the relayer, and not any operator. If one relayer refuses,
 anyone else may.
 
 ### What that is worth, item by item
 
 Each line below is a property of the [accepted design](architecture/follow-one-identity.md),
-proved in `lean/CardanoKeri/Checkpoint.lean`. None of them is shipped on
-`main` yet; the epics that build them are on the [roadmap](roadmap.md).
+stated in `lean/CardanoKeri/Checkpoint.lean`. The validators enforce them, with
+two differences: no validator has the poison, and a conviction is judged by
+another rule than the model's
+([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
 
 - **A key compromise is visible.** The owner's current keys can sign one short
   declaration — the **poison** — and every consumer stops trusting the epoch
@@ -103,21 +107,24 @@ proved in `lean/CardanoKeri/Checkpoint.lean`. None of them is shipped on
   registration must prove absence before it inserts. There is no second
   candidate checkpoint for a consumer to disambiguate, and no stale-key holder
   can mint a rival one.
-- **Freshness is visible.** The checkpoint says when it was last bonded and
-  what its pool (the owner's advance funds) holds; a consumer refuses
+- **Freshness is visible.** The checkpoint says when it was booked, and its
+  output shows what its pool (the owner's advance funds) holds; a consumer refuses
   anything younger than the juvenility window `W`, the age a checkpoint must
   reach before a consumer trusts it; and an identity whose pool has run dry
-  gets frozen by a hunter (anyone paid to land rotations, or to freeze a
+  can be frozen by a hunter (anyone paid to land rotations, or to freeze a
   checkpoint that can no longer pay for one) rather than quietly drifting
   behind its KEL.
 - **It is consumable without an oracle.** The key state is in an inline datum.
   A validator reads it as a reference input and decides for itself. There is
   no service to be up, no writer to be honest, and no completeness claim for
   anyone to assert.
-- **Every move of value is fixed in advance.** The bonds and the pool leave
-  only to the refund address chosen by whoever paid the registration, and no
-  step changes it. A relayer landing the owner's public rotation cannot
-  unfreeze her or move the money.
+- **Every move of value is fixed in advance.** The premium of a
+  rotation goes to the payee its submitter names, the freeze bond to the payee
+  of a freeze or to the claimant of a settled claim, and the conviction bond to
+  the convictor. What a conviction leaves goes to the refund address chosen by
+  whoever paid the registration, and no step changes that address. A relayer
+  landing the owner's public rotation cannot unfreeze her and takes no more than
+  the premium.
 - **There is no owner exit.** A checkpoint is alive until it is convicted,
   so a thief holding only the current keys cannot erase the identity and
   take the money.

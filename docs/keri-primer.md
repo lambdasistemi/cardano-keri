@@ -112,7 +112,7 @@ Every event must be receipted by at least 2 of your 3 witnesses before it is val
 - Return signed receipts
 - Host your KEL publicly
 
-As long as fewer than the threshold collude, duplicity is impossible — no witness will sign a conflicting event.
+An honest witness does not sign a conflicting event. Two conflicting events can both reach the threshold only if some witnesses sign both: with two receipts out of three witnesses, one dishonest witness is enough. A cardano-keri registry has a rule of its own for this: [joint witness confirmation](design/joint-witness-confirmation.md).
 
 ---
 
@@ -172,7 +172,7 @@ KERI solves identity portability and key rotation. It does not solve:
 | Gap | Cardano adds |
 |---|---|
 | Approximate event ordering (witness timestamps) | Exact global slot ordering |
-| Duplicity detection (watchers after the fact) | Duplicity prevention (UTxO spent once, structurally impossible) |
+| Duplicity detection (watchers after the fact) | One live checkpoint for an identifier in a registry, and a conviction when two valid rotations conflict |
 | No composability with contracts | Smart contract integration, DeFi, governance |
 | Off-chain only | On-chain data anchoring via MPFS value cages |
 
@@ -180,7 +180,7 @@ The `cardano-keri` bridge reuses the same Ed25519 keys Veridian already manages.
 
 ## Blake3: the Cardano path is native
 
-The attested registry supports E-prefix inception proofs up to 1,024 dressed bytes. A valid larger inception, such as the 1,083-byte-class example in the [AID model](design/aid-model.md), exceeds that proof. The [archived Blake2b proposal](design/blake2b256-requirement.md) records an earlier design.
+The registry proves the digest of an inception of up to 2,048 bytes; one over 1,024 bytes is proved [in two parts](architecture/chunk-certificate-costs.md). The [archived Blake2b proposal](design/blake2b256-requirement.md) records an earlier design.
 
 ---
 

@@ -124,7 +124,8 @@ for the atomic mint/insertion obligation and the model's evidence limits.
 
 The new checkpoint's juvenile window starts at `born_at`, the booking's validity upper bound, which can precede the fold: it is unconsumable until `born_at + W`, and a fold that lands after that has no juvenile period left. That window is
 what bounds the stale-key registration above — anyone can advance the
-checkpoint onward with the controller's later public rotations, and the moment
+checkpoint onward with each later public rotation of the controller that enough of the
+former witnesses confirmed, and the moment
 that happens the checkpoint's operative key state is the controller's; the refund address chosen at registration does not change, and a conviction pays the bond still held and the remaining pool to it.
 
 ## Advance
@@ -224,7 +225,8 @@ for the atomic mint/insertion obligation and the model's evidence limits.
 
 The new checkpoint's juvenile window starts at `born_at`, the booking's validity upper bound, which can precede the fold: it is unconsumable until `born_at + W`, and a fold that lands after that has no juvenile period left. That window is
 what bounds the stale-key registration above — anyone can advance the
-checkpoint onward with the controller's later public rotations, and the moment
+checkpoint onward with each later public rotation of the controller that enough of the
+former witnesses confirmed, and the moment
 that happens the checkpoint's operative key state is the controller's; the refund address chosen at registration does not change, and a conviction pays the bond still held and the remaining pool to it.
 
 ## Advance: bond option and premium
@@ -332,7 +334,7 @@ new sequence.
 ### In 0.7.0
 
 Freeze survives, with a different job. It is not a punishment for lag — the
-party who can prove a later witnessed rotation can simply **land** it, which leaves the checkpoint fresh and costs the owner at most the premium from the pool, so paying for the
+party who can prove a later rotation, confirmed by enough of the former witnesses as a freeze requires, can simply **land** it, which leaves the checkpoint fresh and costs the owner at most the premium from the pool, so paying for the
 freeze instead would pay for the harmful move.
 
 Instead a hunter freezes only when the owner's **pool is short** and the checkpoint is neither frozen nor poisoned: the hunter presents a later witnessed rotation with a freeze attestation for the spent checkpoint, and `B` goes to the payee the freeze names. The datum changes only its frozen bit to true, so the old keys stay. A depositing rotation clears the bit and restores `B`. There is no deadline, no claim, no thaw window: the owner comes back by

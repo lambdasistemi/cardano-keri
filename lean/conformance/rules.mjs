@@ -115,6 +115,11 @@ const baseRules = [
   row('missing', 'Compare distinct authenticated signed event identities for conviction.',
     [dup('duplicity')], 'not enforced; the predicate compares selected forward fields',
     [convict('fn forward_agrees(')], [573]),
+  // The model has had this since #997; no validator does. January has no claim at all.
+  {...row('partial', 'Any rotation the checkpoint would accept without the claim refutes it, whatever its number relative to the claimed one.',
+    [at(model('Checkpoint'), 'def refute '), dup('rotationValid')], 'a claim is refuted by its own rotation, which at the claimed number must carry the recorded digest, or by one with a lower number; a different rotation at the claimed number or above it is refused',
+    [at('onchain/validators/checkpoint_register.ak', 'new_sn < claim.sn'), at('onchain/validators/checkpoint_register.ak', 'new_sn == claim.sn'), at(ck('attest'), 'new_sn != at_sn ||')], [997]),
+    january: {coverage: 'missing', status: 'the January source has no claim and no refutation of one', sites: []}},
 ];
 
 // Main's assessment where the December validators changed what a row says; January keeps the reviewed binding.

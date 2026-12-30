@@ -846,4 +846,159 @@ theorem conviction_establishes_duplicity {p env before after aid key}
       subst comparison
       exact ⟨previous, writer, observed, stored, presented, minted, prior, judged⟩
 
+/-! ## Identifiers that are keys
+
+The kind of an identifier is what its derivation code says. A key that cannot rotate (codes `B`,
+`1AAA`, `1AAC`, `1AAI`) promises no next key: a registry with a fault bound never takes it, and no
+reachable system convicts it. -/
+
+/-- Given a key that cannot rotate, when its opening is accepted, then the recorded history is an
+inception that promises no next key and names no witness. -/
+private theorem nontransferable_opening {env : Env} {aid datum history}
+    (kind : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some (.basic false))
+    (opened : env.initialHistory aid datum = some history) :
+    ∃ event witnesses, history = .inception event witnesses ∧ event.event.nextKeys = [] ∧
+      witnesses = [] := by
+  obtain ⟨_, _, e, k, _, _, _, read, _, bound, same⟩ := Env.initialHistory_opening opened
+  rw [kind] at read
+  cases read
+  simp only [Application.InceptionPrefix.OpeningReads.binding, Bool.false_or, Bool.and_eq_true,
+    List.isEmpty_iff] at bound
+  exact ⟨e.signed, e.witnesses, same, bound.2.1.1, bound.2.1.2⟩
+
+/-- Given a registry with a fault bound, when the inception of a key that cannot rotate is offered,
+then no history opens: the bound asks for witnesses and such a key names none. -/
+theorem nontransferable_never_opens_under_a_bound {s : Sys} {env : Env} {aid datum policy}
+    (bounded : s.witnessProfile = .joint policy)
+    (kind : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some (.basic false)) :
+    s.initialHistory env aid datum = none := by
+  cases found : s.initialHistory env aid datum with
+  | none => rfl
+  | some history =>
+    have allowed : s.witnessProfile.inception aid history = true := (Option.filter_eq_some_iff.mp found).2
+    obtain ⟨event, witnesses, rfl, _, unwitnessed⟩ :=
+      nontransferable_opening kind (Sys.initialHistory_opened found)
+    subst unwitnessed
+    simp [bounded, WitnessProfile.inception, JointWitnessRotation.witnessedInception] at allowed
+
+/-- Given a registry with a fault bound, when any identifier is registered, then a key that cannot
+rotate is left without an origin. -/
+theorem nontransferable_never_registers_under_a_bound {p env s s' aid policy}
+    (bounded : s.witnessProfile = .joint policy)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false))
+    (event : RegistrationEvent p env s s') : s'.origins aid = s.origins aid := by
+  obtain ⟨registered, _, _, _, _, st, _, _, _, _, b, origin, _, _, _, _, facts, rfl⟩ := event
+  by_cases same : aid = registered
+  · cases same
+    have refused := nontransferable_never_opens_under_a_bound (datum := b.request.datum) bounded kind
+    rw [refused] at facts
+    cases facts.2
+  · simp [Sys.installOrigin, Sys.set, same]
+
+/-- Every history stored for this identifier is its inception, and promises no next key. -/
+private def OnlyItsInception (s : Sys) (aid : AID) : Prop :=
+  ∀ history, s.writers aid = some history →
+    ∃ event witnesses, history = .inception event witnesses ∧ event.event.nextKeys = []
+
+private theorem rotation_history_accepted {s : Sys} {env : Env} {aid sn history}
+    (accepted : s.rotationHistory env aid sn = some history) :
+    ∃ previous event, s.writers aid = some previous ∧
+      s.witnessProfile.rotation previous.datum.commitments event = true := by
+  unfold Sys.rotationHistory at accepted
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  split at accepted
+  · rename_i pass
+    simp only [Bool.and_eq_true] at pass
+    exact ⟨_, _, by assumption, pass.2⟩
+  · contradiction
+
+private theorem no_successor_of_an_empty_promise {s : Sys} {env : Env} {aid sn history}
+    (only : OnlyItsInception s aid) (accepted : s.rotationHistory env aid sn = some history) : False := by
+  obtain ⟨previous, event, written, pass⟩ := rotation_history_accepted accepted
+  obtain ⟨_, _, rfl, empty⟩ := only previous written
+  have valid := WitnessProfile.rotation_valid pass
+  simp [Duplicity.rotationValid, Duplicity.signingValid, EventHistory.datum_commitments,
+    EventHistory.predecessor, empty] at valid
+
+private theorem set_only_its_inception {s : Sys} {subject aid : AID} {st : State}
+    {writer : Option EventHistory} {spend : Option Registry.Conviction}
+    (prior : OnlyItsInception s aid)
+    (valid : subject = aid → ∀ history : EventHistory, writer = some history →
+      ∃ event witnesses, history = .inception event witnesses ∧ event.event.nextKeys = []) :
+    OnlyItsInception (s.set subject st writer spend) aid := by
+  intro history stored
+  by_cases same : aid = subject
+  · cases writer with
+    | none => exact prior history (by simpa [Sys.set, same] using stored)
+    | some written =>
+      simp [Sys.set, same] at stored
+      cases stored
+      exact valid same.symm _ rfl
+  · exact prior history (by simpa [Sys.set, same] using stored)
+
+private theorem local_only_its_inception {s : Sys} {env : Env} {subject aid action successor}
+    (same : subject = aid) (prior : OnlyItsInception s aid)
+    (stored : (s.localWriter env subject action).join = some successor) :
+    ∃ event witnesses, successor = .inception event witnesses ∧ event.event.nextKeys = [] := by
+  rw [same] at stored
+  cases action <;> simp [Sys.localWriter] at stored
+  case convict => split at stored <;> contradiction
+  case rotate sn _ _ =>
+    cases found : s.rotationHistory env aid sn <;> simp [found] at stored
+    exact (no_successor_of_an_empty_promise prior found).elim
+  case freeze sn _ =>
+    cases found : s.rotationHistory env aid sn <;> simp [found] at stored
+
+private theorem reachable_only_its_inception {p env s aid} (reach : SysReach p env s)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false)) : OnlyItsInception s aid := by
+  induction reach with
+  | init => intro history absent; cases absent
+  | step _ step prior =>
+    cases step with
+    | register registration =>
+      obtain ⟨subject, _, _, _, _, st, _, _, _, _, b, origin, _, _, _, _, facts, rfl⟩ := registration
+      intro history stored
+      refine set_only_its_inception (subject := subject) (st := st) (writer := some origin.inception)
+        (spend := none) prior ?_ history stored
+      intro same installed written
+      cases same
+      cases written
+      obtain ⟨event, witnesses, opened, empty, _⟩ :=
+        nontransferable_opening kind (Sys.initialHistory_opened facts.2)
+      exact ⟨event, witnesses, opened, empty⟩
+    | «local» transition =>
+      obtain ⟨subject, action, _, _, st, _, _, _, rfl⟩ := transition
+      have kept := set_only_its_inception (subject := subject) (st := st) (aid := aid)
+        (spend := st.producingSpend (env subject)) prior
+        (fun same _ written =>
+          local_only_its_inception (action := action) (env := env subject) same prior written)
+      unfold Sys.retireRevealed
+      cases action.revealed <;> exact kept
+    | book booking =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := booking
+      exact prior
+    | complete completion =>
+      obtain ⟨subject, _, _, _, rfl⟩ := completion
+      intro history stored
+      exact set_only_its_inception (subject := subject) (st := .keyTerminal) (writer := none)
+        (spend := none) prior (by simp) history stored
+    | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior
+    | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior
+    | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior
+
+/-- Given any reachable system, with a bound or without, then no conviction edge leaves it for a key
+that cannot rotate: its stored history is its inception, and an inception is never convicted. -/
+theorem nontransferable_is_never_convicted {p env before after aid key}
+    (reach : SysReach p env before)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false)) :
+    ¬ ConvictionEdge p env aid key before after := by
+  intro edge
+  obtain ⟨writer, _, stored, _⟩ := conviction_compares_authenticated_writer reach edge
+  obtain ⟨_, _, rfl, _⟩ := reachable_only_its_inception reach kind writer stored
+  exact inception_conviction_refused reach stored edge
+
 end CardanoKeri.Checkpoint

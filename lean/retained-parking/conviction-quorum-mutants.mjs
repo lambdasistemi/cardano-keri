@@ -39,6 +39,7 @@ namespace CardanoKeri.Checkpoint.ConvictionQuorum.Mutants
 open CardanoKeri Duplicity JointWitnessRotation
 open CardanoKeri.CheckpointConviction (Tip Rival Comparison)
 open CardanoKeri.Checkpoint.Examples (p deployment live rotatedLive)
+open CardanoKeri.Application.InceptionPrefix (OpeningReads Kind)
 set_option maxRecDepth 10000
 set_option maxHeartbeats 2000000
 
@@ -182,6 +183,30 @@ row('noBoundTreatedAsABoundOfZero',
     'convictsWith (changed CardanoKeri.JointWitnessRotation.accepts) noBound.tip noBound.rival', true],
   ['advance', 'WitnessProfile.rotation .abandoned noBoundPrior noBound.rival',
     'changed CardanoKeri.JointWitnessRotation.accepts .abandoned noBoundPrior noBound.rival', true]]);
+
+// A key that cannot rotate. The opening's binding is threaded through copies of the two
+// definitions that read it.
+// Spelled out: under CardanoKeri.Checkpoint the short name Evidence is the conviction rival.
+const evidence = ['(e : Evidence)', '(e : CardanoKeri.Application.InceptionPrefix.Evidence)'];
+const bindingType = 'OpeningReads → List UInt8 → Nat → CardanoKeri.Application.InceptionPrefix.Evidence → Kind → Bool';
+source += `
+` + copy('InceptionPrefixOpening', 'OpeningReads.accepts', `openingAcceptsWith (binding : ${bindingType})`,
+  evidence, ['reads.binding bytes aid e k', 'binding reads bytes aid e k']);
+source += copy('Checkpoint', 'Env.initialHistory', `openingWith (binding : ${bindingType})`,
+  ['env.inceptionOpening.accepts bytes aid e k', 'openingAcceptsWith binding env.inceptionOpening bytes aid e k']);
+source += `example : openingWith OpeningReads.binding = Env.initialHistory := rfl
+`;
+const openingRow = (id, event, witnesses, profile, ...edits) => {
+  const honest = `((Sys.init deployment ${profile}).initialHistory (readsOf "B" ${event} ${witnesses}) 11 (some 777)).isSome`;
+  row(id, copy('InceptionPrefixOpening', 'OpeningReads.binding', 'changed', evidence, ...edits),
+    [['registration', honest,
+      `((openingWith changed (readsOf "B" ${event} ${witnesses}) 11 (some 777)).filter
+        ((Sys.init deployment ${profile}).witnessProfile.inception 11)).isSome`, false]]);
+};
+openingRow('aFixedKeyMayNameWitnesses', 'fixedKeyWitnessed', 'roster', '(.joint policy)',
+  [' && e.witnesses.isEmpty', '']);
+openingRow('aFixedKeyMayPromiseAKey', 'fixedKeyPromising', '[]', '.abandoned',
+  ['e.signed.event.nextKeys.isEmpty && ', '']);
 
 // The control of the statement that the owner advances while the short rival is presented: in the
 // same state and environment, with only the quorum dropped, a conviction edge leaves it. The judgment

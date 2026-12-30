@@ -58,7 +58,8 @@ abbrev Rival := Duplicity.SignedEvent
 /-- At a rotated checkpoint the mint judges one rival as the registry's advance
 from the previous commitments would: the rival's own rules, and in a registry
 with a fault bound the outgoing witness minimum. The authenticated writer and
-rival must have distinct event digests. -/
+rival must have distinct event digests. The identifier's derivation code is not read: nothing here
+can see it, so a key that can rotate is judged as a digest of the inception is. -/
 def accepts (tip : Tip) (rival : Rival) : Bool :=
   match tip.previous with
   | none => false

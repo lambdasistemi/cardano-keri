@@ -413,4 +413,53 @@ theorem unbounded_registry_reaches_conviction_without_a_common_witness :
     commonWitnesses previous.predecessor version observed.rival == []
   | _, _ => false
 
+/-! ## Identifier kinds -/
+
+open Application.InceptionPrefix (kindOf)
+
+-- The identifier of the journey above is a key that can rotate, code D. A conviction is judged from
+-- the tip and the rival alone, so this journey, tight at F + 1, is the example for code D.
+#guard kindOf (env rival 11).inceptionOpening.prefixCode 11 == some (.basic true)
+
+/-- The checkpoint's reads for an identifier of the given code, opening the given inception. -/
+def readsOf (code : String) (opened : SignedEvent) (witnesses : List Nat) : Env :=
+  { env rival 11 with inceptionOpening := { (env rival 11).inceptionOpening with
+      prefixCode := fun subject => if subject == 11 then some code else none
+      decodeEvidence := fun bytes => if bytes == [1] then some ⟨opened, witnesses⟩ else none } }
+
+/-- The inception of a key that cannot rotate: its own key, no next key, no witness, no seal. -/
+def fixedKey : SignedEvent :=
+  signed ⟨11, 0, .inception, 0, [11], .count 1, [], .count 0, [], [], 0, [], "fixed/inception"⟩ [11] []
+def fixedKeyWitnessed : SignedEvent :=
+  signed { fixedKey.event with witnessThreshold := 3 } [11] [10, 11, 12]
+def fixedKeyPromising : SignedEvent :=
+  signed { fixedKey.event with nextKeys := [11], nextThreshold := .count 1 } [11] []
+
+#guard ((Sys.init deployment).initialHistory (readsOf "B" fixedKey []) 11 (some 777)).isSome
+#guard ((Sys.init deployment (.joint policy)).initialHistory (readsOf "B" fixedKey []) 11 (some 777)).isNone
+#guard ((Sys.init deployment (.joint policy)).initialHistory
+  (readsOf "B" fixedKeyWitnessed roster) 11 (some 777)).isNone
+#guard ((Sys.init deployment).initialHistory (readsOf "B" fixedKeyPromising []) 11 (some 777)).isNone
+-- The same witnessed inception opens under the bound with code D: only the code refuses it.
+#guard ((Sys.init deployment (.joint policy)).initialHistory
+  (readsOf "D" fixedKeyWitnessed roster) 11 (some 777)).isSome
+
+def fixedKeyOrigin : Origin := { origin with inception := .inception fixedKey [] }
+def fixedKeyRegistered : Sys :=
+  (Sys.init deployment).installOrigin 11 (.checkpointLive live) fixedKeyOrigin
+
+/-- Given a registry without a bound, then a checkpoint of a key that cannot rotate is reachable, so
+`nontransferable_is_never_convicted` speaks of checkpoints that exist. -/
+theorem fixed_key_checkpoint_is_reachable :
+    SysReach p (fun _ => readsOf "B" fixedKey []) fixedKeyRegistered ∧
+    fixedKeyRegistered.states 11 = .checkpointLive live ∧
+    kindOf (readsOf "B" fixedKey []).inceptionOpening.prefixCode 11 = some (.basic false) := by
+  refine ⟨.step (.init deployment) ?_, rfl, by decide⟩
+  have opened : (Sys.init deployment).initialHistory (readsOf "B" fixedKey []) 11
+      registration.request.datum = some fixedKeyOrigin.inception := by decide
+  apply SysStep.register
+  exact ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .checkpointLive live,
+    CardanoKeri.Registry.Examples.p, registryEnv, cfg, registrationReceipt, registration, fixedKeyOrigin,
+    rfl, rfl, Step.register 1 42 5 (by decide), delivered_origin, ⟨by decide, opened⟩, rfl⟩
+
 end CardanoKeri.Checkpoint.ConvictionQuorum

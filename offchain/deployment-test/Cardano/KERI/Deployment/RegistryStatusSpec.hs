@@ -21,9 +21,10 @@ import Cardano.KERI.AID.Application (RegistryIdentity (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), checkpointDatumFromData, checkpointDatumToData)
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), SuspensionClaim (..), recordedDatumToData)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.AID.Release (ClaimTerms (..), ReleaseIdentity (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.KEL (StreamEvent (..), parseInceptionExport, streamEvents)
 import Cardano.KERI.Deployment.RecordedHistory
+import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Read (renderReadback)
@@ -33,9 +34,10 @@ import Cardano.KERI.Deployment.Registry.Readback (readCheckpoint)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationAddress, applicationPolicyId, statePolicyId, terminationApprovalName)
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), loadTestBlueprint, noFaults, testTerms, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (resolverOf, runWith, stub)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (serialiseAddr)
 import Cardano.Ledger.Api.Scripts.Data (Datum (NoDatum))
@@ -91,8 +93,18 @@ data Scene = Scene
     }
 
 scene :: IO Scene
-scene = do
-    world <- newAttestedWorld 1_000
+scene = newAttestedWorld 1_000 >>= sceneOver
+
+-- | The same identifiers over a registry whose claim window is forty seconds, as the journeys' registry has, not the release's seven days.
+sceneWithShortWindow :: IO Scene
+sceneWithShortWindow = do
+    blueprint <- loadTestBlueprint
+    let checkpoint = registryCheckpointTerms testTerms
+        terms = testTerms{registryCheckpointTerms = checkpoint{termsClaim = releaseClaimTerms{claimWindowMilliseconds = 40_000}}}
+    newWorldWith terms blueprint 1_000 >>= sceneOver
+
+sceneOver :: World -> IO Scene
+sceneOver world = do
     first' <- loadExport "kli-export-single.cesr"
     second' <- loadExport "kli-export-2-of-5.cesr"
     (request, _) <- bookDirectly world first'
@@ -261,8 +273,12 @@ withoutClaimWindow world =
 alone prints.
 -}
 recordedAs :: (CheckpointDatumV2 -> RecordedDatum) -> (World -> World) -> IO ((ExitCode, [String], String), [String])
-recordedAs recorded changed = do
-    Scene{scWorld = world, scFolded = key} <- scene
+recordedAs = recordedOver scene
+
+-- | 'recordedAs' over the registry of the scene given.
+recordedOver :: IO Scene -> (CheckpointDatumV2 -> RecordedDatum) -> (World -> World) -> IO ((ExitCode, [String], String), [String])
+recordedOver deployed recorded changed = do
+    Scene{scWorld = world, scFolded = key} <- deployed
     view <- viewOf world
     (ref, out) <- holdingOf world key
     facts <- liveFactsOf out
@@ -734,6 +750,10 @@ spec = describe "#239 one status for an identifier" $ do
         it "gives the opening time plus the window to the millisecond, the first moment a settlement is accepted" $ do
             ((_, printed, _), _) <- recordedAs (`CheckpointClaimedDatum` claimOpenedAt (newYear + 1)) id
             filter ("settle-from" `isPrefixOf`) printed `shouldBe` ["settle-from: 2027-01-08T00:00:00.001Z"]
+        it "adds the registry's own window, forty seconds where the registry gives forty" $ do
+            ((code, printed, _), _) <- recordedOver sceneWithShortWindow (`CheckpointClaimedDatum` claimOpenedAt newYear) id
+            code `shouldBe` ExitSuccess
+            filter ("settle-from" `isPrefixOf`) printed `shouldBe` ["settle-from: 2027-01-01T00:00:40Z"]
         it "says when the claim opened, and why, where the registry's claim window is not recorded" $ do
             ((code, printed, _), _) <- recordedAs (`CheckpointClaimedDatum` claimOpenedAt newYear) withoutClaimWindow
             code `shouldBe` ExitSuccess

@@ -97,7 +97,7 @@ step:
   who: treasury
   say: "Nothing on chain for this AID: the treasury fails closed, and only a registration can happen first."
   expect:
-    verdict: not-present
+    verdict: not-checkpoint-live
 step:
   slot: 0
   who: friend
@@ -148,7 +148,7 @@ fork:
     expect:
       ok: false
       reason: key-unknown-needs-register
-      verdict: not-present
+      verdict: not-checkpoint-live
       exhibits: [T7_step_iff_stepFn, T8_key_unknown_only_registers, T8_leaf_agrees_with_state, T8_leaf_states, T8_present_implies_registered, T8_utxo_iff_active, T9_juvenility_is_consumer_only, consumableStateB_iff]
 fork:
   id: zero-bond
@@ -170,7 +170,7 @@ fork:
     expect:
       ok: false
       reason: invalid-params
-      verdict: not-present
+      verdict: not-checkpoint-live
       exhibits: [T9_juvenility_is_consumer_only]
 fork:
   id: twice

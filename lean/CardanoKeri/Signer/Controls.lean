@@ -87,13 +87,13 @@ def paymentOver : Observation :=
 output of exactly the flow's amount. The first conjunct is the unaltered spend. -/
 theorem checkpoint_successor_and_flow_are_exact :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) rotationOfFive ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) rotationOfFive ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) twoSuccessors ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) twoSuccessors ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) paymentTwice ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) paymentTwice ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) paymentOver := by
+        carrier rotatedFlow (.checkpointLive rotatedLive) paymentOver := by
   signer_decide
 
 /-- The return's change at the payer's payment credential, with a stake credential the payer does
@@ -161,13 +161,13 @@ def paymentWithToken : Observation :=
 /-- The successor is the one the step's state describes, and a payment carries no token. -/
 theorem checkpoint_successor_and_payment_are_exact :
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) successorElsewhere ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) successorElsewhere ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) successorWithToken ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) successorWithToken ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) successorWrongDatum ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) successorWrongDatum ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) paymentWithToken := by
+        carrier rotatedFlow (.checkpointLive rotatedLive) paymentWithToken := by
   signer_decide
 
 /-- A release whose ledger form of an address differs from the form outputs are read in. -/
@@ -208,14 +208,14 @@ def CheckpointStepRequired : Prop :=
 theorem unauthorised_deposit_is_no_step :
     ¬ SpendAccepted i rp Checkpoint.Examples.p Examples.env active 11
       (⟨103, advanceObs, 0, advanceLedger⟩ : Transaction foldWorld (after foldWorld advanceObs))
-      registered carrier advanced (.rotate 1 .deposit 6) 3 depositFlow (.present rotatedLive) := by
+      registered carrier advanced (.rotate 1 .deposit 6) 3 depositFlow (.checkpointLive rotatedLive) := by
   intro h
   have step := h.2.2.2.2.1
   cases step <;> contradiction
 
 theorem signer_needs_the_checkpoint_step : CheckpointStepRequired :=
   ⟨Checkpoint.Examples.p, Examples.env, registered, foldWorld, _, carrier, advanced, 1, 6, 3,
-    depositFlow, .present rotatedLive, ⟨103, advanceObs, 0, advanceLedger⟩, ⟨6, none⟩,
+    depositFlow, .checkpointLive rotatedLive, ⟨103, advanceObs, 0, advanceLedger⟩, ⟨6, none⟩,
     journey_run, foldReach,
     reachNeutral foldReach advanceObs 0 advanceLedger (by signer_decide) (by signer_decide)
       (by signer_decide),
@@ -717,9 +717,9 @@ theorem application_step_without_dues_donates_nothing :
 /-- A checkpoint spend donates what its flow donates: an ordinary flow, nothing. -/
 theorem checkpoint_spend_donates_nothing :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) rotationOfFive ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) rotationOfFive ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) {rotationOfFive with donation := 1} := by
+        carrier rotatedFlow (.checkpointLive rotatedLive) {rotationOfFive with donation := 1} := by
   signer_decide
 
 /-- The commitment and attestation steps owe the treasury nothing: each honest step passes and the

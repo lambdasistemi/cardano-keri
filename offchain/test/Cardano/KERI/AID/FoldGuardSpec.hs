@@ -82,15 +82,15 @@ specTerminal = describe "a registration of a terminal key cannot be folded" $ do
         foldRefusal held gone dave `shouldBe` Nothing
 
 specBooking :: Spec
-specBooking = describe "the termination of a key is booked only from a pending output" $ do
-    it "does not refuse a key with a pending output, whichever place it has among the pending keys" $
+specBooking = describe "the termination of a key is booked only from a convicted output" $ do
+    it "does not refuse a key with a convicted output, whichever place it has among the convicted keys" $
         mapM_ (\key -> bookingRefusal held key `shouldBe` Nothing) held
-    it "refuses a key with no pending output, and names it" $
-        bookingRefusal held dave `shouldBe` Just (NoPendingOutput dave)
-    it "refuses every key when no checkpoint is pending" $
-        mapM_ (\key -> bookingRefusal [] key `shouldBe` Just (NoPendingOutput key)) held
-    it "refuses a terminal key, whose active token no pending output holds" $
-        mapM_ (\key -> bookingRefusal held key `shouldBe` Just (NoPendingOutput key)) gone
+    it "refuses a key with no convicted output, and names it" $
+        bookingRefusal held dave `shouldBe` Just (NoConvictedOutput dave)
+    it "refuses every key when no checkpoint is convicted" $
+        mapM_ (\key -> bookingRefusal [] key `shouldBe` Just (NoConvictedOutput key)) held
+    it "refuses a terminal key, whose active token no convicted output holds" $
+        mapM_ (\key -> bookingRefusal held key `shouldBe` Just (NoConvictedOutput key)) gone
 
 -- | A rejection as the node renders it: the inputs that are gone, then the failures that follow.
 rejection :: String -> [String] -> String

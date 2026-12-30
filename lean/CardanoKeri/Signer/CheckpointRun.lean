@@ -71,7 +71,7 @@ def convictFlow : Flow :=
 
 /-- The checkpoint system after the drained rotation. -/
 def drainedSys : Sys :=
-  registered.set 11 (.present { live with sn := 1, epoch := 1, pool := 0 })
+  registered.set 11 (.checkpointLive { live with sn := 1, epoch := 1, pool := 0 })
     (some (.rotation origin.inception (Duplicity.writerFixture 11 1 .rotation)))
 
 /-- The carrier history of the registration: the one output the fold creates. -/
@@ -122,7 +122,7 @@ def keepWitness : CheckpointWitness where
   action := .rotate 1 .keep 6
   now := 3
   flow := rotatedFlow
-  state := .present rotatedLive
+  state := .checkpointLive rotatedLive
   obs := advanceObs
   identity := 103
   fee := 0
@@ -140,7 +140,7 @@ def topUpWitness : CheckpointWitness :=
   { keepWitness with
     mintEnv := Examples.env,
     out := toppedUp, action := .topUp 2, flow := { poolIn := 2 },
-    state := .present toppedUpLive, obs := topUpObs }
+    state := .checkpointLive toppedUpLive, obs := topUpObs }
 
 /-- The run's freeze, after a rotation that drained the pool (premium five). -/
 def freezeWitness : CheckpointWitness :=
@@ -148,7 +148,7 @@ def freezeWitness : CheckpointWitness :=
     mintEnv := readsMint .freeze [(alien, 1)] Examples.env,
     p := p5, s := drainedSys, edges := drainedEdges,
     w := after foldWorld drainObs, old := drained, out := frozen, action := .freeze 2 6,
-    now := 4, flow := freezeFlow, state := .present frozenLive, obs := freezeObs,
+    now := 4, flow := freezeFlow, state := .checkpointLive frozenLive, obs := freezeObs,
     identity := 106 }
 
 /-- The run's conviction, by the committed payee at address 7. -/
@@ -157,7 +157,7 @@ def convictWitness : CheckpointWitness :=
     mintEnv := convictionReadsMint [(alien, 1)] Examples.env,
     s := committed, edges := rotationEdges, w := pledgeWorld, old := advanced,
     out := convicted, action := .convict 7 commitment, now := 5, flow := convictFlow,
-    state := .terminationPending rotatedLive.hash, obs := convictionObs, identity := 105,
+    state := .checkpointConvicted rotatedLive.hash, obs := convictionObs, identity := 105,
     payer := ⟨7, none⟩ }
 
 end CardanoKeri.Signer

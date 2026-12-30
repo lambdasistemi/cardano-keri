@@ -4,8 +4,8 @@
 //// well-formed threshold, or the empty set with threshold zero; at an inception only.
 
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, DatumInvalid, DatumValid, KeyMaterial, KeyStateView, Live,
-  NextIllFormed, datum_v2_inception_well_formed,
+  CheckpointDatumV2, CheckpointLive, DatumInvalid, DatumValid, KeyMaterial,
+  KeyStateView, NextIllFormed, datum_v2_inception_well_formed,
 }
 use cardano_keri/checkpoint/empty_next_bytes as bytes
 use cardano_keri/checkpoint/registration.{
@@ -31,7 +31,7 @@ fn state_of(key: ByteArray) -> KeyStateView {
 }
 
 fn datum_of(identifier: ByteArray, d: KeyStateView) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: identifier,
     sn: 0,
     epoch: 0,

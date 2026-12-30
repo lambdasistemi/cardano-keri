@@ -1,33 +1,33 @@
 [
   {
-    "id": "pending-consumer-accepted",
-    "before": "  | .terminationPending _ => false\n  | .keyUnknown | .keyTerminal => false",
-    "after": "  | .terminationPending _ => true\n  | .keyUnknown | .keyTerminal => false",
-    "failure": "pending-consumer-refused",
-    "owner": "CardanoKeri.Checkpoint.pending_consumer_refused, CardanoKeri.Checkpoint.consumableStateB_iff",
+    "id": "convicted-consumer-accepted",
+    "before": "  | .checkpointConvicted _ => false\n  | .keyUnknown | .keyTerminal => false",
+    "after": "  | .checkpointConvicted _ => true\n  | .keyUnknown | .keyTerminal => false",
+    "failure": "convicted-consumer-refused",
+    "owner": "CardanoKeri.Checkpoint.checkpoint_convicted_consumer_refused, CardanoKeri.Checkpoint.consumableStateB_iff",
     "test": "CheckpointRetentionChecks"
   },
   {
-    "id": "live-pending-wrong-key",
-    "before": "              .terminationPending l.hash)",
-    "after": "              .terminationPending { l.hash with sn := l.sn + 1 })",
-    "failure": "live-conviction-pending-key",
+    "id": "live-convicted-wrong-key",
+    "before": "              .checkpointConvicted l.hash)",
+    "after": "              .checkpointConvicted { l.hash with sn := l.sn + 1 })",
+    "failure": "live-conviction-convicted-key",
     "owner": "CardanoKeri.Checkpoint.T12_convict_exact",
     "test": "CheckpointRetentionChecks"
   },
   {
     "id": "live-premature-retirement",
-    "before": "              .terminationPending l.hash)",
+    "before": "              .checkpointConvicted l.hash)",
     "after": "              .keyTerminal)",
-    "failure": "live-conviction-pending-key",
+    "failure": "live-conviction-convicted-key",
     "owner": "CardanoKeri.Checkpoint.T12_convict_exact",
     "test": "CheckpointRetentionChecks"
   },
   {
-    "id": "pending-output-lost",
-    "before": "  | .present _ | .terminationPending _ => true",
-    "after": "  | .terminationPending _ => false\n  | .present _ => true",
-    "failure": "live-conviction-pending-key",
+    "id": "convicted-output-lost",
+    "before": "  | .checkpointLive _ | .checkpointConvicted _ => true",
+    "after": "  | .checkpointConvicted _ => false\n  | .checkpointLive _ => true",
+    "failure": "live-conviction-convicted-key",
     "owner": "CardanoKeri.Checkpoint.T8_utxo_iff_active",
     "test": "CheckpointRetentionChecks"
   },

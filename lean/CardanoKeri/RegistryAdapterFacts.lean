@@ -116,7 +116,7 @@ theorem return_interval_present (s : Sys) (u : Singular.EconomicUtxo) (r : Singu
 
 /-- Given a return member that names a booked registration; when the imported
 rejection judges that member; then it applies the registration grounds, never
-the termination or not-pending refusals. -/
+the termination or not-convicted refusals. -/
 theorem return_member_is_registration (s : Sys) (interval : Singular.Interval)
     (member : Singular.OutRef × Singular.RejectReason) (b : Singular.RegistrationBooking)
     (found : returnedRegistration s member = some b) :

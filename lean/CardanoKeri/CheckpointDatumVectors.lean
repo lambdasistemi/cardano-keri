@@ -41,7 +41,7 @@ structure Accepted where
   keys : KeyMaterial
   now : Slot
 
-def registered (pool : Nat) : State := .present ⟨0, 0, false, false, 100, pack (refundBytes 57), pool, false⟩
+def registered (pool : Nat) : State := .checkpointLive ⟨0, 0, false, false, 100, pack (refundBytes 57), pool, false⟩
 
 def acceptedCases : List Accepted := [
   ⟨"registered-funded", "just registered with a funded premium pool, read after its juvenility window: accepted; the pool is held in the value, not the datum",
@@ -49,17 +49,17 @@ def acceptedCases : List Accepted := [
   ⟨"registered-juvenile", "the same checkpoint read one slot before its juvenility window ends: decoded, refused by the consumer",
     aidE, registered 5000000, simpleKeys, 109⟩,
   ⟨"rotated", "a live checkpoint after rotations, with weighted thresholds and witnesses: accepted",
-    aidE2, .present ⟨7, 3, false, false, 100, pack (refundBytes 57), 0, false⟩, richKeys, 200⟩,
+    aidE2, .checkpointLive ⟨7, 3, false, false, 100, pack (refundBytes 57), 0, false⟩, richKeys, 200⟩,
   ⟨"topped-up", "a live checkpoint topped up once since its last rotation: accepted; the mark only refuses a second top-up",
-    aidE2, .present ⟨7, 3, false, false, 100, pack (refundBytes 57), 4, true⟩, richKeys, 200⟩,
+    aidE2, .checkpointLive ⟨7, 3, false, false, 100, pack (refundBytes 57), 4, true⟩, richKeys, 200⟩,
   ⟨"poisoned", "a live checkpoint its current keys have poisoned: decoded, refused by the consumer",
-    aidE, .present ⟨4, 2, true, false, 100, pack (refundBytes 57), 3, false⟩, simpleKeys, 200⟩,
+    aidE, .checkpointLive ⟨4, 2, true, false, 100, pack (refundBytes 57), 3, false⟩, simpleKeys, 200⟩,
   ⟨"frozen", "a live checkpoint whose bond is frozen: decoded, refused by the consumer",
-    aidE, .present ⟨4, 2, false, true, 100, pack (refundBytes 57), 3, false⟩, simpleKeys, 200⟩,
-  ⟨"pending-termination", "a convicted checkpoint awaiting its terminating fold: decoded, refused by the consumer",
-    aidE, .terminationPending ⟨2, 4⟩, simpleKeys, 200⟩,
+    aidE, .checkpointLive ⟨4, 2, false, true, 100, pack (refundBytes 57), 3, false⟩, simpleKeys, 200⟩,
+  ⟨"checkpoint-convicted", "a convicted checkpoint awaiting its terminating fold: decoded, refused by the consumer",
+    aidE, .checkpointConvicted ⟨2, 4⟩, simpleKeys, 200⟩,
   ⟨"large-numbers", "sequence number and epoch beyond 2^64 (tagged big numbers) and a 70-byte refund address (chunked): accepted",
-    aidB, .present ⟨18446744073709551621, 1180591620717411303424, false, false, 100, pack (refundBytes 70), 0,
+    aidB, .checkpointLive ⟨18446744073709551621, 1180591620717411303424, false, false, 100, pack (refundBytes 70), 0,
       false⟩,
     simpleKeys, 200⟩]
 
@@ -95,14 +95,14 @@ def refusedData : List (String × String × Data) := [
   ("version-3", "an unknown version constructor", .constr 2 [.constr 0 liveFields]),
   ("version-no-field", "version 2 without its field", .constr 1 []),
   ("version-two-fields", "version 2 with two fields", .constr 1 [.constr 0 liveFields, .constr 0 liveFields]),
-  ("unknown-form", "a version 2 form that is neither live nor pending termination", .constr 1 [.constr 2 liveFields]),
+  ("unknown-form", "a version 2 form that is neither checkpoint live nor checkpoint convicted", .constr 1 [.constr 2 liveFields]),
   ("live-eight-fields", "a live datum without its key material", live (liveFields.take 8)),
   ("live-without-topped-up", "a live datum without the top-up mark, the earlier eight-field layout",
     live ((liveFields.take 7) ++ [keyMaterialData simpleKeys])),
   ("live-ten-fields", "a live datum with an extra field", live (liveFields ++ [.int 0])),
-  ("pending-with-keys", "a pending-termination datum carrying key material, the earlier four-field layout",
+  ("convicted-with-keys", "a convicted datum carrying key material, the earlier four-field layout",
     .constr 1 [.constr 1 [.bytes (utf8 aidE), .int 4, .int 2, keyMaterialData simpleKeys]]),
-  ("pending-negative-epoch", "a pending-termination datum with a negative epoch",
+  ("convicted-negative-epoch", "a convicted datum with a negative epoch",
     .constr 1 [.constr 1 [.bytes (utf8 aidE), .int 4, .int (-2)]]),
   ("aid-integer", "the AID as an integer", withField 0 (.int 5)),
   ("sn-negative", "a negative sequence number", withField 1 (.int (-1))),
@@ -160,10 +160,10 @@ def intJson (n : Int) : Json := if n.natAbs < 9007199254740992 then toJson n els
 def hexJson (bs : List Nat) : Json := toJson (toHex bs)
 
 def stateJson : State → Json
-  | .present l => Json.mkObj [("form", "live"), ("sn", natJson l.sn), ("epoch", natJson l.epoch),
+  | .checkpointLive l => Json.mkObj [("form", "checkpointLive"), ("sn", natJson l.sn), ("epoch", natJson l.epoch),
       ("poisoned", toJson l.poisoned), ("frozen", toJson l.frozen), ("bornAt", natJson l.bornAt),
       ("refundTo", hexJson (unpack l.refundTo)), ("pool", natJson l.pool), ("toppedUp", toJson l.toppedUp)]
-  | .terminationPending h => Json.mkObj [("form", "terminationPending"), ("sn", natJson h.sn),
+  | .checkpointConvicted h => Json.mkObj [("form", "checkpointConvicted"), ("sn", natJson h.sn),
       ("epoch", natJson h.epoch)]
   | .keyUnknown => Json.mkObj [("form", "keyUnknown")]
   | .keyTerminal => Json.mkObj [("form", "keyTerminal")]
@@ -211,14 +211,14 @@ def table : Except String Json := do
     ("params", Json.mkObj [("W", natJson params.W)]),
     ("layout", Json.mkObj [
       ("CheckpointDatum", toJson "V1 = constructor 0 (refused); V2 = constructor 1 [CheckpointDatumV2]"),
-      ("CheckpointDatumV2.Live", toJson "constructor 0 [aid: bytes, sn: int, epoch: int, poisoned: Bool, frozen: Bool, born_at: int, refund_to: bytes, topped_up: Bool, keys: KeyMaterial]"),
-      ("CheckpointDatumV2.TerminationPending", toJson "constructor 1 [aid: bytes, sn: int, epoch: int]; no key material"),
+      ("CheckpointDatumV2.CheckpointLive", toJson "constructor 0 [aid: bytes, sn: int, epoch: int, poisoned: Bool, frozen: Bool, born_at: int, refund_to: bytes, topped_up: Bool, keys: KeyMaterial]"),
+      ("CheckpointDatumV2.CheckpointConvicted", toJson "constructor 1 [aid: bytes, sn: int, epoch: int]; no key material"),
       ("KeyMaterial", toJson "constructor 0 [cur_keys: List<bytes>, cur_threshold: Threshold, next_keys: List<bytes>, next_threshold: Threshold, witnesses: List<bytes>, toad: int]"),
       ("Threshold", toJson "Unweighted = constructor 0 [int]; Weighted = constructor 1 [List<List<Weight>>]; Weight = constructor 0 [num: int, den: int]"),
       ("Bool", toJson "False = constructor 0 []; True = constructor 1 []"),
       ("aid", toJson "the AID's qualified CESR text bytes (UTF-8), as the registry key"),
       ("pool", toJson "not in the datum: decoded as 0; the amount is held in the output's value"),
-      ("pendingSizeBound", toJson s!"{pendingSizeBound} bytes: the largest serialised TerminationPending datum for an AID of at most 44 bytes with sn and epoch below 2^64")]),
+      ("checkpointConvictedSizeBound", toJson s!"{checkpointConvictedSizeBound} bytes: the largest serialised CheckpointConvicted datum for an AID of at most 44 bytes with sn and epoch below 2^64")]),
     ("accepted", Json.arr accepted.toArray),
     ("refused", Json.arr refused.toArray)])
 
@@ -321,22 +321,22 @@ def kindControls : Except String Nat := do
       count := count + 1
   pure count
 
-/-- Every committed pending-termination datum within the bound's premises (an AID of at most
-44 bytes, sequence number and epoch below 2^64) is at most `pendingSizeBound` bytes. Returns
+/-- Every committed convicted datum within the bound's premises (an AID of at most
+44 bytes, sequence number and epoch below 2^64) is at most `checkpointConvictedSizeBound` bytes. Returns
 how many rows it measured, which must not be zero. -/
-def pendingSizes (rs : Array Json) : Except String Nat := do
+def checkpointConvictedSizes (rs : Array Json) : Except String Nat := do
   let mut count := 0
   for row in rs do
     let id ← str row ["id"]
     let some a := acceptedCases.find? (·.id == id) | throw s!"{id}: no such accepted case"
-    let .terminationPending h := a.state | continue
+    let .checkpointConvicted h := a.state | continue
     unless (utf8 a.aid).length ≤ 44 && h.sn < 18446744073709551616 && h.epoch < 18446744073709551616 do
       continue
     let bytes ← ofHex (← str row ["datum"])
-    unless bytes.length ≤ pendingSizeBound do
-      throw s!"{id}: a pending-termination datum of {bytes.length} bytes exceeds {pendingSizeBound}"
+    unless bytes.length ≤ checkpointConvictedSizeBound do
+      throw s!"{id}: a convicted datum of {bytes.length} bytes exceeds {checkpointConvictedSizeBound}"
     count := count + 1
-  if count == 0 then throw "no pending-termination row within the bound's premises"
+  if count == 0 then throw "no convicted-datum row within the bound's premises"
   pure count
 
 def checkTable (j : Json) : Except String (Nat × Nat × Nat × Nat × Nat) := do
@@ -347,6 +347,6 @@ def checkTable (j : Json) : Except String (Nat × Nat × Nat × Nat × Nat) := d
   for row in accepted do verifyAccepted row
   for row in refused do verifyRefused row
   let fields := (← fieldControls accepted verifyAccepted) + (← fieldControls refused verifyRefused)
-  pure (accepted.size, refused.size, fields, ← kindControls, ← pendingSizes accepted)
+  pure (accepted.size, refused.size, fields, ← kindControls, ← checkpointConvictedSizes accepted)
 
 end CardanoKeri.CheckpointDatum.Vectors

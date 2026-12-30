@@ -21,7 +21,7 @@ scenario with a flipped expectation
 core guard flipped: a rotation at a sequence not later than the checkpoint’s lands
 core effect changed: a paid rotation pays the premium to the refund address, not to the payee
 core guard flipped: a checkpoint is convicted without a proof against its key state
-core guard flipped: pending custody takes a local step
+core guard flipped: a convicted checkpoint takes a local step
 core effect changed: a deposit restarts juvenility (D-040 says it does not)
 core effect changed: a rotation moves the refund address to its payee (T6_refund_fixed)
 core guard weakened: a deposit lands without the new keys’ signature (T6_deposit_requires_new_keys)
@@ -35,9 +35,9 @@ theorem property seeded to lie: T6 conservation on the pool
 a checker made vacuous: T1_sn_monotone’s predicate replaced by true (the auditor’s survivor)
 a fabricated violation dropped from the table (T14_pool_decreases_only_by_premium has no falsifier)
 structural row m-consumableB: the consumer’s Bool mirror drops the freeze bit (consumableStateB_iff must red)
-pending consumer observation admits custody
-pending custody observation drops its representative
-structural row m-held-dreg: held() returns no conviction bond for a present checkpoint (T10_bonds_are_observable must red)
+convicted consumer observation admits custody
+convicted custody observation drops its representative
+structural row m-held-dreg: held() returns no conviction bond for a live checkpoint (T10_bonds_are_observable must red)
 structural row m-held-key-terminal: held() returns a pool for a key-terminal state (key_terminal_holds_no_bonds_or_pool must red)
 the stored template drifts from the page (page.css with one rule changed)
 page with its tree removed
@@ -85,7 +85,7 @@ checkpoint-simulator-scenario-gate.mjs: loop «values that are not natural numbe
 checkpoint-simulator-scenario-gate.mjs: loop «parameters a bad value is put in» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «actions a bad value is put in» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «live datum fields corrupted» handed nothing
-checkpoint-simulator-scenario-gate.mjs: loop «pending datum fields corrupted» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «convicted datum fields corrupted» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «evidence kinds corrupted» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «entries of an evidence row corrupted» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «values that are not a state» handed nothing
@@ -148,7 +148,7 @@ checkpoint-simulator-scenario-gate.mjs: loop «theorems of the recorded convicti
 checkpoint-simulator-scenario-gate.mjs: loop «lamps of a session transition» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «registered AIDs looked for among the leaves» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «live fields compared across a claimed step» handed nothing
-checkpoint-simulator-scenario-gate.mjs: loop «moves offered in pending custody» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «moves offered when convicted» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «story numbers held in order» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «theorems of an attempt from Key terminal» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «refusal reasons looked for among the asserted» handed nothing

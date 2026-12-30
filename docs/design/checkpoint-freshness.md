@@ -313,7 +313,7 @@ the minted tokens and every consumer's acceptances.
 | `query` | any party | a witness that has receipted some event; a willing controller always, a third party only while public | a reply dated now, reporting the log up to the last event that witness receipted |
 | `forge` | attacker | a compromised witness | any reply |
 | `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves; with a claim open, an advance is accepted only to the claimed rotation, with its digest, and that refutes the claim: the stake is split between the treasury and the advancing party|
-| `suspend` | any party, in a transaction that funds the stake | an ordinary checkpoint (no claim open, not suspended, still holding its freeze bond); a rotation later than the checkpoint, signed by the committed next keys; showing it without the funded transaction changes nothing | a claim, with the registry's stake of 22 ADA, opened now; the stake is held in the checkpoint |
+| `suspend` | any party, in a transaction that funds the stake | a checkpoint with nothing recorded (no claim open, not suspended, still holding its freeze bond); a rotation later than the checkpoint, signed by the committed next keys; showing it without the funded transaction changes nothing | a claim, with the registry's stake of 22 ADA, opened now; the stake is held in the checkpoint |
 | `refute` | any party | an open claim, until it settles; the claimed rotation with its matching digest and joint confirmation | the checkpoint advances to the rotation; the claim is gone; of its stake 13.2 ADA is donated to the treasury and the rest goes to the refuter |
 | `refute` by an earlier rotation | any party | an open claim, until it settles; a rotation strictly after the checkpoint and strictly before the claimed one, jointly confirmed, signed, opening the committed next keys; the earlier route refuses one at or past the claimed number | the checkpoint advances to that rotation; the claim is gone; the stake is split as above |
 | `settle` | any party, as a transaction | an open claim whose window of seven days has elapsed; a claim on a jointly confirmed rotation still settles if nobody submitted a refutation first | the checkpoint is suspended on the claimed rotation; the freeze bond `B` and the stake are paid to the suspender |
@@ -331,7 +331,7 @@ stateDiagram-v2
     Following: Following the log<br/>keys and anchors accepted, subject to each consumer's freshness
     Claimed: Claim open<br/>keys refused, anchors accepted
     Suspended: Suspended<br/>keys and anchors refused
-    Convicted: Convicted, pending custody<br/>the key still active
+    Convicted: Checkpoint convicted<br/>the key still active
     KeyTerminal: Key terminal
     [*] --> Following: registration
     Following --> Following: advance, every rotation on the way with the outgoing quorum
@@ -660,7 +660,7 @@ flowchart LR
 
 | Choice | What is fixed |
 |---|---|
-| The checkpoint | The redeemer names the registry's seed and the identifier. The policy requires a reference input holding exactly one unit of the identifier's representative asset (state policy; name from the registry name and the identifier's text, as in [the consumer identity](consumer-identity.md)) and reads its inline datum as a version 2 Live datum of that identifier. A pending, undecodable or absent datum is the model's `checkpointState = none`. The address is not checked; the premise below discharges it. |
+| The checkpoint | The redeemer names the registry's seed and the identifier. The policy requires a reference input holding exactly one unit of the identifier's representative asset (state policy; name from the registry name and the identifier's text, as in [the consumer identity](consumer-identity.md)) and reads its inline datum as a version 2 Live datum of that identifier. A convicted, undecodable or absent datum is the model's `checkpointState = none`. The address is not checked; the premise below discharges it. |
 | Reply form | A reply is a keripy `rpy` on route `/ksn/<witness>` with its non-transferable signature. The facts the replies agree on (`s`, `p`, `d`, `et`, `kt`, `k`, `nt`, `n`, `bt`, `b`, `c`, `ee`, `di`) are carried once; per reply only the position of the witness, the route text, the reply's own digest and date, `a.f`, `a.dt` and the signature. The policy rebuilds each reply's exact bytes and verifies the Ed25519 signature with the key at that position of the checkpoint's list. Agreement of the facts therefore holds by construction: a reply signed over other facts is not held. The model's reply date is the reply's own top-level `dt`, not `a.dt`. |
 | Clauses that are structural on chain | `replyNotHeld` is a signature that does not verify, or a route that is not the text of the listed witness; `duplicateWitness` is a position that does not strictly increase, `unlistedWitness` one outside the list; `expiredValidity` is the ledger's validity check plus the policy's refusal of a transaction without a finite upper bound; the controller's unwillingness is off chain. A reply or a date not in keripy's fixed form is refused as malformed, which has no Lean name. |
 | State comparison | The shared facts equal the datum: `ee.s` is its `sn`; `kt`, `k`, `nt`, `n` its key material, `b` the raw witness keys spelled as `B` texts, `bt` its `toad`. `ee.d` is not compared: the datum holds no establishment digest. Every threshold is spelled as keripy writes it in a reply, the repository's own spelling (`respell_threshold`): a quoted lowercase hexadecimal count (`"0"` for the empty next keys of an abandoned checkpoint), the array of fraction strings of a weighted threshold, an array of arrays for several clauses, a denominator of one left out. Group weights are not read by the consumer decoder of the checkpoint (Lean `threshold?`), so a datum holding one is not a Live checkpoint to any consumer and the mint refuses it as not naming the checkpoint. |
@@ -694,14 +694,14 @@ life. The code for each placement of the asset:
 | Placement | Where the asset is | Code |
 |---|---|---|
 | Mint | one unit, in the holding the booking committed to and in no other output; at the checkpoint credential the registry's configuration names, with a Live datum | `singular_state.mint` (the tokens of registered keys are minted only by a fold that spends the state); `fold.registration_placement`, `fold.registration_mint` |
-| Retention | in the successor at the checkpoint script's own address, with the datum the spend writes; a payee output holds none; a conviction leaves one output holding it, at the script's own address with the pending-termination datum | every spend of `checkpoint_register` (`quantity_of(own_input.output.value, registry.policy, aid_name) == 1`, `quantity_of(mint, registry.policy, aid_name) == 0`, the successor's value); the retired spend refuses everything |
+| Retention | in the successor at the checkpoint script's own address, with the datum the spend writes; a payee output holds none; a conviction leaves one output holding it, at the script's own address with the convicted datum | every spend of `checkpoint_register` (`quantity_of(own_input.output.value, registry.policy, aid_name) == 1`, `quantity_of(mint, registry.policy, aid_name) == 0`, the successor's value); the retired spend refuses everything |
 | Release to the application | in a termination request at the application's address with **no datum**, beside the termination approval, until the fold | `checkpoint_register` release; `application/termination.termination_shape` (`output.datum == NoDatum`) |
 | Burn | gone | `fold.termination_held`, `fold.termination_burn` |
 
 Between a termination booking and its fold the application holds the unit with
-no datum, and before that the pending output holds it with a datum that is not
+no datum, and before that the convicted checkpoint's output holds it with a datum that is not
 a Live one; the datum clause refuses both (the vectors hold the asset with no
-datum, with only the hash of a datum, with a pending datum and with an
+datum, with only the hash of a datum, with a convicted datum and with an
 inline datum of another shape). So the policy accepts a checkpoint only in a
 state where the scripts put a Live datum beside the asset. The premise rests on
 these scripts as released and on the ledger's accounting of values; no
@@ -745,7 +745,7 @@ compared with the parameters on chain today.
 | mint follows the model | every distinct projected mint cell of the Lean trace corpus the chain decides (268 of the 317 rows, counted at the same commit in `onchain/lib/cardano_keri/freshness_mint_vectors.ak`: 268 `row_mint_` functions, 317 rows in all) through the policy, and through the transaction with one unit of the claimed token; each refusal of the chain has rows (`scripts/freshness-mint-vectors.mjs`) |
 | the minted name is the facts | the name of each accepted row from an independent encoder; a tampered name, two units and a second name are refused |
 | real replies | the six real replies of a public preprod test identifier at sequence number 1 mint against a datum of their state; the replies of sequence number 0 are refused against the later datum; one flipped signature byte is refused; file order is refused |
-| the checkpoint is authenticated | no reference input holds the asset; another identifier's asset; two units; the unit with no inline datum, with only a datum hash, with a pending-termination datum, with an inline datum of another shape, with the datum of another identifier; the unit at the application's address with no datum beside the termination approval (with and without a datum hash) |
+| the checkpoint is authenticated | no reference input holds the asset; another identifier's asset; two units; the unit with no inline datum, with only a datum hash, with a convicted datum, with an inline datum of another shape, with the datum of another identifier; the unit at the application's address with no datum beside the termination approval (with and without a datum hash) |
 | roster bound | a roster, a threshold or a key set other than the checkpoint's is refused |
 | dates | the oldest date floors; a reply at, one millisecond before and one after an inclusive and an exclusive bound; a microsecond after is refused |
 | thresholds | the empty next keys with `nt` 0, weighted current and next thresholds of one and of several clauses; a threshold spelled in the other form is refused |

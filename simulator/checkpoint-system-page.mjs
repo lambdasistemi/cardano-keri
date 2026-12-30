@@ -31,8 +31,8 @@ function draw() {
   const ledger=`Deployment ${current.state.deployment} · open commitments ${current.state.commitments.length?current.state.commitments.map(c=>`marker ${c.marker} (AID ${c.aid}, deployment ${c.deployment}, epoch ${c.keyState.epoch}, sequence ${c.keyState.sn})`).join("; "):"none"}\n\n`;
   body.textContent=current.state.aids.length?ledger+current.state.aids.map(row=>{
     const kind=C.stateKind(row.state),held=C.held(current.params,row.state);
-    const key=kind==='present'?row.state.present.l:row.state[kind]?.h;
-    const place=kind==='terminationPending'?(row.pending?', asset with the termination request':', asset at the convicted checkpoint'):'';
+    const key=kind==='checkpointLive'?row.state.checkpointLive.l:row.state[kind]?.h;
+    const place=kind==='checkpointConvicted'?(row.pending?', asset with the termination request':', asset at the convicted checkpoint'):'';
     return `AID ${row.aid} · ${C.STATE_WORDS[C.stateWord(current.params,row.state)]} · registry ${{keyUnknown:'key unknown',keyActive:'key active',keyTerminal:'key terminal'}[row.leaf]} · reader answers ${row.status.replaceAll('-',' ')}${place}\n`+
       `Output ${C.hasOutput(row.state)?'retained':'absent'} · representative ${C.representativeHeld(row.state)} · key ${key?`epoch ${key.epoch}, sequence ${key.sn}`:'none'}\n`+
       `Bonds D=${held.dreg}, B=${held.b}; pool=${held.pool} · origin ${row.origin?'fixed by registration receipt':'none'} · pending request ${row.pending?JSON.stringify(row.pending.reference):'none'}`;

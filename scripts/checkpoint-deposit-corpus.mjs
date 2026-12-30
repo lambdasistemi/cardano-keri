@@ -18,7 +18,7 @@
 // the pool covers it.
 //
 // Mapping of the Lean values onto the ledger values (restated in each header):
-//   present state l             a live version 2 datum: `poisoned`, `frozen`
+//   checkpointLive state l     a live version 2 datum: `poisoned`, `frozen`
 //   l.pool (Lean units)         lovelace: pool x 1,000,000 (P = 2, B = 5, D = 1000)
 //   sn' against l.sn            earlier / equal / later; the later case is the
 //                               genuine witnessed rotation, the other two
@@ -28,7 +28,7 @@
 //                               has net quantity +1 under the evidence policy
 //   env.depositAuthorized (epoch + 1) the new keys signed the intent the validator
 //                               requires; when absent they signed another rotation's
-//   terminationPending          a termination-pending datum
+//   checkpointConvicted         a convicted datum
 //   keyUnknown, keyTerminal     no checkpoint output exists to spend: not
 //                               realizable as a transaction, counted and skipped
 import { spendAttested } from '../simulator/attestation.mjs';
@@ -58,7 +58,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // state the verdict of the same state not topped up, and an accepted deposit
 // rotation clears the mark to the same successor. Both are asserted below for
 // every topped-up cell, which is then emitted like any other.
-const unmarked = (s) => (typeof s === 'object' && s !== null && 'present' in s ? { present: { l: { ...s.present.l, toppedUp: false } } } : s);
+const unmarked = (s) => (typeof s === 'object' && s !== null && 'checkpointLive' in s ? { checkpointLive: { l: { ...s.checkpointLive.l, toppedUp: false } } } : s);
 const cellAt = (s, a, e) => grid.cells.find((c) => c.s === s && c.a === a && c.e === e);
 const cells = [];
 const skipped = [];
@@ -70,7 +70,7 @@ for (const cell of grid.cells) {
   if (act === null) continue;
   const state = grid.states[cell.s];
   const env = grid.envs[cell.e];
-  if (typeof state === 'object' && 'present' in state && state.present.l.toppedUp === true) {
+  if (typeof state === 'object' && 'checkpointLive' in state && state.checkpointLive.l.toppedUp === true) {
     const twin = grid.states.findIndex((s) => JSON.stringify(s) === JSON.stringify(unmarked(state)));
     const other = twin < 0 ? undefined : cellAt(twin, cell.a, cell.e);
     if (!other) throw new Error(`topped-up cell ${cell.s}/${cell.a}/${cell.e} has no cell for the same state not topped up`);
@@ -83,9 +83,9 @@ for (const cell of grid.cells) {
     continue;
   }
   const snPrime = act["sn'"];
-  const isPending = typeof state === 'object' && 'terminationPending' in state;
-  const live = isPending ? null : state.present.l;
-  const hash = isPending ? state.terminationPending.h : { epoch: live.epoch, sn: live.sn };
+  const isConvicted = typeof state === 'object' && 'checkpointConvicted' in state;
+  const live = isConvicted ? null : state.checkpointLive.l;
+  const hash = isConvicted ? state.checkpointConvicted.h : { epoch: live.epoch, sn: live.sn };
   const evidence = env.mintTransactions.advances.find(row => row.kind === 'advance' &&
     row.epoch === hash.epoch && row.sn === hash.sn && row.next === snPrime);
   const evidenced = spendAttested(evidence?.observation, 'advance');
@@ -93,13 +93,13 @@ for (const cell of grid.cells) {
   const verdict = cell.result !== null;
   // The model's guards, recomputed from the cell alone: the corpus must say
   // what the Lean's deposit clauses say.
-  const expected = !isPending && evidenced && live.sn < snPrime && authorized;
+  const expected = !isConvicted && evidenced && live.sn < snPrime && authorized;
   if (expected !== verdict) throw new Error(`cell ${JSON.stringify(cell)} disagrees with the deposit clause`);
   if (verdict) {
     const { flow, state: after } = cell.result;
     const covers = params.P <= live.pool;
     const successor = { ...live, sn: snPrime, epoch: live.epoch + 1, poisoned: false, frozen: false, toppedUp: false, pool: covers ? live.pool - params.P : live.pool };
-    if (!same(after, { present: { l: successor } })) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: the successor is not the rotated state, unfrozen and unpoisoned, with the premium taken from the pool exactly when it covers it`);
+    if (!same(after, { checkpointLive: { l: successor } })) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: the successor is not the rotated state, unfrozen and unpoisoned, with the premium taken from the pool exactly when it covers it`);
     const bIn = live.frozen ? params.B : 0;
     if (flow.bIn !== bIn) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: the deposit is B - bHeld = ${bIn}, the corpus moves ${flow.bIn}`);
     const hunter = covers ? { addr: act.payee, b: 0, dreg: 0, pool: params.P } : null;
@@ -108,13 +108,13 @@ for (const cell of grid.cells) {
   }
   const relation = snPrime < hash.sn ? -1 : snPrime === hash.sn ? 0 : 1;
   cells.push({
-    name: `cell_${isPending ? 'pending' : 'present'}_s${cell.s}_sn${snPrime}_e${cell.e}`,
+    name: `cell_${isConvicted ? 'checkpoint_convicted' : 'checkpoint_live'}_s${cell.s}_sn${snPrime}_e${cell.e}`,
     stateIndex: cell.s,
-    pending: isPending,
-    poisoned: isPending ? false : live.poisoned,
-    frozen: isPending ? false : live.frozen,
-    toppedUp: isPending ? false : live.toppedUp,
-    pool: isPending ? 0 : live.pool,
+    convicted: isConvicted,
+    poisoned: isConvicted ? false : live.poisoned,
+    frozen: isConvicted ? false : live.frozen,
+    toppedUp: isConvicted ? false : live.toppedUp,
+    pool: isConvicted ? 0 : live.pool,
     snPrime,
     relation,
     evidenced,
@@ -125,7 +125,7 @@ for (const cell of grid.cells) {
   else refused += 1;
 }
 
-// Non-vacuity: 24 live states (12 with the top-up mark set) and 1 pending,
+// Non-vacuity: 24 live states (12 with the top-up mark set) and 1 convicted,
 // three requested sequence numbers, two oracles; both verdicts occur, and the
 // accepted cells are exactly the live states (poison, frozen, the mark and every
 // pool) with the later sequence number under the oracle that evidences the
@@ -145,22 +145,22 @@ if (!trace) throw new Error('the corpus has no trace freeze-then-unfreeze');
 const stepAt = trace.steps.findIndex((s) => typeof s.action === 'object' && 'rotate' in s.action && s.action.rotate.op === 'deposit' && s.result !== null);
 const step = trace.steps[stepAt];
 if (!step) throw new Error('freeze-then-unfreeze has no accepted deposit step');
-const before = step.input.present.l;
+const before = step.input.checkpointLive.l;
 if (!(before.frozen === true && before.pool === 1)) throw new Error('the deposit step of the trace is no longer a frozen checkpoint with pool 1');
 if (step.result.flow.bIn !== params.B || step.result.flow.hunter !== null) throw new Error('the deposit step of the trace moves other than the bond');
-if (!same(step.result.state, { present: { l: { ...before, sn: step.action.rotate["sn'"], epoch: before.epoch + 1, frozen: false } } })) throw new Error('the deposit step of the trace does not unfreeze the rotated state keeping the pool');
+if (!same(step.result.state, { checkpointLive: { l: { ...before, sn: step.action.rotate["sn'"], epoch: before.epoch + 1, frozen: false } } })) throw new Error('the deposit step of the trace does not unfreeze the rotated state keeping the pool');
 
 // ---------------------------------------------------------------------
 // The Aiken module
 // ---------------------------------------------------------------------
 const aikenCell = (c) => {
-  const call = c.pending
-    ? `corpus_deposit_pending(${bool(c.evidenced)}, ${bool(c.authorized)})`
+  const call = c.convicted
+    ? `corpus_deposit_convicted(${bool(c.evidenced)}, ${bool(c.authorized)})`
     : `corpus_deposit(${bool(c.poisoned)}, ${bool(c.frozen)}, ${bool(c.toppedUp)}, ${c.pool}, ${c.relation}, ${bool(c.evidenced)}, ${bool(c.authorized)})`;
-  const what = c.pending ? `termination pending, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys` : `live, poisoned ${bool(c.poisoned)}, frozen ${bool(c.frozen)}, topped up ${bool(c.toppedUp)}, pool ${c.pool}`;
+  const what = c.convicted ? `checkpoint convicted, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys` : `live, poisoned ${bool(c.poisoned)}, frozen ${bool(c.frozen)}, topped up ${bool(c.toppedUp)}, pool ${c.pool}`;
   return `/// Lean grid state ${c.stateIndex} (${what}) x deposit rotation(sn' = ${c.snPrime}) x ${c.evidenced ? 'the rotation evidenced' : 'no rotation evidenced'}, ${c.authorized ? 'the deposit authorized' : 'no deposit authorized'}: ${c.verdict ? 'accepted' : 'refused'}.
 test ${c.name}()${c.verdict ? '' : ' fail'} {
-  ${c.pending ? 'run_spend' : 'run'}(${call})
+  ${c.convicted ? 'run_spend' : 'run'}(${call})
 }
 `;
 };
@@ -172,7 +172,7 @@ const aiken = `//// GENERATED by scripts/checkpoint-deposit-corpus.mjs from
 //// The deposit-rotation cells of the Lean corpus's boundary grid (parameters
 //// \`P = ${params.P}\`, \`B = ${params.B}\`, \`D = ${params.D}\`), one test per cell: every live state
 //// (poisoned, frozen and the top-up mark each clear and set, the pool at one below, exactly and one above
-//// the premium), the termination-pending state, a requested sequence number
+//// the premium), the convicted state, a requested sequence number
 //// earlier than, equal to and later than the state's, under an oracle that
 //// evidences the rotation and authorizes the deposit and one that does neither.
 //// A refused cell is a \`fail\` test, an accepted cell passes. The last test is
@@ -189,7 +189,7 @@ const aiken = `//// GENERATED by scripts/checkpoint-deposit-corpus.mjs from
 ////                           carries no signature and no receipt
 ////   depositAuthorized       the new keys sign the intent the validator requires;
 ////                           when it is not, they sign another sequence number's
-////   termination pending     a termination-pending datum
+////   checkpoint convicted    a convicted datum
 ////   keyUnknown, keyTerminal no checkpoint output to spend: ${skipped.length} cells, not realizable
 ////                           as a transaction
 
@@ -203,7 +203,7 @@ use cardano_keri/testing/registry_fixture.{
 }
 use cardano_keri/testing/suspension_terms
 use checkpoint_register
-use deposit_fixture.{Case, corpus_deposit, corpus_deposit_pending}
+use deposit_fixture.{Case, corpus_deposit, corpus_deposit_convicted}
 use event_attestation
 use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond, premium,
@@ -274,7 +274,7 @@ test trace_freeze_then_unfreeze_deposit() {
 // ---------------------------------------------------------------------
 const hsCell = (c) => `    , DepositCell
         { dcName = "${c.name}"
-        , dcPending = ${bool(c.pending)}
+        , dcConvicted = ${bool(c.convicted)}
         , dcPoisoned = ${bool(c.poisoned)}
         , dcFrozen = ${bool(c.frozen)}
         , dcToppedUp = ${bool(c.toppedUp)}
@@ -295,7 +295,7 @@ simulator/checkpoint-simulator-corpus.json. DO NOT EDIT.
 
 The same ${cells.length} cells the Aiken module
 @checkpoint_register_deposit_corpus_tests@ runs: parameters @P = ${params.P}@,
-@B = ${params.B}@, @D = ${params.D}@, every live state, the pending state, a requested
+@B = ${params.B}@, @D = ${params.D}@, every live state, the convicted state, a requested
 sequence number earlier than, equal to and later than the state's, under an
 oracle that evidences the rotation and authorizes the deposit and one that does
 neither. Pools are in Lean units; the expected verdict is the Lean's.
@@ -308,8 +308,8 @@ module Cardano.KERI.AID.Checkpoint.DepositCorpus (
 -- | One deposit-rotation cell.
 data DepositCell = DepositCell
     { dcName :: String
-    , dcPending :: Bool
-    -- ^ the state is a termination pending
+    , dcConvicted :: Bool
+    -- ^ the state is a convicted checkpoint
     , dcPoisoned :: Bool
     , dcFrozen :: Bool
     , dcToppedUp :: Bool

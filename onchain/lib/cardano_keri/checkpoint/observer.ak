@@ -16,7 +16,8 @@ use cardano_keri/checkpoint/advance.{
   AdvanceEvidence, AdvancePredicateValid, advance_predicate,
 }
 use cardano_keri/checkpoint/datum.{
-  DatumValid, KeyMaterial, KeyStateView, Live, datum_v2_inception_well_formed,
+  CheckpointLive, DatumValid, KeyMaterial, KeyStateView,
+  datum_v2_inception_well_formed,
 }
 use cardano_keri/checkpoint/message.{
   SpentCheckpoint, aid_digest, deriveAidAssetName,
@@ -77,7 +78,7 @@ pub fn validate_registration(
   expect InlineDatum(datum_data) = state_output.datum
   let registered = datum.read(datum_data)
   expect datum_v2_inception_well_formed(registered) == DatumValid
-  expect Live { aid, keys, .. } = registered
+  expect CheckpointLive { aid, keys, .. } = registered
   expect Some(digest) = aid_digest(aid)
   // The event's own predicate runs over the key state the datum declares,
   // read as the inception: sequence number and epoch zero.
@@ -131,15 +132,22 @@ pub fn validate_advance(envelope: ObserverEnvelope, tx: Transaction) -> Bool {
   expect Some(own_input) = find_input(tx.inputs, own_ref)
   expect InlineDatum(old_data) = own_input.output.datum
   expect claim.action == observe_advance
-  expect Live { aid, sn: old_sn, epoch: old_epoch, keys: old_keys, .. } = datum.read(
-    old_data,
-  )
+  expect  
+      CheckpointLive { aid, sn: old_sn, epoch: old_epoch, keys: old_keys, .. }
+    = datum.read(old_data)
   expect Some(state_output) = list.find(
     tx.outputs,
     fn(output) { output.address == from_script(claim.checkpoint_policy) },
   )
   expect InlineDatum(new_data) = state_output.datum
-  expect Live { aid: new_aid, sn: new_sn, epoch: new_epoch, keys: new_keys, .. }
+  expect  
+      CheckpointLive {
+        aid: new_aid,
+        sn: new_sn,
+        epoch: new_epoch,
+        keys: new_keys,
+        ..
+      }
     = datum.read(new_data)
   expect new_aid == aid
   expect Some(digest) = aid_digest(aid)
@@ -194,9 +202,9 @@ pub fn validate_freeze(envelope: ObserverEnvelope, tx: Transaction) -> Bool {
   expect evidence: FreezeEvidence = payload
   expect Some(own_input) = find_input(tx.inputs, own_ref)
   expect InlineDatum(old_data) = own_input.output.datum
-  expect Live { aid, sn: old_sn, epoch: old_epoch, keys: old_keys, .. } = datum.read(
-    old_data,
-  )
+  expect  
+      CheckpointLive { aid, sn: old_sn, epoch: old_epoch, keys: old_keys, .. }
+    = datum.read(old_data)
   expect Some(digest) = aid_digest(aid)
   let rotated = evidence.rotated_keys
   expect Some(new_cur) = qualified.key_payloads(rotated.cur_keys)

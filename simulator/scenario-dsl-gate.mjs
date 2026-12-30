@@ -291,7 +291,7 @@ async function checkAtomic() {
         '  who: treasury',
         '  say: "ok"',
         '  expect:',
-        '    verdict: not-present',
+        '    verdict: not-checkpoint-live',
         'THIS IS JUNK',
         '',
       ].join('\n'),
@@ -342,7 +342,7 @@ async function checkAtomic() {
     '  who: treasury',
     '  say: "ok"',
     '  expect:',
-    '    verdict: not-present',
+    '    verdict: not-checkpoint-live',
     '',
   ].join('\n');
   const safeComplete = unsafeComplete.replace('9007199254740992', '1000');

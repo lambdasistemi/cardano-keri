@@ -14,6 +14,13 @@ entries cannot run into each other. Two expressions are equal up to the names of
 A value of a definition that differs only in the texts it holds, as a derived instance does after a
 renaming, is its own class, and each such occurrence must be listed in the allowance.
 
+One number may differ too. The printing function the compiler derives for a structure indents the
+value of each field by the length of the field's name plus four, so a renamed field moves that
+number. Such an indent is its own class, listed in the allowance occurrence by occurrence, and only
+there: every other number that differs makes the value differ, and no line of the allowance can
+permit it. A derived printer is recognised by its place in the source, inside the declaration of its
+structure; a command that writes a printer by hand and gives it that place is not told apart.
+
 Both builds must load the same modules beside the project's own. The run lists what moved under the
 map, for a reader; that list is no check.
 
@@ -191,6 +198,84 @@ partial def differences (a b : Expr) : StateM Seen (Array Difference) := do
   modify fun seen => { seen with differences := seen.differences.insert (⟨a⟩, ⟨b⟩) found }
   return found
 
+/-- One indent of a printing function, `Std.Format.nest k body` with `k` written as a numeral: the
+number, and what it wraps. -/
+def nest? (e : Expr) : Option (Nat × Expr) := do
+  guard (e.isAppOfArity ``Std.Format.nest 2)
+  let indent := e.appFn!.appArg!
+  guard (indent.isAppOfArity ``OfNat.ofNat 3 && indent.appFn!.appFn!.appArg!.isConstOf ``Int)
+  let .lit (.natVal k) := indent.appFn!.appArg! | none
+  let inst := indent.appArg!
+  guard (inst.isAppOfArity ``instOfNat 1 && inst.appArg! == .lit (.natVal k))
+  return (k, e.appArg!)
+
+def withIndent (e : Expr) (k : Nat) (body : Expr) : Expr :=
+  let indent := e.appFn!.appArg!
+  let inst := indent.appArg!
+  let lit : Expr := .lit (.natVal k)
+  let indent := mkApp2 indent.appFn!.appFn! lit (.app inst.appFn! lit)
+  mkApp2 e.appFn!.appFn! indent body
+
+/-- The structure whose derived printing function this is taken to be: `x.repr` of an instance
+`x : Repr S` that is `⟨x.repr⟩` and whose place in the source lies inside the declaration of `S`. The
+place is how a derived printer is recognised: a `deriving` clause gives its instance such a place,
+and an instance written after the structure has none. A command that writes a printer by hand and
+gives it the structure's own place is not told apart. -/
+def derivedPrinter (s : Side) (name : Name) (info : ConstantInfo) : Option Name := do
+  let .str inst "repr" := name | none
+  let .forallE _ (.const structName _) (.forallE _ (.const ``Nat _) (.const ``Std.Format _) _) _ :=
+    info.type | none
+  guard (isStructure s.env structName && s.decls.contains structName)
+  let .defnInfo i ← s.decls[inst]? | none
+  guard (i.type.isAppOfArity ``Repr 1 && i.type.appArg!.isConstOf structName)
+  guard (i.value.isAppOfArity ``Repr.mk 2 && i.value.appArg!.isConstOf name)
+  let (module, start, stop) ← place s.env inst
+  let (within, first, last) ← place s.env structName
+  guard (module == within)
+  guard (!start.lt first && !last.lt stop)
+  return structName
+
+/-- The field of the structure whose value an indent wraps: `repr (S.field x)`. -/
+def wrapped (env : Environment) (structName : Name) (body : Expr) : Option Name := do
+  guard (body.isAppOfArity ``repr 3)
+  let value := body.appArg!
+  let .const projection _ := value.getAppFn | none
+  let .str owner field := projection | none
+  guard (owner == structName && (getStructureFields env structName).contains (.mkSimple field))
+  return projection
+
+/-- The old expression with every indent replaced that moved with the name of the field it wraps,
+and those indents, numbered among the indents of the value. `olds` gives the old name of each
+declaration that moved. Both numbers are the length of the field's name plus four, or the indent is
+left as it is and the values differ. -/
+partial def indents (env : Environment) (structName : Name) (olds : Std.HashMap Name Name)
+    (a b : Expr) : StateM (Nat × Array Difference) Expr := do
+  let go := indents env structName olds
+  match nest? a, nest? b with
+  | some (j, body), some (k, body') =>
+    let number := (← get).1
+    modify fun (seen, found) => (seen + 1, found)
+    let inner ← go body body'
+    let moved := do
+      let field ← wrapped env structName body'
+      guard (wrapped env structName inner == some field)
+      let .str _ new := field | none
+      let .str _ old ← olds[field]? | none
+      guard (old != new && j == old.length + 4 && k == new.length + 4)
+    if j != k && moved.isSome then
+      modify fun (seen, found) => (seen, found.push (number, toString j, toString k))
+      return withIndent a k inner
+    return withIndent a j inner
+  | _, _ =>
+    match a, b with
+    | .app f x, .app f' x' => return .app (← go f f') (← go x x')
+    | .lam n t x i, .lam _ t' x' _ => return .lam n (← go t t') (← go x x') i
+    | .forallE n t x i, .forallE _ t' x' _ => return .forallE n (← go t t') (← go x x') i
+    | .letE n t v x d, .letE _ t' v' x' _ => return .letE n (← go t t') (← go v v') (← go x x') d
+    | .mdata d x, .mdata _ x' => return .mdata d (← go x x')
+    | .proj t i x, .proj _ _ x' => return .proj t i (← go x x')
+    | _, _ => return a
+
 def kind : ConstantInfo → String
   | .defnInfo d =>
     let safety := match d.safety with
@@ -225,11 +310,12 @@ structure Totals where
   value : Nat := 0
   constructors : Nat := 0
   textOnly : Nat := 0
+  indentOnly : Nat := 0
   allowed : Nat := 0
   reused : Nat := 0
 
 def Totals.bad (t : Totals) : Nat :=
-  t.missing + t.new + t.kind + t.type + t.value + t.constructors + t.textOnly + t.reused
+  t.missing + t.new + t.kind + t.type + t.value + t.constructors + t.textOnly + t.indentOnly + t.reused
 
 /-- One line of the map, `old → new`. -/
 def readMap (file : System.FilePath) : IO (Array (Name × Name) × Array String) := do
@@ -295,6 +381,8 @@ def compare (old new : Side) (map : Std.HashMap Name Name)
   let mut used : Std.HashSet Nat := {}
   let mut reached : Std.HashSet Name := {}
   let mut compared := 0
+  let olds : Std.HashMap Name Name :=
+    map.fold (fun m a b => if a == b then m else m.insert b a) {}
   for (name, a) in sorted old.decls do
     let target := map.getD name name
     let some b := new.decls[target]? |
@@ -313,10 +401,17 @@ def compare (old new : Side) (map : Std.HashMap Name Name)
       totals := { totals with type := totals.type + 1 }
     let mut differs : Array Difference := #[]
     let mut valueDiffers := false
+    let mut indented : Array Difference := #[]
     match a, b with
     | .defnInfo x, .defnInfo y =>
       let x := canonical a.levelParams (renameExpr map x.value)
       let y := canonical b.levelParams y.value
+      let mut x := x
+      if let some structName := derivedPrinter new target b then
+        if (derivedPrinter old name a).map (fun n => map.getD n n) == some structName then
+          let (renamed, _, found) := (indents new.env structName olds x y).run (0, #[])
+          x := renamed
+          indented := found
       unless x.equal y do
         if (blank x).equal (blank y) then differs := (differences x y).run' {}
         else valueDiffers := true
@@ -330,22 +425,27 @@ def compare (old new : Side) (map : Std.HashMap Name Name)
     if (members old.env name a).map (fun n => map.getD n n) != members new.env target b then
       IO.println s!"constructors {shown name target}"
       totals := { totals with constructors := totals.constructors + 1 }
-    for (before, s, t) in differs do
+    let found := differs.map (fun d => (false, d)) ++ indented.map (fun d => (true, d))
+    for (isIndent, before, s, t) in found do
       let number := before + 1
       let entry := (name.toString, toString number, s, t)
+      let written := if isIndent then s!"{s} → {t}" else s!"{s.quote} → {t.quote}"
+      let what := if isIndent then "indent" else "text"
       match allowance.findIdx? (· == entry) with
       | some i =>
         -- Two declarations can print the same name, and one line then matches both.
         if used.contains i then
-          totals := { totals with textOnly := totals.textOnly + 1 }
+          totals := if isIndent then { totals with indentOnly := totals.indentOnly + 1 }
+            else { totals with textOnly := totals.textOnly + 1 }
           IO.println s!"refused allowance used twice: {name} {number} {s} {t}"
           continue
         used := used.insert i
         totals := { totals with allowed := totals.allowed + 1 }
-        IO.println s!"allowed text {name} #{number}: {s.quote} → {t.quote}"
+        IO.println s!"allowed {what} {name} #{number}: {written}"
       | none =>
-        totals := { totals with textOnly := totals.textOnly + 1 }
-        IO.println s!"text only {name} #{number}: {s.quote} → {t.quote}"
+        totals := if isIndent then { totals with indentOnly := totals.indentOnly + 1 }
+          else { totals with textOnly := totals.textOnly + 1 }
+        IO.println s!"{what} only {name} #{number}: {written}"
   let mappedAway : Std.HashSet Name :=
     map.fold (fun set a b => if a == b then set else set.insert (userName a)) {}
   for (name, _) in sorted new.decls do
@@ -364,7 +464,7 @@ def compare (old new : Side) (map : Std.HashMap Name Name)
   IO.println s!"compared {compared} declarations (old {old.decls.size}, new {new.decls.size}): \
     missing={totals.missing} new={totals.new} kind={totals.kind} type={totals.type} \
     value={totals.value} constructors={totals.constructors} text-only={totals.textOnly} \
-    (allowed {totals.allowed}) reused={totals.reused}"
+    indent-only={totals.indentOnly} (allowed {totals.allowed}) reused={totals.reused}"
   return (totals, unused + if compared == 0 then 1 else 0)
 
 end Names

@@ -20,7 +20,7 @@ use aiken/crypto.{blake2b_256}
 use cardano/address.{Address, Inline, Script, VerificationKey}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{InlineDatum, NoDatum, Output, OutputReference}
-use cardano_keri/checkpoint/datum.{CheckpointDatumV2, Live}
+use cardano_keri/checkpoint/datum.{CheckpointDatumV2, CheckpointLive}
 use cardano_keri/checkpoint/datum_v2_vectors as v2
 use cardano_keri/checkpoint/registration_vectors as vec
 use singular_state/fold.{
@@ -73,7 +73,7 @@ fn registry() -> RegistryIdentity {
 
 /// The identifier a checkpoint datum is about, as the key it registers.
 fn aid_of(checkpoint: CheckpointDatumV2) -> ByteArray {
-  expect Live { aid, .. } = checkpoint
+  expect CheckpointLive { aid, .. } = checkpoint
   aid
 }
 

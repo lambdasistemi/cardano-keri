@@ -3,7 +3,8 @@
 
 use aiken/collection/list
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, KeyMaterial, KeyStateView, Live, TerminationPending,
+  CheckpointConvicted, CheckpointDatumV2, CheckpointLive, KeyMaterial,
+  KeyStateView,
 }
 use cardano_keri/checkpoint/message.{qb64_aid}
 use cardano_keri/checkpoint/qualified.{code_d, qualify}
@@ -18,7 +19,7 @@ pub fn qualified_keys(keys: List<ByteArray>) -> List<ByteArray> {
 /// December datum keeps the qualified text.
 pub fn qualified_datum(d: CheckpointDatumV2) -> CheckpointDatumV2 {
   when d is {
-    Live {
+    CheckpointLive {
       aid,
       sn,
       epoch,
@@ -29,7 +30,7 @@ pub fn qualified_datum(d: CheckpointDatumV2) -> CheckpointDatumV2 {
       topped_up,
       keys,
     } ->
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -40,7 +41,7 @@ pub fn qualified_datum(d: CheckpointDatumV2) -> CheckpointDatumV2 {
         topped_up,
         keys: KeyMaterial { ..keys, cur_keys: qualified_keys(keys.cur_keys) },
       }
-    TerminationPending { .. } -> d
+    CheckpointConvicted { .. } -> d
   }
 }
 

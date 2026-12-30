@@ -21,7 +21,7 @@ export function systemProperties(cell,result=cell.result) {
   row('T8_utxo_iff_active',true,()=>after.aids.every(r=>hasOutput(r.state)===(r.leaf==='keyActive')));
   row('T8_leaf_never_key_unknown_again',accepted&&before.aids.some(r=>r.leaf!=='keyUnknown'),()=>before.aids.every(r=>{const n=rowAt(after,r.aid);return(r.leaf==='keyUnknown'||n.leaf!=='keyUnknown')&&(r.leaf!=='keyTerminal'||n.leaf==='keyTerminal');}));
   row('registration_installs_booked_facts', accepted && kind === 'register', () => {
-    const live = next.state.present?.l;
+    const live = next.state.checkpointLive?.l;
     const booking = command.booking.request;
     const registry = command.context.parameters;
     return !!live && equal(next.origin.registrationRef, booking.reference) && equal(booking.key, command.aid) &&
@@ -31,7 +31,7 @@ export function systemProperties(cell,result=cell.result) {
   });
   row('local_event_uses_own_authorization', accepted && kind === 'local', () => {
     const evidence = evidenceFor(cell.env, command.aid);
-    const live = old.state.present?.l;
+    const live = old.state.checkpointLive?.l;
     if (localKind === 'poison') return !!live && evidence.quorum.some(([e]) => e === live.epoch);
     if (localKind !== 'rotate' && localKind !== 'freeze') return true;
     const action = command.action[localKind];
@@ -43,14 +43,14 @@ export function systemProperties(cell,result=cell.result) {
   // The complete oracle result includes both value flows and every stored
   // origin/association field; success was constructed with the actual event.
   row('T8_sysstep_partition',accepted,()=>['register','local','book','complete','openCommitment','reveal','sweep'].includes(kind)&&equal(result,cell.result));
-  // A live output that becomes a pending termination was convicted on an open
+  // A live output that is convicted was convicted on an open
   // commitment naming this AID and this deployment, entitling its payee now; the step burnt it.
-  const convicted=accepted&&kind==='local'&&stateKind(old.state)==='present'&&stateKind(next.state)==='terminationPending';
+  const convicted=accepted&&kind==='local'&&stateKind(old.state)==='checkpointLive'&&stateKind(next.state)==='checkpointConvicted';
   row('sys_conviction_consumes_commitment',convicted,()=>{
     const c=command.action?.convict?.commitment,payee=command.action?.convict?.payee;
     return !!c&&before.commitments.some(o=>equal(o,c))&&equal(c.aid,command.aid)&&c.deployment===before.deployment&&
       !after.commitments.some(o=>o.marker===c.marker)&&
-      entitles(evidenceFor(cell.env,command.aid),c,old.state.present.l,payee,command.now,command.aid);
+      entitles(evidenceFor(cell.env,command.aid),c,old.state.checkpointLive.l,payee,command.now,command.aid);
   });
   row('sys_conviction_after_opening_slot', convicted, () => {
     const action = command.action?.convict;
@@ -70,7 +70,7 @@ export function systemProperties(cell,result=cell.result) {
   // A step that replaces a live output by a different one with the same key state (a
   // top-up, a freeze or a poison) opens and burns no commitment, and every open
   // commitment entitles its payee at the new output exactly when it did at the old.
-  const live=s=>stateKind(s)==='present'?s.present.l:null,was=live(old.state),now=live(next.state);
+  const live=s=>stateKind(s)==='checkpointLive'?s.checkpointLive.l:null,was=live(old.state),now=live(next.state);
   const kept=accepted&&kind==='local'&&!!was&&!!now&&!equal(was,now)&&was.epoch===now.epoch&&was.sn===now.sn&&before.commitments.length>0;
   // Three times per commitment; the row holds only when that many comparisons were made and all agreed.
   row('sys_commitment_survives_key_state_step',kept,()=>equal(after.commitments,before.commitments)&&

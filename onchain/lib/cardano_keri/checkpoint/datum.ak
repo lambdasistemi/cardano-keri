@@ -62,7 +62,7 @@ pub type KeyMaterial {
 
 /// The version 2 checkpoint datum (Lean `CheckpointDatumV2`).
 pub type CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: ByteArray,
     sn: Int,
     epoch: Int,
@@ -75,10 +75,10 @@ pub type CheckpointDatumV2 {
     topped_up: Bool,
     keys: KeyMaterial,
   }
-  /// Three fields, no key material: no step reads the keys of a pending
+  /// Three fields, no key material: no step reads the keys of a convicted
   /// checkpoint and its output holds the fixed minimum ADA (Lean
-  /// `pendingSizeBound`).
-  TerminationPending { aid: ByteArray, sn: Int, epoch: Int }
+  /// `checkpointConvictedSizeBound`).
+  CheckpointConvicted { aid: ByteArray, sn: Int, epoch: Int }
 }
 
 /// Read the version 2 datum out of an inline datum. The outer constructor must
@@ -122,8 +122,8 @@ pub type RecordedRotation {
 
 /// The two forms of the version 3 datum. The live record is the version 2 one.
 pub type SuspensionForm {
-  Claimed { live: CheckpointDatumV2, claim: SuspensionClaim }
-  Suspended { live: CheckpointDatumV2, rotation: RecordedRotation }
+  CheckpointClaimed { live: CheckpointDatumV2, claim: SuspensionClaim }
+  CheckpointSuspended { live: CheckpointDatumV2, rotation: RecordedRotation }
 }
 
 /// Write a claimed or suspended datum as an inline datum: `Constr 2 [<form>]`.
@@ -134,7 +134,7 @@ pub fn write_suspension(form: SuspensionForm) -> Data {
 
 /// What a checkpoint datum records beside its live facts.
 pub type Recorded {
-  Unrecorded
+  NoRecord
   ClaimRecorded(SuspensionClaim)
   RotationRecorded(RecordedRotation)
 }
@@ -146,29 +146,29 @@ pub type Recorded {
 pub fn read_recorded(data: Data) -> (CheckpointDatumV2, Recorded) {
   let Pair(tag, fields) = builtin.un_constr_data(data)
   if tag == 1 {
-    (read(data), Unrecorded)
+    (read(data), NoRecord)
   } else {
     expect tag == 2
     expect [inner] = fields
     expect form: SuspensionForm = inner
     let (live, recorded) = when form is {
-      Claimed { live, claim } -> {
+      CheckpointClaimed { live, claim } -> {
         expect claim.sn >= 0 && claim.opened_at >= 0 && claim.stake >= 0
         (live, ClaimRecorded(claim))
       }
-      Suspended { live, rotation } -> {
+      CheckpointSuspended { live, rotation } -> {
         expect rotation.sn >= 0
         (live, RotationRecorded(rotation))
       }
     }
-    expect Live { sn, epoch, born_at, .. } = live
+    expect CheckpointLive { sn, epoch, born_at, .. } = live
     expect sn >= 0 && epoch >= 0 && born_at >= 0
     (live, recorded)
   }
 }
 
-/// The live record of an ordinary, claimed or suspended datum with the sequence number and digest it records, -1 and
-/// empty for an ordinary one. The other fields of a claim are not read.
+/// The live record of a datum with nothing recorded, a claimed one or a suspended one, with the sequence number and digest it records, -1 and
+/// empty when nothing is recorded. The other fields of a claim are not read.
 pub fn read_advance(data: Data) -> (CheckpointDatumV2, Int, ByteArray) {
   let Pair(tag, fields) = builtin.un_constr_data(data)
   expect [inner] = fields
@@ -286,7 +286,7 @@ pub fn key_state_after_rotation_well_formed(d: KeyStateView) -> DatumVerdict {
 /// the version 1 key material rule. No rule on `aid` or `refund_to`.
 pub fn datum_v2_well_formed(d: CheckpointDatumV2) -> DatumVerdict {
   when d is {
-    Live { sn, epoch, born_at, keys, .. } ->
+    CheckpointLive { sn, epoch, born_at, keys, .. } ->
       if sn < 0 {
         DatumInvalid(NegativeSn)
       } else if epoch < 0 {
@@ -296,7 +296,7 @@ pub fn datum_v2_well_formed(d: CheckpointDatumV2) -> DatumVerdict {
       } else {
         keys_verdict(keys)
       }
-    TerminationPending { sn, epoch, .. } ->
+    CheckpointConvicted { sn, epoch, .. } ->
       if sn < 0 {
         DatumInvalid(NegativeSn)
       } else if epoch < 0 {
@@ -311,7 +311,7 @@ pub fn datum_v2_well_formed(d: CheckpointDatumV2) -> DatumVerdict {
 /// declaration.
 pub fn datum_v2_inception_well_formed(d: CheckpointDatumV2) -> DatumVerdict {
   when d is {
-    Live { sn, epoch, born_at, keys, .. } ->
+    CheckpointLive { sn, epoch, born_at, keys, .. } ->
       if sn < 0 {
         DatumInvalid(NegativeSn)
       } else if epoch < 0 {
@@ -332,7 +332,7 @@ pub fn datum_v2_inception_well_formed(d: CheckpointDatumV2) -> DatumVerdict {
             )
         }
       }
-    TerminationPending { .. } -> datum_v2_well_formed(d)
+    CheckpointConvicted { .. } -> datum_v2_well_formed(d)
   }
 }
 
@@ -421,23 +421,23 @@ fn toad_ok(toad: Int, wit_count: Int) -> Bool {
   }
 }
 
-/// The AID of a pending termination, read out of an inline datum: none for a
+/// The AID of a convicted checkpoint, read out of an inline datum: none for a
 /// live checkpoint and for a datum of another shape, including one that is not
-/// a constructor. Unlike `read`, nothing aborts, so a spend can tell a pending
+/// a constructor. Unlike `read`, nothing aborts, so a spend can tell a convicted
 /// output from any other without failing.
-pub fn pending_aid(data: Data) -> Option<ByteArray> {
+pub fn convicted_aid(data: Data) -> Option<ByteArray> {
   let none: fn() -> Option<ByteArray> = fn() { None }
-  let constructor: fn() -> Option<ByteArray> = fn() { pending_aid_of(data) }
+  let constructor: fn() -> Option<ByteArray> = fn() { convicted_aid_of(data) }
   let read = builtin.choose_data(data, constructor, none, none, none, none)
   read()
 }
 
-fn pending_aid_of(data: Data) -> Option<ByteArray> {
+fn convicted_aid_of(data: Data) -> Option<ByteArray> {
   let Pair(tag, fields) = builtin.un_constr_data(data)
   if tag == 1 {
     when fields is {
       [inner] ->
-        if inner is TerminationPending { aid, .. }: CheckpointDatumV2 {
+        if inner is CheckpointConvicted { aid, .. }: CheckpointDatumV2 {
           Some(aid)
         } else {
           None

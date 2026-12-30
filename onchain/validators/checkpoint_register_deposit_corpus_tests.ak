@@ -5,7 +5,7 @@
 //// The deposit-rotation cells of the Lean corpus's boundary grid (parameters
 //// `P = 2`, `B = 5`, `D = 1000`), one test per cell: every live state
 //// (poisoned, frozen and the top-up mark each clear and set, the pool at one below, exactly and one above
-//// the premium), the termination-pending state, a requested sequence number
+//// the premium), the convicted state, a requested sequence number
 //// earlier than, equal to and later than the state's, under an oracle that
 //// evidences the rotation and authorizes the deposit and one that does neither.
 //// A refused cell is a `fail` test, an accepted cell passes. The last test is
@@ -22,7 +22,7 @@
 ////                           carries no signature and no receipt
 ////   depositAuthorized       the new keys sign the intent the validator requires;
 ////                           when it is not, they sign another sequence number's
-////   termination pending     a termination-pending datum
+////   checkpoint convicted    a convicted datum
 ////   keyUnknown, keyTerminal no checkpoint output to spend: 12 cells, not realizable
 ////                           as a transaction
 
@@ -36,7 +36,7 @@ use cardano_keri/testing/registry_fixture.{
 }
 use cardano_keri/testing/suspension_terms
 use checkpoint_register
-use deposit_fixture.{Case, corpus_deposit, corpus_deposit_pending}
+use deposit_fixture.{Case, corpus_deposit, corpus_deposit_convicted}
 use event_attestation
 use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond, premium,
@@ -93,753 +93,753 @@ fn run(c: Case) -> Bool {
   )
 }
 
-/// Lean grid state 1 (termination pending, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_pending_s1_sn0_e0() fail {
-  run_spend(corpus_deposit_pending(True, True))
+/// Lean grid state 1 (checkpoint convicted, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
+test cell_checkpoint_convicted_s1_sn0_e0() fail {
+  run_spend(corpus_deposit_convicted(True, True))
 }
 
-/// Lean grid state 1 (termination pending, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_pending_s1_sn0_e1() fail {
-  run_spend(corpus_deposit_pending(False, False))
+/// Lean grid state 1 (checkpoint convicted, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
+test cell_checkpoint_convicted_s1_sn0_e1() fail {
+  run_spend(corpus_deposit_convicted(False, False))
 }
 
-/// Lean grid state 1 (termination pending, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_pending_s1_sn1_e0() fail {
-  run_spend(corpus_deposit_pending(True, True))
+/// Lean grid state 1 (checkpoint convicted, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
+test cell_checkpoint_convicted_s1_sn1_e0() fail {
+  run_spend(corpus_deposit_convicted(True, True))
 }
 
-/// Lean grid state 1 (termination pending, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_pending_s1_sn1_e1() fail {
-  run_spend(corpus_deposit_pending(False, False))
+/// Lean grid state 1 (checkpoint convicted, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
+test cell_checkpoint_convicted_s1_sn1_e1() fail {
+  run_spend(corpus_deposit_convicted(False, False))
 }
 
-/// Lean grid state 1 (termination pending, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: refused.
-test cell_pending_s1_sn2_e0() fail {
-  run_spend(corpus_deposit_pending(True, True))
+/// Lean grid state 1 (checkpoint convicted, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: refused.
+test cell_checkpoint_convicted_s1_sn2_e0() fail {
+  run_spend(corpus_deposit_convicted(True, True))
 }
 
-/// Lean grid state 1 (termination pending, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_pending_s1_sn2_e1() fail {
-  run_spend(corpus_deposit_pending(False, False))
+/// Lean grid state 1 (checkpoint convicted, judged by the checkpoint spend alone: its live-state guard refuses the input, and no fact can be built from a datum that holds no keys) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
+test cell_checkpoint_convicted_s1_sn2_e1() fail {
+  run_spend(corpus_deposit_convicted(False, False))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, topped up False, pool 1) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s3_sn0_e0() fail {
+test cell_checkpoint_live_s3_sn0_e0() fail {
   run(corpus_deposit(False, False, False, 1, -1, True, True))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, topped up False, pool 1) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s3_sn0_e1() fail {
+test cell_checkpoint_live_s3_sn0_e1() fail {
   run(corpus_deposit(False, False, False, 1, -1, False, False))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, topped up False, pool 1) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s3_sn1_e0() fail {
+test cell_checkpoint_live_s3_sn1_e0() fail {
   run(corpus_deposit(False, False, False, 1, 0, True, True))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, topped up False, pool 1) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s3_sn1_e1() fail {
+test cell_checkpoint_live_s3_sn1_e1() fail {
   run(corpus_deposit(False, False, False, 1, 0, False, False))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, topped up False, pool 1) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s3_sn2_e0() {
+test cell_checkpoint_live_s3_sn2_e0() {
   run(corpus_deposit(False, False, False, 1, 1, True, True))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, topped up False, pool 1) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s3_sn2_e1() fail {
+test cell_checkpoint_live_s3_sn2_e1() fail {
   run(corpus_deposit(False, False, False, 1, 1, False, False))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, topped up False, pool 2) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s4_sn0_e0() fail {
+test cell_checkpoint_live_s4_sn0_e0() fail {
   run(corpus_deposit(False, False, False, 2, -1, True, True))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, topped up False, pool 2) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s4_sn0_e1() fail {
+test cell_checkpoint_live_s4_sn0_e1() fail {
   run(corpus_deposit(False, False, False, 2, -1, False, False))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, topped up False, pool 2) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s4_sn1_e0() fail {
+test cell_checkpoint_live_s4_sn1_e0() fail {
   run(corpus_deposit(False, False, False, 2, 0, True, True))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, topped up False, pool 2) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s4_sn1_e1() fail {
+test cell_checkpoint_live_s4_sn1_e1() fail {
   run(corpus_deposit(False, False, False, 2, 0, False, False))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, topped up False, pool 2) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s4_sn2_e0() {
+test cell_checkpoint_live_s4_sn2_e0() {
   run(corpus_deposit(False, False, False, 2, 1, True, True))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, topped up False, pool 2) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s4_sn2_e1() fail {
+test cell_checkpoint_live_s4_sn2_e1() fail {
   run(corpus_deposit(False, False, False, 2, 1, False, False))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, topped up False, pool 3) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s5_sn0_e0() fail {
+test cell_checkpoint_live_s5_sn0_e0() fail {
   run(corpus_deposit(False, False, False, 3, -1, True, True))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, topped up False, pool 3) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s5_sn0_e1() fail {
+test cell_checkpoint_live_s5_sn0_e1() fail {
   run(corpus_deposit(False, False, False, 3, -1, False, False))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, topped up False, pool 3) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s5_sn1_e0() fail {
+test cell_checkpoint_live_s5_sn1_e0() fail {
   run(corpus_deposit(False, False, False, 3, 0, True, True))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, topped up False, pool 3) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s5_sn1_e1() fail {
+test cell_checkpoint_live_s5_sn1_e1() fail {
   run(corpus_deposit(False, False, False, 3, 0, False, False))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, topped up False, pool 3) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s5_sn2_e0() {
+test cell_checkpoint_live_s5_sn2_e0() {
   run(corpus_deposit(False, False, False, 3, 1, True, True))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, topped up False, pool 3) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s5_sn2_e1() fail {
+test cell_checkpoint_live_s5_sn2_e1() fail {
   run(corpus_deposit(False, False, False, 3, 1, False, False))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, topped up False, pool 1) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s6_sn0_e0() fail {
+test cell_checkpoint_live_s6_sn0_e0() fail {
   run(corpus_deposit(False, True, False, 1, -1, True, True))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, topped up False, pool 1) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s6_sn0_e1() fail {
+test cell_checkpoint_live_s6_sn0_e1() fail {
   run(corpus_deposit(False, True, False, 1, -1, False, False))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, topped up False, pool 1) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s6_sn1_e0() fail {
+test cell_checkpoint_live_s6_sn1_e0() fail {
   run(corpus_deposit(False, True, False, 1, 0, True, True))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, topped up False, pool 1) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s6_sn1_e1() fail {
+test cell_checkpoint_live_s6_sn1_e1() fail {
   run(corpus_deposit(False, True, False, 1, 0, False, False))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, topped up False, pool 1) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s6_sn2_e0() {
+test cell_checkpoint_live_s6_sn2_e0() {
   run(corpus_deposit(False, True, False, 1, 1, True, True))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, topped up False, pool 1) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s6_sn2_e1() fail {
+test cell_checkpoint_live_s6_sn2_e1() fail {
   run(corpus_deposit(False, True, False, 1, 1, False, False))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, topped up False, pool 2) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s7_sn0_e0() fail {
+test cell_checkpoint_live_s7_sn0_e0() fail {
   run(corpus_deposit(False, True, False, 2, -1, True, True))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, topped up False, pool 2) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s7_sn0_e1() fail {
+test cell_checkpoint_live_s7_sn0_e1() fail {
   run(corpus_deposit(False, True, False, 2, -1, False, False))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, topped up False, pool 2) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s7_sn1_e0() fail {
+test cell_checkpoint_live_s7_sn1_e0() fail {
   run(corpus_deposit(False, True, False, 2, 0, True, True))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, topped up False, pool 2) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s7_sn1_e1() fail {
+test cell_checkpoint_live_s7_sn1_e1() fail {
   run(corpus_deposit(False, True, False, 2, 0, False, False))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, topped up False, pool 2) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s7_sn2_e0() {
+test cell_checkpoint_live_s7_sn2_e0() {
   run(corpus_deposit(False, True, False, 2, 1, True, True))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, topped up False, pool 2) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s7_sn2_e1() fail {
+test cell_checkpoint_live_s7_sn2_e1() fail {
   run(corpus_deposit(False, True, False, 2, 1, False, False))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, topped up False, pool 3) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s8_sn0_e0() fail {
+test cell_checkpoint_live_s8_sn0_e0() fail {
   run(corpus_deposit(False, True, False, 3, -1, True, True))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, topped up False, pool 3) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s8_sn0_e1() fail {
+test cell_checkpoint_live_s8_sn0_e1() fail {
   run(corpus_deposit(False, True, False, 3, -1, False, False))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, topped up False, pool 3) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s8_sn1_e0() fail {
+test cell_checkpoint_live_s8_sn1_e0() fail {
   run(corpus_deposit(False, True, False, 3, 0, True, True))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, topped up False, pool 3) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s8_sn1_e1() fail {
+test cell_checkpoint_live_s8_sn1_e1() fail {
   run(corpus_deposit(False, True, False, 3, 0, False, False))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, topped up False, pool 3) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s8_sn2_e0() {
+test cell_checkpoint_live_s8_sn2_e0() {
   run(corpus_deposit(False, True, False, 3, 1, True, True))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, topped up False, pool 3) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s8_sn2_e1() fail {
+test cell_checkpoint_live_s8_sn2_e1() fail {
   run(corpus_deposit(False, True, False, 3, 1, False, False))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, topped up False, pool 1) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s9_sn0_e0() fail {
+test cell_checkpoint_live_s9_sn0_e0() fail {
   run(corpus_deposit(True, False, False, 1, -1, True, True))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, topped up False, pool 1) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s9_sn0_e1() fail {
+test cell_checkpoint_live_s9_sn0_e1() fail {
   run(corpus_deposit(True, False, False, 1, -1, False, False))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, topped up False, pool 1) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s9_sn1_e0() fail {
+test cell_checkpoint_live_s9_sn1_e0() fail {
   run(corpus_deposit(True, False, False, 1, 0, True, True))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, topped up False, pool 1) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s9_sn1_e1() fail {
+test cell_checkpoint_live_s9_sn1_e1() fail {
   run(corpus_deposit(True, False, False, 1, 0, False, False))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, topped up False, pool 1) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s9_sn2_e0() {
+test cell_checkpoint_live_s9_sn2_e0() {
   run(corpus_deposit(True, False, False, 1, 1, True, True))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, topped up False, pool 1) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s9_sn2_e1() fail {
+test cell_checkpoint_live_s9_sn2_e1() fail {
   run(corpus_deposit(True, False, False, 1, 1, False, False))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, topped up False, pool 2) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s10_sn0_e0() fail {
+test cell_checkpoint_live_s10_sn0_e0() fail {
   run(corpus_deposit(True, False, False, 2, -1, True, True))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, topped up False, pool 2) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s10_sn0_e1() fail {
+test cell_checkpoint_live_s10_sn0_e1() fail {
   run(corpus_deposit(True, False, False, 2, -1, False, False))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, topped up False, pool 2) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s10_sn1_e0() fail {
+test cell_checkpoint_live_s10_sn1_e0() fail {
   run(corpus_deposit(True, False, False, 2, 0, True, True))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, topped up False, pool 2) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s10_sn1_e1() fail {
+test cell_checkpoint_live_s10_sn1_e1() fail {
   run(corpus_deposit(True, False, False, 2, 0, False, False))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, topped up False, pool 2) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s10_sn2_e0() {
+test cell_checkpoint_live_s10_sn2_e0() {
   run(corpus_deposit(True, False, False, 2, 1, True, True))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, topped up False, pool 2) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s10_sn2_e1() fail {
+test cell_checkpoint_live_s10_sn2_e1() fail {
   run(corpus_deposit(True, False, False, 2, 1, False, False))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, topped up False, pool 3) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s11_sn0_e0() fail {
+test cell_checkpoint_live_s11_sn0_e0() fail {
   run(corpus_deposit(True, False, False, 3, -1, True, True))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, topped up False, pool 3) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s11_sn0_e1() fail {
+test cell_checkpoint_live_s11_sn0_e1() fail {
   run(corpus_deposit(True, False, False, 3, -1, False, False))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, topped up False, pool 3) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s11_sn1_e0() fail {
+test cell_checkpoint_live_s11_sn1_e0() fail {
   run(corpus_deposit(True, False, False, 3, 0, True, True))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, topped up False, pool 3) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s11_sn1_e1() fail {
+test cell_checkpoint_live_s11_sn1_e1() fail {
   run(corpus_deposit(True, False, False, 3, 0, False, False))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, topped up False, pool 3) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s11_sn2_e0() {
+test cell_checkpoint_live_s11_sn2_e0() {
   run(corpus_deposit(True, False, False, 3, 1, True, True))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, topped up False, pool 3) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s11_sn2_e1() fail {
+test cell_checkpoint_live_s11_sn2_e1() fail {
   run(corpus_deposit(True, False, False, 3, 1, False, False))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, topped up False, pool 1) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s12_sn0_e0() fail {
+test cell_checkpoint_live_s12_sn0_e0() fail {
   run(corpus_deposit(True, True, False, 1, -1, True, True))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, topped up False, pool 1) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s12_sn0_e1() fail {
+test cell_checkpoint_live_s12_sn0_e1() fail {
   run(corpus_deposit(True, True, False, 1, -1, False, False))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, topped up False, pool 1) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s12_sn1_e0() fail {
+test cell_checkpoint_live_s12_sn1_e0() fail {
   run(corpus_deposit(True, True, False, 1, 0, True, True))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, topped up False, pool 1) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s12_sn1_e1() fail {
+test cell_checkpoint_live_s12_sn1_e1() fail {
   run(corpus_deposit(True, True, False, 1, 0, False, False))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, topped up False, pool 1) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s12_sn2_e0() {
+test cell_checkpoint_live_s12_sn2_e0() {
   run(corpus_deposit(True, True, False, 1, 1, True, True))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, topped up False, pool 1) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s12_sn2_e1() fail {
+test cell_checkpoint_live_s12_sn2_e1() fail {
   run(corpus_deposit(True, True, False, 1, 1, False, False))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, topped up False, pool 2) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s13_sn0_e0() fail {
+test cell_checkpoint_live_s13_sn0_e0() fail {
   run(corpus_deposit(True, True, False, 2, -1, True, True))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, topped up False, pool 2) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s13_sn0_e1() fail {
+test cell_checkpoint_live_s13_sn0_e1() fail {
   run(corpus_deposit(True, True, False, 2, -1, False, False))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, topped up False, pool 2) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s13_sn1_e0() fail {
+test cell_checkpoint_live_s13_sn1_e0() fail {
   run(corpus_deposit(True, True, False, 2, 0, True, True))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, topped up False, pool 2) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s13_sn1_e1() fail {
+test cell_checkpoint_live_s13_sn1_e1() fail {
   run(corpus_deposit(True, True, False, 2, 0, False, False))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, topped up False, pool 2) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s13_sn2_e0() {
+test cell_checkpoint_live_s13_sn2_e0() {
   run(corpus_deposit(True, True, False, 2, 1, True, True))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, topped up False, pool 2) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s13_sn2_e1() fail {
+test cell_checkpoint_live_s13_sn2_e1() fail {
   run(corpus_deposit(True, True, False, 2, 1, False, False))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, topped up False, pool 3) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s14_sn0_e0() fail {
+test cell_checkpoint_live_s14_sn0_e0() fail {
   run(corpus_deposit(True, True, False, 3, -1, True, True))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, topped up False, pool 3) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s14_sn0_e1() fail {
+test cell_checkpoint_live_s14_sn0_e1() fail {
   run(corpus_deposit(True, True, False, 3, -1, False, False))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, topped up False, pool 3) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s14_sn1_e0() fail {
+test cell_checkpoint_live_s14_sn1_e0() fail {
   run(corpus_deposit(True, True, False, 3, 0, True, True))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, topped up False, pool 3) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s14_sn1_e1() fail {
+test cell_checkpoint_live_s14_sn1_e1() fail {
   run(corpus_deposit(True, True, False, 3, 0, False, False))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, topped up False, pool 3) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s14_sn2_e0() {
+test cell_checkpoint_live_s14_sn2_e0() {
   run(corpus_deposit(True, True, False, 3, 1, True, True))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, topped up False, pool 3) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s14_sn2_e1() fail {
+test cell_checkpoint_live_s14_sn2_e1() fail {
   run(corpus_deposit(True, True, False, 3, 1, False, False))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, topped up True, pool 1) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s15_sn0_e0() fail {
+test cell_checkpoint_live_s15_sn0_e0() fail {
   run(corpus_deposit(False, False, True, 1, -1, True, True))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, topped up True, pool 1) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s15_sn0_e1() fail {
+test cell_checkpoint_live_s15_sn0_e1() fail {
   run(corpus_deposit(False, False, True, 1, -1, False, False))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, topped up True, pool 1) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s15_sn1_e0() fail {
+test cell_checkpoint_live_s15_sn1_e0() fail {
   run(corpus_deposit(False, False, True, 1, 0, True, True))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, topped up True, pool 1) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s15_sn1_e1() fail {
+test cell_checkpoint_live_s15_sn1_e1() fail {
   run(corpus_deposit(False, False, True, 1, 0, False, False))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, topped up True, pool 1) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s15_sn2_e0() {
+test cell_checkpoint_live_s15_sn2_e0() {
   run(corpus_deposit(False, False, True, 1, 1, True, True))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, topped up True, pool 1) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s15_sn2_e1() fail {
+test cell_checkpoint_live_s15_sn2_e1() fail {
   run(corpus_deposit(False, False, True, 1, 1, False, False))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, topped up True, pool 2) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s16_sn0_e0() fail {
+test cell_checkpoint_live_s16_sn0_e0() fail {
   run(corpus_deposit(False, False, True, 2, -1, True, True))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, topped up True, pool 2) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s16_sn0_e1() fail {
+test cell_checkpoint_live_s16_sn0_e1() fail {
   run(corpus_deposit(False, False, True, 2, -1, False, False))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, topped up True, pool 2) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s16_sn1_e0() fail {
+test cell_checkpoint_live_s16_sn1_e0() fail {
   run(corpus_deposit(False, False, True, 2, 0, True, True))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, topped up True, pool 2) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s16_sn1_e1() fail {
+test cell_checkpoint_live_s16_sn1_e1() fail {
   run(corpus_deposit(False, False, True, 2, 0, False, False))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, topped up True, pool 2) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s16_sn2_e0() {
+test cell_checkpoint_live_s16_sn2_e0() {
   run(corpus_deposit(False, False, True, 2, 1, True, True))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, topped up True, pool 2) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s16_sn2_e1() fail {
+test cell_checkpoint_live_s16_sn2_e1() fail {
   run(corpus_deposit(False, False, True, 2, 1, False, False))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, topped up True, pool 3) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s17_sn0_e0() fail {
+test cell_checkpoint_live_s17_sn0_e0() fail {
   run(corpus_deposit(False, False, True, 3, -1, True, True))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, topped up True, pool 3) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s17_sn0_e1() fail {
+test cell_checkpoint_live_s17_sn0_e1() fail {
   run(corpus_deposit(False, False, True, 3, -1, False, False))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, topped up True, pool 3) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s17_sn1_e0() fail {
+test cell_checkpoint_live_s17_sn1_e0() fail {
   run(corpus_deposit(False, False, True, 3, 0, True, True))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, topped up True, pool 3) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s17_sn1_e1() fail {
+test cell_checkpoint_live_s17_sn1_e1() fail {
   run(corpus_deposit(False, False, True, 3, 0, False, False))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, topped up True, pool 3) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s17_sn2_e0() {
+test cell_checkpoint_live_s17_sn2_e0() {
   run(corpus_deposit(False, False, True, 3, 1, True, True))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, topped up True, pool 3) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s17_sn2_e1() fail {
+test cell_checkpoint_live_s17_sn2_e1() fail {
   run(corpus_deposit(False, False, True, 3, 1, False, False))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, topped up True, pool 1) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s18_sn0_e0() fail {
+test cell_checkpoint_live_s18_sn0_e0() fail {
   run(corpus_deposit(False, True, True, 1, -1, True, True))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, topped up True, pool 1) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s18_sn0_e1() fail {
+test cell_checkpoint_live_s18_sn0_e1() fail {
   run(corpus_deposit(False, True, True, 1, -1, False, False))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, topped up True, pool 1) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s18_sn1_e0() fail {
+test cell_checkpoint_live_s18_sn1_e0() fail {
   run(corpus_deposit(False, True, True, 1, 0, True, True))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, topped up True, pool 1) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s18_sn1_e1() fail {
+test cell_checkpoint_live_s18_sn1_e1() fail {
   run(corpus_deposit(False, True, True, 1, 0, False, False))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, topped up True, pool 1) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s18_sn2_e0() {
+test cell_checkpoint_live_s18_sn2_e0() {
   run(corpus_deposit(False, True, True, 1, 1, True, True))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, topped up True, pool 1) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s18_sn2_e1() fail {
+test cell_checkpoint_live_s18_sn2_e1() fail {
   run(corpus_deposit(False, True, True, 1, 1, False, False))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, topped up True, pool 2) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s19_sn0_e0() fail {
+test cell_checkpoint_live_s19_sn0_e0() fail {
   run(corpus_deposit(False, True, True, 2, -1, True, True))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, topped up True, pool 2) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s19_sn0_e1() fail {
+test cell_checkpoint_live_s19_sn0_e1() fail {
   run(corpus_deposit(False, True, True, 2, -1, False, False))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, topped up True, pool 2) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s19_sn1_e0() fail {
+test cell_checkpoint_live_s19_sn1_e0() fail {
   run(corpus_deposit(False, True, True, 2, 0, True, True))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, topped up True, pool 2) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s19_sn1_e1() fail {
+test cell_checkpoint_live_s19_sn1_e1() fail {
   run(corpus_deposit(False, True, True, 2, 0, False, False))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, topped up True, pool 2) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s19_sn2_e0() {
+test cell_checkpoint_live_s19_sn2_e0() {
   run(corpus_deposit(False, True, True, 2, 1, True, True))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, topped up True, pool 2) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s19_sn2_e1() fail {
+test cell_checkpoint_live_s19_sn2_e1() fail {
   run(corpus_deposit(False, True, True, 2, 1, False, False))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, topped up True, pool 3) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s20_sn0_e0() fail {
+test cell_checkpoint_live_s20_sn0_e0() fail {
   run(corpus_deposit(False, True, True, 3, -1, True, True))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, topped up True, pool 3) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s20_sn0_e1() fail {
+test cell_checkpoint_live_s20_sn0_e1() fail {
   run(corpus_deposit(False, True, True, 3, -1, False, False))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, topped up True, pool 3) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s20_sn1_e0() fail {
+test cell_checkpoint_live_s20_sn1_e0() fail {
   run(corpus_deposit(False, True, True, 3, 0, True, True))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, topped up True, pool 3) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s20_sn1_e1() fail {
+test cell_checkpoint_live_s20_sn1_e1() fail {
   run(corpus_deposit(False, True, True, 3, 0, False, False))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, topped up True, pool 3) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s20_sn2_e0() {
+test cell_checkpoint_live_s20_sn2_e0() {
   run(corpus_deposit(False, True, True, 3, 1, True, True))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, topped up True, pool 3) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s20_sn2_e1() fail {
+test cell_checkpoint_live_s20_sn2_e1() fail {
   run(corpus_deposit(False, True, True, 3, 1, False, False))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, topped up True, pool 1) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s21_sn0_e0() fail {
+test cell_checkpoint_live_s21_sn0_e0() fail {
   run(corpus_deposit(True, False, True, 1, -1, True, True))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, topped up True, pool 1) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s21_sn0_e1() fail {
+test cell_checkpoint_live_s21_sn0_e1() fail {
   run(corpus_deposit(True, False, True, 1, -1, False, False))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, topped up True, pool 1) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s21_sn1_e0() fail {
+test cell_checkpoint_live_s21_sn1_e0() fail {
   run(corpus_deposit(True, False, True, 1, 0, True, True))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, topped up True, pool 1) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s21_sn1_e1() fail {
+test cell_checkpoint_live_s21_sn1_e1() fail {
   run(corpus_deposit(True, False, True, 1, 0, False, False))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, topped up True, pool 1) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s21_sn2_e0() {
+test cell_checkpoint_live_s21_sn2_e0() {
   run(corpus_deposit(True, False, True, 1, 1, True, True))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, topped up True, pool 1) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s21_sn2_e1() fail {
+test cell_checkpoint_live_s21_sn2_e1() fail {
   run(corpus_deposit(True, False, True, 1, 1, False, False))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, topped up True, pool 2) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s22_sn0_e0() fail {
+test cell_checkpoint_live_s22_sn0_e0() fail {
   run(corpus_deposit(True, False, True, 2, -1, True, True))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, topped up True, pool 2) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s22_sn0_e1() fail {
+test cell_checkpoint_live_s22_sn0_e1() fail {
   run(corpus_deposit(True, False, True, 2, -1, False, False))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, topped up True, pool 2) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s22_sn1_e0() fail {
+test cell_checkpoint_live_s22_sn1_e0() fail {
   run(corpus_deposit(True, False, True, 2, 0, True, True))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, topped up True, pool 2) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s22_sn1_e1() fail {
+test cell_checkpoint_live_s22_sn1_e1() fail {
   run(corpus_deposit(True, False, True, 2, 0, False, False))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, topped up True, pool 2) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s22_sn2_e0() {
+test cell_checkpoint_live_s22_sn2_e0() {
   run(corpus_deposit(True, False, True, 2, 1, True, True))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, topped up True, pool 2) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s22_sn2_e1() fail {
+test cell_checkpoint_live_s22_sn2_e1() fail {
   run(corpus_deposit(True, False, True, 2, 1, False, False))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, topped up True, pool 3) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s23_sn0_e0() fail {
+test cell_checkpoint_live_s23_sn0_e0() fail {
   run(corpus_deposit(True, False, True, 3, -1, True, True))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, topped up True, pool 3) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s23_sn0_e1() fail {
+test cell_checkpoint_live_s23_sn0_e1() fail {
   run(corpus_deposit(True, False, True, 3, -1, False, False))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, topped up True, pool 3) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s23_sn1_e0() fail {
+test cell_checkpoint_live_s23_sn1_e0() fail {
   run(corpus_deposit(True, False, True, 3, 0, True, True))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, topped up True, pool 3) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s23_sn1_e1() fail {
+test cell_checkpoint_live_s23_sn1_e1() fail {
   run(corpus_deposit(True, False, True, 3, 0, False, False))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, topped up True, pool 3) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s23_sn2_e0() {
+test cell_checkpoint_live_s23_sn2_e0() {
   run(corpus_deposit(True, False, True, 3, 1, True, True))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, topped up True, pool 3) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s23_sn2_e1() fail {
+test cell_checkpoint_live_s23_sn2_e1() fail {
   run(corpus_deposit(True, False, True, 3, 1, False, False))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, topped up True, pool 1) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s24_sn0_e0() fail {
+test cell_checkpoint_live_s24_sn0_e0() fail {
   run(corpus_deposit(True, True, True, 1, -1, True, True))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, topped up True, pool 1) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s24_sn0_e1() fail {
+test cell_checkpoint_live_s24_sn0_e1() fail {
   run(corpus_deposit(True, True, True, 1, -1, False, False))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, topped up True, pool 1) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s24_sn1_e0() fail {
+test cell_checkpoint_live_s24_sn1_e0() fail {
   run(corpus_deposit(True, True, True, 1, 0, True, True))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, topped up True, pool 1) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s24_sn1_e1() fail {
+test cell_checkpoint_live_s24_sn1_e1() fail {
   run(corpus_deposit(True, True, True, 1, 0, False, False))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, topped up True, pool 1) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s24_sn2_e0() {
+test cell_checkpoint_live_s24_sn2_e0() {
   run(corpus_deposit(True, True, True, 1, 1, True, True))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, topped up True, pool 1) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s24_sn2_e1() fail {
+test cell_checkpoint_live_s24_sn2_e1() fail {
   run(corpus_deposit(True, True, True, 1, 1, False, False))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, topped up True, pool 2) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s25_sn0_e0() fail {
+test cell_checkpoint_live_s25_sn0_e0() fail {
   run(corpus_deposit(True, True, True, 2, -1, True, True))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, topped up True, pool 2) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s25_sn0_e1() fail {
+test cell_checkpoint_live_s25_sn0_e1() fail {
   run(corpus_deposit(True, True, True, 2, -1, False, False))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, topped up True, pool 2) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s25_sn1_e0() fail {
+test cell_checkpoint_live_s25_sn1_e0() fail {
   run(corpus_deposit(True, True, True, 2, 0, True, True))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, topped up True, pool 2) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s25_sn1_e1() fail {
+test cell_checkpoint_live_s25_sn1_e1() fail {
   run(corpus_deposit(True, True, True, 2, 0, False, False))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, topped up True, pool 2) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s25_sn2_e0() {
+test cell_checkpoint_live_s25_sn2_e0() {
   run(corpus_deposit(True, True, True, 2, 1, True, True))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, topped up True, pool 2) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s25_sn2_e1() fail {
+test cell_checkpoint_live_s25_sn2_e1() fail {
   run(corpus_deposit(True, True, True, 2, 1, False, False))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, topped up True, pool 3) x deposit rotation(sn' = 0) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s26_sn0_e0() fail {
+test cell_checkpoint_live_s26_sn0_e0() fail {
   run(corpus_deposit(True, True, True, 3, -1, True, True))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, topped up True, pool 3) x deposit rotation(sn' = 0) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s26_sn0_e1() fail {
+test cell_checkpoint_live_s26_sn0_e1() fail {
   run(corpus_deposit(True, True, True, 3, -1, False, False))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, topped up True, pool 3) x deposit rotation(sn' = 1) x the rotation evidenced, the deposit authorized: refused.
-test cell_present_s26_sn1_e0() fail {
+test cell_checkpoint_live_s26_sn1_e0() fail {
   run(corpus_deposit(True, True, True, 3, 0, True, True))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, topped up True, pool 3) x deposit rotation(sn' = 1) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s26_sn1_e1() fail {
+test cell_checkpoint_live_s26_sn1_e1() fail {
   run(corpus_deposit(True, True, True, 3, 0, False, False))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, topped up True, pool 3) x deposit rotation(sn' = 2) x the rotation evidenced, the deposit authorized: accepted.
-test cell_present_s26_sn2_e0() {
+test cell_checkpoint_live_s26_sn2_e0() {
   run(corpus_deposit(True, True, True, 3, 1, True, True))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, topped up True, pool 3) x deposit rotation(sn' = 2) x no rotation evidenced, no deposit authorized: refused.
-test cell_present_s26_sn2_e1() fail {
+test cell_checkpoint_live_s26_sn2_e1() fail {
   run(corpus_deposit(True, True, True, 3, 1, False, False))
 }
 

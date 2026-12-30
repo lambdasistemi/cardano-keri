@@ -18,7 +18,7 @@ for (const id of each('stories whose results are judged', played)) for (const no
   assert.deepEqual(oracleResult(index, node.record), { found: true, agrees: true }); cells++;
 }
 const violations = {
-  'pending-conviction': r => { r.result.ok.state.carriers.find(c => c.aid === r.action.convictCkpt.aid).pendingSpend.position.sn++; },
+  'convicted-custody': r => { r.result.ok.state.carriers.find(c => c.aid === r.action.convictCkpt.aid).convictedSpend.position.sn++; },
   'booking-custody': r => { r.result.ok.state.terminations.find(e => equal(e.booking.request.reference, r.action.bookTermination.booking.request.reference)).payload.spend.position.sn++; },
   'pending-frame': r => {
     const consumed = r.action.fold?.transaction.transaction.inputs.map(i => i.ref) ?? [];
@@ -40,7 +40,7 @@ for (const theorem of THEOREMS) {
   assert.equal(properties(r)[theorem.id].v, 'fails', 'fabricated conclusion not detected: ' + theorem.id);
 }
 assert.deepEqual(executedAll('theorem observations', THEOREMS.length, judged), []);
-const wrong = structuredClone(samples.get('pending-conviction')); wrong.result.ok.flow.bookingFee++;
+const wrong = structuredClone(samples.get('convicted-custody')); wrong.result.ok.flow.bookingFee++;
 assert.deepEqual(oracleResult(index, wrong), { found: true, agrees: false }, 'oracle full-result control');
 wrong.action.convictCkpt.aid = 999;
 assert.deepEqual(oracleResult(index, wrong), { found: false }, 'oracle unlisted-input control');

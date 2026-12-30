@@ -5,7 +5,7 @@ import CardanoKeri.CheckpointSuspensionWitnesses
 /-! **The honest checkpoint spends are still spends of the model.**
 
 One concrete transaction for each: the rotation, the freeze, the top-up and the conviction of an
-ordinary checkpoint, carried as a `CarriedSpend` over the witnesses' own histories
+base checkpoint, carried as a `CarriedSpend` over the witnesses' own histories
 (`Signer/CheckpointRefusals.lean`); and the suspension, the settlement, the top-up and the
 conviction of the suspended machine, carried as a `CarriedSuspension`. The refutation is
 `RefundExample.EarlierRefutation.honest_earlier_refutation_is_carried`. -/
@@ -14,7 +14,7 @@ namespace CardanoKeri.Application.Custody.SpendAcceptance
 open SingularApplicationHeld
 open Checkpoint
 
-/-! ## The ordinary machine -/
+/-! ## The base machine -/
 
 section Ordinary
 open CardanoKeri.Signer CardanoKeri.Signer.Run CardanoKeri.Checkpoint.Examples
@@ -118,7 +118,7 @@ theorem honest_rotation_with_the_successor_second_is_accepted :
       tx.observation.outputs[1]? = some secondSuccessor := by
   have accepted : SpendAccepted i rp Checkpoint.Examples.p (naming 1 Examples.env) active 11
       (⟨103, secondObs, 0, secondLedger⟩ : Transaction _ _) registered
-      carrier secondSuccessor (.rotate 1 .keep 6) 3 rotatedFlow (.present rotatedLive) :=
+      carrier secondSuccessor (.rotate 1 .keep 6) 3 rotatedFlow (.checkpointLive rotatedLive) :=
     ⟨by signer_decide, ⟨⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl, rfl, rfl⟩, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
       (by intro _ _ h; cases h),
       Step.rotateKeepPaid 3 1 6 (by signer_decide) (by decide) (by decide), rfl, by signer_decide,
@@ -175,17 +175,17 @@ def reader : Interpretation where
   decode := fun _ => none
   decodeConfiguration := fun _ => none
   decodeCheckpoint := fun raw =>
-    if raw = 915 then some ⟨11, .terminationPending moved.hash⟩
-    else if raw = 916 then some ⟨11, (Checkpoint.State.present moved).datumFacts⟩ else none
+    if raw = 915 then some ⟨11, .checkpointConvicted moved.hash⟩
+    else if raw = 916 then some ⟨11, (Checkpoint.State.checkpointLive moved).datumFacts⟩ else none
   decodeRecorded := fun raw => match raw with
-    | 910 => some (11, CheckpointSuspensionDatum.datumFacts (.ordinary (.present tip)))
-    | 911 => some (11, CheckpointSuspensionDatum.datumFacts (.claimed tip claim))
-    | 912 => some (11, CheckpointSuspensionDatum.datumFacts (.suspended tip second))
+    | 910 => some (11, CheckpointSuspensionDatum.datumFacts (.base (.checkpointLive tip)))
+    | 911 => some (11, CheckpointSuspensionDatum.datumFacts (.checkpointClaimed tip claim))
+    | 912 => some (11, CheckpointSuspensionDatum.datumFacts (.checkpointSuspended tip second))
     | 913 => some (11, CheckpointSuspensionDatum.datumFacts
-        (.claimed { tip with toppedUp := true } claim))
-    | 914 => some (11, CheckpointSuspensionDatum.datumFacts (.claimed moved movedClaim))
+        (.checkpointClaimed { tip with toppedUp := true } claim))
+    | 914 => some (11, CheckpointSuspensionDatum.datumFacts (.checkpointClaimed moved movedClaim))
     | 917 => some (11, CheckpointSuspensionDatum.datumFacts
-        (.suspended tip Checkpoint.Suspension.Scenarios.first))
+        (.checkpointSuspended tip Checkpoint.Suspension.Scenarios.first))
     | _ => none
   addressOf := fun raw => ⟨raw, none⟩
   addressOf_plain := fun _ _ => rfl
@@ -226,7 +226,7 @@ private def cash (tx index owner amount : Nat) : ObservedOutput :=
 def checkpointAt (tx lovelace datum : Nat) : ObservedOutput :=
   ⟨⟨tx, 0⟩, 111, lovelace, .application datum, [(active, 1)], none⟩
 
-/-- The ordinary checkpoint: minimum ADA 4, deposit 100, freeze bond 5, pool 2. -/
+/-- The base checkpoint: minimum ADA 4, deposit 100, freeze bond 5, pool 2. -/
 def ordinaryOut : ObservedOutput := checkpointAt 200 111 910
 /-- The claimed checkpoint: the ordinary one and the stake 11. -/
 def claimedOut : ObservedOutput := checkpointAt 201 122 911
@@ -254,13 +254,13 @@ redeemers are the spend, the claim's mint and the event attestation the claim as
 in the observation yet (issue 777). -/
 theorem honest_suspension_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
-      s.action = .suspend second 42 ∧ s.before = .ordinary (.present tip) ∧
+      s.action = .suspend second 42 ∧ s.before = .base (.checkpointLive tip) ∧
       s.old = ordinaryOut ∧ tx.observation =
         observation (redeemers := 3) [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911] := by
   refine ⟨_, _, ⟨202, suspensionObserved, 0, suspensionLedger⟩,
     { p := Suspension.Scenarios.p, e := Suspension.Witnesses.reuse, aid := 11,
-      before := .ordinary (.present tip), old := ordinaryOut, action := .suspend second 42, now := 2,
-      flow := { stakeIn := 11 }, after := .claimed tip claim,
+      before := .base (.checkpointLive tip), old := ordinaryOut, action := .suspend second 42, now := 2,
+      flow := { stakeIn := 11 }, after := .checkpointClaimed tip claim,
       past := ⟨Suspension.Scenarios.booked, by decide⟩, input := rfl, datum := ⟨910, rfl, rfl⟩,
       executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), redeemers := (fun _ h => by cases h),
       token := active, rp := Registry.Examples.p, registry := rid,
@@ -287,14 +287,14 @@ settlement, on its own and with the token: the successor holds the spent lovelac
 bond and the stake, and both are paid to the claimant. -/
 theorem honest_settlement_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
-      s.action = .settle ∧ s.before = .claimed tip claim ∧ s.old = claimedOut ∧
+      s.action = .settle ∧ s.before = .checkpointClaimed tip claim ∧ s.old = claimedOut ∧
       tx.observation =
         observation (redeemers := 1) [claimedOut] [checkpointAt 203 106 912, payment 203 1 42 16 920] := by
   refine ⟨_, _, ⟨203, settlementObserved, 0, settlementLedger⟩,
     { p := Suspension.Scenarios.p, e := Suspension.Witnesses.reuse, aid := 11,
-      before := .claimed tip claim, old := claimedOut, action := .settle, now := 6,
+      before := .checkpointClaimed tip claim, old := claimedOut, action := .settle, now := 6,
       flow := { base := { hunter := some { addr := 42, b := 5 } }, stakeOut := some (42, 11) },
-      after := .suspended tip second,
+      after := .checkpointSuspended tip second,
       past := ⟨Suspension.Scenarios.booked ++ [(2, .suspend second 42)], by decide⟩, input := rfl,
       datum := ⟨911, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), redeemers := (fun _ h => by cases h; rfl),
       token := active, rp := Registry.Examples.p,
@@ -325,13 +325,13 @@ private theorem topUpLedger : LedgerObservationCorrespondence topUpWorld
 spend: it donates nothing. -/
 theorem honest_topUp_of_a_claimed_checkpoint_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
-      s.action = .base (.topUp 2) ∧ s.before = .claimed tip claim ∧ s.old = claimedOut ∧
+      s.action = .base (.topUp 2) ∧ s.before = .checkpointClaimed tip claim ∧ s.old = claimedOut ∧
       tx.observation = observation (redeemers := 1) [claimedOut, cash 90 0 42 2] [checkpointAt 204 124 913] := by
   refine ⟨_, _, ⟨204, topUpObserved, 0, topUpLedger⟩,
     { p := Suspension.Scenarios.p, e := Suspension.Witnesses.reuse, aid := 11,
-      before := .claimed tip claim, old := claimedOut, action := .base (.topUp 2), now := 3,
+      before := .checkpointClaimed tip claim, old := claimedOut, action := .base (.topUp 2), now := 3,
       flow := { base := { poolIn := 2 } },
-      after := .claimed { tip with pool := 4, toppedUp := true } claim,
+      after := .checkpointClaimed { tip with pool := 4, toppedUp := true } claim,
       past := ⟨Suspension.Scenarios.booked ++ [(2, .suspend second 42)], by decide⟩, input := rfl,
       datum := ⟨911, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), redeemers := (fun _ h => by cases h),
       token := active, rp := Registry.Examples.p,
@@ -358,22 +358,22 @@ private theorem convictionLedger : LedgerObservationCorrespondence convictionWor
   constructor <;> first | rfl | decide
 
 /-- Given a claimed checkpoint and the scenario's conviction evidence, which the machine accepts at the
-key state after the move, when it is convicted, then a transaction carries the spend: the pending
+key state after the move, when it is convicted, then a transaction carries the spend: the convicted
 output holds the minimum ADA, the conviction pays its refund and its convictor, and the claimant has
 the stake back. -/
 theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
-      s.action = .base (.convict 7 conviction) ∧ s.before = .claimed moved movedClaim ∧
+      s.action = .base (.convict 7 conviction) ∧ s.before = .checkpointClaimed moved movedClaim ∧
       s.old = movedClaimedOut ∧ tx.observation =
         observation (redeemers := 5) [movedClaimedOut]
           [checkpointAt 206 4 915, payment 206 1 6 5 921, payment 206 2 7 100 921,
             payment 206 3 4 11 921] := by
   refine ⟨_, _, ⟨206, convictionObserved, 0, convictionLedger⟩,
     { p := Suspension.Scenarios.p, e := Suspension.Scenarios.healthy.read, aid := 11,
-      before := .claimed moved movedClaim, old := movedClaimedOut,
+      before := .checkpointClaimed moved movedClaim, old := movedClaimedOut,
       action := .base (.convict 7 conviction), now := 5,
       flow := ⟨Suspension.Scenarios.convictionPays, 0, some (4, 11), 0⟩,
-      after := .ordinary (.terminationPending ⟨1, 2⟩),
+      after := .base (.checkpointConvicted ⟨1, 2⟩),
       past := ⟨Suspension.Scenarios.emptyClaim, by decide⟩, input := rfl,
       datum := ⟨914, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), redeemers := (fun _ h => by cases h; rfl),
       token := active, rp := Registry.Examples.p,
@@ -459,13 +459,13 @@ number. -/
 theorem honest_lift_beside_an_unrelated_mint_is_carried :
     ∃ (i : Interpretation) (w w' : CandidateWorld) (tx : Transaction w w')
       (s : CarriedSuspension i tx),
-      (∃ r who, s.action = .lift r who) ∧ (∃ l r, s.before = .suspended l r) ∧
+      (∃ r who, s.action = .lift r who) ∧ (∃ l r, s.before = .checkpointSuspended l r) ∧
       tx.observation.redeemers = 4 ∧ (unrelatedAsset, 1) ∈ tx.observation.assets.mint ∧
       unrelatedAsset.policy ∈ tx.observation.assets.invoked := by
   refine ⟨reader, _, _, ⟨207, besideObservation (spentAt 106 917) 6, 0, liftLedger⟩,
     { p := Suspension.Scenarios.p, e := beside Suspension.Scenarios.late.read, aid := 11,
-      before := .suspended tip Suspension.Scenarios.first, old := (spentAt 106 917), action := .lift Suspension.Scenarios.first 3, now := 9,
-      flow := { base := { bIn := 5, hunter := some { addr := 3, pool := 2 } } }, after := .ordinary (.present moved),
+      before := .checkpointSuspended tip Suspension.Scenarios.first, old := (spentAt 106 917), action := .lift Suspension.Scenarios.first 3, now := 9,
+      flow := { base := { bIn := 5, hunter := some { addr := 3, pool := 2 } } }, after := .base (.checkpointLive moved),
       past := ⟨Suspension.Scenarios.settled, by decide⟩, input := rfl, datum := ⟨917, rfl, rfl⟩,
       executed := by decide, successorIndex := 0,
       attested := fun a l step => by
@@ -489,20 +489,20 @@ theorem honest_lift_beside_an_unrelated_mint_is_carried :
       donation := fun _ _ h => by cases h },
     ⟨_, _, rfl⟩, ⟨_, _, rfl⟩, rfl, by decide, by decide⟩
 
-/-- Given an ordinary checkpoint, when it is rotated in a transaction that also runs an unrelated mint,
+/-- Given a base checkpoint, when it is rotated in a transaction that also runs an unrelated mint,
 then a transaction of four redeemers carries the rotation: the three of a claimed rotation are asked of
 a claim only. -/
 theorem honest_ordinary_rotation_beside_an_unrelated_mint_is_carried :
     ∃ (i : Interpretation) (w w' : CandidateWorld) (tx : Transaction w w')
       (s : CarriedSuspension i tx),
       (∃ target op who, s.action = .base (.rotate target op who)) ∧
-      (∃ l, s.before = .ordinary (.present l)) ∧
+      (∃ l, s.before = .base (.checkpointLive l)) ∧
       tx.observation.redeemers = 4 ∧ (unrelatedAsset, 1) ∈ tx.observation.assets.mint ∧
       unrelatedAsset.policy ∈ tx.observation.assets.invoked := by
   refine ⟨reader, _, _, ⟨207, besideObservation (spentAt 111 910) 1, 0, rotationLedger⟩,
     { p := Suspension.Scenarios.p, e := beside Suspension.Scenarios.healthy.read, aid := 11,
-      before := .ordinary (.present tip), old := (spentAt 111 910), action := .base (.rotate 2 .keep 3), now := 9,
-      flow := { base := { hunter := some { addr := 3, pool := 2 } } }, after := .ordinary (.present moved),
+      before := .base (.checkpointLive tip), old := (spentAt 111 910), action := .base (.rotate 2 .keep 3), now := 9,
+      flow := { base := { hunter := some { addr := 3, pool := 2 } } }, after := .base (.checkpointLive moved),
       past := ⟨Suspension.Scenarios.booked, by decide⟩, input := rfl, datum := ⟨910, rfl, rfl⟩,
       executed := by decide, successorIndex := 0,
       attested := fun a l step => by

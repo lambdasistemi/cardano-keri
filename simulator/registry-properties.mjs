@@ -3,8 +3,8 @@
  * not replace Reach proofs or establish implementation conformance. */
 import { equal, toInternal, toWire, singularTag } from './registry-economic-core.mjs';
 export const THEOREMS = [
-  { id: 'pending-conviction', title: 'Conviction retains custody pending termination', lean: 'Registry.local_conviction_retains' },
-  { id: 'booking-custody', title: 'Booking moves the whole carrier into pending custody', lean: 'Registry.bookTermination_iff, Registry.booking_keeps_active_supply' },
+  { id: 'convicted-custody', title: 'Conviction retains custody until the termination', lean: 'Registry.local_conviction_retains' },
+  { id: 'booking-custody', title: 'Booking moves the whole carrier into the termination request', lean: 'Registry.bookTermination_iff, Registry.booking_keeps_active_supply' },
   { id: 'pending-frame', title: 'Unconsumed pending entries remain whole', lean: 'Registry.pending_preserved_unless_consumed' },
   { id: 'local-frame', title: 'Local moves keep the registry and other identities', lean: 'Registry.local_actions_world, Registry.nonfold_frame' },
   { id: 'configuration', title: 'Configuration stays fixed; only folds advance generation', lean: 'Registry.config_and_generation_frame' },
@@ -24,19 +24,19 @@ export function properties(record) {
   const kind = Object.keys(action)[0], a = action[kind], before = carrier(s, a.aid), after = carrier(n, a.aid);
   const check = (id, premise, conclusion) => { if (premise) out[id] = { v: conclusion() ? 'holds' : 'fails' }; };
   const local = kind === 'convictCkpt';
-  check('pending-conviction', local && !!before, () => {
+  check('convicted-custody', local && !!before, () => {
     const read = env.convictions.find(r => r.comparison.tip.aid === a.aid);
     if (!read) return false;
     const {epoch, sn} = read.comparison.tip;
-    return equal(after, {...before, pendingSpend: {reference: read.output, aid: a.aid, position: {epoch, sn}}}) &&
+    return equal(after, {...before, convictedSpend: {reference: read.output, aid: a.aid, position: {epoch, sn}}}) &&
       getLeaf(n, a.aid) === 'active';
   });
-  check('booking-custody', kind === 'bookTermination' && !!before?.pendingSpend, () => {
+  check('booking-custody', kind === 'bookTermination' && !!before?.convictedSpend, () => {
     const e = entry(n, a.booking.request.reference);
-    const {pendingReference, position, ...booking} = a.booking;
+    const {convictedReference, position, ...booking} = a.booking;
     const requestAmount = p.Mr + s.config.maxFee;
-    const spend = {reference: pendingReference, aid: a.aid, position};
-    return equal(spend, before.pendingSpend) && !after && !!e && equal(e, { booking, payload: { spend, aid: a.aid, token: before.token, original: before.original, booker: a.booker, bookingFee: a.fee } }) &&
+    const spend = {reference: convictedReference, aid: a.aid, position};
+    return equal(spend, before.convictedSpend) && !after && !!e && equal(e, { booking, payload: { spend, aid: a.aid, token: before.token, original: before.original, booker: a.booker, bookingFee: a.fee } }) &&
       equal(f.premium, [a.booker, p.Mc > requestAmount ? p.Mc - requestAmount : 0n]) && f.intoRequest === requestAmount && f.bookingFee === a.fee && getLeaf(n, a.aid) === 'active';
   });
   const consumed = kind === 'fold' ? a.transaction.transaction.inputs.map(i => i.ref) : [];

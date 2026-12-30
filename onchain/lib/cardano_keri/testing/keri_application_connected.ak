@@ -12,7 +12,7 @@ use cardano/transaction.{Input, NoDatum, Output}
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{RegistrationData}
 use cardano_keri/application/row_vectors as rows
-use cardano_keri/checkpoint/datum.{KeyMaterial, KeyStateView, Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive, KeyMaterial, KeyStateView}
 use cardano_keri/checkpoint/message.{qb64_aid}
 use cardano_keri/checkpoint/qualified.{code_b, code_d, qualify}
 use cardano_keri/checkpoint/registration.{
@@ -56,7 +56,7 @@ pub fn live_datum_of(d: KeyStateView) -> Data {
 /// The initial checkpoint datum of the inception whose key state is `d` and whose identifier text is `aid`.
 pub fn live_datum_for(d: KeyStateView, aid: ByteArray) -> Data {
   datum.write(
-    Live {
+    CheckpointLive {
       aid,
       sn: 0,
       epoch: 0,

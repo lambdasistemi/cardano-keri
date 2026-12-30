@@ -18,7 +18,9 @@
 //// is no initial state.
 
 use cardano/address.{Address}
-use cardano_keri/checkpoint/datum.{CheckpointDatumV2, Live, TerminationPending}
+use cardano_keri/checkpoint/datum.{
+  CheckpointConvicted, CheckpointDatumV2, CheckpointLive,
+}
 use cardano_keri/checkpoint/refund.{ledger_bytes}
 
 /// A checkpoint datum as `checkpoint/datum` writes it: nothing for version 1,
@@ -44,11 +46,11 @@ pub type Facts {
 }
 
 /// The facts of the datum `raw`, when it is a live version 2 checkpoint datum the
-/// codec reads: a pending termination, a version 1 datum or another datum has none.
+/// codec reads: a convicted datum, a version 1 datum or another datum has none.
 pub fn facts_of(raw: Data) -> Option<Facts> {
   if raw is Version2 { datum }: Written {
     when datum is {
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -71,7 +73,7 @@ pub fn facts_of(raw: Data) -> Option<Facts> {
             topped_up,
           },
         )
-      TerminationPending { .. } -> None
+      CheckpointConvicted { .. } -> None
     }
   } else {
     None

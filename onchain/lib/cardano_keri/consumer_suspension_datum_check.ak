@@ -96,15 +96,17 @@ pub fn rewrite_ok(v: SuspensionVector) -> Bool {
   expect Some(raw) = read(v)
   let (facts, recorded) = datum.read_recorded(raw)
   let written = when recorded is {
-    datum.Unrecorded -> datum.write(facts)
+    datum.NoRecord -> datum.write(facts)
     datum.ClaimRecorded(claim) ->
-      datum.write_suspension(datum.Claimed { live: facts, claim })
+      datum.write_suspension(datum.CheckpointClaimed { live: facts, claim })
     datum.RotationRecorded(rotation) ->
-      datum.write_suspension(datum.Suspended { live: facts, rotation })
+      datum.write_suspension(
+        datum.CheckpointSuspended { live: facts, rotation },
+      )
   }
   let (live, sn, digest) = datum.read_advance(raw)
   let narrower = when recorded is {
-    datum.Unrecorded -> sn == -1
+    datum.NoRecord -> sn == -1
     datum.ClaimRecorded(claim) -> sn == claim.sn && digest == claim.digest
     datum.RotationRecorded(rotation) ->
       sn == rotation.sn && digest == rotation.digest
@@ -131,7 +133,7 @@ fn read_with_live(
   expect Some(raw) = read(v)
   let (facts, recorded) = datum.read_recorded(raw)
   expect  
-      datum.Live {
+      datum.CheckpointLive {
         aid,
         sn,
         epoch,
@@ -143,7 +145,7 @@ fn read_with_live(
         keys,
       }
     = facts
-  let live = datum.Live {
+  let live = datum.CheckpointLive {
     aid,
     sn: replaced(sn, new_sn),
     epoch: replaced(epoch, new_epoch),
@@ -155,11 +157,12 @@ fn read_with_live(
     keys,
   }
   let form = when recorded is {
-    datum.ClaimRecorded(claim) -> datum.Claimed { live, claim }
-    datum.RotationRecorded(rotation) -> datum.Suspended { live, rotation }
-    datum.Unrecorded -> fail @"the row records nothing"
+    datum.ClaimRecorded(claim) -> datum.CheckpointClaimed { live, claim }
+    datum.RotationRecorded(rotation) ->
+      datum.CheckpointSuspended { live, rotation }
+    datum.NoRecord -> fail @"the row records nothing"
   }
-  expect (datum.Live { .. }, _) = datum.read_recorded(
+  expect (datum.CheckpointLive { .. }, _) = datum.read_recorded(
     datum.write_suspension(form),
   )
   True

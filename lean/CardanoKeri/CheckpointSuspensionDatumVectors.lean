@@ -44,21 +44,21 @@ def rotation : Rotation := ⟨5, pack (key 9)⟩
 
 def acceptedCases : List Accepted := [
   ⟨"claimed", "a claimed checkpoint past its juvenility window: no keys, anchored content still served",
-    aidE, .claimed (tipAt 4 2 false false) claim, simpleKeys, 200⟩,
+    aidE, .checkpointClaimed (tipAt 4 2 false false) claim, simpleKeys, 200⟩,
   ⟨"claimed-juvenile", "the same checkpoint one slot before its juvenility window ends: neither is served",
-    aidE, .claimed (tipAt 4 2 false false) claim, simpleKeys, 109⟩,
+    aidE, .checkpointClaimed (tipAt 4 2 false false) claim, simpleKeys, 109⟩,
   ⟨"claimed-poisoned", "a claimed checkpoint its current keys have poisoned: neither is served",
-    aidE, .claimed (tipAt 4 2 true false) claim, simpleKeys, 200⟩,
+    aidE, .checkpointClaimed (tipAt 4 2 true false) claim, simpleKeys, 200⟩,
   ⟨"claimed-frozen", "a claimed checkpoint whose bond is frozen: neither is served",
-    aidE, .claimed (tipAt 4 2 false true) claim, simpleKeys, 200⟩,
+    aidE, .checkpointClaimed (tipAt 4 2 false true) claim, simpleKeys, 200⟩,
   ⟨"claimed-large-numbers", "sequence numbers and opening slot beyond 2^64, weighted keys and witnesses",
-    aidB, .claimed (tipAt 18446744073709551621 3 false false) largeClaim, richKeys, 200⟩,
+    aidB, .checkpointClaimed (tipAt 18446744073709551621 3 false false) largeClaim, richKeys, 200⟩,
   ⟨"suspended", "a suspended checkpoint: neither keys nor anchored content",
-    aidE, .suspended (tipAt 4 2 false false) rotation, simpleKeys, 200⟩,
+    aidE, .checkpointSuspended (tipAt 4 2 false false) rotation, simpleKeys, 200⟩,
   ⟨"suspended-rich-keys", "a suspended checkpoint with weighted thresholds and witnesses",
-    aidE2, .suspended (tipAt 7 3 false false) ⟨9, pack (key 12)⟩, richKeys, 200⟩,
-  ⟨"ordinary", "an ordinary checkpoint: the version 2 datum, keys and anchored content served",
-    aidE, .ordinary (.present (tipAt 4 2 false false)), simpleKeys, 200⟩]
+    aidE2, .checkpointSuspended (tipAt 7 3 false false) ⟨9, pack (key 12)⟩, richKeys, 200⟩,
+  ⟨"no-record", "a checkpoint with nothing recorded: the version 2 datum, keys and anchored content served",
+    aidE, .base (.checkpointLive (tipAt 4 2 false false)), simpleKeys, 200⟩]
 
 def live : Data := liveData (aidNumber aidE) simpleKeys (tipAt 4 2 false false)
 
@@ -99,7 +99,7 @@ def refusedData : List (String × String × Data) := [
   ("claimed-without-claim", "a claimed form holding only the live record", wrapped 0 [live]),
   ("claimed-three-fields", "a claimed form with an extra field",
     wrapped 0 [live, .constr 0 claimFields, .int 0]),
-  ("live-pending", "a pending-termination record in place of the live record",
+  ("convicted", "a convicted record in place of the live record",
     wrapped 0 [.constr 1 [.bytes (utf8 aidE), .int 4, .int 2], .constr 0 claimFields]),
   ("live-eight-fields", "a live record without its key material",
     wrapped 0 [liveArity (·.take 8), .constr 0 claimFields]),
@@ -139,11 +139,11 @@ def rotationJson (r : Rotation) : List (String × Json) :=
   [("sn", natJson r.sn), ("digest", hexJson (unpack r.digest))]
 
 def sstateJson : SState → Json
-  | .ordinary s => Json.mkObj [("form", "ordinary"), ("state", stateJson s)]
-  | .claimed l c => Json.mkObj [("form", "claimed"), ("live", stateJson (.present l)),
+  | .base s => Json.mkObj [("form", "no-record"), ("state", stateJson s)]
+  | .checkpointClaimed l c => Json.mkObj [("form", "claimed"), ("live", stateJson (.checkpointLive l)),
       ("claim", Json.mkObj ([("suspender", hexJson (unpack c.suspender))] ++ rotationJson c.rotation ++
         [("openedAt", natJson c.openedAt), ("stake", natJson c.stake)]))]
-  | .suspended l r => Json.mkObj [("form", "suspended"), ("live", stateJson (.present l)),
+  | .checkpointSuspended l r => Json.mkObj [("form", "suspended"), ("live", stateJson (.checkpointLive l)),
       ("rotation", Json.mkObj (rotationJson r))]
 
 def recordedJson : Option (AID × SState) → Json
@@ -184,9 +184,9 @@ def table : Except String Json := do
     ("model", toJson "lean/CardanoKeri/CheckpointSuspensionDatum.lean"),
     ("params", Json.mkObj [("W", natJson params.W)]),
     ("layout", Json.mkObj [
-      ("CheckpointDatum", toJson "V3 = constructor 2 [form]; an ordinary checkpoint keeps V2 = constructor 1"),
-      ("Claimed", toJson "constructor 0 [live: CheckpointDatumV2.Live, claim: Claim]"),
-      ("Suspended", toJson "constructor 1 [live: CheckpointDatumV2.Live, rotation: Rotation]"),
+      ("CheckpointDatum", toJson "V3 = constructor 2 [form]; a checkpoint with nothing recorded keeps V2 = constructor 1"),
+      ("CheckpointClaimed", toJson "constructor 0 [live: CheckpointDatumV2.CheckpointLive, claim: Claim]"),
+      ("CheckpointSuspended", toJson "constructor 1 [live: CheckpointDatumV2.CheckpointLive, rotation: Rotation]"),
       ("Claim", toJson "constructor 0 [suspender: bytes, sn: int, digest: bytes, opened_at: int, stake: int]"),
       ("Rotation", toJson "constructor 0 [sn: int, digest: bytes]"),
       ("pool", toJson "not in the datum: decoded as 0; the amount is held in the output's value")]),

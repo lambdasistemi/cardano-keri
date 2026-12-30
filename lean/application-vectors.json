@@ -26,7 +26,7 @@
     "name": "e9463c39701acca85057428cb7cbec689f51e016dcc29fd1ff0c761a032462fb"},
    "aid": "EEBjyTcVHGUZHrR1x3wuxOxbrzH0_cGfAYJJQHME3Pwo"}],
  "termination":
- "a conviction leaves at the checkpoint validator a pending-termination datum, exactly Mc and the active token; anyone books it: one termination approval of the registry and the key of the datum's AID is minted, and the request is placed at the application address with an empty datum, exactly the active token and the approval, holding Mr plus the minimum tip; the booker keeps Mc less the request; the checkpoint validator releases a pending output only when exactly one termination approval of its key is minted; the request has no deadline and only the terminating fold spends it",
+ "a conviction leaves at the checkpoint validator a convicted datum, exactly Mc and the active token; anyone books it: one termination approval of the registry and the key of the datum's AID is minted, and the request is placed at the application address with an empty datum, exactly the active token and the approval, holding Mr plus the minimum tip; the booker keeps Mc less the request; the checkpoint validator releases a convicted output only when exactly one termination approval of its key is minted; the request has no deadline and only the terminating fold spends it",
  "rows":
  [{"verdict": "accepted",
    "validity": {"upper": 1, "lower": 0},
@@ -1144,7 +1144,7 @@
    [{"lovelace": 18,
      "address":
      "d8799fd87a9f581c282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaafffd87a80ff"}],
-   "note": "the committed datum is a pending termination: refused",
+   "note": "the committed datum is of a convicted checkpoint: refused",
    "mint":
    [{"quantity": 1,
      "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
@@ -1156,7 +1156,7 @@
      "522cd0e96ed2bbc59241fc4a1eeda57d22b7ea11db3a638f39d12b58d11459c3"}],
    "kind": "booking",
    "inputs": [],
-   "id": "booking-pending-termination",
+   "id": "booking-convicted-checkpoint",
    "donation": 0},
   {"verdict": "refused",
    "validity": {"upper": 10, "lower": 9},
@@ -1468,7 +1468,7 @@
      "address":
      "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
    "note":
-   "anyone books the termination of a convicted checkpoint: the pending output (4 lovelace, the active token, a pending-termination datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted",
+   "anyone books the termination of a convicted checkpoint: the convicted checkpoint's output (4 lovelace, the active token, a convicted datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted",
    "mint":
    [{"quantity": 1,
      "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
@@ -1515,7 +1515,7 @@
     {"lovelace": 1,
      "address":
      "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
-   "note": "the pending datum is of another AID than the key booked: refused",
+   "note": "the convicted datum is of another AID than the key booked: refused",
    "mint":
    [{"quantity": 1,
      "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
@@ -1539,7 +1539,7 @@
      "address":
      "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
    "note":
-   "the booking names another key than the pending output's, with the approval of that key: refused",
+   "the booking names another key than the convicted output's, with the approval of that key: refused",
    "mint":
    [{"quantity": 1,
      "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
@@ -1563,7 +1563,7 @@
      "address":
      "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
    "note":
-   "the pending output sits at another address than the checkpoint validator's: refused",
+   "the convicted output sits at another address than the checkpoint validator's: refused",
    "mint":
    [{"quantity": 1,
      "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
@@ -1586,7 +1586,7 @@
     {"lovelace": 1,
      "address":
      "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
-   "note": "the pending output holds the minimum ADA plus one: refused",
+   "note": "the convicted output holds the minimum ADA plus one: refused",
    "mint":
    [{"quantity": 1,
      "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
@@ -1597,7 +1597,7 @@
    [{"lovelace": 5,
      "address":
      "d8799fd87a9f581cbcc1c6cbd0d5dadfe4e9eef3f8fd02070c11161b20252a2f34393e43ffd87a80ff"}],
-   "id": "termination-booking-pending-one-more",
+   "id": "termination-booking-convicted-one-more",
    "donation": 0},
   {"verdict": "refused",
    "validity": {"upper": 15, "lower": 12},
@@ -1609,7 +1609,7 @@
     {"lovelace": 1,
      "address":
      "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
-   "note": "the pending output does not hold the active token: refused",
+   "note": "the convicted output does not hold the active token: refused",
    "mint":
    [{"quantity": 1,
      "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
@@ -1935,7 +1935,7 @@
  "releases":
  [{"verdict": "released",
    "note":
-   "the transaction mints one termination approval of the registry and of the key of the pending datum's AID: released",
+   "the transaction mints one termination approval of the registry and of the key of the convicted datum's AID: released",
    "mint":
    [{"quantity": 1,
      "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",

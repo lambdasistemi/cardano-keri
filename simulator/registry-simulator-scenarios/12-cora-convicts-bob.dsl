@@ -15,7 +15,7 @@ config:
 id: 12
 slug: cora-convicts-bob
 story: "A convicted identifier's key becomes terminal through the consuming fold"
-narrative: "Conviction first leaves a pending carrier. Booking retains complete request custody; only its actual consuming fold burns the token and makes the key terminal."
+narrative: "Conviction first leaves a convicted carrier. Booking retains complete request custody; only its actual consuming fold burns the token and makes the key terminal."
 params:
   D: 10
   Mc: 4
@@ -141,7 +141,7 @@ step:
         state:
           bindings:
             - [11, 0]
-          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
           config:
             activePolicy: 8
             applicationPolicy: 7
@@ -182,7 +182,7 @@ step:
         state:
           bindings:
             - [11, 0]
-          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
           config:
             activePolicy: 8
             applicationPolicy: 7
@@ -229,7 +229,7 @@ step:
           singularTags: [{"registryId":9,"token":{"name":11,"policy":8}}]
           submittedAt: null
         trieReadyTagsMinted: [{"name":"5600603241348410377","policy":9}]
-        pendingReference:
+        convictedReference:
           index: 0
           tx: 105
         position:
@@ -473,7 +473,7 @@ fork:
   expectFinal:
     bindings:
       - [11, 0]
-    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
     config:
       activePolicy: 8
       applicationPolicy: 7
@@ -517,7 +517,7 @@ fork:
           state:
             bindings:
               - [11, 0]
-            carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+            carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -543,7 +543,7 @@ fork:
   expectFinal:
     bindings:
       - [11, 0]
-    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
     config:
       activePolicy: 8
       applicationPolicy: 7
@@ -587,7 +587,7 @@ fork:
           state:
             bindings:
               - [11, 0]
-            carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+            carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -613,7 +613,7 @@ fork:
   expectFinal:
     bindings:
       - [11, 0]
-    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
     config:
       activePolicy: 8
       applicationPolicy: 7

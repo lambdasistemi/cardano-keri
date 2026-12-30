@@ -30,7 +30,7 @@ module Cardano.KERI.AID.ConsumerVectorsSpec (
     unhex,
     identityOf,
     liveDatumOf,
-    pendingDatumOf,
+    convictedDatumOf,
     contextOf,
     environmentOf,
     holdingOf,
@@ -48,6 +48,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     KeyMaterial (..),
     canonicalCbor,
  )
+import Cardano.KERI.AID.Checkpoint.Datum qualified as Datum
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Cardano.KERI.AID.Consumer (
     Clause (..),
@@ -62,6 +63,7 @@ import Cardano.KERI.AID.Consumer (
     decodeCheckpoint,
     representativeAsset,
  )
+import Cardano.KERI.AID.Consumer qualified as Consumer
 import Data.Bifunctor (second)
 import Data.ByteArray.Encoding (
     Base (Base16),
@@ -97,8 +99,8 @@ data DecodedRow = DecodedRow String StateRow
     deriving stock (Eq, Show)
 
 data StateRow
-    = LiveRow Integer Integer Bool Bool Integer
-    | PendingRow Integer Integer
+    = CheckpointLiveRow Integer Integer Bool Bool Integer
+    | ConvictedRow Integer Integer
     deriving stock (Eq, Show)
 
 -- | One row of the datum vectors: the datum bytes, the reading and the verdict.
@@ -165,7 +167,7 @@ keyMaterial =
 liveDatumOf :: ByteString -> Bool -> Bool -> Integer -> ByteString
 liveDatumOf aid poisoned frozen bornAt =
     canonicalCbor . V2 $
-        Live
+        CheckpointLive
             { lvAid = aid
             , lvSn = 0
             , lvEpoch = 0
@@ -177,11 +179,11 @@ liveDatumOf aid poisoned frozen bornAt =
             , lvKeys = keyMaterial
             }
 
--- | The datum of a checkpoint pending termination, written by the library's encoder.
-pendingDatumOf :: ByteString -> ByteString
-pendingDatumOf aid =
+-- | The datum of a convicted checkpoint, written by the library's encoder.
+convictedDatumOf :: ByteString -> ByteString
+convictedDatumOf aid =
     canonicalCbor . V2 $
-        TerminationPending{tpAid = aid, tpSn = 4, tpEpoch = 2}
+        Datum.CheckpointConvicted{tpAid = aid, tpSn = 4, tpEpoch = 2}
 
 -- | What the trusted integration resolves for a context.
 environmentOf :: Context -> Environment
@@ -284,7 +286,7 @@ expectedClauses r
         ("registered-juvenile", _) -> [CheckpointJuvenile]
         ("poisoned", _) -> [CheckpointPoisoned]
         ("frozen", _) -> [CheckpointFrozen]
-        ("pending-termination", _) -> [CheckpointTerminationPending]
+        ("checkpoint-convicted", _) -> [Consumer.CheckpointConvicted]
         (other, _) -> error ("no expected clause for the vector " <> other)
 
 datumCase :: DatumRow -> Spec
@@ -305,11 +307,11 @@ datumCase r = describe (drId r) $ do
 
 renderDecoded :: DecodedCheckpoint -> DecodedRow
 renderDecoded = \case
-    DecodedLive{..} ->
+    DecodedCheckpointLive{..} ->
         DecodedRow
             (hexOf dcAid)
-            (LiveRow dcSn dcEpoch dcPoisoned dcFrozen dcBornAt)
-    DecodedPending{..} -> DecodedRow (hexOf dcAid) (PendingRow dcSn dcEpoch)
+            (CheckpointLiveRow dcSn dcEpoch dcPoisoned dcFrozen dcBornAt)
+    DecodedCheckpointConvicted{..} -> DecodedRow (hexOf dcAid) (ConvictedRow dcSn dcEpoch)
 
 hexOf :: ByteString -> String
 hexOf = concatMap byte . BS.unpack
@@ -428,7 +430,7 @@ datumRows =
         , drDatum = "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , drNow = 110
         , drAccepted = True
-        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (LiveRow 0 0 False False 100))
+        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (CheckpointLiveRow 0 0 False False 100))
         }
     , DatumRow
         { drId = "registered-juvenile"
@@ -436,7 +438,7 @@ datumRows =
         , drDatum = "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , drNow = 109
         , drAccepted = False
-        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (LiveRow 0 0 False False 100))
+        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (CheckpointLiveRow 0 0 False False 100))
         }
     , DatumRow
         { drId = "rotated"
@@ -444,7 +446,7 @@ datumRows =
         , drDatum = "d87a9fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58205d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f3658207c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e5558209ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d74ffd87a9f9f9fd8799f0102ffd8799f0102ffff9fd8799f0101ffffffff9f5820bac1c8cfd6dde4ebf2f900070e151c232a31383f464d545b626970777e858c935820d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2ffd8799f02ff9f5820f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad15820171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f05820363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080fff02ffffff"
         , drNow = 200
         , drAccepted = True
-        , drDecoded = Just (DecodedRow "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f" (LiveRow 7 3 False False 100))
+        , drDecoded = Just (DecodedRow "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f" (CheckpointLiveRow 7 3 False False 100))
         }
     , DatumRow
         { drId = "topped-up"
@@ -452,7 +454,7 @@ datumRows =
         , drDatum = "d87a9fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87a80d8799f9f58205d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f3658207c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e5558209ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d74ffd87a9f9f9fd8799f0102ffd8799f0102ffff9fd8799f0101ffffffff9f5820bac1c8cfd6dde4ebf2f900070e151c232a31383f464d545b626970777e858c935820d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2ffd8799f02ff9f5820f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad15820171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f05820363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080fff02ffffff"
         , drNow = 200
         , drAccepted = True
-        , drDecoded = Just (DecodedRow "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f" (LiveRow 7 3 False False 100))
+        , drDecoded = Just (DecodedRow "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f" (CheckpointLiveRow 7 3 False False 100))
         }
     , DatumRow
         { drId = "poisoned"
@@ -460,7 +462,7 @@ datumRows =
         , drDatum = "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d87a80d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , drNow = 200
         , drAccepted = False
-        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (LiveRow 4 2 True False 100))
+        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (CheckpointLiveRow 4 2 True False 100))
         }
     , DatumRow
         { drId = "frozen"
@@ -468,15 +470,15 @@ datumRows =
         , drDatum = "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d87980d87a80186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , drNow = 200
         , drAccepted = False
-        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (LiveRow 4 2 False True 100))
+        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (CheckpointLiveRow 4 2 False True 100))
         }
     , DatumRow
-        { drId = "pending-termination"
+        { drId = "checkpoint-convicted"
         , drAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
         , drDatum = "d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffff"
         , drNow = 200
         , drAccepted = False
-        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (PendingRow 4 2))
+        , drDecoded = Just (DecodedRow "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550" (ConvictedRow 4 2))
         }
     , DatumRow
         { drId = "large-numbers"
@@ -484,7 +486,7 @@ datumRows =
         , drDatum = "d87a9fd8799f582c42506265435445557a507a35554558344a394d6b384a535432625a56337068764351386857733064694d3134c249010000000000000005c249400000000000000000d87980d8798018645f58400104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbe46c1c4c7cacdd0ffd87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , drNow = 200
         , drAccepted = True
-        , drDecoded = Just (DecodedRow "42506265435445557a507a35554558344a394d6b384a535432625a56337068764351386857733064694d3134" (LiveRow 18446744073709551621 1180591620717411303424 False False 100))
+        , drDecoded = Just (DecodedRow "42506265435445557a507a35554558344a394d6b384a535432625a56337068764351386857733064694d3134" (CheckpointLiveRow 18446744073709551621 1180591620717411303424 False False 100))
         }
     , DatumRow
         { drId = "version-1"
@@ -551,7 +553,7 @@ datumRows =
         , drDecoded = Nothing
         }
     , DatumRow
-        { drId = "pending-with-keys"
+        { drId = "convicted-with-keys"
         , drAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
         , drDatum = "d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"
         , drNow = 200
@@ -559,7 +561,7 @@ datumRows =
         , drDecoded = Nothing
         }
     , DatumRow
-        { drId = "pending-negative-epoch"
+        { drId = "convicted-negative-epoch"
         , drAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"
         , drDatum = "d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500421ffff"
         , drNow = 200

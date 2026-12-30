@@ -105,11 +105,11 @@ exactAssets held expected =
 
 -- | The five outcomes of a read: the Lean @Status@.
 data Status
-    = Active
-    | PendingTermination
-    | Terminal
+    = CheckpointLive
+    | CheckpointConvicted
+    | KeyTerminal
     | NeverRegistered
-    | Unavailable
+    | ReadUnavailable
     deriving stock (Eq, Show, Enum, Bounded)
 
 {- | What a holding observation establishes about custody: the Lean @Custody@,
@@ -120,13 +120,13 @@ data Custody
     = -- | No holding observation for the asked point and the identifier's asset.
       CustodyNotEstablished
     | -- | The observation shows no holder.
-      CustodyAbsent
+      CustodyNoHolder
     | -- | One holder, a live checkpoint of the identifier.
-      CustodyLive
+      CustodyCheckpointLive
     | -- | One holder, the convicted checkpoint of the identifier.
-      CustodyConvicted
+      CustodyCheckpointConvicted
     | -- | One holder, the termination request of the identifier's key.
-      CustodyRequest
+      CustodyTerminationRequest
     | -- | Two or more holders, or one the reader does not recognise.
       CustodyInconsistent
     deriving stock (Eq, Show, Enum, Bounded)
@@ -155,27 +155,27 @@ data Determined = Determined
     deriving stock (Eq, Show)
 
 {- | The reader's answer: the Lean @classify@ over a 'Determined'. An
-environment that does not authenticate the context answers 'Unavailable'
+environment that does not authenticate the context answers 'ReadUnavailable'
 whatever else is established.
 -}
 readerStatus :: Environment -> Context -> Determined -> Status
 readerStatus environment context determined
     | authenticated environment context = verdict determined
-    | otherwise = Unavailable
+    | otherwise = ReadUnavailable
 
 {- | The table: the Lean @verdict@, clause for clause and in its order. A
 holder the history admits decides alone, whatever leaf was established; with no
 holder the established leaf decides, whatever the history says; everything else,
-a refused holder included, is 'Unavailable'.
+a refused holder included, is 'ReadUnavailable'.
 -}
 verdict :: Determined -> Status
 verdict Determined{dtCustody, dtHistoryAdmitsHolder, dtEstablishedLeaf} =
     case (dtCustody, dtHistoryAdmitsHolder, dtEstablishedLeaf) of
-        (CustodyLive, True, _) -> Active
-        (CustodyConvicted, True, _) -> PendingTermination
-        (CustodyRequest, True, _) -> PendingTermination
-        (CustodyNotEstablished, _, Just LeafTerminal) -> Terminal
-        (CustodyAbsent, _, Just LeafTerminal) -> Terminal
+        (CustodyCheckpointLive, True, _) -> CheckpointLive
+        (CustodyCheckpointConvicted, True, _) -> CheckpointConvicted
+        (CustodyTerminationRequest, True, _) -> CheckpointConvicted
+        (CustodyNotEstablished, _, Just LeafTerminal) -> KeyTerminal
+        (CustodyNoHolder, _, Just LeafTerminal) -> KeyTerminal
         (CustodyNotEstablished, _, Just LeafUnknown) -> NeverRegistered
-        (CustodyAbsent, _, Just LeafUnknown) -> NeverRegistered
-        _ -> Unavailable
+        (CustodyNoHolder, _, Just LeafUnknown) -> NeverRegistered
+        _ -> ReadUnavailable

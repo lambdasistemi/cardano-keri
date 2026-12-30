@@ -110,7 +110,7 @@ liveOf c poisoned frozen = liveMarked c poisoned frozen False
 -- | The spent checkpoint as a live datum with the top-up mark given.
 liveMarked :: AdvCase -> Bool -> Bool -> Bool -> Integer -> CheckpointDatumV2
 liveMarked c poisoned frozen toppedUp sn =
-    Live
+    CheckpointLive
         { lvAid = qb64Aid (scCesrAid (acSpent c))
         , lvSn = sn
         , lvEpoch = scSeq (acSpent c)
@@ -143,7 +143,7 @@ address, birth slot and identifier.
 -}
 successorWith :: AdvCase -> Bool -> ByteString -> Integer -> ByteString -> CheckpointDatumV2
 successorWith c frozen refund born aid =
-    Live
+    CheckpointLive
         { lvAid = aid
         , lvSn = cdNativeSn created
         , lvEpoch = cdSeq created
@@ -222,7 +222,7 @@ intentOfRow r =
 
 spentOfRow :: VectorSpent -> VectorFacts -> CheckpointDatumV2
 spentOfRow s f =
-    Live
+    CheckpointLive
         { lvAid = vfAid f
         , lvSn = vsSn s
         , lvEpoch = vsEpoch s
@@ -492,23 +492,23 @@ cellInput c cell =
             | r == 0 -> created
             | otherwise -> created + 1
     spentDatum
-        | dcPending cell =
-            TerminationPending (qb64Aid (scCesrAid (acSpent c))) (scNativeSn (acSpent c)) (scSeq (acSpent c))
+        | dcConvicted cell =
+            CheckpointConvicted (qb64Aid (scCesrAid (acSpent c))) (scNativeSn (acSpent c)) (scSeq (acSpent c))
         | otherwise = liveMarked c (dcPoisoned cell) (dcFrozen cell) (dcToppedUp cell) spentSn
     spentLovelace
-        | dcPending cell = dpMinAda params
+        | dcConvicted cell = dpMinAda params
         | dcFrozen cell = floorFrozen + pool
         | otherwise = floorUnfrozen + pool
     successorLovelace
-        | dcPending cell = floorUnfrozen
+        | dcConvicted cell = floorUnfrozen
         | covers = floorUnfrozen + pool - dpPremium params
         | otherwise = floorUnfrozen + pool
     payee
-        | not (dcPending cell) && covers = Just (dpPremium params)
+        | not (dcConvicted cell) && covers = Just (dpPremium params)
         | otherwise = Nothing
     intent
         | not (dcDepositAuthorized cell) = "other-sn"
-        | dcFrozen cell || dcPending cell = "frozen"
+        | dcFrozen cell || dcConvicted cell = "frozen"
         | otherwise = "unfrozen"
     rotation
         | dcRotationEvidenced cell = acEvidence c
@@ -517,5 +517,5 @@ cellInput c cell =
 -- | A live datum with its top-up mark given; any other datum is left as it is.
 withMark :: Bool -> CheckpointDatumV2 -> CheckpointDatumV2
 withMark mark = \case
-    d@Live{} -> d{lvToppedUp = mark}
+    d@CheckpointLive{} -> d{lvToppedUp = mark}
     other -> other

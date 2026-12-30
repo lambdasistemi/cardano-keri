@@ -100,13 +100,13 @@ function checkExactNat(core, corpus) {
   const problems = [], asserted = new Set();
   const P = { D: 10, B: 5, P: 2, W: 3 };
   const bads = [2 ** 53, 2 ** 53 + 2, 2 ** 60, -1, 1.5, '5', NaN, Infinity, null, undefined, true];
-  const live = (over = {}) => ({ present: { l: { sn: 1, epoch: 1, poisoned: false, frozen: false, bornAt: 0, refundTo: 7, pool: 4, toppedUp: false, ...over } } });
+  const live = (over = {}) => ({ checkpointLive: { l: { sn: 1, epoch: 1, poisoned: false, frozen: false, bornAt: 0, refundTo: 7, pool: 4, toppedUp: false, ...over } } });
   const LIVE = ['sn', 'epoch', 'bornAt', 'refundTo', 'pool'];
-  const pendingSt = (over = {}) => ({ terminationPending: { h: { epoch: 1, sn: 1, ...over } } });
+  const pendingSt = (over = {}) => ({ checkpointConvicted: { h: { epoch: 1, sn: 1, ...over } } });
   const EV_SHAPES = { rotationTo: [1, 1, 2], depositAuthorized: [2], quorum: [1], duplicityAt: [1, 1] };
   const EV_NAT = { rotationTo: [0, 1, 2], depositAuthorized: [0], quorum: [0], duplicityAt: [0, 1] };   // the Nat entries of each row
   // an action that consults each predicate from live(), and one that consults none
-  const CONSULTING = { rotationTo: { rotate: { "sn'": 2, op: 'keep', payee: 1 } }, depositAuthorized: { rotate: { "sn'": 2, op: 'deposit', payee: 1 } }, quorum: 'poison', duplicityAt: { convict: { payee: 1, commitment: core.commitmentFor(live().present.l, 1, 0) } } };
+  const CONSULTING = { rotationTo: { rotate: { "sn'": 2, op: 'keep', payee: 1 } }, depositAuthorized: { rotate: { "sn'": 2, op: 'deposit', payee: 1 } }, quorum: 'poison', duplicityAt: { convict: { payee: 1, commitment: core.commitmentFor(live().checkpointLive.l, 1, 0) } } };
   const NOP = { topUp: { x: 2 } };
   const okEnv = core.envAdd(core.envAdd(core.emptyEnv(), { quorum: [1] }), { rotationTo: [1, 1, 2] });
   // A scenario selector stays present throughout. Only the raw observed spend changes.
@@ -143,8 +143,8 @@ function checkExactNat(core, corpus) {
     for (const k of each('parameters a bad value is put in', ['D', 'B', 'P', 'W'])) if (core.validateParams({ ...P, [k]: v }) === null) problems.push(`params accept ${k}=${tag}`);
     const actions = [{ register: { refund: v, pool0: 1 } }, { register: { refund: 1, pool0: v } }, { rotate: { "sn'": v, op: 'keep', payee: 1 } },
       { rotate: { "sn'": 2, op: 'keep', payee: v } }, { freeze: { "sn'": v, payee: 1 } },
-      { freeze: { "sn'": 2, payee: v } }, { topUp: { x: v } }, { convict: { payee: v, commitment: core.commitmentFor(live().present.l, 3, 0) } },
-      { convict: { payee: 3, commitment: { ...core.commitmentFor(live().present.l, 3, 0), expiresAt: v } } }];
+      { freeze: { "sn'": 2, payee: v } }, { topUp: { x: v } }, { convict: { payee: v, commitment: core.commitmentFor(live().checkpointLive.l, 3, 0) } },
+      { convict: { payee: 3, commitment: { ...core.commitmentFor(live().checkpointLive.l, 3, 0), expiresAt: v } } }];
     for (const a of each('actions a bad value is put in', actions)) {
       const n = core.normalizeAction(a);
       if (n.ok || n.reason !== 'invalid-nat') problems.push(`action ${JSON.stringify(a)} not refused invalid-nat (got ${n.ok ? 'ok' : n.reason})`);
@@ -173,13 +173,13 @@ function checkExactNat(core, corpus) {
       refusal(`attempt topUp 2 on the played AID with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), state: st, leaves: { 1: 'live' } }, NOP, 0).record, 'invalid-nat', f);
       refusal(`attempt topUp 2 on AID 2 with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), others: { 2: st }, leaves: { 2: 'live' } }, NOP, 0, 2).record, 'invalid-nat', f);
     }
-    for (const f of each('pending datum fields corrupted', ['epoch', 'sn'])) {
+    for (const f of each('convicted datum fields corrupted', ['epoch', 'sn'])) {
       const pk = pendingSt({ [f]: v });
-      refusal(`step convict on a pending state with ${f}=${tag}`, () => core.step(P, okEnv, { convict: { payee: 3, commitment: core.commitmentFor(live().present.l, 3, 0) } }, 1, pk), 'invalid-nat', f);
-      refusal(`step topUp on a pending state with ${f}=${tag} (before termination-pending)`, () => core.step(P, okEnv, NOP, 1, pk), 'invalid-nat', f);
-      refusal(`replay with no steps from a pending state with ${f}=${tag}`, () => core.replay(P, okEnv, 0, pk, []), 'invalid-nat', f);
-      verdict(`consumable on a pending state with ${f}=${tag}`, () => core.consumable(P, 5, pk), 'invalid-nat', f);
-      refusal(`attempt topUp on a pending AID with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), state: pk, leaves: { 1: 'keyActive' } }, NOP, 0).record, 'invalid-nat', f);
+      refusal(`step convict on a convicted state with ${f}=${tag}`, () => core.step(P, okEnv, { convict: { payee: 3, commitment: core.commitmentFor(live().checkpointLive.l, 3, 0) } }, 1, pk), 'invalid-nat', f);
+      refusal(`step topUp on a convicted state with ${f}=${tag} (before checkpoint-convicted)`, () => core.step(P, okEnv, NOP, 1, pk), 'invalid-nat', f);
+      refusal(`replay with no steps from a convicted state with ${f}=${tag}`, () => core.replay(P, okEnv, 0, pk, []), 'invalid-nat', f);
+      verdict(`consumable on a convicted state with ${f}=${tag}`, () => core.consumable(P, 5, pk), 'invalid-nat', f);
+      refusal(`attempt topUp on a convicted AID with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), state: pk, leaves: { 1: 'keyActive' } }, NOP, 0).record, 'invalid-nat', f);
     }
     // ---- every entry point that takes an evidence table refuses a corrupted
     // entry of any predicate, whether or not the action consults it
@@ -202,20 +202,20 @@ function checkExactNat(core, corpus) {
         try { rs = core.checkCorpus(c2).reasons; } catch (e) { problems.push(`checkCorpus on a corpus with ${what}=${tag} threw instead of refusing by name: ${e.message}`); return; }
         if (!rs.some(r => r.includes('invalid-nat') && r.includes(field))) problems.push(`checkCorpus on a corpus with ${what}=${tag}: no invalid-nat/${field} reason among ${rs.length} (${rs.slice(0, 2).join(' | ')})`);
       };
-      const si = corpus.grid.states.findIndex(s => core.stateKind(s) === 'present');
-      mutate(c => { c.grid.states[si].present.l.pool = v; }, `grid state ${si} pool`, 'pool');
+      const si = corpus.grid.states.findIndex(s => core.stateKind(s) === 'checkpointLive');
+      mutate(c => { c.grid.states[si].checkpointLive.l.pool = v; }, `grid state ${si} pool`, 'pool');
       mutate(c => { c.grid.envs[0].duplicityAt = [[1, v]]; }, 'grid env 0 duplicityAt[0][1]', 'duplicityAt[0][1]');
       mutate(c => { c.traces[0].env.quorum = [[v]]; }, 'trace 0 quorum[0][0]', 'quorum[0][0]');
-      mutate(c => { const st = c.traces[0].steps.find(s => core.stateKind(s.input) === 'present'); st.input.present.l.sn = v; }, 'trace 0 input sn', 'sn');
-      mutate(c => { const st = c.stories[0].steps.find(s => core.stateKind(s.input) === 'present'); st.input.present.l.bornAt = v; }, 'story cell input bornAt', 'bornAt');
+      mutate(c => { const st = c.traces[0].steps.find(s => core.stateKind(s.input) === 'checkpointLive'); st.input.checkpointLive.l.sn = v; }, 'trace 0 input sn', 'sn');
+      mutate(c => { const st = c.stories[0].steps.find(s => core.stateKind(s.input) === 'checkpointLive'); st.input.checkpointLive.l.bornAt = v; }, 'story cell input bornAt', 'bornAt');
       mutate(c => { c.stories[0].steps[0].env.rotationTo = [[0, 0, v]]; }, 'story cell env rotationTo[0][2]', 'rotationTo[0][2]');
       // results, not only inputs: a Lean-side post-state or flow beyond the bound is a refusal, not a parity difference
-      const applied = corpus.grid.cells.find(c => c.result && core.stateKind(c.result.state) === 'present');
-      mutate(c => { c.grid.cells.find(x => x.s === applied.s && x.a === applied.a && x.e === applied.e).result.state.present.l.pool = v; }, 'grid cell result state pool', 'pool');
+      const applied = corpus.grid.cells.find(c => c.result && core.stateKind(c.result.state) === 'checkpointLive');
+      mutate(c => { c.grid.cells.find(x => x.s === applied.s && x.a === applied.a && x.e === applied.e).result.state.checkpointLive.l.pool = v; }, 'grid cell result state pool', 'pool');
       mutate(c => { c.grid.cells.find(x => x.s === applied.s && x.a === applied.a && x.e === applied.e).result.flow.poolIn = v; }, 'grid cell result flow poolIn', 'poolIn');
-      mutate(c => { const st = c.traces[0].steps.find(s => s.result && core.stateKind(s.result.state) === 'present'); st.result.state.present.l.pool = v; }, 'trace result state pool', 'pool');
-      mutate(c => { const st = c.stories[0].steps.find(s => s.result && core.stateKind(s.result.state) === 'present'); st.result.state.present.l.bornAt = v; }, 'story cell result state bornAt', 'bornAt');
-      mutate(c => { const st = c.grid.states.find(s => core.stateKind(s) === 'terminationPending'); st.terminationPending.h.sn = v; }, 'grid pending state sn', 'sn');
+      mutate(c => { const st = c.traces[0].steps.find(s => s.result && core.stateKind(s.result.state) === 'checkpointLive'); st.result.state.checkpointLive.l.pool = v; }, 'trace result state pool', 'pool');
+      mutate(c => { const st = c.stories[0].steps.find(s => s.result && core.stateKind(s.result.state) === 'checkpointLive'); st.result.state.checkpointLive.l.bornAt = v; }, 'story cell result state bornAt', 'bornAt');
+      mutate(c => { const st = c.grid.states.find(s => core.stateKind(s) === 'checkpointConvicted'); st.checkpointConvicted.h.sn = v; }, 'grid convicted state sn', 'sn');
       mutate(c => { c.grid.actions[0] = { topUp: { x: v } }; }, 'grid action x', 'x');
       mutate(c => { c.grid.now = v; }, 'grid now', 'now');
       mutate(c => { c.grid.consumable[0].now = v; }, 'grid consumability probe now', 'now');
@@ -223,10 +223,10 @@ function checkExactNat(core, corpus) {
   }
   // ---- shapes that are not a state / not a table are refused by name too
   // exactly one Lean constructor, nothing beside it, nothing extra inside its wrapper
-  const shapes = [[{ bogus: 1 }, 'bogus'], [null, 'state'], ['absentt', 'state'], ['convictedd', 'state'], [{}, 'state'], [{ present: { l: null } }, 'l'], [{ present: { l: { ...live().present.l, poisoned: 'no' } } }, 'poisoned'], [{ present: { l: { ...live().present.l, frozen: 0 } } }, 'frozen'],
-    [{ ...live(), extra: true }, 'extra'], [{ ...live(), terminationPending: { h: { epoch: 1, sn: 1 } } }, 'terminationPending'], [{ present: { l: live().present.l, extra: true } }, 'present.extra'],
-    [{ terminationPending: { h: { epoch: 1, sn: 1 } }, present: { l: live().present.l } }, 'present'], [{ present: 'l' }, 'present'], [{ terminationPending: [1, 1] }, 'terminationPending'], [{ terminationPending: { h: null } }, 'h'], [{ terminationPending: { h: { epoch: 1, sn: 1 }, extra: true } }, 'terminationPending.extra'],
-    [{ present: { l: { ...live().present.l, extra: 1 } } }, 'extra'], [{ terminationPending: { h: { epoch: 1, sn: 1, extra: 0 } } }, 'extra'], [{ parked: { h: { epoch: 1, sn: 1 } } }, 'parked'], [{ keyTerminal: {} }, 'keyTerminal']];
+  const shapes = [[{ bogus: 1 }, 'bogus'], [null, 'state'], ['absentt', 'state'], ['convictedd', 'state'], [{}, 'state'], [{ checkpointLive: { l: null } }, 'l'], [{ checkpointLive: { l: { ...live().checkpointLive.l, poisoned: 'no' } } }, 'poisoned'], [{ checkpointLive: { l: { ...live().checkpointLive.l, frozen: 0 } } }, 'frozen'],
+    [{ ...live(), extra: true }, 'extra'], [{ ...live(), checkpointConvicted: { h: { epoch: 1, sn: 1 } } }, 'checkpointConvicted'], [{ checkpointLive: { l: live().checkpointLive.l, extra: true } }, 'checkpointLive.extra'],
+    [{ checkpointConvicted: { h: { epoch: 1, sn: 1 } }, checkpointLive: { l: live().checkpointLive.l } }, 'checkpointLive'], [{ checkpointLive: 'l' }, 'checkpointLive'], [{ checkpointConvicted: [1, 1] }, 'checkpointConvicted'], [{ checkpointConvicted: { h: null } }, 'h'], [{ checkpointConvicted: { h: { epoch: 1, sn: 1 }, extra: true } }, 'checkpointConvicted.extra'],
+    [{ checkpointLive: { l: { ...live().checkpointLive.l, extra: 1 } } }, 'extra'], [{ checkpointConvicted: { h: { epoch: 1, sn: 1, extra: 0 } } }, 'extra'], [{ parked: { h: { epoch: 1, sn: 1 } } }, 'parked'], [{ keyTerminal: {} }, 'keyTerminal']];
   for (const [st, field] of each('values that are not a state', shapes)) {
     refusal(`step on non-state ${core.canon(st)}`, () => core.step(P, okEnv, NOP, 1, st), 'invalid-state', field);
     refusal(`replay from non-state ${core.canon(st)}`, () => core.replay(P, okEnv, 0, st, []), 'invalid-state', field);
@@ -247,7 +247,7 @@ function checkExactNat(core, corpus) {
   refusal('replay of a non-pair entry', () => core.replay(P, okEnv, 0, live(), [[1, NOP, 2]]), 'invalid-action', 'list[0]');
   verdict('consumable under a zero bond', () => core.consumable({ ...P, D: 0 }, 5, live()), 'invalid-params', 'D must be positive');
   // a boundary refusal exhibits no theorem: T5 / T8 / T12 must not read a non-state as a refused-with-evidence step
-  const brec = call(() => core.attempt({ ...core.newSession(P), state: live({ sn: 2 ** 53 }), registry: [1], env: { ...core.emptyEnv(), duplicityAt: [[1, 2 ** 53]] } }, { convict: { payee: 1, commitment: core.commitmentFor(live().present.l, 1, 0) } }, 0).record);
+  const brec = call(() => core.attempt({ ...core.newSession(P), state: live({ sn: 2 ** 53 }), registry: [1], env: { ...core.emptyEnv(), duplicityAt: [[1, 2 ** 53]] } }, { convict: { payee: 1, commitment: core.commitmentFor(live().checkpointLive.l, 1, 0) } }, 0).record);
   if (!brec.theorems || !brec.lamps) {
     problems.push("boundary conviction produced no theorem report: " + got(brec));
   } else {
@@ -261,7 +261,7 @@ function checkExactNat(core, corpus) {
   const top = core.step(hp, core.emptyEnv(), { topUp: { x: 1 } }, 0, live({ pool: M }));
   if (top.ok || top.reason !== 'invalid-nat' || top.field !== 'pool') problems.push('topUp 1 on a pool of 2^53 − 1 was not refused invalid-nat/pool: ' + JSON.stringify(top));
   const top2 = core.step(hp, core.emptyEnv(), { topUp: { x: 1 } }, 0, live({ pool: M - 1 }));
-  if (!top2.ok || top2.state.present.l.pool !== M) problems.push('topUp 1 on a pool of 2^53 − 2 did not give 2^53 − 1 exactly');
+  if (!top2.ok || top2.state.checkpointLive.l.pool !== M) problems.push('topUp 1 on a pool of 2^53 − 2 did not give 2^53 − 1 exactly');
   const env = core.envAdd(core.emptyEnv(), { rotationTo: [M, 1, 2] });
   const rot = core.step(hp, env, { rotate: { "sn'": 2, op: 'keep', payee: 1 } }, 0, live({ epoch: M }));
   if (rot.ok || rot.reason !== 'invalid-nat' || rot.field !== 'epoch') problems.push('rotation from epoch 2^53 − 1 was not refused invalid-nat/epoch: ' + JSON.stringify(rot));
@@ -272,7 +272,7 @@ function checkExactNat(core, corpus) {
   const forced = { ...core.newSession(hp), state: live({ pool: huge }) };
   const fr = core.attempt(forced, { topUp: { x: 1 } }, 0).record;
   if (fr.ok) {
-    problems.push(`a pool of 2^53 accepted a top-up (pool after: ${fr.state.present.l.pool})` +
+    problems.push(`a pool of 2^53 accepted a top-up (pool after: ${fr.state.checkpointLive.l.pool})` +
       (fr.lamps.T6.holds && fr.lamps.T14.holds ? ' and T6/T14 did not notice the precision loss' : ' — T6/T14 flagged it: ' + [...fr.lamps.T6.notes, ...fr.lamps.T14.notes].join('; ')));
   } else if (fr.reason !== 'invalid-nat') problems.push('a pool of 2^53 was refused for a reason other than invalid-nat: ' + fr.reason);
   // JSON and UI parsing
@@ -296,20 +296,20 @@ function checkLocalSessions(core, corpus) {
   let accepted = 0, refused = 0, t8Shown = 0, nonRegisterShown = 0, transitions = 0, distinctRegistered = 0;
   let othersFound = 0, othersCompared = 0;
   const aid = 12, payee = 7;
-  const selected = core.seed(core.newSession(P, {aid, corpus}), core.present({
+  const selected = core.seed(core.newSession(P, {aid, corpus}), core.checkpointLive({
     epoch: 1, sn: 1, pool: 4, bornAt: 0, refundTo: 6, frozen: false, poisoned: false, toppedUp: false}));
   const fixture = convictionFixture(aid, 1, 1);
-  const action = {convict: {payee, commitment: core.commitmentFor(selected.state.present.l, payee, 0, aid)}};
+  const action = {convict: {payee, commitment: core.commitmentFor(selected.state.checkpointLive.l, payee, 0, aid)}};
   const evidence = core.addEvidence(selected, {duplicityAt: [1, 1]});
   const recorded = {...evidence.env, mintTransactions: {advances: [], convictions: [sampleConviction(fixture.output, aid)]}};
   const compareSession = env => core.attempt({...selected, env, envAll: env}, action, 2).record;
   const acceptedRecord = compareSession(recorded);
   const replayed = core.replay(P, recorded, 0, selected.state, [[2, action]], aid);
   if (!replayed.ok || core.canon(replayed.state) !== core.canon(acceptedRecord.state))
-    problems.push('selected AID 12: replay must reach the same pending checkpoint as the session');
-  if (!acceptedRecord.ok || !acceptedRecord.state.terminationPending ||
+    problems.push('selected AID 12: replay must reach the same convicted checkpoint as the session');
+  if (!acceptedRecord.ok || !acceptedRecord.state.checkpointConvicted ||
       !acceptedRecord.theorems.T5_convict_enabled.exhibited || [...each.noting('theorems of the recorded conviction', Object.values(acceptedRecord.theorems), problems)].some(t => !t.holds))
-    problems.push('selected AID 12: matching recorded conviction must reach pending with its theorem checks: ' + (acceptedRecord.reason || 'theorem mismatch'));
+    problems.push('selected AID 12: matching recorded conviction must reach checkpoint convicted with its theorem checks: ' + (acceptedRecord.reason || 'theorem mismatch'));
   if (core.canon(evidence.env) !== core.canon(recorded) || core.canon(evidence.envAll) !== core.canon(recorded))
     problems.push('selected AID 12: adding evidence must record the conviction at 106#0 in the current and accumulated tables');
   const wrong = {...recorded, mintTransactions: {...recorded.mintTransactions,
@@ -449,7 +449,7 @@ function constructorParts(span) {
   if (m[1] === 'Step') {
     const [, , , action, , input, flow, post] = g;
     const sp = squash(post || '');
-    const upd = /^\(\.present \{ l with /.test(sp) ? [...sp.slice(sp.indexOf(' with ') + 6).matchAll(/([A-Za-z_][A-Za-z0-9_']*)\s*:=/g)].map(x => x[1]) : null;
+    const upd = /^\(\.checkpointLive \{ l with /.test(sp) ? [...sp.slice(sp.indexOf(' with ') + 6).matchAll(/([A-Za-z_][A-Za-z0-9_']*)\s*:=/g)].map(x => x[1]) : null;
     return { action: action || null, input: input || null, flow: flow && flow.startsWith('{') ? flow : null, post: post || null, postUpdates: upd };
   }
   return { action: null, input: g[3] || null, flow: null, post: g[4] || null, postUpdates: null };
@@ -522,22 +522,22 @@ function inversionClaim(core, name, p, env, now, pre, action) {
   const pay = (addr, dreg = 0, b = 0, pool = 0) => core.payment(addr, dreg, b, pool);
   const claim = (rhs, f, state) => ({ rhs, result: { flow: core.flow(f), state } });
   if (ctor === 'register') return kind === 'register' && pre === 'keyUnknown' ?
-    claim(p.P <= d.pool0, { dregIn: p.D, bIn: p.B, poolIn: d.pool0 }, core.present({ sn: 0, epoch: 0,
+    claim(p.P <= d.pool0, { dregIn: p.D, bIn: p.B, poolIn: d.pool0 }, core.checkpointLive({ sn: 0, epoch: 0,
       poisoned: false, frozen: false, bornAt: now, refundTo: d.refund, pool: d.pool0, toppedUp: false })) : null;
   if (!l) return null;
   if (ctor === 'convict') return kind === 'convict' ? claim(bits[0] && core.entitles(env, d.commitment, l, d.payee, now),
-    { refund: pay(l.refundTo, 0, core.bHeldOf(p, l), l.pool), convictor: pay(d.payee, p.D) }, { terminationPending: { h: { epoch: l.epoch, sn: l.sn } } }) : null;
-  if (ctor === 'poison') return kind === 'poison' ? claim(bits[0] && !l.poisoned, {}, core.present({ ...l, poisoned: true })) : null;
-  if (ctor === 'topUp') return kind === 'topUp' ? claim(!l.toppedUp && p.P <= d.x, { poolIn: d.x }, core.present({ ...l, pool: l.pool + d.x, toppedUp: true })) : null;
+    { refund: pay(l.refundTo, 0, core.bHeldOf(p, l), l.pool), convictor: pay(d.payee, p.D) }, { checkpointConvicted: { h: { epoch: l.epoch, sn: l.sn } } }) : null;
+  if (ctor === 'poison') return kind === 'poison' ? claim(bits[0] && !l.poisoned, {}, core.checkpointLive({ ...l, poisoned: true })) : null;
+  if (ctor === 'topUp') return kind === 'topUp' ? claim(!l.toppedUp && p.P <= d.x, { poolIn: d.x }, core.checkpointLive({ ...l, pool: l.pool + d.x, toppedUp: true })) : null;
   if (ctor === 'freeze') return kind === 'freeze' ? claim(bits[0] && l.sn < d["sn'"] && l.pool < p.P && !l.frozen && !l.poisoned,
-    { hunter: pay(d.payee, 0, p.B) }, core.present({ ...l, frozen: true })) : null;
+    { hunter: pay(d.payee, 0, p.B) }, core.checkpointLive({ ...l, frozen: true })) : null;
   const paid = ctor.endsWith('Paid'), deposit = ctor.startsWith('rotateDeposit');
   if (ctor.startsWith('rotate')) {
     if (kind !== 'rotate' || d.op !== (deposit ? 'deposit' : 'keep')) return null;
     const rhs = bits[0] && l.sn < d["sn'"] && bits[1] && (paid ? p.P <= l.pool : l.pool < p.P);
     return claim(rhs, { ...(deposit ? { bIn: p.B - core.bHeldOf(p, l) } : {}),
       ...(paid ? { hunter: pay(d.payee, 0, 0, p.P) } : {}) },
-    core.present({ ...l, sn: d["sn'"], epoch: l.epoch + 1, poisoned: false, toppedUp: false,
+    core.checkpointLive({ ...l, sn: d["sn'"], epoch: l.epoch + 1, poisoned: false, toppedUp: false,
       ...(deposit ? { frozen: false } : {}),
       pool: paid ? Math.max(0, l.pool - p.P) : l.pool }));
   }
@@ -694,7 +694,7 @@ function checkTheoremRows(core, leanRoot) {
   const P = { D: 10, B: 5, P: 2, W: 3 };
   const samples = [
     core.attempt(core.newSession(P), { register: { refund: 7, pool0: 4 } }, 1).record,
-    core.attempt(core.seed(core.newSession(P), { terminationPending: { h: { epoch: 1, sn: 1 } } }), { topUp: { x: 1 } }, 1).record,
+    core.attempt(core.seed(core.newSession(P), { checkpointConvicted: { h: { epoch: 1, sn: 1 } } }), { topUp: { x: 1 } }, 1).record,
   ];
   const rowNames = [...new Set(samples.flatMap(r => Object.keys(r.theorems)))];
   const listed = core.THEOREMS.flatMap(g => g.lean);
@@ -820,7 +820,7 @@ function checkClauses(core, clausesDoc, storiesMd, scenarioTimelines, leanRoot) 
       }
       if (c.kind === 'post-state' && c.updates !== undefined) {
         const lp = core.liveOf(rec.pre), lq = core.liveOf(rec.state);
-        if (!lp || !lq) { fail(`${hit.file} step ${hit.step} is not a present → present step; an untouched-except claim needs one`); continue; }
+        if (!lp || !lq) { fail(`${hit.file} step ${hit.step} is not a live → live step; an untouched-except claim needs one`); continue; }
         const outside = [...each.noting('live fields compared across a claimed step', [...core.LIVE_NATS, ...core.LIVE_BOOLS], problems)].filter(k => lp[k] !== lq[k] && !c.updates.includes(k));
         if (outside.length) { fail(`${hit.file} step ${hit.step} changes ${outside.join(', ')}, outside the claimed updates ${c.updates.join(', ')}`); continue; }
       }
@@ -992,14 +992,14 @@ function pageSmoke(core, html) {
   for (const id of each('player controls present', ['btn-play', 'scrub', 'branches'])) if (!$('#' + id)) problems.push('no #' + id);
   pick(9);
   guard = 0; while (next && !next.disabled && guard++ < 50) next.dispatchEvent(win.makeEvent('click'));
-  if (!/pending/i.test(($('#state-name') || {}).textContent || '')) problems.push('story 9 played to its trunk leaf does not end in pending custody');
+  if (!/convicted/i.test(($('#state-name') || {}).textContent || '')) problems.push('story 9 played to its trunk leaf does not end convicted');
   const scrub = $('#scrub');
   if (scrub && Number(scrub.max) < 4) problems.push('the scrubber does not span the trunk (story 9: register, the rotation, the poison, the conviction): max ' + scrub.max);
-  // the pending page state shows the key state retained by the pending output, and offers no move that requires a live checkpoint
+  // the convicted page state shows the key state retained by the convicted output, and offers no move that requires a live checkpoint
   const datumText = (($('#datum') || {}).textContent || '') + ' ' + (($('#where') || {}).textContent || '');
-  if (!/retained output holds key state/i.test(datumText) || !/representative \+ min-ADA retained/i.test(datumText) || !/registry key\s*active/i.test(datumText) || !/epoch 1/i.test(datumText) || !/sn 1/i.test(datumText)) problems.push('the pending page state does not show the key state retained by the pending output (key state epoch 1, sn 1): ' + datumText.slice(0, 200));
+  if (!/retained output holds key state/i.test(datumText) || !/representative \+ min-ADA retained/i.test(datumText) || !/registry key\s*active/i.test(datumText) || !/epoch 1/i.test(datumText) || !/sn 1/i.test(datumText)) problems.push('the convicted page state does not show the key state retained by the convicted output (key state epoch 1, sn 1): ' + datumText.slice(0, 200));
   const offered = doc.querySelectorAll('#next-moves .act[data-kind]').map(b => b.dataset.kind);
-  if ([...each.noting('moves offered in pending custody', offered, problems)].some(k => k === 'rotate' || k === 'freeze' || k === 'poison' || k === 'topUp')) problems.push('pending custody offers a move that requires a live checkpoint: ' + offered.join(','));
+  if ([...each.noting('moves offered when convicted', offered, problems)].some(k => k === 'rotate' || k === 'freeze' || k === 'poison' || k === 'topUp')) problems.push('a convicted checkpoint offers a move that requires a live one: ' + offered.join(','));
   const treeNodes = doc.querySelectorAll('#tree .node');
   if (treeNodes.length !== win.CK.app.nodes.length) problems.push(`the tree draws ${treeNodes.length} nodes for ${win.CK.app.nodes.length}`);
   const forkNode = treeNodes.filter(g => g.querySelector('.fork')).pop();   // the poisoned state's fork (Cora without the second rotation), the last one on story 9
@@ -1050,11 +1050,11 @@ function pageSmoke(core, html) {
 // same state, or a projection that cannot be fabricated): no record can make
 // them red; each names the --selftest control that mutates the core and reds it.
 const STRUCTURAL_ROWS = {
-  pending_consumer_refused: 'pending state admitted by consumableB (m-pending-consumer)',
-  pending_custody_observations: 'pending representative observation drops the token (m-pending-token)',
+  checkpoint_convicted_consumer_refused: 'convicted state admitted by consumableB (m-convicted-consumer)',
+  checkpoint_convicted_custody_observations: 'convicted representative observation drops the token (m-convicted-token)',
   consumableStateB_iff: 'the consumer’s Bool mirror drops the freeze bit (m-consumableB)',
   T9_juvenility_is_consumer_only: 'transition that reads W (m-t9)',
-  T10_bonds_are_observable: 'held() returns no conviction bond for a present checkpoint (m-held-dreg)',
+  T10_bonds_are_observable: 'held() returns no conviction bond for a live checkpoint (m-held-dreg)',
   key_terminal_holds_no_bonds_or_pool: 'held() returns a pool for a key-terminal state (m-held-key-terminal)',
 };
 // fabricatedViolations(core) → [{name, make: () => {before, after, rec}}]: one record per
@@ -1062,7 +1062,7 @@ const STRUCTURAL_ROWS = {
 function fabricatedViolations(core) {
   const P = { D: 1000, B: 5, P: 2, W: 10 };
   const L = (o = {}) => ({ sn: 1, epoch: 1, poisoned: false, frozen: false, bornAt: 0, refundTo: 1, pool: 10, toppedUp: false, ...o });
-  const pr = l => ({ present: { l } });
+  const pr = l => ({ checkpointLive: { l } });
   const env0 = core.emptyEnv();
   const rows = rs => rs.reduce((e, r) => core.envAdd(e, { [Object.keys(r)[0]]: r[Object.keys(r)[0]] }), core.emptyEnv());
   const pay = (addr, dreg = 0, b = 0, pool = 0) => ({ addr, dreg, b, pool });
@@ -1107,37 +1107,37 @@ function fabricatedViolations(core) {
     T5_poison_enabled: () => mk({ pre: live, action: 'poison', env: rows([{ quorum: [1] }]), ok: false, reason: 'no-quorum' }),
     T5_freeze_enabled: () => mk({ pre: pr(L({ pool: 1 })), action: { freeze: { "sn'": 2, payee: 2 } }, env: rotEnv, ok: false, reason: 'poisoned' }),
     T5_convict_enabled: () => mk({ pre: live, action: { convict: { payee: 3, commitment: core.commitmentFor(L(), 3, 11, 1) } }, env: dupEnv, ok: false, reason: 'no-duplicity-proof' }),
-    convict_requires_entitlement: () => mk({ pre: live, post: { terminationPending: { h: { epoch: 1, sn: 1 } } }, action: { convict: { payee: 3, commitment: core.commitmentFor(L(), 4, 11, 1) } }, env: dupEnv, flow: { refund: pay(1, 0, 5, 10), convictor: pay(3, 1000) } }),
+    convict_requires_entitlement: () => mk({ pre: live, post: { checkpointConvicted: { h: { epoch: 1, sn: 1 } } }, action: { convict: { payee: 3, commitment: core.commitmentFor(L(), 4, 11, 1) } }, env: dupEnv, flow: { refund: pay(1, 0, 5, 10), convictor: pay(3, 1000) } }),
     commitment_survives_topUp: () => mk({ pre: live, post: pr(L({ epoch: 2, pool: 11, toppedUp: true })), action: TOP, flow: { poolIn: 1 } }),
     commitment_survives_freeze: () => mk({ pre: pr(L({ pool: 1 })), post: pr(L({ pool: 1, frozen: true, sn: 2 })), action: { freeze: { "sn'": 2, payee: 2 } }, env: rotEnv, flow: { hunter: pay(2, 0, 5) } }),
     commitment_survives_poison: () => mk({ pre: live, post: pr(L({ poisoned: true, epoch: 2 })), action: 'poison', env: rows([{ quorum: [1] }]) }),
     rotation_voids_commitment: () => mk({ pre: live, post: pr(L({ pool: 8 })), action: ROT(2, 'keep'), env: rotEnv, flow: { hunter: pay(2, 0, 0, 2) } }),
     T6_component_conservation: () => mk({ pre: live, post: pr(L({ pool: 17 })), action: TOP, flow: { poolIn: 1 } }),
     T6_dreg_never_a_fee: () => mk({ pre: live, post: rotated(), action: ROT(2, 'keep'), env: rotEnv, flow: { hunter: pay(2, 1, 0, 2) } }),
-    T6_dreg_never_moves_between_present_states: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1, dregIn: 1 } }),
+    T6_dreg_never_moves_between_checkpoint_live_states: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1, dregIn: 1 } }),
     T6_dreg_enters_only_at_birth: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1, dregIn: 1000 } }),
     T6_refund_fixed: () => mk({ pre: live, post: pr(L({ pool: 11, refundTo: 9 })), action: TOP, flow: { poolIn: 1 } }),
-    step_from_present_keeps_refund: () => mk({ pre: live, post: pr(L({ pool: 11, refundTo: 9 })), action: TOP, flow: { poolIn: 1 } }),
+    step_from_checkpoint_live_keeps_refund: () => mk({ pre: live, post: pr(L({ pool: 11, refundTo: 9 })), action: TOP, flow: { poolIn: 1 } }),
     T6_refund_fixed_along_trace: () => mk({ pre: live, post: pr(L({ pool: 11, refundTo: 9 })), action: TOP, flow: { poolIn: 1 }, origin: live }),
     T6_refund_is_registration_address: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 }, history: [[0, { register: { refund: 6, pool0: 10 } }], [12, TOP]] }),
-    T6_conviction_refunds_registration_address: () => mk({ pre: live, post: { terminationPending: { h: { epoch: 1, sn: 1 } } }, action: { convict: { payee: 3, commitment: core.commitmentFor(L(), 3, 11, 1) } }, env: dupEnv, flow: { refund: pay(1, 0, 5, 10), convictor: pay(3, 1000) }, history: [[0, { register: { refund: 6, pool0: 10 } }], [12, { convict: { payee: 3, commitment: core.commitmentFor(L(), 3, 11, 1) } }]] }),
+    T6_conviction_refunds_registration_address: () => mk({ pre: live, post: { checkpointConvicted: { h: { epoch: 1, sn: 1 } } }, action: { convict: { payee: 3, commitment: core.commitmentFor(L(), 3, 11, 1) } }, env: dupEnv, flow: { refund: pay(1, 0, 5, 10), convictor: pay(3, 1000) }, history: [[0, { register: { refund: 6, pool0: 10 } }], [12, { convict: { payee: 3, commitment: core.commitmentFor(L(), 3, 11, 1) } }]] }),
     T6_frozen_flips_only_by_rotation_or_freeze: () => mk({ pre: live, post: pr(L({ pool: 11, frozen: true })), action: TOP, flow: { poolIn: 1 } }),
     T6_deposit_requires_new_keys: () => mk({ pre: live, post: rotated(), action: ROT(2, 'deposit'), env: rotEnv, flow: { hunter: pay(2, 0, 0, 2) } }),
     T6_relayer_cannot_park_age_or_close: () => mk({ pre: live, post: rotated(), action: ROT(2, 'deposit'), env: rotEnv, flow: { hunter: pay(2, 0, 0, 2) } }),
     T7_step_iff_stepFn: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 }, corpus: { params: P, traces: [{ name: 'fab', env: env0, steps: [{ now: 12, input: live, action: TOP, result: null }] }] } }),
     T7_trace_iff_replay: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 }, corpus: { params: P, traces: [{ name: 'fab', env: env0, steps: [{ now: 12, input: live, action: TOP, result: { flow: core.flow({ poolIn: 1 }), state: pr(L({ pool: 11 })) } }] }] } }),
     T8_key_unknown_only_registers: () => mk({ pre: 'keyUnknown', post: live, action: TOP, flow: { poolIn: 1 } }),
-    local_progress_unless_pending_or_key_terminal: () => mk({ pre: live, post: pr(L({ pool: 2 ** 53 })), action: TOP, flow: { poolIn: 1 } }),
+    local_progress_unless_checkpoint_convicted_or_key_terminal: () => mk({ pre: live, post: pr(L({ pool: 2 ** 53 })), action: TOP, flow: { poolIn: 1 } }),
     T8_freeze_and_convict_actors_are_proof: () => mk({ pre: live, action: 'poison', kind: 'freeze', ok: false, reason: 'no-quorum' }),
     T10_inert_without_next_keys: () => mk({ pre: frozen, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 } }),
     T10_only_deposit_restores: () => mk({ pre: frozen, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 } }),
     T10_current_quorum_never_restores: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, actor: 'currentQuorum', flow: { poolIn: 1 } }),
-    pending_only_by_conviction: () => mk({ pre: live, action: TOP, post: {terminationPending:{h:{epoch:1,sn:1}}} }),
-    trace_pending_convicted: () => mk({ pre: live, origin: live, action: TOP, post: {terminationPending:{h:{epoch:1,sn:1}}} }),
-    reachable_pending_convicted: () => mk({ pre: 'keyUnknown', origin: 'keyUnknown', action: {register:{refund:1,pool0:10}}, post: {terminationPending:{h:{epoch:1,sn:1}}} }),
-    pending_step_impossible: () => mk({ pre: { terminationPending: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
-    pending_has_no_local_exit: () => mk({ pre: { terminationPending: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
-    trace_from_pending: () => mk({ pre: { terminationPending: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
+    checkpoint_convicted_only_by_conviction: () => mk({ pre: live, action: TOP, post: {checkpointConvicted:{h:{epoch:1,sn:1}}} }),
+    trace_to_checkpoint_convicted: () => mk({ pre: live, origin: live, action: TOP, post: {checkpointConvicted:{h:{epoch:1,sn:1}}} }),
+    reachable_checkpoint_convicted: () => mk({ pre: 'keyUnknown', origin: 'keyUnknown', action: {register:{refund:1,pool0:10}}, post: {checkpointConvicted:{h:{epoch:1,sn:1}}} }),
+    checkpoint_convicted_step_impossible: () => mk({ pre: { checkpointConvicted: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
+    checkpoint_convicted_has_no_local_exit: () => mk({ pre: { checkpointConvicted: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
+    trace_from_checkpoint_convicted: () => mk({ pre: { checkpointConvicted: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
     T12_key_terminal_is_permanent: () => mk({ pre: 'keyTerminal', post: live, action: TOP, flow: { poolIn: 1 } }),
     trace_from_key_terminal: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 }, origin: 'keyTerminal' }),
     T12_convict_exact: () => mk({ pre: live, post: 'keyTerminal', action: { convict: { payee: 3, commitment: core.commitmentFor(L(), 3, 11, 1) } }, env: dupEnv, flow: {} }),
@@ -1448,11 +1448,11 @@ async function selftest(work) {
     { name: 'core guard flipped: a rotation at a sequence not later than the checkpoint’s lands', expect: /expected ok=false, got ok=true|theorem VIOLATED: .*T(1|7)/,
       make: () => ({ core: mutant('m-rotate-sequence', [["      if (!(l.sn < sn2)) return refuse('sequence-not-later');\n      const epoch2 = natAdd(l.epoch, 1);", "      const epoch2 = natAdd(l.epoch, 1);"]]), skipBuild: true }) },
     { name: 'core effect changed: a paid rotation pays the premium to the refund address, not to the payee', expect: /flow mismatch|theorem VIOLATED: .*T(16|7)/,
-      make: () => ({ core: mutant('m-rotate-payee', [["      if (p.P <= l.pool) return some({ bIn, hunter: payment(payee, 0, 0, p.P) }, present({ ...next, pool: l.pool - p.P }));", "      if (p.P <= l.pool) return some({ bIn, hunter: payment(l.refundTo, 0, 0, p.P) }, present({ ...next, pool: l.pool - p.P }));"]]), skipBuild: true }) },
+      make: () => ({ core: mutant('m-rotate-payee', [["      if (p.P <= l.pool) return some({ bIn, hunter: payment(payee, 0, 0, p.P) }, checkpointLive({ ...next, pool: l.pool - p.P }));", "      if (p.P <= l.pool) return some({ bIn, hunter: payment(l.refundTo, 0, 0, p.P) }, checkpointLive({ ...next, pool: l.pool - p.P }));"]]), skipBuild: true }) },
     { name: 'core guard flipped: a checkpoint is convicted without a proof against its key state', expect: /expected ok=false, got ok=true|theorem VIOLATED: .*T(12|5|7)/,
       make: () => ({ core: mutant('m-convict', [["      if (!envAcceptsRival(env, l.epoch, l.sn, aid)) return refuse('no-duplicity-proof');\n", ""]]), skipBuild: true }) },
-    { name: 'core guard flipped: pending custody takes a local step', expect: /expected reason «termination-pending»|expected ok=false, got ok=true|theorem VIOLATED: .*pending/,
-      make: () => ({ core: mutant('m-pending-local', [["  if (sk === 'terminationPending') return refuse('termination-pending');\n", "  if (sk === 'terminationPending') return refuse('key-unknown-needs-register');\n"]]), skipBuild: true }) },
+    { name: 'core guard flipped: a convicted checkpoint takes a local step', expect: /expected reason «checkpoint-convicted»|expected ok=false, got ok=true/,
+      make: () => ({ core: mutant('m-convicted-local', [["  if (sk === 'checkpointConvicted') return refuse('checkpoint-convicted');\n", "  if (sk === 'checkpointConvicted') return refuse('key-unknown-needs-register');\n"]]), skipBuild: true }) },
     { name: 'core effect changed: a deposit restarts juvenility (D-040 says it does not)', expect: /live datum mismatch|theorem VIOLATED: .*T(5|10|7)/,
       make: () => ({ core: mutant('m-deposit-ages', [["      if (op === 'deposit') next.frozen = false;", "      if (op === 'deposit') { next.frozen = false; next.bornAt = now; }"]]), skipBuild: true }) },
     { name: 'core effect changed: a rotation moves the refund address to its payee (T6_refund_fixed)', expect: /theorem VIOLATED: .*T6|live datum mismatch|state mismatch/,
@@ -1479,11 +1479,11 @@ async function selftest(work) {
       make: () => ({ fabricatedSkip: 'T14_pool_decreases_only_by_premium', skipBuild: true, skipTemplate: true }) },
     { name: 'structural row m-consumableB: the consumer’s Bool mirror drops the freeze bit (consumableStateB_iff must red)', expect: /theorem VIOLATED: .*consumableStateB_iff/,
       make: () => ({ core: mutant('m-consumableB', [["const consumableB = (p, now, s) => { const l = liveOf(s); return !!l && l.frozen === false && l.poisoned === false", "const consumableB = (p, now, s) => { const l = liveOf(s); return !!l && l.poisoned === false"]]), skipBuild: true, skipTemplate: true }) },
-    { name: 'pending consumer observation admits custody', expect: /theorem VIOLATED: .*pending_consumer_refused/,
-      make: () => ({ core: mutant('m-pending-consumer', [["const consumableB = (p, now, s) => {", "const consumableB = (p, now, s) => { if (stateKind(s) === 'terminationPending') return true;"]]), skipBuild: true, skipTemplate: true }) },
-    { name: 'pending custody observation drops its representative', expect: /theorem VIOLATED: .*pending_custody_observations/,
-      make: () => ({ core: mutant('m-pending-token', [["const representativeHeld = s => hasOutput(s) ? 1 : 0;", "const representativeHeld = s => stateKind(s) === 'terminationPending' ? 0 : hasOutput(s) ? 1 : 0;"]]), skipBuild: true, skipTemplate: true }) },
-    { name: 'structural row m-held-dreg: held() returns no conviction bond for a present checkpoint (T10_bonds_are_observable must red)', expect: /theorem VIOLATED: .*T10_bonds_are_observable/,
+    { name: 'convicted consumer observation admits custody', expect: /theorem VIOLATED: .*checkpoint_convicted_consumer_refused/,
+      make: () => ({ core: mutant('m-convicted-consumer', [["const consumableB = (p, now, s) => {", "const consumableB = (p, now, s) => { if (stateKind(s) === 'checkpointConvicted') return true;"]]), skipBuild: true, skipTemplate: true }) },
+    { name: 'convicted custody observation drops its representative', expect: /theorem VIOLATED: .*checkpoint_convicted_custody_observations/,
+      make: () => ({ core: mutant('m-convicted-token', [["const representativeHeld = s => hasOutput(s) ? 1 : 0;", "const representativeHeld = s => stateKind(s) === 'checkpointConvicted' ? 0 : hasOutput(s) ? 1 : 0;"]]), skipBuild: true, skipTemplate: true }) },
+    { name: 'structural row m-held-dreg: held() returns no conviction bond for a live checkpoint (T10_bonds_are_observable must red)', expect: /theorem VIOLATED: .*T10_bonds_are_observable/,
       make: () => ({ core: mutant('m-held-dreg', [["return l ? { dreg: p.D, b: bHeldOf(p, l), pool: l.pool }", "return l ? { dreg: 0, b: bHeldOf(p, l), pool: l.pool }"]]), skipBuild: true, skipTemplate: true }) },
     { name: 'structural row m-held-key-terminal: held() returns a pool for a key-terminal state (key_terminal_holds_no_bonds_or_pool must red)', expect: /theorem VIOLATED: .*key_terminal_holds_no_bonds_or_pool/,
       make: () => ({ core: mutant('m-held-key-terminal', [["pool: l.pool } : { dreg: 0, b: 0, pool: 0 }; };", "pool: l.pool } : s === 'keyTerminal' ? { dreg: 0, b: 0, pool: 1 } : { dreg: 0, b: 0, pool: 0 }; };"]]), skipBuild: true, skipTemplate: true }) },
@@ -1504,7 +1504,7 @@ async function selftest(work) {
       make: () => ({ core: mutant('m-replay-boundary', [["  const sv = validateState(state); if (sv) return refuse(null, sv.reason, sv.field);\n  const ev = validateEnv(env); if (ev) return refuse(null, ev.reason, ev.field);\n", ""]]), skipBuild: true }) },
     { name: 'consumable reads a non-state (verdict on a 2^53 bornAt)', expect: /consumable on a live state with bornAt=9007199254740992: expected verdict invalid-nat\/bornAt, got/,
       make: () => ({ core: mutant('m-consumable-boundary', [["  const sv = validateState(state); if (sv) return refused(sv.reason, sv.field);\n  const l = liveOf(state);", "  const l = liveOf(state);"]]), skipBuild: true }) },
-    { name: 'the state boundary accepts two constructors at once and strangers beside one', expect: /step on non-state .*"present".*"terminationPending".*: expected invalid-state\/present, got ok/,
+    { name: 'the state boundary accepts two constructors at once and strangers beside one', expect: /step on non-state .*"checkpointConvicted".*"checkpointLive".*: expected invalid-state\/checkpointLive, got ok/,
       make: () => ({ core: mutant('m-state-ctor', [["  const stranger = keys.find(x => !STATE_CTORS.includes(x));\n  if (stranger !== undefined) return bad('invalid-state', stranger, `${stranger} is not a constructor of State`);\n  if (keys.length !== 1) return bad('invalid-state', keys.length ? keys[1] : 'state', keys.length ? `${keys[0]} and ${keys[1]} at once: a state is one constructor` : 'unknown state shape');\n  const k = keys[0];", "  const k = keys.find(x => STATE_CTORS.includes(x)) || 'state';"]]), skipBuild: true }) },
     { name: 'the trace verifier validates inputs only, so a Lean-side result beyond the bound is a parity difference', expect: /checkCorpus on a corpus with grid cell result state pool=9007199254740992: no invalid-nat\/pool reason/,
       make: () => ({ core: mutant('m-corpus-results', [["  const badResult = (where, r) => { if (r === null) return false;", "  const badResult = (where, r) => { if (true) return false;"]]), skipBuild: true }) },
@@ -1524,8 +1524,8 @@ async function selftest(work) {
       make: () => withClauses('clauses-hnopay.json', j => { const c = j.clauses.find(c => c.story === 3 && /below `P`/.test(c.clause)); c.decl = 'Step.rotateKeepUnpaid'; c.hyp = 'hnopay'; }) },
     { name: 'a text that exists in the file but outside the named hypothesis', expect: /«env\.quorum l\.epoch = true» is not inside Step\.freeze\/hpool/,
       make: () => withClauses('clauses-outside.json', j => { const c = j.clauses.find(c => c.story === 3 && /below `P`/.test(c.clause)); c.text = 'env.quorum l.epoch = true'; }) },
-    { name: "the auditor's survivor: story 3's payment claim re-tied to the post-state text inside the same Step.freeze", expect: /story 3 clause «Then it pays `B` to Hal»: «\(\.present \{ l with b := 0 \}\)» is not inside the flow of Step\.freeze/,
-      make: () => withClauses('clauses-survivor-2.json', j => { const c = j.clauses.find(c => c.story === 3 && /pays `B` to Hal/.test(c.clause)); c.text = '(.present { l with b := 0 })'; }) },
+    { name: "the auditor's survivor: story 3's payment claim re-tied to the post-state text inside the same Step.freeze", expect: /story 3 clause «Then it pays `B` to Hal»: «\(\.checkpointLive \{ l with b := 0 \}\)» is not inside the flow of Step\.freeze/,
+      make: () => withClauses('clauses-survivor-2.json', j => { const c = j.clauses.find(c => c.story === 3 && /pays `B` to Hal/.test(c.clause)); c.text = '(.checkpointLive { l with b := 0 })'; }) },
     { name: 'a payment claim whose text is in the flow but does not start at a paying field', expect: /a payment claim's text starts at the flow field that pays it/,
       make: () => withClauses('clauses-payfield.json', j => { const c = j.clauses.find(c => c.story === 3 && /pays `B` to Hal/.test(c.clause)); c.text = 'b := p.B'; }) },
     { name: 'an untouched-except claim naming the wrong field (story 3: the freeze updates frozen, the claim says pool)', expect: /the post-state of Step\.freeze updates frozen, the claim says pool/,

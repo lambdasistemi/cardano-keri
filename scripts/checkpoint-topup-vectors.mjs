@@ -10,7 +10,7 @@
 //   node scripts/checkpoint-topup-vectors.mjs            # write the modules
 //   node scripts/checkpoint-topup-vectors.mjs --check    # exit 1 when a module drifts
 //
-// A cell is kept when its action is `topUp` (any present or pending state) or
+// A cell is kept when its action is `topUp` (any live or convicted state) or
 // `register` (from the keyUnknown state). Its expected verdict is the Lean's:
 // `result: null` is a refusal, anything else is an accepted step. The verdict
 // is recomputed here from the model's own guards (`Step.topUp`: the mark is
@@ -19,11 +19,11 @@
 // model's own clause.
 //
 // Mapping of the Lean values onto the ledger values (restated in each header):
-//   present state l             a live version 2 datum: `poisoned`, `frozen`, `toppedUp`
+//   checkpointLive state l     a live version 2 datum: `poisoned`, `frozen`, `toppedUp`
 //   l.pool (Lean units)         lovelace: pool x 1,000,000 (P = 2, B = 5, D = 1000)
 //   topUp x                     the redeemer's amount: x x 1,000,000 lovelace
 //   register pool0              the carrier holds the floor plus pool0 x 1,000,000
-//   terminationPending          a termination-pending datum
+//   checkpointConvicted         a convicted datum
 //   keyUnknown, keyTerminal     no checkpoint output exists to spend: not
 //                               realizable as a top-up transaction, counted and
 //                               skipped; a registration is realizable only from
@@ -52,8 +52,8 @@ if (registers.every((a) => a === null)) throw new Error('the corpus grid has no 
 const sameLive = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isKeyUnknown = (s) => s === 'keyUnknown';
 const isKeyTerminal = (s) => s === 'keyTerminal';
-const isPending = (s) => typeof s === 'object' && s !== null && 'terminationPending' in s;
-const isPresent = (s) => typeof s === 'object' && s !== null && 'present' in s;
+const isConvicted = (s) => typeof s === 'object' && s !== null && 'checkpointConvicted' in s;
+const isCheckpointLive = (s) => typeof s === 'object' && s !== null && 'checkpointLive' in s;
 
 // ---------------------------------------------------------------------
 // The top-up cells
@@ -70,26 +70,26 @@ for (const cell of grid.cells) {
     topupSkipped.push(`${state} state ${cell.s}, x ${act.x}, env ${cell.e}`);
     continue;
   }
-  const pending = isPending(state);
-  const live = pending ? null : state.present.l;
+  const convicted = isConvicted(state);
+  const live = convicted ? null : state.checkpointLive.l;
   const verdict = cell.result !== null;
   // The model's guards, recomputed from the cell alone.
-  const expected = !pending && live.toppedUp === false && params.P <= act.x;
+  const expected = !convicted && live.toppedUp === false && params.P <= act.x;
   if (expected !== verdict) throw new Error(`cell ${JSON.stringify(cell)} disagrees with the topUp clause`);
   if (verdict) {
     const { flow, state: after } = cell.result;
-    if (!sameLive(after, { present: { l: { ...live, pool: live.pool + act.x, toppedUp: true } } })) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: successor is not the same live state, grown and marked`);
+    if (!sameLive(after, { checkpointLive: { l: { ...live, pool: live.pool + act.x, toppedUp: true } } })) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: successor is not the same live state, grown and marked`);
     if (flow.poolIn !== act.x || flow.bIn !== 0 || flow.dregIn !== 0 || flow.hunter !== null || flow.refund !== null || flow.convictor !== null) throw new Error(`accepted cell ${cell.s}/${cell.a}/${cell.e}: a top-up moves value other than the amount into the pool`);
   }
   topupCells.push({
-    name: `cell_topup_${pending ? 'pending' : 'present'}_s${cell.s}_x${act.x}_e${cell.e}`,
+    name: `cell_topup_${convicted ? 'checkpoint_convicted' : 'checkpoint_live'}_s${cell.s}_x${act.x}_e${cell.e}`,
     stateIndex: cell.s,
     env: cell.e,
-    pending,
-    poisoned: pending ? false : live.poisoned,
-    frozen: pending ? false : live.frozen,
-    marked: pending ? false : live.toppedUp,
-    pool: pending ? 0 : live.pool,
+    convicted,
+    poisoned: convicted ? false : live.poisoned,
+    frozen: convicted ? false : live.frozen,
+    marked: convicted ? false : live.toppedUp,
+    pool: convicted ? 0 : live.pool,
     amount: act.x,
     verdict,
   });
@@ -97,7 +97,7 @@ for (const cell of grid.cells) {
   else topupRefused += 1;
 }
 
-// Non-vacuity: 24 live states and 1 pending, three amounts, two oracles; the
+// Non-vacuity: 24 live states and 1 convicted, three amounts, two oracles; the
 // accepted cells are exactly the fresh live states with an amount of at least
 // P (12 states x 2 amounts x 2 oracles); the oracle never changes a verdict.
 if (topupCells.length !== 150) throw new Error(`expected 150 realizable top-up cells, found ${topupCells.length}`);
@@ -133,7 +133,7 @@ for (const cell of grid.cells) {
   if (expected !== verdict) throw new Error(`cell ${JSON.stringify(cell)} disagrees with the register clause`);
   if (verdict) {
     const { flow, state: after } = cell.result;
-    const want = { present: { l: { bornAt: grid.now, epoch: 0, frozen: false, poisoned: false, pool: act.pool0, refundTo: act.refund, sn: 0, toppedUp: false } } };
+    const want = { checkpointLive: { l: { bornAt: grid.now, epoch: 0, frozen: false, poisoned: false, pool: act.pool0, refundTo: act.refund, sn: 0, toppedUp: false } } };
     if (!sameLive(after, want)) throw new Error(`accepted register cell ${cell.s}/${cell.a}/${cell.e}: the registered state is not the funded zero state with the mark clear`);
     if (flow.poolIn !== act.pool0 || flow.bIn !== params.B || flow.dregIn !== params.D) throw new Error(`accepted register cell ${cell.s}/${cell.a}/${cell.e}: the registration does not bring D, B and the pool`);
   }
@@ -155,11 +155,11 @@ if (registerSkipped.length !== 3 * 2 * (grid.states.length - 1)) throw new Error
 // The Aiken module
 // ---------------------------------------------------------------------
 const aikenTopup = (c) => {
-  const call = c.pending
-    ? `corpus_topup_pending(${c.amount})`
+  const call = c.convicted
+    ? `corpus_topup_convicted(${c.amount})`
     : `corpus_topup(${bool(c.poisoned)}, ${bool(c.frozen)}, ${c.pool}, ${bool(c.marked)}, ${c.amount})`;
-  const what = c.pending
-    ? 'termination pending'
+  const what = c.convicted
+    ? 'checkpoint convicted'
     : `live, poisoned ${bool(c.poisoned)}, frozen ${bool(c.frozen)}, pool ${c.pool}, topped up ${bool(c.marked)}`;
   return `/// Lean grid state ${c.stateIndex} (${what}) x topUp(x = ${c.amount}) x oracle ${c.env}: ${c.verdict ? 'accepted' : 'refused'}.
 test ${c.name}()${c.verdict ? '' : ' fail'} {
@@ -178,7 +178,7 @@ const aiken = `//// GENERATED by scripts/checkpoint-topup-vectors.mjs from
 ////
 //// Top-up: every live state (poisoned and frozen both ways, the pool at one
 //// below, exactly and one above the premium, the top-up mark clear and set) and
-//// the termination-pending state, against a top-up of 1, 2 and 5 units, under
+//// the convicted state, against a top-up of 1, 2 and 5 units, under
 //// two oracles. A top-up is accepted exactly when the mark is clear and the
 //// amount is at least one premium; no oracle changes a verdict.
 ////
@@ -191,7 +191,7 @@ const aiken = `//// GENERATED by scripts/checkpoint-topup-vectors.mjs from
 ////   pool (Lean units)       lovelace: pool x 1,000,000 (premium 2,000,000, bond 5,000,000)
 ////   topUp x                 the redeemer's amount: x x 1,000,000 lovelace, and the
 ////                           successor holds exactly that much more
-////   termination pending     a termination-pending datum
+////   checkpoint convicted    a convicted datum
 ////   keyUnknown, keyTerminal no checkpoint output to spend: ${topupSkipped.length} top-up cells, not realizable
 ////                           as a transaction
 
@@ -205,7 +205,7 @@ use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond,
   network_id, premium, spent_ref,
 }
-use topup_fixture.{TopUp, corpus_topup, corpus_topup_pending, topup_redeemer}
+use topup_fixture.{TopUp, corpus_topup, corpus_topup_convicted, topup_redeemer}
 
 fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
   checkpoint_register.checkpoint_register.spend(
@@ -241,7 +241,7 @@ ${topupCells.map(aikenTopup).join('\n')}`;
 // ---------------------------------------------------------------------
 const hsTopup = (c) => `    CorpusTopUp
         { tuName = "${c.name}"
-        , tuPending = ${bool(c.pending)}
+        , tuConvicted = ${bool(c.convicted)}
         , tuPoisoned = ${bool(c.poisoned)}
         , tuFrozen = ${bool(c.frozen)}
         , tuToppedUp = ${bool(c.marked)}
@@ -266,7 +266,7 @@ simulator/checkpoint-simulator-corpus.json. DO NOT EDIT.
 
 The same ${topupCells.length} top-up cells and ${registerCells.length} registration cells the Aiken module
 @checkpoint_register_topup_corpus_tests@ runs: parameters @P = ${params.P}@, @B = ${params.B}@,
-@D = ${params.D}@, every live state (the top-up mark clear and set), the pending
+@D = ${params.D}@, every live state (the top-up mark clear and set), the convicted
 state, a top-up of 1, 2 and 5 units, a first pool of 1, 2 and 7 units, under two
 oracles. Amounts and pools are in Lean units; the expected verdict is the Lean's.
 -}
@@ -281,8 +281,8 @@ module Cardano.KERI.AID.Checkpoint.TopUpCorpus (
 -- | One top-up cell.
 data CorpusTopUp = CorpusTopUp
     { tuName :: String
-    , tuPending :: Bool
-    -- ^ the state is a termination pending
+    , tuConvicted :: Bool
+    -- ^ the state is a convicted checkpoint
     , tuPoisoned :: Bool
     , tuFrozen :: Bool
     , tuToppedUp :: Bool

@@ -246,10 +246,10 @@ theorem application_supply_counts (p : Params) {s : Sys} (hw : WellFormed p s) (
 for the latter two; when observing the entire current system; then every
 projected field is the actual stored field, the complete named WellFormed
 predicate holds, and active means exactly one custody location in both
-directions. Prebooking terminationPending carriers count as carriers. No
+directions. Prebooking checkpointConvicted carriers count as carriers. No
 ignored extra holding, duplicate pending record or free parallel World is
 allowed. Required trace contains two registrations and two convictions,
-books one while leaving the other carrier pending, then books the second. -/
+books one while leaving the other carrier unbooked, then books the second. -/
 theorem active_custody_iff (p : Params) (env : Env) (cfg : Singular.Config)
     {s : Sys} (h : Reach p env cfg s) (aid : Nat) :
     Singular.trieGet s.trie aid = .known .active ↔

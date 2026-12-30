@@ -11,8 +11,8 @@ use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/advance_split_vectors as sv
 use cardano_keri/checkpoint/claim.{ClaimRequest, claim_name}
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, Claimed, KeyMaterial, Live, RecordedRotation, Suspended,
-  SuspensionClaim,
+  CheckpointClaimed, CheckpointDatumV2, CheckpointLive, CheckpointSuspended,
+  KeyMaterial, RecordedRotation, SuspensionClaim,
 }
 use cardano_keri/checkpoint/qualified
 use cardano_keri/checkpoint/split.{SignedFact, signed_name}
@@ -46,7 +46,7 @@ fn spent() -> OutputReference {
 
 /// The claim of the rotation the two-key vectors advance with.
 fn request() -> ClaimRequest {
-  expect Live { sn, keys, .. } = datum.read(sv.two_key_new_datum())
+  expect CheckpointLive { sn, keys, .. } = datum.read(sv.two_key_new_datum())
   let e = evidence()
   ClaimRequest {
     checkpoint_policy: sv.checkpoint_policy,
@@ -76,7 +76,7 @@ fn recorded(r: ClaimRequest) -> SuspensionClaim {
 
 /// The signed fact the claim asks of the fact policy: no witnesses, threshold zero.
 fn fact(old: CheckpointDatumV2) -> SignedFact {
-  expect Live { keys: old_keys, .. } = old
+  expect CheckpointLive { keys: old_keys, .. } = old
   let r = request()
   expect Some(cur_keys) = qualified.key_payloads(r.cur_keys)
   SignedFact {
@@ -114,7 +114,7 @@ fn claiming() -> Claiming {
     request: r,
     old: sv.two_key_old_datum(),
     new: datum.write_suspension(
-      Claimed { live: old_live(), claim: recorded(r) },
+      CheckpointClaimed { live: old_live(), claim: recorded(r) },
     ),
     input_address: from_script(sv.checkpoint_policy),
     output_address: from_script(sv.checkpoint_policy),
@@ -187,8 +187,17 @@ test fact_policy_attests_the_fact_with_no_witnesses() {
 /// The spent live record with another sequence number or other keys.
 fn altered(sn: Int, keys: KeyMaterial) -> CheckpointDatumV2 {
   when old_live() is {
-    Live { aid, epoch, poisoned, frozen, born_at, refund_to, topped_up, .. } ->
-      Live {
+    CheckpointLive {
+      aid,
+      epoch,
+      poisoned,
+      frozen,
+      born_at,
+      refund_to,
+      topped_up,
+      ..
+    } ->
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -204,12 +213,12 @@ fn altered(sn: Int, keys: KeyMaterial) -> CheckpointDatumV2 {
 }
 
 fn old_keys() -> KeyMaterial {
-  expect Live { keys, .. } = old_live()
+  expect CheckpointLive { keys, .. } = old_live()
   keys
 }
 
 fn old_sn() -> Int {
-  expect Live { sn, .. } = old_live()
+  expect CheckpointLive { sn, .. } = old_live()
   sn
 }
 
@@ -227,7 +236,7 @@ test claim_accepts_a_cut_witness_absent_from_the_spent_roster() {
         ..claiming(),
         old: live_data(changed),
         new: datum.write_suspension(
-          Claimed { live: changed, claim: recorded(request()) },
+          CheckpointClaimed { live: changed, claim: recorded(request()) },
         ),
       },
     ),
@@ -243,7 +252,7 @@ test claim_refuses_a_rotation_not_later_than_the_checkpoint() {
 fn with_record(claim: SuspensionClaim) -> Claiming {
   Claiming {
     ..claiming(),
-    new: datum.write_suspension(Claimed { live: old_live(), claim }),
+    new: datum.write_suspension(CheckpointClaimed { live: old_live(), claim }),
   }
 }
 
@@ -298,7 +307,7 @@ test claim_refuses_a_suspended_successor() fail {
     Claiming {
       ..claiming(),
       new: datum.write_suspension(
-        Suspended {
+        CheckpointSuspended {
           live: old_live(),
           rotation: RecordedRotation {
             sn: request().sn,
@@ -404,7 +413,7 @@ fn claim_of_unopened_keys() -> (Claiming, SignedFact) {
       ..claiming(),
       old: live_data(changed),
       new: datum.write_suspension(
-        Claimed { live: changed, claim: recorded(request()) },
+        CheckpointClaimed { live: changed, claim: recorded(request()) },
       ),
       fact_name: signed_name(f),
     },

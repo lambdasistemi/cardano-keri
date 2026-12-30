@@ -35,7 +35,7 @@ settlement of a claim is the hunter's payment of the freeze bond to the claimant
 stake (`stakeOut`).
 
 **The signer accepts no suspended spend yet.** `SpendAccepted` is the premises of
-`CarrierHistory.spend`, an ordinary checkpoint step; the suspended machine's spends are not edges of
+`CarrierHistory.spend`, a checkpoint with nothing recorded step; the suspended machine's spends are not edges of
 that history, so no `*SignerAccepts` definition accepts a transaction that carries one. What is
 stated here is the bridge a signer statement for them will use: the payment reading is generic over
 the payment list and the successor test (`unaccountedBy`), and this list owes every address what

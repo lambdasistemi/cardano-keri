@@ -35,7 +35,7 @@ use cardano_keri/application/held.{
 }
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/checkpoint/datum as checkpoint_datum
-use cardano_keri/checkpoint/datum.{TerminationPending}
+use cardano_keri/checkpoint/datum.{CheckpointConvicted}
 use cardano_keri/testing/repayment_fixture.{repays}
 use singular_state/preimage.{
   RegistryIdentity, active_token_name, approval_name, configuration_token_name,
@@ -800,10 +800,10 @@ pub fn termination_tx(t: Termination) -> Transaction {
 
 // ---- termination booking ----------------------------------------------------------
 
-/// The pending-termination datum of the AID whose key is `aid`, as a conviction
+/// The convicted datum of the AID whose key is `aid`, as a conviction
 /// writes it.
-pub fn pending_datum_of(aid: ByteArray) -> Data {
-  checkpoint_datum.write(TerminationPending { aid, sn: 0, epoch: 0 })
+pub fn convicted_datum_of(aid: ByteArray) -> Data {
+  checkpoint_datum.write(CheckpointConvicted { aid, sn: 0, epoch: 0 })
 }
 
 pub type TerminationBooking {
@@ -811,14 +811,14 @@ pub type TerminationBooking {
   registry: RegistryIdentity,
   /// The key the booking names.
   key: ByteArray,
-  /// The key the spent pending output holds the active token of.
-  pending_key: ByteArray,
-  pending_datum: Data,
-  pending_address: Address,
-  pending_lovelace: Int,
-  pending_holds_active: Bool,
-  /// Whether the pending output also holds a token of no registry.
-  pending_extra_token: Bool,
+  /// The key the spent convicted output holds the active token of.
+  convicted_key: ByteArray,
+  convicted_datum: Data,
+  convicted_address: Address,
+  convicted_lovelace: Int,
+  convicted_holds_active: Bool,
+  /// Whether the convicted output also holds a token of no registry.
+  convicted_extra_token: Bool,
   request_lovelace: Int,
   request_datum: transaction.Datum,
   /// How many termination requests the transaction places.
@@ -831,8 +831,8 @@ pub type TerminationBooking {
   actions: List<Action>,
 }
 
-/// The pending output a conviction leaves.
-pub fn pending_reference() -> OutputReference {
+/// The output a conviction leaves.
+pub fn convicted_reference() -> OutputReference {
   reference(81)
 }
 
@@ -842,12 +842,12 @@ pub fn termination_booking() -> TerminationBooking {
   TerminationBooking {
     registry: registry(),
     key: rows.key_e,
-    pending_key: rows.key_e,
-    pending_datum: rows.variant(8),
-    pending_address: checkpoint_address(),
-    pending_lovelace: 4,
-    pending_holds_active: True,
-    pending_extra_token: False,
+    convicted_key: rows.key_e,
+    convicted_datum: rows.variant(8),
+    convicted_address: checkpoint_address(),
+    convicted_lovelace: 4,
+    convicted_holds_active: True,
+    convicted_extra_token: False,
     request_lovelace: 3,
     request_datum: NoDatum,
     copies: 1,
@@ -856,7 +856,7 @@ pub fn termination_booking() -> TerminationBooking {
     references: True,
     actions: [
       BookTermination {
-        pending: pending_reference(),
+        convicted: convicted_reference(),
         output_index: 0,
         registry: registry(),
         key: rows.key_e,
@@ -866,22 +866,26 @@ pub fn termination_booking() -> TerminationBooking {
 }
 
 pub fn termination_booking_tx(b: TerminationBooking) -> Transaction {
-  let held = if b.pending_holds_active {
+  let held = if b.convicted_holds_active {
     with_lovelace(
-      b.pending_lovelace,
-      token(b.registry.policy, active_token_name(b.registry, b.pending_key), 1),
+      b.convicted_lovelace,
+      token(
+        b.registry.policy,
+        active_token_name(b.registry, b.convicted_key),
+        1,
+      ),
     )
   } else {
-    from_lovelace(b.pending_lovelace)
+    from_lovelace(b.convicted_lovelace)
   }
-  let pending = Output {
-    address: b.pending_address,
-    value: if b.pending_extra_token {
+  let convicted = Output {
+    address: b.convicted_address,
+    value: if b.convicted_extra_token {
       add(held, "no-registry", "extra", 1)
     } else {
       held
     },
-    datum: InlineDatum(b.pending_datum),
+    datum: InlineDatum(b.convicted_datum),
     reference_script: None,
   }
   let request = Output {
@@ -912,7 +916,9 @@ pub fn termination_booking_tx(b: TerminationBooking) -> Transaction {
   }
   Transaction {
     ..placeholder,
-    inputs: [Input { output_reference: pending_reference(), output: pending }],
+    inputs: [
+      Input { output_reference: convicted_reference(), output: convicted },
+    ],
     outputs: list.concat(list.repeat(request, b.copies), booker),
     mint: mint_of(
       [(application(), termination_approval_of(b.registry, b.key), b.mint)],

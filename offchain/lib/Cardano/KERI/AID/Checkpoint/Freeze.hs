@@ -110,7 +110,7 @@ for a datum that is not live, already frozen or poisoned.
 -}
 frozenLive :: CheckpointDatumV2 -> Maybe CheckpointDatumV2
 frozenLive = \case
-    d@Live{lvPoisoned = False, lvFrozen = False} -> Just d{lvFrozen = True}
+    d@CheckpointLive{lvPoisoned = False, lvFrozen = False} -> Just d{lvFrozen = True}
     _ -> Nothing
 
 {- | What a freeze of an output holding this lovelace settles. 'Nothing' when
@@ -137,11 +137,11 @@ datum's identifier, one more epoch, the rotation's sequence number and keys.
 freezeRotatedView ::
     CheckpointDatumV2 -> FreezeEvidence -> Maybe (KeyStateView, QualifiedSpelling)
 freezeRotatedView spent FreezeEvidence{..} = case spent of
-    Live{lvAid, lvEpoch} -> do
+    CheckpointLive{lvAid, lvEpoch} -> do
         raw <- aidDigest lvAid
         view <- keyStateView raw feRotatedSn (lvEpoch + 1) feRotatedKeys
         pure (view, qualifiedSpellingOf lvAid feRotatedKeys)
-    TerminationPending{} -> Nothing
+    CheckpointConvicted{} -> Nothing
 
 {- | The spent checkpoint the rotation is checked against, derived from the
 spent datum and the output the claim names exactly as the observer derives it:
@@ -152,7 +152,7 @@ is not canonical.
 freezeSpentView ::
     ByteString -> ByteString -> Integer -> CheckpointDatumV2 -> Maybe SpentCheckpoint
 freezeSpentView policy txid index = \case
-    Live{lvAid, lvSn, lvEpoch, lvKeys} -> do
+    CheckpointLive{lvAid, lvSn, lvEpoch, lvKeys} -> do
         raw <- aidDigest lvAid
         pure
             SpentCheckpoint
@@ -168,7 +168,7 @@ freezeSpentView policy txid index = \case
                 , scSeq = lvEpoch
                 , scNativeSn = lvSn
                 }
-    TerminationPending{} -> Nothing
+    CheckpointConvicted{} -> Nothing
 
 {- | The Haskell verdict of a freeze: the validator's premises, in order. The
 rotation evidence is checked by the advance predicate, unchanged.
@@ -176,10 +176,10 @@ rotation evidence is checked by the advance predicate, unchanged.
 freezeVerdict :: FreezeParams -> FreezeInput -> Either FreezeRefusal ()
 freezeVerdict params@FreezeParams{..} FreezeInput{..} = do
     case fiSpentDatum of
-        TerminationPending{} -> Left FreezeNotLive
-        Live{lvFrozen = True} -> Left FreezeAlreadyFrozen
-        Live{lvPoisoned = True} -> Left FreezePoisoned
-        Live{} -> Right ()
+        CheckpointConvicted{} -> Left FreezeNotLive
+        CheckpointLive{lvFrozen = True} -> Left FreezeAlreadyFrozen
+        CheckpointLive{lvPoisoned = True} -> Left FreezePoisoned
+        CheckpointLive{} -> Right ()
     pool <-
         maybe
             (Left FreezeBelowFloor)

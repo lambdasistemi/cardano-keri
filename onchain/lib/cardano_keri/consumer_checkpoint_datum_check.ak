@@ -96,8 +96,8 @@ pub fn live_datum(aid: Int, born_at: Int) -> Data {
   )
 }
 
-/// The version 2 termination-pending datum of an AID (its numeral).
-pub fn pending_datum(aid: Int) -> Data {
+/// The version 2 convicted datum of an AID (its numeral).
+pub fn convicted_datum(aid: Int) -> Data {
   constr_data(
     1,
     [constr_data(1, [b_data(concrete.key_of(aid)), i_data(4), i_data(2)])],

@@ -12,7 +12,7 @@ use cardano/address.{from_script}
 use cardano/assets.{PolicyId, quantity_of}
 use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
 use cardano_keri/checkpoint/advance.{AdvanceEvidence}
-use cardano_keri/checkpoint/datum.{KeyMaterial, KeyStateView, Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive, KeyMaterial, KeyStateView}
 use cardano_keri/checkpoint/message.{
   SpentCheckpoint, aid_digest, deriveAidAssetName,
 }
@@ -37,11 +37,20 @@ pub fn validate_advance_change(
   expect InlineDatum(old_data) = own_input.output.datum
   expect claim.action == observe_advance
   let (old_facts, at_sn, recorded) = datum.read_advance(old_data)
-  expect Live { aid, sn: old_sn, epoch: old_epoch, keys: old_keys, .. } = old_facts
+  expect  
+      CheckpointLive { aid, sn: old_sn, epoch: old_epoch, keys: old_keys, .. }
+    = old_facts
   expect Some(state_output) = list.at(tx.outputs, successor_index)
   expect state_output.address == from_script(claim.checkpoint_policy)
   expect InlineDatum(new_data) = state_output.datum
-  expect Live { aid: new_aid, sn: new_sn, epoch: new_epoch, keys: new_keys, .. }
+  expect  
+      CheckpointLive {
+        aid: new_aid,
+        sn: new_sn,
+        epoch: new_epoch,
+        keys: new_keys,
+        ..
+      }
     = datum.read(new_data)
   expect new_aid == aid
   expect Some(digest) = aid_digest(aid)
@@ -106,7 +115,7 @@ pub fn validate_freeze_change(
   expect InlineDatum(old_data) = own_input.output.datum
   let old = datum.read(old_data)
   expect  
-      Live {
+      CheckpointLive {
         aid,
         sn: old_sn,
         epoch: old_epoch,
@@ -123,7 +132,7 @@ pub fn validate_freeze_change(
   expect
     state_output.datum == InlineDatum(
       datum.write(
-        Live {
+        CheckpointLive {
           aid,
           sn: old_sn,
           epoch: old_epoch,

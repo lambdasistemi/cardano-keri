@@ -31,7 +31,7 @@ use cardano_keri/bounty_commitment.{
   EntitlementVerdict, at_or_after, at_or_before, burns_exactly_one,
   entitlement_matches as commitment_entitlement_matches, own_commitment,
 }
-use cardano_keri/checkpoint/datum.{Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive}
 use cardano_keri/checkpoint/datum as checkpoint_datum
 use cardano_keri/checkpoint/enforcement.{EnforcementEvidence}
 use cardano_keri/checkpoint/observer.{ObserverEnvelope, observe_convict}
@@ -215,7 +215,7 @@ pub fn validate_entitlement_observation(
   expect deployment == claim.checkpoint_policy
   expect InlineDatum(spent) = own_input.output.datum
   let (facts, _) = checkpoint_datum.read_recorded(spent)
-  expect Live { aid, epoch, sn, .. } = facts
+  expect CheckpointLive { aid, epoch, sn, .. } = facts
   let target = ConvictionTarget {
     checkpoint_policy: deployment,
     aid,

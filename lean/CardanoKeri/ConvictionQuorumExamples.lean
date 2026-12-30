@@ -380,6 +380,66 @@ private def convicts (presented : SignedEvent) (state : SState) : Bool :=
 
 end Forms
 
+/-! ## A forged rotation that a claim published
+
+The checkpoint is still at the inception. The owner has rotated in KERI (`writer`). A thief who holds
+the promised key signs a second rotation at the same number and claims it, which puts it on the chain.
+The suspension machine names a rotation by its number and a digest numeral, 20 for the owner's and 21
+for the forged one; a conviction is given the event itself. -/
+
+section ForgedClaim
+open Suspension (SParams SState SEnv SAction Rotation)
+
+/-- A second version of the rotation with one witness, 12, on both. -/
+def oneDoubleSigner : SignedEvent :=
+  signed { writer.event with extension := [98], eventDigest := "witnessed/one-double-signer" }
+    [11] [12, 13]
+
+private def claimParams : SParams := ⟨p, 3, 11, 7, Nat.succ_pos _, Nat.succ_pos _, by decide⟩
+private def owned : Rotation := ⟨1, 20⟩
+private def forged : Rotation := ⟨1, 21⟩
+private def following : Rotation := ⟨2, 30⟩
+
+private def claiming (presented : SignedEvent) : SEnv := {
+  env := env presented 11
+  follows := fun _ _ _ => false
+  opensNext := fun epoch sn r =>
+    (epoch == 0 && sn == 0 && (r == owned || r == forged)) ||
+      (epoch == 1 && sn == 1 && r == following)
+  signed := fun r => r == owned || r == forged || r == following
+  confirmation := fun epoch sn target =>
+    if epoch == 0 && sn == 0 && target == 1 then some (20, 1)
+    else if epoch == 1 && sn == 1 && target == 2 then some (30, 4)
+    else none }
+
+private def answered : List (Nat × SAction) := [(2, .suspend forged 4), (3, .refute owned 2)]
+
+private def claimedRun (presented : SignedEvent) : Option SState :=
+  Suspension.replay claimParams (claiming presented) 0 (.base (.checkpointLive live)) answered
+
+private def later (presented : SignedEvent) (action : Action) : Option SState :=
+  (Suspension.stepFn claimParams (claiming presented) (.base action) 5
+    (.base (.checkpointLive rotatedLive))).map Prod.snd
+
+/-- Given the registry with F = 1, a checkpoint still at the inception and a thief who holds the
+promised key, when the thief claims a second version at the owner's number and the owner's confirmed
+rotation refutes the claim, then the published second version convicts nothing while only one witness
+signed both, and the owner's next rotation advances the identifier. A second version with two
+witnesses on both, which is more than F, convicts. For every history of a registry with a bound this is
+`bounded_registry_has_no_conviction_when_at_most_F_signed_both`. -/
+theorem forged_rotation_of_a_refuted_claim_convicts_only_past_the_bound :
+    claimedRun oneDoubleSigner = some (.base (.checkpointLive rotatedLive)) ∧
+    later oneDoubleSigner (.convict 7 (commitment oneDoubleSigner)) = none ∧
+    (later oneDoubleSigner (.rotate 2 .keep 6)).isSome = true ∧
+    claimedRun rival = some (.base (.checkpointLive rotatedLive)) ∧
+    later rival (.convict 7 (commitment rival)) =
+      some (.base (.checkpointConvicted rotatedLive.hash)) ∧
+    (commonWitnesses prior writer oneDoubleSigner).length = 1 ∧
+    (commonWitnesses prior writer rival).length = 2 := by
+  decide
+
+end ForgedClaim
+
 /-! ## A registry without a bound -/
 
 /-- Given a registry without a fault bound, when the journey of the lifecycle examples runs, then a

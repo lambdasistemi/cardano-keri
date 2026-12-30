@@ -420,6 +420,63 @@ def inceptionAsRival : SignedEvent :=
 
 #guard !accepts (spent (.joint policy)) inceptionAsRival && !accepts (spent .abandoned) inceptionAsRival
 
+/-! ## Five witnesses
+
+With four witnesses F = 0 and F = 1 ask the same three receipts. With five they ask three and four, so
+a comparison that states another bound is seen. The same registry rule judges the advance that cuts
+all five and has receipts of three of them and of one new witness. -/
+namespace FiveWitnesses
+
+def pool : List Nat := [10, 11, 12, 13, 14]
+def inception : SignedEvent := signed (event 0 .inception 2 "witnessed/five/inception") [11] pool
+def history0 : EventHistory := .inception inception pool
+/-- The writer's rotation: receipts of 10, 11, 12 and 13, the four that F = 1 asks of five. -/
+def writer : SignedEvent := signed (event 1 .rotation 2 "witnessed/five/writer") [11] [10, 11, 12, 13]
+def history : EventHistory := .rotation history0 writer
+/-- A second version with three receipts of the old roster. -/
+def rival : SignedEvent :=
+  signed { writer.event with extension := [99], eventDigest := "witnessed/five/rival" } [11] [12, 13, 14]
+/-- The advance of `JointWitnessSystemStories`: the five are cut and three added, with receipts of
+three old witnesses and one new. -/
+def handover : SignedEvent :=
+  signed { writer.event with
+    cuts := pool, adds := [20, 21, 22], witnessThreshold := 1,
+    eventDigest := "witnessed/five/handover" } [11] [10, 11, 12, 20]
+
+def spent (rule : WitnessProfile) : Tip := history.datum.tip KeyEncoding.symbolic 1 rule
+
+/-- One second version presented with a tip that states `stated` as its registry's rule. -/
+def env (presented : SignedEvent) (stated : WitnessProfile) : SystemEnv := fun aid =>
+  { ConvictionQuorum.env presented aid with
+    presentedSpend := fun _ _ => some ⟨⟨105, 0⟩, ⟨spent stated, presented⟩⟩
+    convictionContext := fun _ _ => some ⟨1, history0.predecessor, writer⟩ }
+
+def registered : Sys := (Sys.init deployment (.joint policy)).installOrigin 11 (.checkpointLive live)
+  { origin with inception := history0 }
+def rotated : Sys := registered.set 11 (.checkpointLive rotatedLive) (some history)
+def committed : Sys :=
+  { rotated with commitments := fun k =>
+      if k = (commitment rival).marker then some (commitment rival) else rotated.commitments k }
+
+#guard Policy.required ⟨0⟩ pool.length == 3 && policy.required pool.length == 4
+#guard JointWitnessRotation.accepts policy history0.predecessor writer
+#guard (outgoing history0.predecessor rival).length == 3
+#guard !accepts (spent (.joint policy)) rival && accepts (spent (.joint ⟨0⟩)) rival
+-- With the registry's own rule in the tip the comparison is this registry's, and the rival is refused.
+#guard committed.comparisonMatchesWriter (env rival (.joint policy) 11) 11
+#guard !(env rival (.joint policy) 11).acceptsRival 1 1
+-- With F = 0 in the tip the writer, the mint and the commitment all still match, and three receipts
+-- are enough for the tip: the system refuses the tip.
+#guard committed.revealOpenB 11 (.convict 7 (commitment rival))
+#guard (env rival (.joint ⟨0⟩) 11).acceptsRival 1 1
+#guard !committed.comparisonMatchesWriter (env rival (.joint ⟨0⟩) 11) 11
+#guard (committed.localWriter (env rival (.joint ⟨0⟩) 11) 11 (.convict 7 (commitment rival))).isNone
+-- The advance is refused under the registry's bound.
+#guard (registered.rotationHistory { env rival (.joint policy) 11 with
+  rotationWriter := fun _ _ _ _ => some handover } 11 1).isNone
+
+end FiveWitnesses
+
 /-! ## Identifier kinds -/
 
 open Application.InceptionPrefix (kindOf)

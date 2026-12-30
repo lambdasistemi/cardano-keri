@@ -128,10 +128,11 @@ row('boundNotCarriedIn',
   copy('Checkpoint', 'Sys.rotationHistory', `historyWith ${judgeArg}`,
     ['s.witnessProfile.rotation previous.datum.commitments event', 'judge s.witnessProfile previous.datum.commitments event']) +
   `example : historyWith WitnessProfile.rotation = Sys.rotationHistory := rfl
-def offered : Env := {env attack 11 with rotationWriter := fun _ _ _ _ => some attack}
+def offered : Env := {env attack 11 with rotationWriter := fun _ _ _ _ => some FiveWitnesses.handover}
 `,
   [...both('attack', 'changed', false),
-    ['history', '(registered.rotationHistory offered 11 1).isSome', '(historyWith changed registered offered 11 1).isSome', false]]);
+    ['history', '(FiveWitnesses.registered.rotationHistory offered 11 1).isSome',
+      '(historyWith changed FiveWitnesses.registered offered 11 1).isSome', false]]);
 
 countRow('countedOnTheRivalsOwnRoster', 'newRoster', false,
   ['prior.witnesses.filter', '(derivedWitnesses prior candidate.event).filter']);
@@ -165,7 +166,18 @@ row('boundFromTheEvidence',
   `def unbound : Env := {env attack 11 with presentedSpend := fun _ _ => some ⟨⟨105, 0⟩, ⟨spent .abandoned, attack⟩⟩}
 #guard honestTip (spent .abandoned) attack
 `,
-  [['system', '(committed attack).comparisonMatchesWriter unbound 11', 'changed (committed attack) unbound 11', false]]);
+  [['system', '(committed attack).comparisonMatchesWriter unbound 11', 'changed (committed attack) unbound 11', false],
+    ['another bound',
+      'FiveWitnesses.committed.comparisonMatchesWriter (FiveWitnesses.env FiveWitnesses.rival (.joint ⟨0⟩) 11) 11',
+      'changed FiveWitnesses.committed (FiveWitnesses.env FiveWitnesses.rival (.joint ⟨0⟩) 11) 11', false]]);
+// Only whether there is a bound compared, not which: the case with five witnesses.
+row('onlyTheKindOfRuleCompared',
+  copy('Checkpoint', 'Sys.comparisonMatchesWriter', 'changed',
+    ['decide (comparison.tip.profile = s.witnessProfile)',
+      '(match comparison.tip.profile, s.witnessProfile with | .abandoned, .abandoned => true | .joint _, .joint _ => true | _, _ => false)']),
+  [['another bound',
+    'FiveWitnesses.committed.comparisonMatchesWriter (FiveWitnesses.env FiveWitnesses.rival (.joint ⟨0⟩) 11) 11',
+    'changed FiveWitnesses.committed (FiveWitnesses.env FiveWitnesses.rival (.joint ⟨0⟩) 11) 11', false]]);
 // The old roster read from the evidence, the rule left right: two receipts of two instead of three of four.
 row('oldRosterFromTheEvidence',
   copy('CheckpointEventHistory', 'KeyReads.matchesDatum', 'changed', ['decide (tip.previous = datum.previous)', 'true']) +

@@ -19,8 +19,8 @@ use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/advance_split_vectors as sv
 use cardano_keri/checkpoint/advance_vectors as receipts
 use cardano_keri/checkpoint/datum.{
-  Claimed, KeyMaterial, KeyStateView, Live, RecordedRotation, Suspended,
-  SuspensionClaim,
+  CheckpointClaimed, CheckpointLive, CheckpointSuspended, KeyMaterial,
+  KeyStateView, RecordedRotation, SuspensionClaim,
 }
 use cardano_keri/checkpoint/message.{aid_digest, qb64_verkey}
 use cardano_keri/checkpoint/registration.{RegistrationEvidence}
@@ -1130,9 +1130,11 @@ type WitnessEvent {
 }
 
 fn event_datum(event: WitnessEvent) -> Data {
-  expect Live { born_at, refund_to, .. } = datum.read(sv.two_key_old_datum())
+  expect CheckpointLive { born_at, refund_to, .. } = datum.read(
+    sv.two_key_old_datum(),
+  )
   datum.write(
-    Live {
+    CheckpointLive {
       aid: event.aid,
       sn: event.sn,
       epoch: event.sn,
@@ -1239,7 +1241,7 @@ fn recorded_over(s: Scenario, form: Int, sn: Int, digest: ByteArray) -> Scenario
   let live = datum.read(s.old_datum)
   let old_datum = if form == 0 {
     datum.write_suspension(
-      Claimed {
+      CheckpointClaimed {
         live,
         claim: SuspensionClaim {
           suspender: #"60bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -1252,7 +1254,7 @@ fn recorded_over(s: Scenario, form: Int, sn: Int, digest: ByteArray) -> Scenario
     )
   } else {
     datum.write_suspension(
-      Suspended { live, rotation: RecordedRotation { sn, digest } },
+      CheckpointSuspended { live, rotation: RecordedRotation { sn, digest } },
     )
   }
   Scenario { ..s, old_datum }
@@ -1310,7 +1312,7 @@ fn without_fact(mint: assets.Value) -> assets.Value {
 }
 
 /// A protected advance of the two-key checkpoint by its rotation, the checkpoint in the form `form` (0 claimed, 1
-/// suspended on the rotation's sequence number, 2 ordinary), given the outgoing receipts presented, whether the
+/// suspended on the rotation's sequence number, 2 base), given the outgoing receipts presented, whether the
 /// recorded digest is that of the rotation and whether the fact asset is in the mint. Every transaction is the honest
 /// one but for the arguments.
 fn joint_run(
@@ -1373,7 +1375,7 @@ fn joint_at(s: Scenario) -> Bool {
 fn at_the_tip() -> Scenario {
   let s = two_key()
   expect  
-      Live {
+      CheckpointLive {
         aid,
         epoch,
         poisoned,
@@ -1388,7 +1390,7 @@ fn at_the_tip() -> Scenario {
   Scenario {
     ..s,
     old_datum: datum.write(
-      Live {
+      CheckpointLive {
         aid,
         sn: 1,
         epoch,
@@ -1411,7 +1413,7 @@ const unopened: ByteArray =
 fn committing_to_unopened_keys() -> Scenario {
   let s = two_key()
   expect  
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -1427,7 +1429,7 @@ fn committing_to_unopened_keys() -> Scenario {
   Scenario {
     ..s,
     old_datum: datum.write(
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -1497,7 +1499,7 @@ fn receipts_over_another_event() -> List<(Int, ByteArray)> {
   ]
 }
 
-test row_10_ordinary_rotate_joint_refused() fail {
+test row_10_base_rotate_joint_refused() fail {
   joint_run(2, [], True, True)
 }
 

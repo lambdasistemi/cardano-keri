@@ -88,7 +88,7 @@ theorem intentFor_deposit (p : Params) (o : Observed) (l : Live) (sn' : Seq) :
 brings into the output is the amount the required intent names, whatever was observed. -/
 theorem deposit_step_moves_named_amount (p : Params) (env : Env) {t : Slot} {l : Live} {f : Flow}
     {s' : State} {sn' : Seq} {payee : Addr}
-    (h : Step p env (.rotate sn' .deposit payee) t (.present l) f s') (o : Observed) :
+    (h : Step p env (.rotate sn' .deposit payee) t (.checkpointLive l) f s') (o : Observed) :
     f.bIn = (intentFor p o l sn').deposit := by
   cases h <;> rfl
 
@@ -100,7 +100,7 @@ intent for this spent state, this output and this amount. -/
 theorem deposit_step_requires_signed_intent (verify : Verify) (p : Params) (env : Env)
     (ev : Evidence) {t : Slot} {l : Live} {f : Flow} {s' : State} {sn' : Seq} {payee : Addr}
     (hread : ReadsDeposit verify p env ev l sn')
-    (h : Step p env (.rotate sn' .deposit payee) t (.present l) f s') :
+    (h : Step p env (.rotate sn' .deposit payee) t (.checkpointLive l) f s') :
     ev.authorizes verify p l sn' = true := by
   rw [← hread]
   exact T6_deposit_requires_new_keys p env h
@@ -112,7 +112,7 @@ theorem deposit_enabled (verify : Verify) (p : Params) (env : Env) (ev : Evidenc
     (l : Live) (sn' : Seq) (payee : Addr) (hread : ReadsDeposit verify p env ev l sn')
     (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
     (hauth : ev.authorizes verify p l sn' = true) :
-    ∃ (f : Flow) (l' : Live), Step p env (.rotate sn' .deposit payee) t (.present l) f (.present l') ∧
+    ∃ (f : Flow) (l' : Live), Step p env (.rotate sn' .deposit payee) t (.checkpointLive l) f (.checkpointLive l') ∧
       f.bIn = (intentFor p ev.observed l sn').deposit := by
   have hok : env.bondOpOk (l.epoch + 1) .deposit = true := by
     simp only [Env.bondOpOk]; rw [hread]; exact hauth
@@ -128,7 +128,7 @@ theorem unfrozen_deposit_accepted_for_zero (verify : Verify) (p : Params) (env :
     (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
     (hauth : ev.authorizes verify p l sn' = true) :
     (intentFor p ev.observed l sn').deposit = 0 ∧
-    ∃ (f : Flow) (l' : Live), Step p env (.rotate sn' .deposit payee) t (.present l) f (.present l') ∧
+    ∃ (f : Flow) (l' : Live), Step p env (.rotate sn' .deposit payee) t (.checkpointLive l) f (.checkpointLive l') ∧
       f.bIn = 0 := by
   have h0 := (intentFor_deposit p ev.observed l sn').2.2 hfull
   obtain ⟨f, l', hs, hb⟩ := deposit_enabled verify p env ev t l sn' payee hread hev hsn hauth

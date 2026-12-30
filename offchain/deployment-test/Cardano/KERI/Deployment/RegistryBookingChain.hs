@@ -397,13 +397,14 @@ registerRequestOf world export =
         , registerExport = export
         , registerPayer = walletAddress
         , registerDeposit = Nothing
+        , registerReusesPaid = True
         }
 
 -- | The key an export registers under.
 keyOf :: InceptionExport -> ByteString
 keyOf export = case liveOfKeyState "" 0 (inceptionDatum export) of
-    Live{lvAid} -> lvAid
-    TerminationPending{} -> error "keyOf: an inception is live"
+    CheckpointLive{lvAid} -> lvAid
+    CheckpointConvicted{} -> error "keyOf: an inception is live"
 
 loadExport :: FilePath -> IO InceptionExport
 loadExport name = do

@@ -31,8 +31,8 @@ use cardano/address.{Address, Script}
 use cardano/assets
 use cardano/transaction.{InlineDatum, NoDatum, Output, OutputReference}
 use cardano_keri/consumer.{
-  Absent, ActivePreimage, Context, Convicted, DecodedDatum, Environment, Live,
-  Params, Present, PublishedRelease, StatePreimage, Token,
+  ActivePreimage, CheckpointLive, Context, DecodedDatum, Environment,
+  KeyTerminal, KeyUnknown, Live, Params, PublishedRelease, StatePreimage, Token,
 }
 use cardano_keri/consumer_table_interpretation.{Query, Tables, verdict}
 
@@ -86,7 +86,7 @@ pub fn row_positive_anchor() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -212,7 +212,7 @@ pub fn row_maturity_minus_one() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -338,7 +338,7 @@ pub fn row_maturity_plus_one() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -464,7 +464,7 @@ pub fn row_zero_w_birth() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -590,7 +590,7 @@ pub fn row_same_release_w_substitution() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -716,7 +716,7 @@ pub fn row_wrong_policy() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -842,7 +842,7 @@ pub fn row_wrong_name() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -968,7 +968,7 @@ pub fn row_missing_token() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -1089,7 +1089,7 @@ pub fn row_quantity_zero() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -1215,7 +1215,7 @@ pub fn row_quantity_two() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -1341,7 +1341,7 @@ pub fn row_duplicate_entries() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -1472,7 +1472,7 @@ pub fn row_other_aid_token() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -1598,7 +1598,7 @@ pub fn row_rival_seed_transaction() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -1724,7 +1724,7 @@ pub fn row_rival_seed_index() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -1850,7 +1850,7 @@ pub fn row_rival_application() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -1976,7 +1976,7 @@ pub fn row_rival_registry_policy() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -2102,7 +2102,7 @@ pub fn row_wrong_network() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -2228,7 +2228,7 @@ pub fn row_unknown_release() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -2345,7 +2345,7 @@ pub fn row_release_application_policy() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -2471,7 +2471,7 @@ pub fn row_release_credential() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -2597,7 +2597,7 @@ pub fn row_release_state_program() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -2723,7 +2723,7 @@ pub fn row_release_state_policy() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -2849,7 +2849,7 @@ pub fn row_holding_credential() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -2975,7 +2975,7 @@ pub fn row_holding_at_application_credential() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -3101,7 +3101,7 @@ pub fn row_unknown_checkpoint_credential() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -3225,7 +3225,7 @@ pub fn row_wrong_checkpoint_credential() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -3351,7 +3351,7 @@ pub fn row_datum_empty() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -3477,7 +3477,7 @@ pub fn row_datum_root() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -3603,7 +3603,7 @@ pub fn row_datum_malformed() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -3729,7 +3729,7 @@ pub fn row_datum_other_aid() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 12,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -3855,7 +3855,7 @@ pub fn row_table_missing_key() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -3961,7 +3961,7 @@ pub fn row_table_missing_code() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -4079,7 +4079,7 @@ pub fn row_table_missing_hash() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -4206,7 +4206,7 @@ pub fn row_table_ambiguous_key() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,
@@ -4283,8 +4283,8 @@ test table_ambiguous_key() fail {
   True
 }
 
-/// Corpus row `absent-datum`.
-pub fn row_absent_datum() -> Query {
+/// Corpus row `key-unknown-datum`.
+pub fn row_key_unknown_datum() -> Query {
   Query {
     tables: Tables {
       keys: [(11, #"000000000000000b")],
@@ -4331,7 +4331,7 @@ pub fn row_absent_datum() -> Query {
             state_policy: #"00000000000000000000000000000000000000000000000000000008",
           },
           builtin.i_data(711),
-          DecodedDatum { aid: 11, state: Absent },
+          DecodedDatum { aid: 11, state: KeyUnknown },
         ),
       ],
     },
@@ -4391,12 +4391,12 @@ pub fn row_absent_datum() -> Query {
   }
 }
 
-test absent_datum() {
-  !verdict(row_absent_datum())
+test key_unknown_datum() {
+  !verdict(row_key_unknown_datum())
 }
 
-/// Corpus row `terminal-datum`.
-pub fn row_terminal_datum() -> Query {
+/// Corpus row `key-terminal-datum`.
+pub fn row_key_terminal_datum() -> Query {
   Query {
     tables: Tables {
       keys: [(11, #"000000000000000b")],
@@ -4443,7 +4443,7 @@ pub fn row_terminal_datum() -> Query {
             state_policy: #"00000000000000000000000000000000000000000000000000000008",
           },
           builtin.i_data(711),
-          DecodedDatum { aid: 11, state: Convicted },
+          DecodedDatum { aid: 11, state: KeyTerminal },
         ),
       ],
     },
@@ -4503,8 +4503,8 @@ pub fn row_terminal_datum() -> Query {
   }
 }
 
-test terminal_datum() {
-  !verdict(row_terminal_datum())
+test key_terminal_datum() {
+  !verdict(row_key_terminal_datum())
 }
 
 /// Corpus row `genuine-rival-registry`.
@@ -4557,7 +4557,7 @@ pub fn row_genuine_rival_registry() -> Query {
           builtin.i_data(711),
           DecodedDatum {
             aid: 11,
-            state: Present(
+            state: CheckpointLive(
               Live {
                 sn: 0,
                 epoch: 0,

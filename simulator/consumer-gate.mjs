@@ -36,10 +36,15 @@ const queryOut=execFileSync(lake,['env','lean','--run','ConsumerTraceDriver.lean
 assert(equal(JSON.parse(queryOut),executeConsumer(queryCell.query)),'generic query parity '+queryCell.name);
 const cli=execFileSync(process.execPath,[path.join(import.meta.dirname,'consumer-cli.mjs'),'query'],{input:JSON.stringify(queryCell.query),encoding:'utf8'});assert(equal(JSON.parse(cli),JSON.parse(queryOut)),'CLI query parity');
 }
+let cold; // the self-test's folder: removed at the very end of a passing run, kept by a failing one
 if(process.argv.includes('--selftest')){
- const cold=fs.mkdtempSync(path.join(os.tmpdir(),'consumer-cold-'));fs.cpSync(lean,path.join(cold,'lean'),{recursive:true,filter:p=>!p.split(path.sep).includes('.lake')});
+ cold=fs.mkdtempSync(path.join(os.tmpdir(),'consumer-cold-'));
+ console.log('Control folder, kept only if a control fails: '+cold);
+ fs.cpSync(lean,path.join(cold,'lean'),{recursive:true,filter:p=>!p.split(path.sep).includes('.lake')});
  let failed=false;try{execFileSync(lake,['env','lean','--run','ConsumerTraceDriver.lean'],{cwd:path.join(cold,'lean'),encoding:'utf8',stdio:'pipe'});}catch(e){failed=/unknown module prefix|olean|unknown package|does not exist/.test(String(e.stdout)+String(e.stderr));fs.writeFileSync(path.join(cold,'missing-imports.log'),String(e.stdout)+String(e.stderr));}assert(failed,'cold no-build must fail on imports');
  execFileSync(lake,['build','CardanoKeri.ConsumerControls'],{cwd:path.join(cold,'lean'),encoding:'utf8',maxBuffer:128*1024*1024});
- const rebuilt=execFileSync(lake,['env','lean','--run','ConsumerTraceDriver.lean'],{cwd:path.join(cold,'lean'),encoding:'utf8',maxBuffer:128*1024*1024});fs.writeFileSync(path.join(cold,'rebuilt.json'),rebuilt);assert(equal(JSON.parse(rebuilt),corpus),'cold complete consumer corpus');console.log('PASS cold consumer rebuild; receipts '+cold);
+ const rebuilt=execFileSync(lake,['env','lean','--run','ConsumerTraceDriver.lean'],{cwd:path.join(cold,'lean'),encoding:'utf8',maxBuffer:128*1024*1024});fs.writeFileSync(path.join(cold,'rebuilt.json'),rebuilt);assert(equal(JSON.parse(rebuilt),corpus),'cold complete consumer corpus');console.log('PASS cold consumer rebuild');
 }
-console.log(JSON.stringify({...result,corpusSha256:createHash('sha256').update(raw).digest('hex'),corruptionControls:4,properties:properties.length,propertyFalsifiers:27,genericQueries:6,cliReplay:true}));
+const line=JSON.stringify({...result,corpusSha256:createHash('sha256').update(raw).digest('hex'),corruptionControls:4,properties:properties.length,propertyFalsifiers:27,genericQueries:6,cliReplay:true});
+if(cold)fs.rmSync(cold,{recursive:true,force:true});
+console.log(line);

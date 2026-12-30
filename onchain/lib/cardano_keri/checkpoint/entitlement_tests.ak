@@ -30,7 +30,9 @@ use cardano_keri/bounty_commitment.{
   EntitlementValid, EntitlementVerdict, commitment_domain, commitment_hash,
   commitment_preimage, commitment_schema, marker_name,
 }
-use cardano_keri/checkpoint/datum.{CheckpointDatumV2, KeyMaterial, Live}
+use cardano_keri/checkpoint/datum.{
+  CheckpointDatumV2, CheckpointLive, KeyMaterial,
+}
 use cardano_keri/checkpoint/enforcement.{EnforcementEvidence}
 use cardano_keri/checkpoint/enforcement_vectors as vec
 use cardano_keri/checkpoint/entitlement.{
@@ -153,7 +155,7 @@ fn marked_datum(
   frozen: Bool,
   topped_up: Bool,
 ) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: ev.aid,
     sn,
     epoch,

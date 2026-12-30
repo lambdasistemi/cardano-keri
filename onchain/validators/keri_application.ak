@@ -23,7 +23,7 @@
 //// deposit a booking commits. The fourth is what a fold's holding must hold, the
 //// registry's minimum ADA, the checkpoint deposit, the freeze bond and one
 //// premium; the fifth the network the refund addresses are recorded for. The
-//// sixth is the registry's minimum ADA, which a convicted checkpoint's pending
+//// sixth is the registry's minimum ADA, which a convicted checkpoint's
 //// output holds exactly; the seventh is the carrier of a termination request,
 //// which holds it and the registry's minimum tip. A deployment sets the
 //// checkpoint's numbers equal to `checkpoint_register`'s `d_reg`, `freeze_bond`

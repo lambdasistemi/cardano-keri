@@ -15,7 +15,7 @@ step:
   who: treasury
   say: "Nothing on chain for this AID: the treasury fails closed, and only a registration can happen first."
   expect:
-    verdict: not-present
+    verdict: not-checkpoint-live
 step:
   slot: 0
   who: alice

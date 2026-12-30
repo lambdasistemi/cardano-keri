@@ -32,7 +32,7 @@
     derived; `trie_key` stays a historical-only key), the
     **GLEIF → QVI → LE** hierarchy, and all-TELs cascade revocation are preserved as written;
     KEL/ACDC admission may still gate protocol *eligibility*, but it never selects the current
-    checkpoint identity. In version 1 lifecycle was structural: the checkpoint token moved among role addresses, and a consumer accepted only the current **ACTIVE** role. In the accepted design the consumer accepts only a present, unfrozen, unpoisoned checkpoint at least `W` old; frozen, poisoned, juvenile, pending-termination, convicted, missing, duplicated, and stale candidates fail closed. There is no separate shared freeze registry. The
+    checkpoint identity. In version 1 lifecycle was structural: the checkpoint token moved among role addresses, and a consumer accepted only the current **ACTIVE** role. In the accepted design the consumer accepts only a live, unfrozen, unpoisoned checkpoint at least `W` old; claimed, suspended, convicted, frozen, poisoned, juvenile, missing, duplicated, and stale candidates fail closed, as does an identity whose key is terminal. There is no separate shared freeze registry. The
     **factored-core "list-shaped, threshold-capable KeyState" (item 1) remains
     the current weighted key state**; only its physical store moves from a
     shared MPF identity registry to the per-AID checkpoint.

@@ -3,7 +3,7 @@ family: checkpoint
 
 story: 9
 title: "Cora convicts"
-goal: "As Cora, I want an accepted rival comparison to place the checkpoint into pending termination custody, receive the conviction bond, and enable a later consuming fold to retire the registry key."
+goal: "As Cora, I want an accepted rival comparison to leave the checkpoint convicted, with its custody, receive the conviction bond, and enable a later consuming fold to make the key terminal."
 params:
   D: 1000
   B: 5
@@ -30,7 +30,7 @@ step:
         hunter: null
         convictor: null
       state:
-        present:
+        checkpointLive:
           l:
             sn: 0
             epoch: 0
@@ -41,7 +41,7 @@ step:
             pool: 12
             toppedUp: false
     state:
-      present:
+      checkpointLive:
         l:
           sn: 0
           epoch: 0
@@ -58,7 +58,7 @@ step:
       refund: null
       hunter: null
       convictor: null
-    exhibits: [T3_epoch_local, T6_component_conservation, T6_dreg_enters_only_at_birth, T6_dreg_never_a_fee, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T8_absent_only_registers, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_pending_or_retired, registration_pool_at_least_premium]
+    exhibits: [T3_epoch_local, T6_component_conservation, T6_dreg_enters_only_at_birth, T6_dreg_never_a_fee, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T8_key_unknown_only_registers, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_checkpoint_convicted_or_key_terminal, registration_pool_at_least_premium]
 step:
   slot: 1
   who: alice
@@ -90,7 +90,7 @@ step:
           pool: 2
         convictor: null
       state:
-        present:
+        checkpointLive:
           l:
             sn: 1
             epoch: 1
@@ -101,7 +101,7 @@ step:
             pool: 10
             toppedUp: false
     state:
-      present:
+      checkpointLive:
         l:
           sn: 1
           epoch: 1
@@ -122,7 +122,7 @@ step:
         b: 0
         pool: 2
       convictor: null
-    exhibits: [T10_bonds_are_observable, T14_pool_decreases_only_by_premium, T16_payments_are_named, T1_rotate_strict, T1_sn_monotone, T1_sn_monotone_all, T1_trace_sn_monotone, T2_epoch_only_by_rotation, T3_epoch_local, T3_rotation_clears, T5_every_bond_option, T5_keep_is_rotated, T5_keep_needs_no_intent, T6_component_conservation, T6_dreg_never_a_fee, T6_dreg_never_moves_between_present_states, T6_refund_fixed, T6_refund_fixed_along_trace, T6_refund_is_registration_address, T6_relayer_cannot_park_age_or_close, T7_step_iff_stepFn, T7_trace_iff_replay, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_pending_or_retired, rotation_clears_topped_up, rotation_voids_commitment, step_from_present_keeps_refund, trace_poison_fold, trace_sn_monotone_all]
+    exhibits: [T10_bonds_are_observable, T14_pool_decreases_only_by_premium, T16_payments_are_named, T1_rotate_strict, T1_sn_monotone, T1_sn_monotone_all, T1_trace_sn_monotone, T2_epoch_only_by_rotation, T3_epoch_local, T3_rotation_clears, T5_every_bond_option, T5_keep_is_rotated, T5_keep_needs_no_intent, T6_component_conservation, T6_dreg_never_a_fee, T6_dreg_never_moves_between_checkpoint_live_states, T6_refund_fixed, T6_refund_fixed_along_trace, T6_refund_is_registration_address, T6_relayer_cannot_park_age_or_close, T7_step_iff_stepFn, T7_trace_iff_replay, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_checkpoint_convicted_or_key_terminal, rotation_clears_topped_up, rotation_voids_commitment, step_from_checkpoint_live_keeps_refund, trace_poison_fold, trace_sn_monotone_all]
 step:
   slot: 12
   who: alice
@@ -144,7 +144,7 @@ step:
         hunter: null
         convictor: null
       state:
-        present:
+        checkpointLive:
           l:
             sn: 1
             epoch: 1
@@ -155,7 +155,7 @@ step:
             pool: 10
             toppedUp: false
     state:
-      present:
+      checkpointLive:
         l:
           sn: 1
           epoch: 1
@@ -172,11 +172,11 @@ step:
       refund: null
       hunter: null
       convictor: null
-    exhibits: [T10_bonds_are_observable, T10_current_quorum_never_restores, T1_sn_monotone, T1_sn_monotone_all, T1_trace_sn_monotone, T3_epoch_local, T3_only_poison_sets, T4_current_key_thief_cannot_rotate_or_freeze, T4_current_quorum_only_poisons, T5_poison_enabled, T6_component_conservation, T6_dreg_never_a_fee, T6_dreg_never_moves_between_present_states, T6_refund_fixed, T6_refund_fixed_along_trace, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, commitment_survives_poison, consumableStateB_iff, local_progress_unless_pending_or_retired, step_from_present_keeps_refund, topped_up_kept_by_poison_and_freeze, trace_poison_fold, trace_sn_monotone_all]
+    exhibits: [T10_bonds_are_observable, T10_current_quorum_never_restores, T1_sn_monotone, T1_sn_monotone_all, T1_trace_sn_monotone, T3_epoch_local, T3_only_poison_sets, T4_current_key_thief_cannot_rotate_or_freeze, T4_current_quorum_only_poisons, T5_poison_enabled, T6_component_conservation, T6_dreg_never_a_fee, T6_dreg_never_moves_between_checkpoint_live_states, T6_refund_fixed, T6_refund_fixed_along_trace, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, commitment_survives_poison, consumableStateB_iff, local_progress_unless_checkpoint_convicted_or_key_terminal, step_from_checkpoint_live_keeps_refund, topped_up_kept_by_poison_and_freeze, trace_poison_fold, trace_sn_monotone_all]
 step:
   slot: 12
   who: cora
-  say: "Cora supplies a conflicting rotation at sequence 1. The rival satisfies the previous commitments and its own signing and receipt rules. Its next keys differ from the writer’s. Cora holds a commitment naming this key state, this evidence and herself, opened by a transaction whose validity range ended in the slot before; the poison that landed since leaves it as it was, and the conviction reveals it. The checkpoint enters termination-pending custody, keeping its token and key state. D goes to Cora; B and the pool return to the refund address. The registry key remains active until the later consuming fold."
+  say: "Cora supplies a conflicting rotation at sequence 1. The rival satisfies the previous commitments and its own signing and receipt rules. Its next keys differ from the writer’s. Cora holds a commitment naming this key state, this evidence and herself, opened by a transaction whose validity range ended in the slot before; the poison that landed since leaves it as it was, and the conviction reveals it. The checkpoint enters checkpoint-convicted custody, keeping its token and key state. D goes to Cora; B and the pool return to the refund address. The registry key remains active until the later consuming fold."
   evidence:
     add: [{"duplicityAt":[1,1]}]
   action:
@@ -218,7 +218,7 @@ step:
   expect:
     ok: true
     state:
-      terminationPending:
+      checkpointConvicted:
         h:
           epoch: 1
           sn: 1
@@ -237,7 +237,7 @@ step:
         dreg: 1000
         b: 0
         pool: 0
-    verdict: not-present
+    verdict: not-checkpoint-live
     modelResult:
       flow:
         dregIn: 0
@@ -255,11 +255,11 @@ step:
           b: 0
           pool: 0
       state:
-        terminationPending:
+        checkpointConvicted:
           h:
             epoch: 1
             sn: 1
-    exhibits: [T10_bonds_are_observable, T12_convict_exact, T16_payments_are_named, T1_sn_monotone_all, T4_current_key_thief_cannot_rotate_or_freeze, T4_poisoned_blocks_quorum_and_freeze, T4_poisoned_nonrotation_inert, T5_convict_enabled, T6_component_conservation, T6_conviction_refunds_registration_address, T6_dreg_never_a_fee, T7_step_iff_stepFn, T7_trace_iff_replay, T8_freeze_and_convict_actors_are_proof, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, convict_requires_entitlement, pending_consumer_refused, pending_custody_observations, pending_only_by_conviction, reachable_pending_convicted, step_from_present_keeps_refund, trace_pending_convicted, trace_sn_monotone_all]
+    exhibits: [T10_bonds_are_observable, T12_convict_exact, T16_payments_are_named, T1_sn_monotone_all, T4_current_key_thief_cannot_rotate_or_freeze, T4_poisoned_blocks_quorum_and_freeze, T4_poisoned_nonrotation_inert, T5_convict_enabled, T6_component_conservation, T6_conviction_refunds_registration_address, T6_dreg_never_a_fee, T7_step_iff_stepFn, T7_trace_iff_replay, T8_freeze_and_convict_actors_are_proof, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, convict_requires_entitlement, checkpoint_convicted_consumer_refused, checkpoint_convicted_custody_observations, checkpoint_convicted_only_by_conviction, reachable_checkpoint_convicted, step_from_checkpoint_live_keeps_refund, trace_to_checkpoint_convicted, trace_sn_monotone_all]
 fork:
   id: noproof
   at: 2
@@ -313,11 +313,11 @@ fork:
 fork:
   id: terminal
   at: 3
-  title: "Pending custody refuses local actions"
+  title: "A convicted checkpoint refuses local actions"
   step:
     slot: 12
     who: alice
-    say: "Pending termination custody refuses a local rotation."
+    say: "A convicted checkpoint refuses a local rotation."
     evidence:
       add: [{"rotationTo":[0,0,1]}]
     action:
@@ -327,23 +327,23 @@ fork:
         payee: 1
     expect:
       ok: false
-      reason: termination-pending
-      verdict: not-present
+      reason: checkpoint-convicted
+      verdict: not-checkpoint-live
       modelResult: null
-      exhibits: [T7_step_iff_stepFn, T9_juvenility_is_consumer_only, consumableStateB_iff, pending_consumer_refused, pending_custody_observations, pending_has_no_local_exit, pending_step_impossible, reachable_pending_convicted, trace_from_pending, trace_pending_convicted]
+      exhibits: [T7_step_iff_stepFn, T9_juvenility_is_consumer_only, consumableStateB_iff, checkpoint_convicted_consumer_refused, checkpoint_convicted_custody_observations, checkpoint_convicted_has_no_local_exit, checkpoint_convicted_step_impossible, reachable_checkpoint_convicted, trace_from_checkpoint_convicted, trace_to_checkpoint_convicted]
   step:
     slot: 12
     who: friend
-    say: "Pending termination custody refuses a top-up."
+    say: "A convicted checkpoint refuses a top-up."
     action:
       topUp:
         x: 1
     expect:
       ok: false
-      reason: termination-pending
-      verdict: not-present
+      reason: checkpoint-convicted
+      verdict: not-checkpoint-live
       modelResult: null
-      exhibits: [T7_step_iff_stepFn, T9_juvenility_is_consumer_only, consumableStateB_iff, pending_consumer_refused, pending_custody_observations, pending_has_no_local_exit, pending_step_impossible, reachable_pending_convicted, trace_from_pending, trace_pending_convicted]
+      exhibits: [T7_step_iff_stepFn, T9_juvenility_is_consumer_only, consumableStateB_iff, checkpoint_convicted_consumer_refused, checkpoint_convicted_custody_observations, checkpoint_convicted_has_no_local_exit, checkpoint_convicted_step_impossible, reachable_checkpoint_convicted, trace_from_checkpoint_convicted, trace_to_checkpoint_convicted]
 fork:
   id: sequence-zero
   at: 0
@@ -514,7 +514,7 @@ fork:
     expect:
       ok: true
       verdict: poisoned
-      exhibits: [T10_bonds_are_observable, T14_pool_increases_only_by_topup, T1_sn_monotone, T1_sn_monotone_all, T1_trace_sn_monotone, T3_epoch_local, T4_current_key_thief_cannot_rotate_or_freeze, T4_poisoned_blocks_quorum_and_freeze, T4_poisoned_nonrotation_inert, T6_component_conservation, T6_dreg_never_a_fee, T6_dreg_never_moves_between_present_states, T6_refund_fixed, T6_refund_fixed_along_trace, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, commitment_survives_topUp, consumableStateB_iff, step_from_present_keeps_refund, topUp_adds_at_least_premium, topped_up_set_only_by_topUp, trace_poison_fold, trace_sn_monotone_all]
+      exhibits: [T10_bonds_are_observable, T14_pool_increases_only_by_topup, T1_sn_monotone, T1_sn_monotone_all, T1_trace_sn_monotone, T3_epoch_local, T4_current_key_thief_cannot_rotate_or_freeze, T4_poisoned_blocks_quorum_and_freeze, T4_poisoned_nonrotation_inert, T6_component_conservation, T6_dreg_never_a_fee, T6_dreg_never_moves_between_checkpoint_live_states, T6_refund_fixed, T6_refund_fixed_along_trace, T6_refund_is_registration_address, T7_step_iff_stepFn, T7_trace_iff_replay, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, commitment_survives_topUp, consumableStateB_iff, step_from_checkpoint_live_keeps_refund, topUp_adds_at_least_premium, topped_up_set_only_by_topUp, trace_poison_fold, trace_sn_monotone_all]
   step:
     slot: 12
     who: cora
@@ -560,7 +560,7 @@ fork:
     expect:
       ok: true
       state:
-        terminationPending:
+        checkpointConvicted:
           h:
             epoch: 1
             sn: 1
@@ -579,7 +579,7 @@ fork:
           dreg: 1000
           b: 0
           pool: 0
-      verdict: not-present
+      verdict: not-checkpoint-live
       modelResult:
         flow:
           dregIn: 0
@@ -597,11 +597,11 @@ fork:
             b: 0
             pool: 0
         state:
-          terminationPending:
+          checkpointConvicted:
             h:
               epoch: 1
               sn: 1
-      exhibits: [T10_bonds_are_observable, T12_convict_exact, T16_payments_are_named, T1_sn_monotone_all, T4_current_key_thief_cannot_rotate_or_freeze, T4_poisoned_blocks_quorum_and_freeze, T4_poisoned_nonrotation_inert, T5_convict_enabled, T6_component_conservation, T6_conviction_refunds_registration_address, T6_dreg_never_a_fee, T7_step_iff_stepFn, T7_trace_iff_replay, T8_freeze_and_convict_actors_are_proof, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, convict_requires_entitlement, pending_consumer_refused, pending_custody_observations, pending_only_by_conviction, reachable_pending_convicted, step_from_present_keeps_refund, topped_up_moves_only_on_evidence, trace_pending_convicted, trace_sn_monotone_all]
+      exhibits: [T10_bonds_are_observable, T12_convict_exact, T16_payments_are_named, T1_sn_monotone_all, T4_current_key_thief_cannot_rotate_or_freeze, T4_poisoned_blocks_quorum_and_freeze, T4_poisoned_nonrotation_inert, T5_convict_enabled, T6_component_conservation, T6_conviction_refunds_registration_address, T6_dreg_never_a_fee, T7_step_iff_stepFn, T7_trace_iff_replay, T8_freeze_and_convict_actors_are_proof, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, convict_requires_entitlement, checkpoint_convicted_consumer_refused, checkpoint_convicted_custody_observations, checkpoint_convicted_only_by_conviction, reachable_checkpoint_convicted, step_from_checkpoint_live_keeps_refund, topped_up_moves_only_on_evidence, trace_to_checkpoint_convicted, trace_sn_monotone_all]
 fork:
   id: rotated
   at: 2
@@ -620,7 +620,7 @@ fork:
     expect:
       ok: true
       state:
-        present:
+        checkpointLive:
           l:
             sn: 2
             epoch: 2
@@ -655,7 +655,7 @@ fork:
             pool: 2
           convictor: null
         state:
-          present:
+          checkpointLive:
             l:
               sn: 2
               epoch: 2
@@ -665,7 +665,7 @@ fork:
               refundTo: 1
               pool: 8
               toppedUp: false
-      exhibits: [T10_bonds_are_observable, T14_pool_decreases_only_by_premium, T16_payments_are_named, T1_rotate_strict, T1_sn_monotone, T1_sn_monotone_all, T1_trace_sn_monotone, T2_epoch_only_by_rotation, T3_epoch_local, T3_only_rotation_clears, T3_rotation_clears, T4_poisoned_blocks_quorum_and_freeze, T5_every_bond_option, T5_keep_is_rotated, T5_keep_needs_no_intent, T6_component_conservation, T6_dreg_never_a_fee, T6_dreg_never_moves_between_present_states, T6_refund_fixed, T6_refund_fixed_along_trace, T6_refund_is_registration_address, T6_relayer_cannot_park_age_or_close, T7_step_iff_stepFn, T7_trace_iff_replay, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_pending_or_retired, rotation_clears_topped_up, rotation_voids_commitment, step_from_present_keeps_refund, trace_poison_fold, trace_sn_monotone_all]
+      exhibits: [T10_bonds_are_observable, T14_pool_decreases_only_by_premium, T16_payments_are_named, T1_rotate_strict, T1_sn_monotone, T1_sn_monotone_all, T1_trace_sn_monotone, T2_epoch_only_by_rotation, T3_epoch_local, T3_only_rotation_clears, T3_rotation_clears, T4_poisoned_blocks_quorum_and_freeze, T5_every_bond_option, T5_keep_is_rotated, T5_keep_needs_no_intent, T6_component_conservation, T6_dreg_never_a_fee, T6_dreg_never_moves_between_checkpoint_live_states, T6_refund_fixed, T6_refund_fixed_along_trace, T6_refund_is_registration_address, T6_relayer_cannot_park_age_or_close, T7_step_iff_stepFn, T7_trace_iff_replay, T9_juvenility_is_consumer_only, at_most_one_topUp_between_rotations, consumableStateB_iff, local_progress_unless_checkpoint_convicted_or_key_terminal, rotation_clears_topped_up, rotation_voids_commitment, step_from_checkpoint_live_keeps_refund, trace_poison_fold, trace_sn_monotone_all]
   step:
     slot: 12
     who: cora

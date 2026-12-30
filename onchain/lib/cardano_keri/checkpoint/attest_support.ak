@@ -8,7 +8,7 @@ use aiken/crypto.{blake2b_256}
 use cardano/assets.{PolicyId, Value, add, zero}
 use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
 use cardano_keri/checkpoint/advance.{AdvanceEvidence}
-use cardano_keri/checkpoint/datum.{Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive}
 use cardano_keri/checkpoint/observer.{
   FreezeEvidence, ObserverClaim, ObserverEnvelope,
 }
@@ -57,7 +57,7 @@ pub fn freeze_fact(envelope: ObserverEnvelope, tx: Transaction) -> SignedFact {
   expect Some(own_ref) = envelope.claim.own_ref
   expect Some(own_input) = find_input(tx.inputs, own_ref)
   expect InlineDatum(old_data) = own_input.output.datum
-  expect Live { keys: old_keys, .. } = datum.read(old_data)
+  expect CheckpointLive { keys: old_keys, .. } = datum.read(old_data)
   let rotated = evidence.rotated_keys
   expect Some(cur_keys) = qualified.key_payloads(rotated.cur_keys)
   SignedFact {
@@ -92,10 +92,10 @@ pub fn advance_fact(
   expect Some(own_input) = find_input(tx.inputs, own_ref)
   expect InlineDatum(old_data) = own_input.output.datum
   let (old_facts, _, _) = datum.read_advance(old_data)
-  expect Live { keys: old_keys, .. } = old_facts
+  expect CheckpointLive { keys: old_keys, .. } = old_facts
   expect Some(state_output) = list.at(tx.outputs, successor_index)
   expect InlineDatum(new_data) = state_output.datum
-  expect Live { keys: new_keys, .. } = datum.read(new_data)
+  expect CheckpointLive { keys: new_keys, .. } = datum.read(new_data)
   expect Some(cur_keys) = qualified.key_payloads(new_keys.cur_keys)
   SignedFact {
     event_bytes: evidence.event_bytes,

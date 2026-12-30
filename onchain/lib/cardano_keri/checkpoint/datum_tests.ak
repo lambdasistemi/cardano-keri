@@ -15,9 +15,9 @@ use aiken/builtin
 use aiken/collection/list
 use aiken/primitive/bytearray
 use cardano_keri/checkpoint/datum.{
-  CesrAidWidth, CheckpointDatumV2, DatumInvalid, DatumValid, DuplicateWitness,
-  KeyMaterial, KeyNotQualified, KeyStateView, Live, NegativeBornAt,
-  NegativeEpoch, NegativeSn, NextIllFormed, TerminationPending,
+  CesrAidWidth, CheckpointConvicted, CheckpointDatumV2, CheckpointLive,
+  DatumInvalid, DatumValid, DuplicateWitness, KeyMaterial, KeyNotQualified,
+  KeyStateView, NegativeBornAt, NegativeEpoch, NegativeSn, NextIllFormed,
   ThresholdIllFormed, ToadRange, WitnessWidth, datum_v2_well_formed,
   key_state_well_formed,
 }
@@ -227,7 +227,7 @@ fn keys_v2(
 }
 
 fn live_v2(keys: KeyMaterial) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: cesr_datum,
     sn: 0,
     epoch: 0,
@@ -240,8 +240,8 @@ fn live_v2(keys: KeyMaterial) -> CheckpointDatumV2 {
   }
 }
 
-fn pending_v2() -> CheckpointDatumV2 {
-  TerminationPending { aid: cesr_datum, sn: 0, epoch: 0 }
+fn convicted_v2() -> CheckpointDatumV2 {
+  CheckpointConvicted { aid: cesr_datum, sn: 0, epoch: 0 }
 }
 
 fn good_keys() -> KeyMaterial {
@@ -249,7 +249,7 @@ fn good_keys() -> KeyMaterial {
 }
 
 fn live_numbers(sn: Int, epoch: Int, born_at: Int) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: cesr_datum,
     sn,
     epoch,
@@ -262,16 +262,16 @@ fn live_numbers(sn: Int, epoch: Int, born_at: Int) -> CheckpointDatumV2 {
   }
 }
 
-fn pending_numbers(sn: Int, epoch: Int) -> CheckpointDatumV2 {
-  TerminationPending { aid: cesr_datum, sn, epoch }
+fn convicted_numbers(sn: Int, epoch: Int) -> CheckpointDatumV2 {
+  CheckpointConvicted { aid: cesr_datum, sn, epoch }
 }
 
 test v2_live_valid() {
   datum_v2_well_formed(live_v2(good_keys())) == DatumValid
 }
 
-test v2_pending_valid() {
-  datum_v2_well_formed(pending_v2()) == DatumValid
+test v2_convicted_valid() {
+  datum_v2_well_formed(convicted_v2()) == DatumValid
 }
 
 test v2_witnesses_with_toad_at_count_valid() {
@@ -373,12 +373,12 @@ test v2_live_negative_born_at() {
   datum_v2_well_formed(live_numbers(0, 0, -1)) == DatumInvalid(NegativeBornAt)
 }
 
-test v2_pending_negative_sn() {
-  datum_v2_well_formed(pending_numbers(-1, 0)) == DatumInvalid(NegativeSn)
+test v2_convicted_negative_sn() {
+  datum_v2_well_formed(convicted_numbers(-1, 0)) == DatumInvalid(NegativeSn)
 }
 
-test v2_pending_negative_epoch() {
-  datum_v2_well_formed(pending_numbers(0, -1)) == DatumInvalid(NegativeEpoch)
+test v2_convicted_negative_epoch() {
+  datum_v2_well_formed(convicted_numbers(0, -1)) == DatumInvalid(NegativeEpoch)
 }
 
 // ---------------------------------------------------------
@@ -396,7 +396,7 @@ fn accepted_v2() -> List<CheckpointDatumV2> {
     v2_vectors.facts_rotated(),
     v2_vectors.facts_poisoned(),
     v2_vectors.facts_frozen(),
-    v2_vectors.facts_pending_termination(),
+    v2_vectors.facts_checkpoint_convicted(),
     v2_vectors.facts_large_numbers(),
   ]
 }
@@ -455,9 +455,9 @@ test read_refuses_frozen_under_constructor_0() fail {
   read_accepts(under_constructor_0(datum.write(v2_vectors.facts_frozen())))
 }
 
-test read_refuses_pending_termination_under_constructor_0() fail {
+test read_refuses_convicted_fields_under_constructor_0() fail {
   read_accepts(
-    under_constructor_0(datum.write(v2_vectors.facts_pending_termination())),
+    under_constructor_0(datum.write(v2_vectors.facts_checkpoint_convicted())),
   )
 }
 

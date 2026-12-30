@@ -87,7 +87,7 @@ topUpRefusalName = \case
 -}
 markedLive :: CheckpointDatumV2 -> Maybe CheckpointDatumV2
 markedLive = \case
-    d@Live{lvToppedUp = False} -> Just d{lvToppedUp = True}
+    d@CheckpointLive{lvToppedUp = False} -> Just d{lvToppedUp = True}
     _ -> Nothing
 
 {- | What a top-up of this amount settles for an output holding this lovelace.
@@ -113,9 +113,9 @@ refusal that names a premise of the Lean is the first that fails.
 topUpVerdict :: TopUpParams -> TopUpInput -> Either TopUpRefusal ()
 topUpVerdict params@TopUpParams{..} TopUpInput{..} = do
     case tiSpentDatum of
-        TerminationPending{} -> Left TopUpNotLive
-        Live{lvToppedUp = True} -> Left TopUpAlreadyToppedUp
-        Live{} -> Right ()
+        CheckpointConvicted{} -> Left TopUpNotLive
+        CheckpointLive{lvToppedUp = True} -> Left TopUpAlreadyToppedUp
+        CheckpointLive{} -> Right ()
     unless (tuPremium <= tiAmount) $ Left TopUpBelowPremium
     _ <-
         maybe

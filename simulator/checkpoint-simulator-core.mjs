@@ -8,8 +8,8 @@
  * name, folded into fourteen lamps for the page.
  *
  * There is no owner exit: no close, no parking, no revival. A checkpoint is
- * alive until it is convicted. Conviction enters terminationPending; only an associated
- * consuming Registry fold completes retirement in CheckpointSystem.
+ * alive until it is convicted. Conviction enters checkpointConvicted; only an associated
+ * consuming Registry fold makes the key terminal, in CheckpointSystem.
  * This module executes the local Step facet. checkpoint-system-core.mjs
  * executes registration, booking and completion with their actual receipts.
  *
@@ -21,8 +21,8 @@
  *
  * JSON shapes follow Lean's derived `ToJson` exactly, so the corpus the
  * Lean driver emits is compared byte-for-byte after key sorting:
- *   state   'absent' | {present:{l:{sn,epoch,poisoned,frozen,bornAt,refundTo,pool,toppedUp}}}
- *           | {terminationPending:{h:{epoch,sn}}} | 'convicted'
+ *   state   'keyUnknown' | {checkpointLive:{l:{sn,epoch,poisoned,frozen,bornAt,refundTo,pool,toppedUp}}}
+ *           | {checkpointConvicted:{h:{epoch,sn}}} | 'keyTerminal'
  *   action  {register:{refund,pool0}} | {rotate:{"sn'",op,payee}} | 'poison'
  *           | {freeze:{"sn'",payee}} | {topUp:{x}} | {convict:{payee}}
  *   flow    {dregIn,bIn,poolIn,refund,hunter,convictor}   payment {addr,dreg,b,pool}
@@ -94,14 +94,14 @@ function parseJsonExact(text) {
 // (the Lean returns `none` without a name; the naming is the simulator's)
 const REASONS = [
   'invalid-params', 'invalid-nat', 'invalid-action', 'invalid-state', 'invalid-evidence',
-  'convicted-terminal', 'termination-pending', 'absent-needs-register', 'pool-below-premium', 'already-present',
+  'key-terminal', 'checkpoint-convicted', 'key-unknown-needs-register', 'pool-below-premium', 'already-present',
   'no-witnessed-rotation', 'sequence-not-later', 'deposit-not-authorized',
   'no-quorum', 'already-poisoned', 'poisoned', 'pool-covers-premium', 'freeze-bond-missing',
   'already-topped-up', 'top-up-below-premium', 'no-duplicity-proof', 'commitment-not-entitling', 'slot-regression',
 ];
 // the consumer's verdicts; the last three are boundary refusals (a consumer
 // reading a non-state or under non-params decides nothing)
-const VERDICTS = ['consumable', 'not-present', 'frozen', 'poisoned', 'juvenile', 'invalid-params', 'invalid-nat', 'invalid-state'];
+const VERDICTS = ['consumable', 'not-checkpoint-live', 'frozen', 'poisoned', 'juvenile', 'invalid-params', 'invalid-nat', 'invalid-state'];
 
 // ---- the Lean guards behind the refusal names ------------------------------
 // Each refusal name stands for the hypothesis binder(s) of the `Step`
@@ -128,9 +128,9 @@ const LEAN_GUARDS = {
   'commitment-not-entitling': { decls: ['Step.convict'], hyp: 'hent', text: 'c.entitles env l payee now' },
   'slot-regression': { decls: ['Trace.cons'], hyp: 'hle', text: "t ≤ t'" },
   // no constructor has the (action, state): stepFn's fall-through, the theorem names it
-  'termination-pending': { decls: ['stepFn'], text: '| _, _ => none', theorem: 'pending_has_no_local_exit' },
-  'convicted-terminal': { decls: ['stepFn'], text: '| _, _ => none', theorem: 'T12_convicted_terminal' },
-  'absent-needs-register': { decls: ['stepFn'], text: '| _, _ => none', theorem: 'T8_absent_only_registers' },
+  'checkpoint-convicted': { decls: ['stepFn'], text: '| _, _ => none', theorem: 'checkpoint_convicted_has_no_local_exit' },
+  'key-terminal': { decls: ['stepFn'], text: '| _, _ => none', theorem: 'T12_key_terminal_is_permanent' },
+  'key-unknown-needs-register': { decls: ['stepFn'], text: '| _, _ => none', theorem: 'T8_key_unknown_only_registers' },
   'already-present': { decls: ['stepFn'], text: '| _, _ => none', theorem: 'T8_mint_once' },
   // the two proof fields of Params
   'invalid-params': { decls: ['Params'], hyps: [['hD', '0 < D'], ['hB', '0 < B']] },
@@ -146,7 +146,7 @@ const LEAN_SPLITS = [
 ];
 // the conjunct of consumableState each verdict names
 const VERDICT_CONJUNCTS = {
-  'not-present': ['| .present l =>', '| .terminationPending _ => False', '| .absent | .convicted => False'], frozen: ['l.frozen = false'],
+  'not-checkpoint-live': ['| .checkpointLive l =>', '| .checkpointConvicted _ => False', '| .keyUnknown | .keyTerminal => False'], frozen: ['l.frozen = false'],
   poisoned: ['l.poisoned = false'], juvenile: ['l.bornAt + p.W ≤ now'],
 };
 // the Step constructor an accepted record went through (the paid/unpaid split is
@@ -362,57 +362,57 @@ function envUnion(a, b) {
 }
 
 // ---- States, flows ---------------------------------------------------------
-const stateKind = s => (s === 'absent' || s === 'convicted') ? s : (s && s.present ? 'present' : (s && s.terminationPending ? 'terminationPending' : null));
-const liveOf = s => (s && s.present ? s.present.l : null);
-const present = l => ({ present: { l } });
-const terminationPending = h => ({ terminationPending: { h: { epoch: h.epoch, sn: h.sn } } });
-const hasOutput = s => ['present', 'terminationPending'].includes(stateKind(s));
+const stateKind = s => (s === 'keyUnknown' || s === 'keyTerminal') ? s : (s && s.checkpointLive ? 'checkpointLive' : (s && s.checkpointConvicted ? 'checkpointConvicted' : null));
+const liveOf = s => (s && s.checkpointLive ? s.checkpointLive.l : null);
+const checkpointLive = l => ({ checkpointLive: { l } });
+const checkpointConvicted = h => ({ checkpointConvicted: { h: { epoch: h.epoch, sn: h.sn } } });
+const hasOutput = s => ['checkpointLive', 'checkpointConvicted'].includes(stateKind(s));
 const representativeHeld = s => hasOutput(s) ? 1 : 0;
 const payment = (addr, dreg, b, pool) => ({ addr, dreg, b, pool });
 const flow = f => Object.assign({ dregIn: 0, bIn: 0, poolIn: 0, refund: null, hunter: null, convictor: null }, f);
 // Live.bHeld: B unless frozen
 const bHeldOf = (p, l) => (l.frozen ? 0 : p.B);
-// State.dregHeld / bHeld / poolHeld: a present checkpoint holds D always and B
-// unless frozen; pending and convicted states hold no bonds or pool.
+// State.dregHeld / bHeld / poolHeld: a live checkpoint holds D always and B
+// unless frozen; convicted and key-terminal states hold no bonds or pool.
 // Retained output min-ADA and its representative are separate observations.
 const held = (p, s) => { const l = liveOf(s); return l ? { dreg: p.D, b: bHeldOf(p, l), pool: l.pool } : { dreg: 0, b: 0, pool: 0 }; };
 // Payment?.dreg etc.
 const paid = q => (q ? { dreg: q.dreg, b: q.b, pool: q.pool } : { dreg: 0, b: 0, pool: 0 });
 // State.sn?: the sequence a state records, or null
-const snOf = s => { const k = stateKind(s); const l = liveOf(s); return k === 'present' ? (l && typeof l === 'object' ? l.sn : null) : k === 'terminationPending' ? (s[k].h && s[k].h.sn) : null; };
-// Live.hash: the key state a present checkpoint records
+const snOf = s => { const k = stateKind(s); const l = liveOf(s); return k === 'checkpointLive' ? (l && typeof l === 'object' ? l.sn : null) : k === 'checkpointConvicted' ? (s[k].h && s[k].h.sn) : null; };
+// Live.hash: the key state a live checkpoint records
 const hashOfLive = l => ({ epoch: l.epoch, sn: l.sn });
 // Live.rotated: the datum a rotation to sn' leaves before its bond option
 const rotated = (p, l, sn2) => ({ ...l, sn: sn2, epoch: l.epoch + 1, poisoned: false, toppedUp: false, pool: p.P <= l.pool ? l.pool - p.P : l.pool });
 // Params.premium: P to the payee when the pool covers it, nothing otherwise
 const premium = (p, l, payee) => (p.P <= l.pool ? payment(payee, 0, 0, p.P) : null);
-// State.leaf: absent | active (including pending custody) | retired
-const leafOf = s => hasOutput(s) ? 'active' : stateKind(s) === 'convicted' ? 'retired' : 'absent';
-const leafKind = lf => ['absent', 'active', 'retired'].includes(lf) ? lf : null;
+// State.leaf: keyUnknown | keyActive (including a convicted checkpoint) | keyTerminal
+const leafOf = s => hasOutput(s) ? 'keyActive' : stateKind(s) === 'keyTerminal' ? 'keyTerminal' : 'keyUnknown';
+const leafKind = lf => ['keyUnknown', 'keyActive', 'keyTerminal'].includes(lf) ? lf : null;
 
 const LIVE_NATS = ['sn', 'epoch', 'bornAt', 'refundTo', 'pool'];
 const LIVE_BOOLS = ['poisoned', 'frozen', 'toppedUp'];
 const LIVE_FIELDS = [...LIVE_NATS, ...LIVE_BOOLS];
-const STATE_CTORS = ['present', 'terminationPending'];
+const STATE_CTORS = ['checkpointLive', 'checkpointConvicted'];
 // validateState(s) → null | {reason, field, message}: the complete state — one
 // of the four Lean shapes, exactly one constructor with nothing beside it,
 // every Nat field a Nat, the three bits booleans, no field the Lean does not
 // have — checked before anything reads it
 function validateState(s) {
   const bad = (reason, field, message) => ({ reason, field, message });
-  if (s === 'absent' || s === 'convicted') return null;
+  if (s === 'keyUnknown' || s === 'keyTerminal') return null;
   if (!s || typeof s !== 'object' || Array.isArray(s)) return bad('invalid-state', 'state', 'unknown state shape');
   const keys = Object.keys(s);
   const stranger = keys.find(x => !STATE_CTORS.includes(x));
   if (stranger !== undefined) return bad('invalid-state', stranger, `${stranger} is not a constructor of State`);
   if (keys.length !== 1) return bad('invalid-state', keys.length ? keys[1] : 'state', keys.length ? `${keys[0]} and ${keys[1]} at once: a state is one constructor` : 'unknown state shape');
   const k = keys[0];
-  if (k === 'present') {
-    const w = s.present;
-    if (!w || typeof w !== 'object' || Array.isArray(w)) return bad('invalid-state', 'present', 'present without a datum');
-    for (const f of Object.keys(w)) if (f !== 'l') return bad('invalid-state', 'present.' + f, `present.${f} is not a field of present (only l)`);
+  if (k === 'checkpointLive') {
+    const w = s.checkpointLive;
+    if (!w || typeof w !== 'object' || Array.isArray(w)) return bad('invalid-state', 'checkpointLive', 'live without a datum');
+    for (const f of Object.keys(w)) if (f !== 'l') return bad('invalid-state', 'checkpointLive.' + f, `checkpointLive.${f} is not a field of checkpointLive (only l)`);
     const l = w.l;
-    if (!l || typeof l !== 'object' || Array.isArray(l)) return bad('invalid-state', 'l', 'present without a datum');
+    if (!l || typeof l !== 'object' || Array.isArray(l)) return bad('invalid-state', 'l', 'live without a datum');
     for (const f of LIVE_NATS) if (!isNat(l[f])) return bad('invalid-nat', f, `${f} is not a non-negative integer`);
     for (const f of LIVE_BOOLS) if (typeof l[f] !== 'boolean') return bad('invalid-state', f, `${f} is not a boolean`);
     for (const f of Object.keys(l)) if (!LIVE_FIELDS.includes(f)) return bad('invalid-state', f, `${f} is not a field of the datum`);
@@ -462,16 +462,16 @@ function step(p, env, action, now, state, aid = 0) {
   const a = na.action, kind = na.kind;
   const some = (f, s) => ({ ok: true, kind, flow: flow(f), state: s });
   const sk = stateKind(state);
-  if (sk === 'convicted') return refuse('convicted-terminal');
-  if (sk === 'terminationPending') return refuse('termination-pending');
-  if (sk === 'absent') {
-    if (kind !== 'register') return refuse('absent-needs-register');
+  if (sk === 'keyTerminal') return refuse('key-terminal');
+  if (sk === 'checkpointConvicted') return refuse('checkpoint-convicted');
+  if (sk === 'keyUnknown') {
+    if (kind !== 'register') return refuse('key-unknown-needs-register');
     const { refund, pool0 } = a.register;
     if (!(p.P <= pool0)) return refuse('pool-below-premium');
     return some({ dregIn: p.D, bIn: p.B, poolIn: pool0 },
-      present({ sn: 0, epoch: 0, poisoned: false, frozen: false, bornAt: now, refundTo: refund, pool: pool0, toppedUp: false }));
+      checkpointLive({ sn: 0, epoch: 0, poisoned: false, frozen: false, bornAt: now, refundTo: refund, pool: pool0, toppedUp: false }));
   }
-  const l = state.present.l;
+  const l = state.checkpointLive.l;
   switch (kind) {
     case 'register': return refuse('already-present');
     case 'rotate': {
@@ -483,13 +483,13 @@ function step(p, env, action, now, state, aid = 0) {
       const next = { ...l, sn: sn2, epoch: epoch2, poisoned: false, toppedUp: false };
       const bIn = op === 'deposit' ? p.B - bHeldOf(p, l) : 0;
       if (op === 'deposit') next.frozen = false;
-      if (p.P <= l.pool) return some({ bIn, hunter: payment(payee, 0, 0, p.P) }, present({ ...next, pool: l.pool - p.P }));
-      return some({ bIn }, present(next));
+      if (p.P <= l.pool) return some({ bIn, hunter: payment(payee, 0, 0, p.P) }, checkpointLive({ ...next, pool: l.pool - p.P }));
+      return some({ bIn }, checkpointLive(next));
     }
     case 'poison':
       if (!envQuorum(env, l.epoch)) return refuse('no-quorum');
       if (l.poisoned) return refuse('already-poisoned');
-      return some({}, present({ ...l, poisoned: true }));
+      return some({}, checkpointLive({ ...l, poisoned: true }));
     case 'freeze': {
       const { "sn'": sn2, payee } = a.freeze;
       if (!envRotationTo(env, l.epoch, l.sn, sn2, kind === 'freeze' ? 'freeze' : 'advance')) return refuse('no-witnessed-rotation');
@@ -497,18 +497,18 @@ function step(p, env, action, now, state, aid = 0) {
       if (!(l.pool < p.P)) return refuse('pool-covers-premium');
       if (l.frozen) return refuse('freeze-bond-missing');
       if (l.poisoned) return refuse('poisoned');
-      return some({ hunter: payment(payee, 0, p.B, 0) }, present({ ...l, frozen: true }));
+      return some({ hunter: payment(payee, 0, p.B, 0) }, checkpointLive({ ...l, frozen: true }));
     }
     case 'topUp': {
       if (l.toppedUp) return refuse('already-topped-up');
       if (!(p.P <= a.topUp.x)) return refuse('top-up-below-premium');
       const pool2 = natAdd(l.pool, a.topUp.x); if (pool2 === null) return refuse('invalid-nat', 'pool');
-      return some({ poolIn: a.topUp.x }, present({ ...l, pool: pool2, toppedUp: true }));
+      return some({ poolIn: a.topUp.x }, checkpointLive({ ...l, pool: pool2, toppedUp: true }));
     }
     case 'convict': {
       if (!envAcceptsRival(env, l.epoch, l.sn, aid)) return refuse('no-duplicity-proof');
       if (!entitles(env, a.convict.commitment, l, a.convict.payee, now, aid)) return refuse('commitment-not-entitling');
-      return some({ refund: payment(l.refundTo, 0, bHeldOf(p, l), l.pool), convictor: payment(a.convict.payee, p.D, 0, 0) }, terminationPending(hashOfLive(l)));
+      return some({ refund: payment(l.refundTo, 0, bHeldOf(p, l), l.pool), convictor: payment(a.convict.payee, p.D, 0, 0) }, checkpointConvicted(hashOfLive(l)));
     }
   }
   return refuse('invalid-action', 'action');
@@ -524,13 +524,13 @@ function consumable(p, now, state) {
   const sv = validateState(state); if (sv) return refused(sv.reason, sv.field);
   const l = liveOf(state);
   const conjuncts = {
-    present: !!l,
+    checkpointLive: !!l,
     b: !!l && l.frozen === false,
     unpoisoned: !!l && l.poisoned === false,
     mature: !!l && big(l.bornAt) + big(p.W) <= big(now),
   };
   const failing = [];
-  if (!conjuncts.present) failing.push('not-present');
+  if (!conjuncts.checkpointLive) failing.push('not-checkpoint-live');
   else {
     if (!conjuncts.b) failing.push('frozen');
     if (!conjuncts.unpoisoned) failing.push('poisoned');
@@ -593,11 +593,11 @@ const poisonSinceLastRotation = list => poisonAfter(false, list);
 // is never exhibited.
 function newSession(params, opts) {
   const aid = opts?.aid ?? 1;
-  return { params, env: emptyEnv(), envAll: emptyEnv(), now: 0, state: 'absent', aid, others: {},
-    leaves: {}, history: [], origin: 'absent', originSlot: 0, records: [], corpus: (opts && opts.corpus) || null };
+  return { params, env: emptyEnv(), envAll: emptyEnv(), now: 0, state: 'keyUnknown', aid, others: {},
+    leaves: {}, history: [], origin: 'keyUnknown', originSlot: 0, records: [], corpus: (opts && opts.corpus) || null };
 }
-const stateOfAid = (s, aid) => (aid === s.aid ? s.state : (s.others[aid] !== undefined ? s.others[aid] : 'absent'));
-const leafOfAid = (s, aid) => (s.leaves[aid] !== undefined ? s.leaves[aid] : 'absent');
+const stateOfAid = (s, aid) => (aid === s.aid ? s.state : (s.others[aid] !== undefined ? s.others[aid] : 'keyUnknown'));
+const leafOfAid = (s, aid) => (s.leaves[aid] !== undefined ? s.leaves[aid] : 'keyUnknown');
 const allAids = s => [...new Set([s.aid, ...Object.keys(s.others).map(Number), ...Object.keys(s.leaves).map(Number)])];
 // seed another AID's state (a system-level fixture); its leaf follows the state
 function seedOther(s, aid, state) {
@@ -672,13 +672,13 @@ const CAST = {
 };
 const whoAddr = addr => Object.values(CAST).find(c => c.addr === addr) || { name: 'address ' + addr };
 const STATE_WORDS = {
-  absent: 'Absent', live: 'Live', poisoned: 'Poisoned', frozen: 'Frozen', terminationPending: 'Pending custody', convicted: 'Convicted',
+  keyUnknown: 'Key unknown', live: 'Live', poisoned: 'Poisoned', frozen: 'Frozen', checkpointConvicted: 'Convicted', keyTerminal: 'Key terminal',
 };
 // the story's state table, read off the datum: the three registry states of
-// D-040 (active = live / poisoned / frozen, pending; retired = convicted) and absent
+// D-040 (active = live / poisoned / frozen, convicted; keyTerminal = the consuming fold is done) and keyUnknown
 function stateWord(p, s) {
   const k = stateKind(s);
-  if (k !== 'present') return k;
+  if (k !== 'checkpointLive') return k;
   const l = liveOf(s);
   if (l.frozen) return 'frozen';
   if (l.poisoned) return 'poisoned';
@@ -689,7 +689,7 @@ const BOND_OP_WORDS = { keep: 'keep the bonds', deposit: 'deposit (unfreeze)' };
 const bondOpWord = op => BOND_OP_WORDS[op] || String(op);
 const VERDICT_WORDS = {
   consumable: 'Consumable: bonded, not frozen, not poisoned, past the juvenility window.',
-  'not-present': 'Not consumable: only a live checkpoint can qualify; absent, pending and retired states are refused.',
+  'not-checkpoint-live': 'Not consumable: only a live checkpoint can qualify; key-unknown, convicted and key-terminal states are refused.',
   frozen: 'Not consumable: the freeze bond is missing (frozen).',
   poisoned: 'Not consumable: the current keys are declared poisoned.',
   juvenile: 'Not consumable yet: juvenile, born too recently.',
@@ -709,11 +709,11 @@ function explain(rec, s) {
       ? `The resulting ${rec.field} would exceed 2^53 − 1, the largest whole number this simulator represents exactly; the Lean's Nat is unbounded, so the step is refused rather than rounded.`
       : `"${rec.field}" must be a non-negative whole number at most 2^53 − 1: lovelace, slots and sequence numbers do not go negative, fractional or beyond what is represented exactly.`;
     case 'invalid-action': return 'The validator does not know this redeemer; only register, rotate, poison, freeze, top-up and convict exist. There is no owner exit.';
-    case 'invalid-state': return `"${rec.field}" is not part of a checkpoint state: a state is Absent, Present with its eight datum fields, Pending with its key state, or Convicted. Nothing is evaluated on a non-state.`;
+    case 'invalid-state': return `"${rec.field}" is not part of a checkpoint state: a state is Key unknown, Checkpoint live with its eight datum fields, Checkpoint convicted with its key state, or Key terminal. Nothing is evaluated on a non-state.`;
     case 'invalid-evidence': return `"${rec.field}" is not part of an evidence table: the four predicates (witnessed rotation, signed deposit, quorum, duplicity) as rows of 3, 1, 1 and 2 entries. Nothing is evaluated under a non-table.`;
-    case 'termination-pending': return 'Conviction is pending: only completion of the associated imported fold can retire this identity.';
-    case 'convicted-terminal': return 'Convicted is terminal: no rotation, no poison, no registration, ever. No KERI event un-duplicates an identifier.';
-    case 'absent-needs-register': return 'Nothing is on chain for this AID. The only thing that can happen first is a registration.';
+    case 'checkpoint-convicted': return 'The checkpoint is convicted: only the associated imported fold makes its key terminal.';
+    case 'key-terminal': return 'The key is terminal: no rotation, no poison, no registration, ever. No KERI event un-duplicates an identifier.';
+    case 'key-unknown-needs-register': return 'This key is unknown: there is no checkpoint state to act on. The only step is a registration.';
     case 'pool-below-premium': return `The initial pool (${d.pool0}) is less than one premium (${p.P}): a registration delivers at least one premium, so the first rotation is paid.`;
     case 'already-present': return 'This AID already has its checkpoint. The token is minted once, ever.';
     case 'no-witnessed-rotation': return `No witnessed rotation from epoch ${l.epoch} at sequence ${l.sn} to sequence ${d["sn'"]} was presented: signatures at the current threshold, revealed keys matching the pre-committed digests, receipts from the witnesses.`;
@@ -739,7 +739,7 @@ function explain(rec, s) {
 const THEOREMS = [
   { id: 'T1', title: 'The checkpoint cannot roll back',
     lean: ['T1_sn_monotone', 'T1_rotate_strict', 'T1_sn_monotone_all', 'trace_sn_monotone_all', 'T1_trace_sn_monotone'],
-    plain: 'No step decreases the sequence a state records — between live states and into pending termination; every rotation strictly increases it; along any trace the sequence never goes down.' },
+    plain: 'No step decreases the sequence a state records — between live states and at conviction; every rotation strictly increases it; along any trace the sequence never goes down.' },
   { id: 'T2', title: 'Keys change only by rotation',
     lean: ['T2_epoch_only_by_rotation'],
     plain: 'The key epoch changes only under a rotation, authorized by the next keys, and then by exactly one.' },
@@ -751,25 +751,25 @@ const THEOREMS = [
     plain: 'From a poisoned state the current quorum can do nothing and no proof can freeze it; nothing but the next keys yields a consumable state. The current keys’ only Cardano power is the poison. When the next keys never signed a rotation, no step is by the next keys and none freezes the checkpoint.' },
   { id: 'T5', title: 'Every ruled transition is enabled when its evidence is',
     lean: ['T5_every_bond_option', 'T5_keep_is_rotated', 'T5_deposit_on_full_is_keep', 'T5_keep_needs_no_intent', 'T5_poison_enabled', 'T5_freeze_enabled', 'T5_convict_enabled'],
-    plain: 'Given a witnessed rotation (and, for a deposit, the new keys’ signature on it), both bond options are enabled whatever the pool holds (payment is never a gate); a keep is exactly the rotated datum plus the premium, and a deposit on full bonds is a keep; given the quorum an unpoisoned state can be poisoned; given a later rotation, a short pool, the freeze bond held and no poison the freeze is enabled; an accepted rival and an entitling commitment enable conviction from a present state.' },
+    plain: 'Given a witnessed rotation (and, for a deposit, the new keys’ signature on it), both bond options are enabled whatever the pool holds (payment is never a gate); a keep is exactly the rotated datum plus the premium, and a deposit on full bonds is a keep; given the quorum an unpoisoned state can be poisoned; given a later rotation, a short pool, the freeze bond held and no poison the freeze is enabled; an accepted rival and an entitling commitment enable conviction from a live checkpoint.' },
   { id: 'T6', title: 'Three value components that never mix; the refund address is fixed; a deposit is signed by the new keys',
-    lean: ['T6_component_conservation', 'T6_dreg_never_a_fee', 'T6_dreg_never_moves_between_present_states', 'T6_dreg_enters_only_at_birth', 'T6_refund_fixed', 'step_from_present_keeps_refund', 'T6_refund_fixed_along_trace', 'T6_refund_is_registration_address', 'T6_conviction_refunds_registration_address', 'T6_frozen_flips_only_by_rotation_or_freeze', 'T6_deposit_requires_new_keys', 'T6_relayer_cannot_park_age_or_close'],
-    plain: 'For each of the conviction bond, the freeze bond and the pool: held plus in equals held after plus out. The conviction bond is never a fee, never moves between present states, and enters only at the registration. The refund address is the one the registration named and no step changes it: a conviction pays the freeze bond held and the pool to exactly that address. A deposit carries the new keys’ signature (D-038): a relayer with public data alone lands a keep and nothing else.' },
+    lean: ['T6_component_conservation', 'T6_dreg_never_a_fee', 'T6_dreg_never_moves_between_checkpoint_live_states', 'T6_dreg_enters_only_at_birth', 'T6_refund_fixed', 'step_from_checkpoint_live_keeps_refund', 'T6_refund_fixed_along_trace', 'T6_refund_is_registration_address', 'T6_conviction_refunds_registration_address', 'T6_frozen_flips_only_by_rotation_or_freeze', 'T6_deposit_requires_new_keys', 'T6_relayer_cannot_park_age_or_close'],
+    plain: 'For each of the conviction bond, the freeze bond and the pool: held plus in equals held after plus out. The conviction bond is never a fee, never moves between live states, and enters only at the registration. The refund address is the one the registration named and no step changes it: a conviction pays the freeze bond held and the pool to exactly that address. A deposit carries the new keys’ signature (D-038): a relayer with public data alone lands a keep and nothing else.' },
   { id: 'T7', title: 'The state is the fold of the accepted actions',
     lean: ['T7_step_iff_stepFn', 'T7_trace_iff_replay'],
     plain: 'The transition relation and the functional step agree exactly, and a trace is exactly a successful replay: replaying every accepted action from the origin reproduces the current state.' },
   { id: 'T8', title: 'One incarnation per AID: local custody and the connected registry',
-    lean: ['T8_absent_only_registers', 'local_progress_unless_pending_or_retired', 'T8_freeze_and_convict_actors_are_proof'],
-    plain: 'Local registration is the only step from Absent. There is no owner exit: a live checkpoint leaves only by conviction. Pending custody has no local exit. Registration origins and final retirement are checked in the connected system player.' },
+    lean: ['T8_key_unknown_only_registers', 'local_progress_unless_checkpoint_convicted_or_key_terminal', 'T8_freeze_and_convict_actors_are_proof'],
+    plain: 'Local registration is the only step from Key unknown. There is no owner exit: a live checkpoint leaves only by conviction. A convicted checkpoint has no local exit. Registration origins and the fold that makes the key terminal are checked in the connected system player.' },
   { id: 'T9', title: 'Juvenility is consumer policy',
     lean: ['consumableStateB_iff', 'T9_juvenility_is_consumer_only'],
     plain: 'No transition depends on the window W: the same action from the same state is accepted or refused identically under any W. The registry’s grace window is not this machine’s.' },
-  { id: 'T10', title: 'A frozen checkpoint is inert to everyone but the next keys; a convicted one holds no bonds or pool',
-    lean: ['T10_inert_without_next_keys', 'T10_only_deposit_restores', 'T10_current_quorum_never_restores', 'T10_bonds_are_observable', 'convicted_holds_no_bonds_or_pool'],
-    plain: 'If the freeze bond is missing, no step by anyone but the next keys yields a consumable state; only a depositing rotation restores consumability, and it does not restart juvenility; the current quorum never produces a consumable state; the bonds are positive, so a live checkpoint and a pending or convicted identity are observably different in value; a convicted identity holds no bonds or pool.' },
+  { id: 'T10', title: 'A frozen checkpoint is inert to everyone but the next keys; one whose key is terminal holds no bonds or pool',
+    lean: ['T10_inert_without_next_keys', 'T10_only_deposit_restores', 'T10_current_quorum_never_restores', 'T10_bonds_are_observable', 'key_terminal_holds_no_bonds_or_pool'],
+    plain: 'If the freeze bond is missing, no step by anyone but the next keys yields a consumable state; only a depositing rotation restores consumability, and it does not restart juvenility; the current quorum never produces a consumable state; the bonds are positive, so a live checkpoint and a convicted identity are observably different in value; a convicted identity holds no bonds or pool.' },
   { id: 'T12', title: 'Conviction needs a proof and is exact',
-    lean: ['pending_only_by_conviction', 'trace_pending_convicted', 'reachable_pending_convicted', 'T12_convicted_terminal', 'trace_from_convicted', 'T12_convict_exact', 'convict_requires_entitlement', 'commitment_survives_topUp', 'commitment_survives_freeze', 'commitment_survives_poison', 'rotation_voids_commitment', 'pending_step_impossible', 'trace_from_pending', 'pending_has_no_local_exit', 'pending_consumer_refused', 'pending_custody_observations'],
-    plain: 'No local step leaves pending custody or Convicted. An accepted rival comparison enters pending custody with the retained representative, and only for the payee of a commitment naming this key state and this evidence, inside its window. A top-up, a freeze and a poison keep an open commitment; a rotation voids it. A conviction pays D to the convictor and the remaining bonds and pool to the refund address. Only an associated Registry fold completes retirement.' },
+    lean: ['checkpoint_convicted_only_by_conviction', 'trace_to_checkpoint_convicted', 'reachable_checkpoint_convicted', 'T12_key_terminal_is_permanent', 'trace_from_key_terminal', 'T12_convict_exact', 'convict_requires_entitlement', 'commitment_survives_topUp', 'commitment_survives_freeze', 'commitment_survives_poison', 'rotation_voids_commitment', 'checkpoint_convicted_step_impossible', 'trace_from_checkpoint_convicted', 'checkpoint_convicted_has_no_local_exit', 'checkpoint_convicted_consumer_refused', 'checkpoint_convicted_custody_observations'],
+    plain: 'No local step leaves Convicted or Key terminal. An accepted rival comparison leaves the checkpoint convicted, with the retained representative, and only for the payee of a commitment naming this key state and this evidence, inside its window. A top-up, a freeze and a poison keep an open commitment; a rotation voids it. A conviction pays D to the convictor and the remaining bonds and pool to the refund address. Only an associated Registry fold makes the key terminal.' },
   { id: 'T14', title: 'The pool moves only by premium or top-up; a top-up is once per key state, at least one premium',
     lean: ['T14_pool_decreases_only_by_premium', 'T14_pool_increases_only_by_topup', 'topUp_adds_at_least_premium', 'second_topUp_refused', 'rotation_clears_topped_up', 'topped_up_set_only_by_topUp', 'topped_up_cleared_only_by_rotation', 'topped_up_kept_by_poison_and_freeze', 'topped_up_moves_only_on_evidence', 'at_most_one_topUp_between_rotations', 'registration_pool_at_least_premium'],
     plain: 'Between live states the pool decreases only by the premium under a paid rotation, and increases only by a top-up that changes nothing but the pool and the top-up mark. A registration delivers at least one premium. A top-up adds at least one premium, at most once between two rotations: it marks the key state, every rotation clears the mark, poison and freeze keep it, and a marked checkpoint moves only on KERI evidence.' },
@@ -830,7 +830,7 @@ function theoremReport(before, after, rec) {
   const pre = rec.pre, post = rec.state, ok = rec.ok, kind = rec.kind, actor = rec.actor;
   const lp = liveOf(pre), lq = liveOf(post);
   const preK = stateKind(pre), postK = stateKind(post);
-  const pp = preK === 'present' && postK === 'present';
+  const pp = preK === 'checkpointLive' && postK === 'checkpointLive';
   const a = rec.action, d = (a && typeof a === 'object' && a[Object.keys(a)[0]] && typeof a[Object.keys(a)[0]] === 'object') ? a[Object.keys(a)[0]] : {};
   const f = rec.flow || flow({});
   // the step crossed the boundary: everything it read is a Lean value (the
@@ -846,11 +846,11 @@ function theoremReport(before, after, rec) {
   const e1 = boundaryOk && lp ? natAdd(lp.epoch, 1) : null;
   const mine = rec.aid === after.aid;
   const origin = after.origin, lo = liveOf(origin);
-  // the first present state of this play and the accepted actions after it: the
-  // trace theorems quantify traces from a present state, and a play from absent
+  // the first live checkpoint of this play and the accepted actions after it: the
+  // trace theorems quantify traces from a live checkpoint, and a play from Key unknown
   // carries one from its first accepted step that produced a checkpoint
   const accepted = before.records.filter(r => r.ok && r.aid === rec.aid);
-  const firstPresent = lo ? { l: lo, es: after.history } : (() => { const k = accepted.findIndex(r => stateKind(r.state) === 'present'); return k < 0 ? null : { l: liveOf(accepted[k].state), es: after.history.slice(k + 1) }; })();
+  const firstPresent = lo ? { l: lo, es: after.history } : (() => { const k = accepted.findIndex(r => stateKind(r.state) === 'checkpointLive'); return k < 0 ? null : { l: liveOf(accepted[k].state), es: after.history.slice(k + 1) }; })();
   const snPre = snOf(pre), snPost = ok ? snOf(post) : null;
   const rot = kind === 'rotate', op = rot ? d.op : null;
   const rotEv = !!lp && stepped && envRotationTo(env, lp.epoch, lp.sn, d["sn'"], kind === 'freeze' ? 'freeze' : 'advance') && lp.sn < d["sn'"];
@@ -860,7 +860,7 @@ function theoremReport(before, after, rec) {
   const heldZero = x => x.dreg === 0 && x.b === 0 && x.pool === 0;
   const hi = held(p, pre), ho = held(p, post);
   const pr = paid(f.refund), ph = paid(f.hunter), pc = paid(f.convictor);
-  const keepShaped = () => { const bIn0 = f.bIn === 0 && f.dregIn === 0 && f.poolIn === 0; const fl = eq(f, flow({ hunter: premium(p, lp, d.payee) })); const st = eq(post, present(rotated(p, lp, d["sn'"]))); return [bIn0, fl, st]; };
+  const keepShaped = () => { const bIn0 = f.bIn === 0 && f.dregIn === 0 && f.poolIn === 0; const fl = eq(f, flow({ hunter: premium(p, lp, d.payee) })); const st = eq(post, checkpointLive(rotated(p, lp, d["sn'"]))); return [bIn0, fl, st]; };
 
   // ---- T1: the checkpoint cannot roll back
   row('T1_sn_monotone', ok && pp, () => [[lp.sn <= lq.sn, 'sequence decreased between live states']]);
@@ -879,7 +879,7 @@ function theoremReport(before, after, rec) {
   row('T3_only_poison_sets', ok && pp && !lp.poisoned && lq.poisoned, () => [
     [kind === 'poison' && eq(lq, { ...lp, poisoned: true }) && eq(f, flow({})), 'the poison was set by something else, or it changed more than the bit']]);
   row('trace_poison_fold', ok && mine && !!lq && !!firstPresent && firstPresent.es.length > 0, () => [[lq.poisoned === poisonAfter(firstPresent.l.poisoned, firstPresent.es), 'the poison bit is not the fold of the actions over the bit this play started with']]);
-  row('T3_epoch_local', ok && mine && !!lq && stateKind(origin) === 'absent', () => [[lq.poisoned === poisonAfter(false, after.history), 'poisoned, but the last epoch-relevant action was not a poison (or the reverse)']]);
+  row('T3_epoch_local', ok && mine && !!lq && stateKind(origin) === 'keyUnknown', () => [[lq.poisoned === poisonAfter(false, after.history), 'poisoned, but the last epoch-relevant action was not a poison (or the reverse)']]);
   // ---- T4: poisoned keys can only be rotated; the current quorum only poisons; the thief
   const quorumOrFreeze = actor === 'currentQuorum' || kind === 'freeze';
   row('T4_poisoned_blocks_quorum_and_freeze', boundaryOk && !!lp && lp.poisoned && (ok || quorumOrFreeze), () => [[!ok || !quorumOrFreeze, 'the current quorum acted, or a freeze landed, on a poisoned checkpoint']]);
@@ -900,7 +900,7 @@ function theoremReport(before, after, rec) {
   // ---- a commitment follows the key state. The commitment sampled is one a hunter opened over the key state
   // before this step, read in its first eligible slot, with and without a proof of duplicity at that key state.
   const heldOpen = () => commitmentFor(lp, 3, rec.slot, aid), ripe = () => rec.slot + 1;
-  const convictWith = (e, l) => step(p, e, { convict: { payee: 3, commitment: heldOpen() } }, ripe(), present(l), aid).ok;
+  const convictWith = (e, l) => step(p, e, { convict: { payee: 3, commitment: heldOpen() } }, ripe(), checkpointLive(l), aid).ok;
   const keptBy = () => [env, envAdd(env, { duplicityAt: [lp.epoch, lp.sn] }, aid)].flatMap(e => [
     [entitles(e, heldOpen(), lq, 3, ripe(), aid) === entitles(e, heldOpen(), lp, 3, ripe(), aid), 'the step changed whom an open commitment entitles'],
     [convictWith(e, lq) === convictWith(e, lp), 'the step changed whether a conviction on an open commitment is accepted']]);
@@ -920,16 +920,16 @@ function theoremReport(before, after, rec) {
   row('T6_dreg_never_a_fee', ok, () => [
     [ph.dreg === 0, 'a hunter was paid from the conviction bond'],
     [pr.dreg === 0 || (pr.dreg === p.D && hi.dreg === p.D && ho.dreg === 0), 'the conviction bond left partially, or not from a checkpoint holding it, to the refund address'],
-    [pc.dreg === 0 || (pc.dreg === p.D && hi.dreg === p.D && postK === 'terminationPending' && !!lp && eq(post.terminationPending.h, hashOfLive(lp))), 'the conviction bond went to a convictor without a conviction, or partially']]);
-  row('T6_dreg_never_moves_between_present_states', ok && pp, () => [[f.dregIn === 0 && pr.dreg === 0 && ph.dreg === 0 && pc.dreg === 0, 'the conviction bond moved between two present states']]);
+    [pc.dreg === 0 || (pc.dreg === p.D && hi.dreg === p.D && postK === 'checkpointConvicted' && !!lp && eq(post.checkpointConvicted.h, hashOfLive(lp))), 'the conviction bond went to a convictor without a conviction, or partially']]);
+  row('T6_dreg_never_moves_between_checkpoint_live_states', ok && pp, () => [[f.dregIn === 0 && pr.dreg === 0 && ph.dreg === 0 && pc.dreg === 0, 'the conviction bond moved between two live states']]);
   row('T6_dreg_enters_only_at_birth', ok && f.dregIn !== 0, () => [
-    [kind === 'register' && preK === 'absent', 'the conviction bond entered other than at the registration'],
+    [kind === 'register' && preK === 'keyUnknown', 'the conviction bond entered other than at the registration'],
     [f.dregIn === p.D && f.bIn === p.B && !!lq && lq.frozen === false && lq.bornAt === rec.slot, 'a birth did not bring both bonds in full, unfrozen, born now']]);
   row('T6_refund_fixed', ok && pp, () => [[lq.refundTo === lp.refundTo, 'a step between live states moved the refund address']]);
-  row('step_from_present_keeps_refund', ok && !!lp, () => [[(!!lq && lq.refundTo === lp.refundTo) || postK === 'terminationPending', 'a step from a live state neither kept the refund address nor entered pending custody']]);
+  row('step_from_checkpoint_live_keeps_refund', ok && !!lp, () => [[(!!lq && lq.refundTo === lp.refundTo) || postK === 'checkpointConvicted', 'a step from a live state neither kept the refund address nor left the checkpoint convicted']]);
   row('T6_refund_fixed_along_trace', ok && mine && !!lq && !!firstPresent && firstPresent.es.length > 0, () => [[lq.refundTo === firstPresent.l.refundTo, 'the refund address differs from the first checkpoint of this play']]);
-  const registration = mine && stateKind(origin) === 'absent' && after.history.length > 0 && actionKind(after.history[0][1]) === 'register' ? after.history[0][1].register : null;
-  row('T6_refund_is_registration_address', ok && mine && !!lq && stateKind(origin) === 'absent', () => [[!!registration && registration.refund === lq.refundTo, 'the live checkpoint does not hold the refund address its registration named']]);
+  const registration = mine && stateKind(origin) === 'keyUnknown' && after.history.length > 0 && actionKind(after.history[0][1]) === 'register' ? after.history[0][1].register : null;
+  row('T6_refund_is_registration_address', ok && mine && !!lq && stateKind(origin) === 'keyUnknown', () => [[!!registration && registration.refund === lq.refundTo, 'the live checkpoint does not hold the refund address its registration named']]);
   row('T6_conviction_refunds_registration_address', ok && kind === 'convict' && !!lp && !!registration, () => [[eq(f.refund, payment(registration.refund, 0, bHeldOf(p, lp), lp.pool)), 'the conviction did not pay the freeze bond held and the pool to the registration’s refund address']]);
   row('T6_frozen_flips_only_by_rotation_or_freeze', ok && pp && lq.frozen !== lp.frozen, () => [[actor === 'nextKeys' || kind === 'freeze', 'the freeze bond moved under poison or top-up']]);
   row('T6_deposit_requires_new_keys', ok && rot && op === 'deposit', () => [[envDepositAuthorized(env, e1), 'a deposit landed without the new keys’ signature on it']]);
@@ -947,9 +947,9 @@ function theoremReport(before, after, rec) {
     [(() => { const rp = replay(p, after.envAll, after.originSlot, after.origin, after.history, aid); return rp.ok && eq(rp.state, post); })(), 'replay of the accepted actions does not reproduce the state']]);
   // ---- T8: one incarnation per AID — the registry leaf over its three states
   const leafPre = leafOfAid(before, rec.aid), leafPost = leafOfAid(after, rec.aid);
-  row('T8_absent_only_registers', stepped && preK === 'absent', () => [[ok === (kind === 'register' && p.P <= d.pool0), 'from absent, something other than a registration of at least one premium happened, or such a registration was refused']]);
-  const enabledFrom = st => { const k = stateKind(st); if (k === 'absent') return step(p, env, { register: { refund: 0, pool0: p.P } }, rec.slot, st, aid).ok; if (k === 'present') return step(p, env, { topUp: { x: p.P } }, rec.slot, st, aid).ok; return false; };
-  row('local_progress_unless_pending_or_retired', ok && mine && postK !== 'convicted' && postK !== 'terminationPending' && !(lq && lq.toppedUp), () => [[enabledFrom(post), 'no step is enabled from a state that is neither pending nor convicted nor topped up']]);
+  row('T8_key_unknown_only_registers', stepped && preK === 'keyUnknown', () => [[ok === (kind === 'register' && p.P <= d.pool0), 'from keyUnknown, something other than a registration of at least one premium happened, or such a registration was refused']]);
+  const enabledFrom = st => { const k = stateKind(st); if (k === 'keyUnknown') return step(p, env, { register: { refund: 0, pool0: p.P } }, rec.slot, st, aid).ok; if (k === 'checkpointLive') return step(p, env, { topUp: { x: p.P } }, rec.slot, st, aid).ok; return false; };
+  row('local_progress_unless_checkpoint_convicted_or_key_terminal', ok && mine && postK !== 'keyTerminal' && postK !== 'checkpointConvicted' && !(lq && lq.toppedUp), () => [[enabledFrom(post), 'no step is enabled from a state that is neither convicted, nor that of a terminal key, nor topped up']]);
   row('T8_freeze_and_convict_actors_are_proof', boundaryOk && (kind === 'freeze' || kind === 'convict'), () => [[actorOf(a) === 'proof', 'a proof-bearing action is not classed as one']]);
   // ---- T9: juvenility is consumer policy; the consumer's program is its predicate
   row('consumableStateB_iff', stepped, () => [[consumable(p, rec.slot, post).ok === consumableB(p, rec.slot, post), 'the consumer’s Bool mirror disagrees with the conjuncts']]);
@@ -962,26 +962,26 @@ function theoremReport(before, after, rec) {
     differing = samples.filter(w => !eq(r0, step({ ...p, W: w }, env, a, rec.slot, pre, aid)));
   }
   row('T9_juvenility_is_consumer_only', rec.stepped, () => [[untouched && eq(r0, rT), 'the transition read W'], [!differing.length, 'the step differs under W = ' + differing.slice(0, 3).join(', ')]]);
-  // ---- T10: a frozen checkpoint is inert to everyone but the next keys; a convicted one holds no bonds or pool
+  // ---- T10: a frozen checkpoint is inert to everyone but the next keys; one whose key is terminal holds no bonds or pool
   const frozenPre = boundaryOk && !!lp && lp.frozen;
   row('T10_inert_without_next_keys', ok && frozenPre && actor !== 'nextKeys', () => [[!consumableEver(p, post), 'someone but the next keys made a frozen checkpoint consumable']]);
   row('T10_only_deposit_restores', ok && frozenPre && consumableEver(p, post), () => [[rot && op === 'deposit' && !!lq && lq.frozen === false && lq.bornAt === lp.bornAt && f.bIn === p.B, 'consumability restored other than by a depositing rotation bringing B, juvenility untouched']]);
   row('T10_current_quorum_never_restores', ok && actor === 'currentQuorum', () => [[!consumableEver(p, post), 'the current quorum produced a consumable state']]);
   row('T10_bonds_are_observable', boundaryOk && !!lp, () => [
-    [hi.dreg !== 0, 'a present checkpoint holds no conviction bond: it cannot be told from a pending identity in value'],
+    [hi.dreg !== 0, 'a live checkpoint holds no conviction bond: it cannot be told from a convicted identity in value'],
     [!lp.frozen || hi.b !== p.B, 'a frozen checkpoint holds the full freeze bond: freezing is not observable in value']]);
-  row('convicted_holds_no_bonds_or_pool', boundaryOk && (preK === 'convicted' || (ok && postK === 'convicted')), () => [
-    [preK !== 'convicted' || heldZero(hi), 'a convicted identity holds bonds or pool'],
-    [!ok || postK !== 'convicted' || heldZero(ho), 'a step left bonds or pool on a convicted identity']]);
-  // ---- T12: conviction needs a proof and is exact; convicted is terminal
-  const pending = postK === 'terminationPending' ? post.terminationPending.h : null;
+  row('key_terminal_holds_no_bonds_or_pool', boundaryOk && (preK === 'keyTerminal' || (ok && postK === 'keyTerminal')), () => [
+    [preK !== 'keyTerminal' || heldZero(hi), 'a key-terminal state holds bonds or pool'],
+    [!ok || postK !== 'keyTerminal' || heldZero(ho), 'a step left bonds or pool on a key-terminal state']]);
+  // ---- T12: conviction needs a proof and is exact; a terminal key is permanent
+  const pending = postK === 'checkpointConvicted' ? post.checkpointConvicted.h : null;
   const acceptedAt = (table, slot, action, live) => {
     const reveal = action?.convict;
     return !!reveal && !!live && eq(hashOfLive(live), pending) &&
       envAcceptsRival(table, live.epoch, live.sn, aid) && entitles(table, reveal.commitment, live, reveal.payee, slot, aid);
   };
-  row('pending_only_by_conviction', ok && !!pending, () => [
-    [acceptedAt(env, rec.slot, a, lp), 'pending custody has no accepted conviction of its spent key state']]);
+  row('checkpoint_convicted_only_by_conviction', ok && !!pending, () => [
+    [acceptedAt(env, rec.slot, a, lp), 'a convicted checkpoint has no accepted conviction of its spent key state']]);
   // The trace quantifies over one environment. Replay its accepted prefix with
   // the accumulated evidence and the current parameters, starting at its seed.
   function readPendingTrace() {
@@ -1001,21 +1001,21 @@ function theoremReport(before, after, rec) {
       endsHere: result.ok && eq(result.state, post)};
   }
   const pendingTrace = readPendingTrace();
-  row('trace_pending_convicted', !!pendingTrace, () => [
-    [eq(origin, post) || pendingTrace.revealed, 'the playing history neither starts pending here nor contains the matching reveal']]);
-  row('reachable_pending_convicted', !!pendingTrace && origin === 'absent', () => [
-    [pendingTrace.endsHere && pendingTrace.revealed, 'the play from absent has no trace to this pending state with a matching reveal']]);
-  row('T12_convicted_terminal', stepped && preK === 'convicted', () => [[!ok, 'a step left Convicted']]);
-  row('pending_step_impossible', stepped && preK === 'terminationPending', () => [[!ok, 'a local step left pending custody']]);
-  row('pending_has_no_local_exit', stepped && preK === 'terminationPending', () => [[!ok, 'the local function accepted a pending action']]);
-  row('trace_from_pending', stepped && preK === 'terminationPending', () => [[eq(pre, post), 'a local play changed pending custody']]);
-  row('pending_consumer_refused', boundaryOk && postK === 'terminationPending', () => [[!consumable(p, rec.slot, post).ok && !consumableB(p, rec.slot, post), 'pending custody became consumable']]);
-  row('pending_custody_observations', boundaryOk && postK === 'terminationPending', () => [[hasOutput(post) && representativeHeld(post) === 1 && leafOf(post) === 'active' && snOf(post) === post.terminationPending.h.sn && eq(held(p, post), { dreg: 0, b: 0, pool: 0 }), 'pending output, representative, active key, sequence or bond observations differ']]);
-  const wasConvicted = mine && (stateKind(origin) === 'convicted' || before.records.some(r => r.ok && r.aid === rec.aid && stateKind(r.state) === 'convicted'));
-  row('trace_from_convicted', wasConvicted, () => [[stateKind(post) === 'convicted' && eq(post, pre), 'a play that reached Convicted moved on']]);
-  row('T12_convict_exact', kind === 'convict' && stepped && preK === 'present', () => [
+  row('trace_to_checkpoint_convicted', !!pendingTrace, () => [
+    [eq(origin, post) || pendingTrace.revealed, 'the playing history neither starts convicted here nor contains the matching reveal']]);
+  row('reachable_checkpoint_convicted', !!pendingTrace && origin === 'keyUnknown', () => [
+    [pendingTrace.endsHere && pendingTrace.revealed, 'the play from keyUnknown has no trace to this convicted state with a matching reveal']]);
+  row('T12_key_terminal_is_permanent', stepped && preK === 'keyTerminal', () => [[!ok, 'a step left Key terminal']]);
+  row('checkpoint_convicted_step_impossible', stepped && preK === 'checkpointConvicted', () => [[!ok, 'a local step left the convicted state']]);
+  row('checkpoint_convicted_has_no_local_exit', stepped && preK === 'checkpointConvicted', () => [[!ok, 'the local function accepted an action on a convicted checkpoint']]);
+  row('trace_from_checkpoint_convicted', stepped && preK === 'checkpointConvicted', () => [[eq(pre, post), 'a local play changed a convicted checkpoint']]);
+  row('checkpoint_convicted_consumer_refused', boundaryOk && postK === 'checkpointConvicted', () => [[!consumable(p, rec.slot, post).ok && !consumableB(p, rec.slot, post), 'a convicted checkpoint became consumable']]);
+  row('checkpoint_convicted_custody_observations', boundaryOk && postK === 'checkpointConvicted', () => [[hasOutput(post) && representativeHeld(post) === 1 && leafOf(post) === 'keyActive' && snOf(post) === post.checkpointConvicted.h.sn && eq(held(p, post), { dreg: 0, b: 0, pool: 0 }), 'convicted output, representative, active key, sequence or bond observations differ']]);
+  const wasTerminal = mine && (stateKind(origin) === 'keyTerminal' || before.records.some(r => r.ok && r.aid === rec.aid && stateKind(r.state) === 'keyTerminal'));
+  row('trace_from_key_terminal', wasTerminal, () => [[stateKind(post) === 'keyTerminal' && eq(post, pre), 'a play that reached Key terminal moved on']]);
+  row('T12_convict_exact', kind === 'convict' && stepped && preK === 'checkpointLive', () => [
     [ok === (envAcceptsRival(env, lp.epoch, lp.sn, aid) && entitles(env, d.commitment, lp, d.payee, rec.slot, aid)), 'conviction accepted without a proof against the checkpoint’s key state or without a commitment entitling its payee, or refused with both'],
-    [!ok || (postK === 'terminationPending' && eq(post.terminationPending.h, hashOfLive(lp))), 'a conviction did not reach Convicted'],
+    [!ok || (postK === 'checkpointConvicted' && eq(post.checkpointConvicted.h, hashOfLive(lp))), "a conviction did not leave the checkpoint convicted with the checkpoint's original key state"],
     [!ok || eq(f, flow({ refund: payment(lp.refundTo, 0, bHeldOf(p, lp), lp.pool), convictor: payment(d.payee, p.D, 0, 0) })), 'the conviction flow is not exactly D to the convictor and the rest to the refund address']]);
   // ---- T14: the pool
   row('T14_pool_decreases_only_by_premium', ok && pp && lq.pool < lp.pool, () => [
@@ -1208,7 +1208,7 @@ function checkCorpus(corpus) {
   };
   for (const tr of corpus.traces || []) {
     let session = envOf(tr.env); let s = tr.initial;
-    if (canon(s) !== canon('absent')) reasons.push('trace ' + tr.name + ': initial state is not absent');
+    if (canon(s) !== canon('keyUnknown')) reasons.push('trace ' + tr.name + ': initial state is not keyUnknown');
     (tr.steps || []).forEach((st, i) => {
       const where = 'trace ' + tr.name + ' step ' + i;
       if (canon(st.input) !== canon(s)) reasons.push(where + ': input discontinuous');
@@ -1224,7 +1224,7 @@ function checkCorpus(corpus) {
       const input = g.states[c.s], action = g.actions[c.a], env = g.envs[c.e];
       const where = 'grid cell s=' + c.s + ' a=' + c.a + ' e=' + c.e;
       compare(where, env, g.now, input, action, c.result);
-      if (c.result) { let session = envOf(env); if (stateKind(input) !== 'absent') session = seed(session, input); theorems(where, session, action, g.now); }
+      if (c.result) { let session = envOf(env); if (stateKind(input) !== 'keyUnknown') session = seed(session, input); theorems(where, session, action, g.now); }
     }
     for (const c of g.consumable || []) { const v = consumable(p, c.now, g.states[c.s]); cons++; if (v.ok !== c.consumable) reasons.push('consumable probe s=' + c.s + ' now=' + c.now + ': lean=' + c.consumable + ' core=' + v.ok); }
   }
@@ -1248,7 +1248,7 @@ export {
   admittedWeights, thresholdSatisfied, derivedWitnesses, verifiedSigners, signingValid, receiptsValid, rotationValid, concreteDuplicityAt, observedSpend,
   canon, isNat, commitmentFor, entitles, REASONS, VERDICTS, LEAN_GUARDS, LEAN_SPLITS, VERDICT_CONJUNCTS, constructorOf,
   validateParams, ACTION_KINDS, BOND_OPS, actionKind, normalizeAction, actorOf,
-  EV_KINDS, EV_ARITY, emptyEnv, envHas, envAdd, envRemove, envUnion, validateEnv, bondOpOk, stateKind, liveOf, present, payment, flow, held, paid, snOf, leafOf, leafKind, rotated, premium, bHeldOf,
+  EV_KINDS, EV_ARITY, emptyEnv, envHas, envAdd, envRemove, envUnion, validateEnv, bondOpOk, stateKind, liveOf, checkpointLive, payment, flow, held, paid, snOf, leafOf, leafKind, rotated, premium, bHeldOf,
   LIVE_NATS, LIVE_BOOLS, validateState, validateFlow, step, consumable, consumableB, consumableEver, replay, poisonAfter, poisonSinceLastRotation,
   newSession, withParams, addEvidence, removeEvidence, seed, seedOther, stateOfAid, leafOfAid, allAids, setSlot, attempt, heldSoFar,
   MAX_NAT, natAdd, parseNat, lossyJsonNumbers, parseJsonExact, evidenceBits, cellKey, leanCell,

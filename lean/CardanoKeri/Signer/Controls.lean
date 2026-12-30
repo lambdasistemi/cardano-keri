@@ -87,13 +87,13 @@ def paymentOver : Observation :=
 output of exactly the flow's amount. The first conjunct is the unaltered spend. -/
 theorem checkpoint_successor_and_flow_are_exact :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) rotationOfFive ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) rotationOfFive ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) twoSuccessors ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) twoSuccessors ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) paymentTwice ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) paymentTwice ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) paymentOver := by
+        carrier rotatedFlow (.checkpointLive rotatedLive) paymentOver := by
   signer_decide
 
 /-- The return's change at the payer's payment credential, with a stake credential the payer does
@@ -132,7 +132,7 @@ places and runs the deployment's scripts, but the fold consumes the request's ap
 statements hold of it; the application refuses it. (The fold that donates nothing no longer
 serves: the statements fix the donation, so they refuse it.) -/
 def foldApprovalKept : Observation :=
-  {foldedObs with assets := {foldedObs.assets with mint := [(active, 1)]}}
+  {foldedObs with assets := {foldedObs.assets with mint := [(active, 1)]}, redeemers := 3}
 
 /-- The signer needs the step's own acceptance: the statements alone accept a transaction the
 step refuses. -/
@@ -161,13 +161,13 @@ def paymentWithToken : Observation :=
 /-- The successor is the one the step's state describes, and a payment carries no token. -/
 theorem checkpoint_successor_and_payment_are_exact :
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) successorElsewhere ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) successorElsewhere ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) successorWithToken ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) successorWithToken ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) successorWrongDatum ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) successorWrongDatum ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) paymentWithToken := by
+        carrier rotatedFlow (.checkpointLive rotatedLive) paymentWithToken := by
   signer_decide
 
 /-- A release whose ledger form of an address differs from the form outputs are read in. -/
@@ -183,11 +183,11 @@ def converting : Interpretation :=
 the same refund paid to the unconverted number is not. -/
 theorem refund_is_read_in_the_flow_form :
     CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
-      { refund := some { addr := 1042, pool := 4 } } .absent
-      (observation [advanced] [{cash 1 0 42 4 with datum := .application 801}] []) ∧
+      { refund := some { addr := 1042, pool := 4 } } .keyUnknown
+      (observation (redeemers := 1) [advanced] [{cash 1 0 42 4 with datum := .application 801}] []) ∧
     ¬ CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
-      { refund := some { addr := 1042, pool := 4 } } .absent
-      (observation [advanced] [{cash 1 0 1042 4 with datum := .application 801}] []) := by
+      { refund := some { addr := 1042, pool := 4 } } .keyUnknown
+      (observation (redeemers := 1) [advanced] [{cash 1 0 1042 4 with datum := .application 801}] []) := by
   signer_decide
 
 /-- A checkpoint spend whose payments and scripts are those of the run's honest deposit rotation,
@@ -208,14 +208,14 @@ def CheckpointStepRequired : Prop :=
 theorem unauthorised_deposit_is_no_step :
     ¬ SpendAccepted i rp Checkpoint.Examples.p Examples.env active 11
       (⟨103, advanceObs, 0, advanceLedger⟩ : Transaction foldWorld (after foldWorld advanceObs))
-      registered carrier advanced (.rotate 1 .deposit 6) 3 depositFlow (.present rotatedLive) := by
+      registered carrier advanced (.rotate 1 .deposit 6) 3 depositFlow (.checkpointLive rotatedLive) := by
   intro h
   have step := h.2.2.2.2.1
   cases step <;> contradiction
 
 theorem signer_needs_the_checkpoint_step : CheckpointStepRequired :=
   ⟨Checkpoint.Examples.p, Examples.env, registered, foldWorld, _, carrier, advanced, 1, 6, 3,
-    depositFlow, .present rotatedLive, ⟨103, advanceObs, 0, advanceLedger⟩, ⟨6, none⟩,
+    depositFlow, .checkpointLive rotatedLive, ⟨103, advanceObs, 0, advanceLedger⟩, ⟨6, none⟩,
     journey_run, foldReach,
     reachNeutral foldReach advanceObs 0 advanceLedger (by signer_decide) (by signer_decide)
       (by signer_decide),
@@ -224,6 +224,8 @@ theorem signer_needs_the_checkpoint_step : CheckpointStepRequired :=
 
 /-! ## Shape controls: opening -/
 
+/-- The mint replaced, the number of redeemers kept: a control that takes a script away states the
+number that is left. -/
 def withMint (o : Observation) (mint : List (TokenId × Int)) : Observation :=
   {o with assets := {o.assets with mint}}
 
@@ -271,7 +273,7 @@ theorem opening_stake_credential_is_the_signers :
 /-! ## Shape controls: reveal and sweep -/
 
 def revealInterval (lower upper : Nat) : Observation := {revealObs with interval := ⟨lower, upper⟩}
-def revealNoBurn : Observation := withMint revealObs []
+def revealNoBurn : Observation := {withMint revealObs [] with redeemers := 1}
 def revealBurnTwo : Observation := withMint revealObs [(markerToken, -2)]
 def revealMarkerKept : Observation :=
   {revealObs with outputs := [cash 50 0 9 5, {cash 50 1 9 3 with assets := [(markerToken, 1)]}]}
@@ -322,7 +324,7 @@ def mintTwoNames : Observation :=
   withMint mintObs [(attestationToken 700, 1), (attestationToken 701, 1)]
 def burnMixed : Observation :=
   withMint burnChosenObs [(attestationToken 700, -1), (attestationToken 701, 1)]
-def burnNothing : Observation := withMint burnChosenObs []
+def burnNothing : Observation := {withMint burnChosenObs [] with redeemers := 0}
 
 theorem attestation_guards_each_refuse :
     attestationMintAccepts refusingTerms mintObs = false ∧
@@ -461,7 +463,7 @@ def revealInputWithToken : Observation :=
 
 /-- Sweep: no burn; two burnt; a second name burnt; the marker kept in an output; a payout
 carrying a token; the spent commitment holding a token besides its marker. -/
-def sweepNoBurn : Observation := withMint sweepObs []
+def sweepNoBurn : Observation := {withMint sweepObs [] with redeemers := 1}
 def sweepBurnTwo : Observation := withMint sweepObs [(markerToken, -2)]
 def sweepBurnTwoNames : Observation := withMint sweepObs [(markerToken, -1), (secondMarker, -1)]
 def sweepMarkerKept : Observation :=
@@ -594,10 +596,10 @@ def carrierOfThree : ObservedOutput := {carrier with lovelace := 13}
 
 /-- The top-up of two from ten: successor 15, change 8. -/
 def topUpOfThree : Observation :=
-  observation [carrierOfThree, relayerFunds] [{toppedUp with lovelace := 15}, cash 103 1 6 8] []
+  observation (redeemers := 1) [carrierOfThree, relayerFunds] [{toppedUp with lovelace := 15}, cash 103 1 6 8] []
 /-- ... the example's amounts: successor 16, change 8, and successor 16, change 7. -/
 def topUpOfThreeAtFour : Observation :=
-  observation [carrierOfThree, relayerFunds] [toppedUp, cash 103 1 6 7] []
+  observation (redeemers := 1) [carrierOfThree, relayerFunds] [toppedUp, cash 103 1 6 7] []
 
 theorem checkpoint_amounts_are_the_releases_own :
     CheckpointNothingButPayments (releaseTerms i threeLovelaceRegistry topUpWitness.p) release active 11
@@ -715,9 +717,9 @@ theorem application_step_without_dues_donates_nothing :
 /-- A checkpoint spend donates what its flow donates: an ordinary flow, nothing. -/
 theorem checkpoint_spend_donates_nothing :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) rotationOfFive ∧
+        carrier rotatedFlow (.checkpointLive rotatedLive) rotationOfFive ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
-        carrier rotatedFlow (.present rotatedLive) {rotationOfFive with donation := 1} := by
+        carrier rotatedFlow (.checkpointLive rotatedLive) {rotationOfFive with donation := 1} := by
   signer_decide
 
 /-- The commitment and attestation steps owe the treasury nothing: each honest step passes and the
@@ -747,7 +749,7 @@ passes, and one lovelace more is refused. The signer accepts no suspended spend 
 statement is the clause itself over the suspended flow's donation (`SFlow.donation`, the field
 `flowDonation` reads for an ordinary flow). -/
 def refutationDonating (donation : Nat) : Observation :=
-  observation [carrier] [advanced] [] (donation := donation)
+  observation (redeemers := 3) [carrier] [advanced] [] (donation := donation)
 
 theorem refutation_donates_its_treasury_amount :
     DonationIs (Checkpoint.Suspension.Witnesses.refutedFlow 5).donation (refutationDonating 7) ∧

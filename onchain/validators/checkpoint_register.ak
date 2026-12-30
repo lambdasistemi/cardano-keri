@@ -22,8 +22,8 @@ use cardano/transaction.{
 use cardano_keri/application/repayment.{repays}
 use cardano_keri/checkpoint/claim.{claim_name}
 use cardano_keri/checkpoint/datum.{
-  ClaimRecorded, Live, RecordedRotation, RotationRecorded, TerminationPending,
-  Unrecorded, pending_aid,
+  CheckpointConvicted, CheckpointLive, ClaimRecorded, NoRecord, RecordedRotation,
+  RotationRecorded, convicted_aid,
 }
 use cardano_keri/checkpoint/deposit.{deposit_authorized, required_intent}
 use cardano_keri/checkpoint/enforcement_observer.{authorized_payee}
@@ -44,7 +44,7 @@ use singular_state/preimage.{
 }
 
 ///
-/// A checkpoint is ordinary, claimed or suspended (Lean `Suspension.SState`). A
+/// A checkpoint has nothing recorded, or is claimed or suspended (Lean `Suspension.SState`). A
 /// bonded claim that a rotation lacks its outgoing quorum suspends it unless a
 /// refutation spends the claim before settlement does.
 /// The bond option of an Advance (Lean `BondOp`): keep the bond state, or
@@ -77,10 +77,10 @@ pub type SpendRedeemer {
   /// whose top-up mark is clear (#522). Appended after `Freeze`: nothing
   /// renumbers. Anyone may do it; the mark stays set until the next rotation.
   TopUp { amount: Int }
-  /// Release the pending output of a convicted checkpoint into the booking of its
-  /// termination (Lean `pendingReleased`). Appended after `TopUp`.
+  /// Release the convicted output of a convicted checkpoint into the booking of its
+  /// termination (Lean `convictedOutputReleased`). Appended after `TopUp`.
   Release
-  /// Open a claim on an ordinary, unfrozen checkpoint (Lean `suspend`): the
+  /// Open a claim on an unfrozen checkpoint with nothing recorded (Lean `suspend`): the
   /// claimed datum is at `successor_index`. Appended after `Release`, as are
   /// the next two.
   Suspend { successor_index: Int }
@@ -422,7 +422,7 @@ fn validate_advance(
   expect own_input.output.address == role.address(own_hash, Active)
   expect InlineDatum(old_data) = own_input.output.datum
   let (old, recorded) = datum.read_recorded(old_data)
-  expect Live { aid, frozen, born_at, refund_to, .. } = old
+  expect CheckpointLive { aid, frozen, born_at, refund_to, .. } = old
   let aid_name = active_token_name(registry, aid)
   expect quantity_of(own_input.output.value, registry.policy, aid_name) == 1
   expect Some(state_output) = list.at(outputs, successor_index)
@@ -430,7 +430,7 @@ fn validate_advance(
   expect InlineDatum(new_data) = state_output.datum
   let new = datum.read(new_data)
   expect  
-      Live {
+      CheckpointLive {
         sn: new_sn,
         epoch: new_epoch,
         poisoned: False,
@@ -451,7 +451,7 @@ fn validate_advance(
   // option. Which event sits at that number is the change policy's to check.
   expect
     when recorded is {
-      Unrecorded -> !earlier
+      NoRecord -> !earlier
       ClaimRecorded(claim) ->
         if earlier {
           new_sn < claim.sn
@@ -564,7 +564,7 @@ fn validate_freeze(
   expect InlineDatum(old_data) = own_input.output.datum
   let old = datum.read(old_data)
   expect  
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -587,7 +587,7 @@ fn validate_freeze(
   )
   expect pool < premium
   expect quantity_of(mint, registry.policy, aid_name) == 0
-  let frozen = Live {
+  let frozen = CheckpointLive {
     aid,
     sn,
     epoch,
@@ -615,7 +615,7 @@ fn validate_freeze(
 }
 
 /// Convict a live checkpoint: the token stays at the checkpoint address in a
-/// pending termination that holds the minimum ADA, the convictor receives the
+/// convicted checkpoint output that holds the minimum ADA, the convictor receives the
 /// registration deposit, and the refund address receives the bond (unless
 /// frozen) and the pool. Each payment is made by outputs whose inline datum is
 /// the repayment datum naming the spent checkpoint (Lean `FlowPaid`); so is the
@@ -638,7 +638,7 @@ fn validate_convict(
   expect own_input.output.address == role.address(own_hash, Active)
   expect InlineDatum(source_data) = own_input.output.datum
   let (live, recorded) = datum.read_recorded(source_data)
-  expect Live { aid, sn, epoch, frozen, refund_to, .. } = live
+  expect CheckpointLive { aid, sn, epoch, frozen, refund_to, .. } = live
   let aid_name = active_token_name(registry, aid)
   expect quantity_of(own_input.output.value, registry.policy, aid_name) == 1
   expect Some(pool) = with_value(
@@ -649,16 +649,16 @@ fn validate_convict(
     lovelace_of(own_input.output.value) - stake_of(recorded),
   )
   expect quantity_of(mint, registry.policy, aid_name) == 0
-  let terminated = TerminationPending { aid, sn, epoch }
-  expect [pending_output] = list.filter(
+  let terminated = CheckpointConvicted { aid, sn, epoch }
+  expect [convicted_output] = list.filter(
     outputs,
     fn(output) { quantity_of(output.value, registry.policy, aid_name) > 0 },
   )
-  let pending_datum: Data = datum.write(terminated)
+  let convicted_datum: Data = datum.write(terminated)
   expect and {
-      pending_output.address == from_script(own_hash),
-      pending_output.datum == InlineDatum(pending_datum),
-      pending_output.value == (
+      convicted_output.address == from_script(own_hash),
+      convicted_output.datum == InlineDatum(convicted_datum),
+      convicted_output.value == (
         from_lovelace(
           held_value(checkpoint_min_ada, d_reg, freeze_bond, terminated, 0),
         )
@@ -743,7 +743,7 @@ fn paid_naming(
   )
 }
 
-/// Open a claim (Lean `Step.suspend`): an ordinary, unfrozen checkpoint keeps
+/// Open a claim (Lean `Step.suspend`): an unfrozen checkpoint with nothing recorded keeps
 /// its facts and gains the claim, its output gains exactly the stake. The claim
 /// policy attests the signed rotation the claim records; the opening time is
 /// the exclusive upper bound of the validity range.
@@ -763,7 +763,7 @@ fn validate_suspend(
   expect own_input.output.address == role.address(own_hash, Active)
   expect InlineDatum(old_data) = own_input.output.datum
   let old = datum.read(old_data)
-  expect Live { aid, frozen: False, .. } = old
+  expect CheckpointLive { aid, frozen: False, .. } = old
   let aid_name = active_token_name(registry, aid)
   expect quantity_of(own_input.output.value, registry.policy, aid_name) == 1
   expect quantity_of(mint, registry.policy, aid_name) == 0
@@ -811,7 +811,7 @@ fn validate_settle(
   expect InlineDatum(old_data) = own_input.output.datum
   let (old, recorded) = datum.read_recorded(old_data)
   expect ClaimRecorded(claim) = recorded
-  expect Live { aid, .. } = old
+  expect CheckpointLive { aid, .. } = old
   let aid_name = active_token_name(registry, aid)
   expect quantity_of(own_input.output.value, registry.policy, aid_name) == 1
   expect quantity_of(mint, registry.policy, aid_name) == 0
@@ -861,7 +861,7 @@ fn validate_top_up(
   expect InlineDatum(old_data) = own_input.output.datum
   let (old, recorded) = datum.read_recorded(old_data)
   expect  
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -893,7 +893,7 @@ fn validate_top_up(
         },
       ),
     ) == 1
-  let marked = Live {
+  let marked = CheckpointLive {
     aid,
     sn,
     epoch,
@@ -921,9 +921,9 @@ fn validate_top_up(
   )
 }
 
-/// Release the pending output of a convicted checkpoint (Lean
-/// `pendingReleased`): the transaction mints exactly one termination approval
-/// of this registry and of the key of the pending datum's AID, under the
+/// Release the convicted output of a convicted checkpoint (Lean
+/// `convictedOutputReleased`): the transaction mints exactly one termination approval
+/// of this registry and of the key of the convicted datum's AID, under the
 /// application policy. Nothing else is read: the application checks the rest
 /// of the booking.
 fn validate_release(
@@ -934,7 +934,7 @@ fn validate_release(
 ) -> Bool {
   expect Some(own_input) = find_input(tx.inputs, own_ref)
   expect InlineDatum(raw) = own_input.output.datum
-  when pending_aid(raw) is {
+  when convicted_aid(raw) is {
     Some(aid) ->
       quantity_of(
         tx.mint,

@@ -1,0 +1,52 @@
+# path	how	argument	reason, see check-standalone-files.sh
+ApplicationChecks.lean	run	application-vectors.json	Recomputes every committed row of the application; the subject of the application mutation campaign.
+ApplicationDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+ApplicationPendingReadChecks.lean	run		Reads a convicted input through the checkpoint datum codec; a subject of the application mutation campaign.
+AttestationChecks.lean	check		Guards on the mint of a depositing rotation and on the two policies of a conviction.
+AxiomInventory.lean	elsewhere	scripts/check-lean-traceability.sh	Lists the axioms of every declaration; takes minutes.
+CheckpointAtomChecks.lean	run		Fixed observations of the checkpoint; the subject of the checkpoint atom mutation campaign.
+CheckpointCommitmentDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+CheckpointDatumDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+CheckpointDepositDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+CheckpointRetentionChecks.lean	run		Registration, rotation and conviction of a checkpoint; the subject of the checkpoint mutation campaign.
+CheckpointRivalValidityControls.lean	check		Run by scripts/check-lean-traceability.sh too.
+CheckpointRivalValidityVectors.lean	run		Its rows are compared by scripts/check-conviction-model-pin.sh.
+CheckpointSuspensionDatumDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+CheckpointSuspensionDriver.lean	check		Its rows are compared by scripts/check-checkpoint-suspension-rows.sh.
+CheckpointSystemDriver.lean	run		Traces of the associated system, for simulator/checkpoint-system-trace-gate.mjs.
+CheckpointTraceDriver.lean	check		Traces of the checkpoint, for simulator/checkpoint-simulator-trace-gate.mjs; it prints while it elaborates.
+CheckpointValueDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+ConsumerBytesDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+ConsumerTraceDriver.lean	check		Run by simulator/consumer-gate.mjs, from scripts/check-consumer-design.sh.
+DuplicityTraceDriver.lean	check		Judges one duplicity scenario given on its standard input; nothing gives it one.
+InceptionPrefixReference.lean	run		Its output is checked by scripts/check-lean-traceability.sh.
+JointWitnessVectors.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+MeasureCheckpointWriter.lean	run		The size study docs/design/trust-model.md refers to.
+ReaderStatusChecks.lean	run	reader-status-vectors.json	Recomputes every committed answer of the reader; the subject of its mutation campaign.
+ReaderStatusDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+ReceiptInterfaceChecks.lean	check		Type controls of the stored receipt context.
+RegistryBoundaryDriver.lean	run		Boundary cells of the registry, for simulator/registry-corpus.mjs.
+RegistryDuplicateDriver.lean	run		A duplicate registration waits for its deadline and is then returned.
+RegistryJourneyChecks.lean	run		Journeys of several identities from their registration; a subject of the registry mutation campaign.
+RegistryRetentionChecks.lean	run		Registration, conviction and refusals; a subject of the registry mutation campaign.
+RegistryReturnChecks.lean	run		The return of a request; a subject of the registry mutation campaign.
+RegistryStoryDriver.lean	run		The stories of the registry, for simulator/registry-corpus.mjs.
+RegistrySurfaceDriver.lean	check		The definitions the registry step depends on, for simulator/registry-model-surface.mjs.
+RegistryTraceDriver.lean	run		The registry corpus, for simulator/registry-corpus.mjs.
+RequestLifecycleDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
+RotationAdmissionChecks.lean	run		Run by scripts/check-lean-traceability.sh too.
+SamaritanMutationChecks.lean	run		The domain and money of a reap; the subject of the Samaritan mutation campaign.
+SingularDependencyProbe.lean	check		Run by check-singular-dependency.sh too.
+ThresholdGroupChecks.lean	run		Run by scripts/check-lean-traceability.sh too.
+audit-evidence/	kept	5	Evidence of a past audit, bound by its manifest; it imports modules retired since.
+checkpoint-suspension-mutants/Driver.lean	run	--examples	The examples of the suspension traces, as CHECKPOINT-SUSPENSION-MUTANTS.md runs them.
+checkpoint-suspension-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
+earlier-refutation-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
+freshness-mutants/Probes.lean	check		The unchanged baseline of the freshness campaign, which is run by hand.
+mutants/	kept	24	Witnesses and sensors of a retired campaign (mutants/run.sh); they import modules retired since.
+retained-parking/PreservedContracts.lean	check		Run by scripts/check-lean-traceability.sh too.
+retained-parking/ReviewedContracts.lean	check		Run by scripts/check-lean-traceability.sh too.
+rotation-successor-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
+spend-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
+whole-address-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
+names/Compare.lean	check		The comparison of two builds of the model under a map of names; names/run.sh runs it in the Names job.

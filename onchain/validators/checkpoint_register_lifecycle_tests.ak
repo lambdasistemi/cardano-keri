@@ -1,6 +1,6 @@
 //// #339 — the register-only checkpoint program writes and reads the version 2
 //// datum. Register writes `Live`, Advance rotates it and pays the premium,
-//// Convict writes `TerminationPending` and pays out; version 1 is refused.
+//// Convict writes `CheckpointConvicted` and pays out; version 1 is refused.
 ////
 //// Every expected amount below is spelled as arithmetic over the Lean's
 //// parameters (`Mc`, `D`, `B`, `P`) and the pool, never read back from the
@@ -34,8 +34,9 @@ use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/advance_vectors as advance_vec
 use cardano_keri/checkpoint/attest_support.{change_mint}
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, Claimed, KeyMaterial, KeyStateView, Live, RecordedRotation,
-  Suspended, SuspensionClaim, TerminationPending,
+  CheckpointClaimed, CheckpointConvicted, CheckpointDatumV2, CheckpointLive,
+  CheckpointSuspended, KeyMaterial, KeyStateView, RecordedRotation,
+  SuspensionClaim,
 }
 use cardano_keri/checkpoint/enforcement.{EnforcementEvidence}
 use cardano_keri/checkpoint/enforcement_vectors as enforcement_vec
@@ -201,7 +202,7 @@ fn live(
   frozen: Bool,
   refund_to: ByteArray,
 ) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: qb64_aid(d.cesr_aid),
     sn: d.native_sn,
     epoch: d.seq,
@@ -214,8 +215,8 @@ fn live(
   }
 }
 
-fn pending(d: KeyStateView) -> CheckpointDatumV2 {
-  TerminationPending {
+fn convicted(d: KeyStateView) -> CheckpointDatumV2 {
+  CheckpointConvicted {
     aid: qb64_aid(d.cesr_aid),
     sn: d.native_sn,
     epoch: d.seq,
@@ -238,7 +239,7 @@ type Parts {
 
 fn parts(d: CheckpointDatumV2) -> Parts {
   expect  
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -264,7 +265,7 @@ fn parts(d: CheckpointDatumV2) -> Parts {
 }
 
 fn from_parts(p: Parts) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: p.aid,
     sn: p.sn,
     epoch: p.epoch,
@@ -277,20 +278,20 @@ fn from_parts(p: Parts) -> CheckpointDatumV2 {
   }
 }
 
-/// The fields of a `TerminationPending` datum.
-type PendingParts {
+/// The fields of a `CheckpointConvicted` datum.
+type ConvictedParts {
   aid: ByteArray,
   sn: Int,
   epoch: Int,
 }
 
-fn pending_parts(d: CheckpointDatumV2) -> PendingParts {
-  expect TerminationPending { aid, sn, epoch } = d
-  PendingParts { aid, sn, epoch }
+fn convicted_parts(d: CheckpointDatumV2) -> ConvictedParts {
+  expect CheckpointConvicted { aid, sn, epoch } = d
+  ConvictedParts { aid, sn, epoch }
 }
 
-fn from_pending_parts(p: PendingParts) -> CheckpointDatumV2 {
-  TerminationPending { aid: p.aid, sn: p.sn, epoch: p.epoch }
+fn from_convicted_parts(p: ConvictedParts) -> CheckpointDatumV2 {
+  CheckpointConvicted { aid: p.aid, sn: p.sn, epoch: p.epoch }
 }
 
 fn v2_data(d: CheckpointDatumV2) -> Data {
@@ -637,8 +638,8 @@ test advance_refuses_a_sequence_number_that_does_not_move() fail {
   rotate_into(from_parts(Parts { ..base, sn: parts(adv_old(False, False)).sn }))
 }
 
-test advance_refuses_a_termination_pending_successor() fail {
-  rotate_into(pending(created))
+test advance_refuses_a_convicted_successor() fail {
+  rotate_into(convicted(created))
 }
 
 test advance_refuses_a_version_1_successor() fail {
@@ -669,13 +670,13 @@ test advance_refuses_a_version_1_input() fail {
   )
 }
 
-test advance_refuses_a_termination_pending_input() fail {
+test advance_refuses_a_convicted_input() fail {
   // The accepted paid rotation with the spent datum alone replaced by the
-  // pending termination of the same key state.
+  // convicted datum of the same key state.
   run_advance(
     1,
     advance_tx(
-      v2_data(pending(adv_old_v1())),
+      v2_data(convicted(adv_old_v1())),
       v2_data(adv_new(False)),
       floor_unfrozen + 3_000_000,
       floor_unfrozen + 1_000_000,
@@ -696,7 +697,7 @@ test advance_refuses_a_missing_change_attestation() fail {
 }
 
 // ---------------------------------------------------------------------
-// V4 V5 — Convict writes TerminationPending and pays out
+// V4 V5 — Convict writes CheckpointConvicted and pays out
 // ---------------------------------------------------------------------
 
 const commit_policy: PolicyId =
@@ -734,7 +735,7 @@ fn commitment_for(
 ) -> BountyCommitment {
   let marker = marker_name(commit_seed_ref)
   let (facts, _) = datum.read_recorded(spent_datum)
-  expect Live { aid, epoch, sn, .. } = facts
+  expect CheckpointLive { aid, epoch, sn, .. } = facts
   let scope = BountyScope {
     domain: commitment_domain,
     schema: commitment_schema,
@@ -938,7 +939,7 @@ fn run_convict(convictor_output_index: Int, tx: Transaction) -> Bool {
   )
 }
 
-fn pending_output(datum: Data, lovelace: Int, name: ByteArray) -> Output {
+fn convicted_output(datum: Data, lovelace: Int, name: ByteArray) -> Output {
   Output {
     address: from_script(policy),
     value: token_value(lovelace, name),
@@ -950,12 +951,12 @@ fn pending_output(datum: Data, lovelace: Int, name: ByteArray) -> Output {
 const convict_pool: Int = 3_000_000
 
 /// The honest conviction of an unfrozen checkpoint holding `convict_pool`:
-/// the pending output keeps the token and `Mc`, the convictor receives `D`,
+/// the convicted output keeps the token and `Mc`, the convictor receives `D`,
 /// the refund address receives `B` and the pool.
-fn convict_unfrozen(pending_datum: Data, outputs: List<Output>) -> Bool {
+fn convict_unfrozen(convicted_datum: Data, outputs: List<Output>) -> Bool {
   convict_unfrozen_from(
     v2_data(live(tip, False, False, refund_enterprise_key())),
-    pending_datum,
+    convicted_datum,
     outputs,
   )
 }
@@ -963,7 +964,7 @@ fn convict_unfrozen(pending_datum: Data, outputs: List<Output>) -> Bool {
 /// The same conviction of an unfrozen checkpoint, the spent datum given.
 fn convict_unfrozen_from(
   input_datum: Data,
-  pending_datum: Data,
+  convicted_datum: Data,
   outputs: List<Output>,
 ) -> Bool {
   run_convict(
@@ -971,14 +972,14 @@ fn convict_unfrozen_from(
     convict_tx(
       input_datum,
       floor_unfrozen + convict_pool,
-      [pending_output(pending_datum, mc, tip_name()), ..outputs],
+      [convicted_output(convicted_datum, mc, tip_name()), ..outputs],
       zero,
     ),
   )
 }
 
-fn honest_pending() -> Data {
-  v2_data(pending(tip))
+fn honest_convicted() -> Data {
+  v2_data(convicted(tip))
 }
 
 fn honest_payouts() -> List<Output> {
@@ -988,13 +989,13 @@ fn honest_payouts() -> List<Output> {
   ]
 }
 
-test convict_writes_termination_pending_and_pays_both_parties() {
-  convict_unfrozen(honest_pending(), honest_payouts())
+test convict_leaves_the_checkpoint_convicted_and_pays_both_parties() {
+  convict_unfrozen(honest_convicted(), honest_payouts())
 }
 
 test convict_refunds_the_surplus_to_the_refund_address() {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(refund_pkh, freeze_bond + convict_pool + 9, convict_ref()),
@@ -1009,7 +1010,7 @@ test convict_of_a_frozen_checkpoint_refunds_only_the_pool() {
       v2_data(live(tip, False, True, refund_enterprise_key())),
       floor_frozen + convict_pool,
       [
-        pending_output(honest_pending(), mc, tip_name()),
+        convicted_output(honest_convicted(), mc, tip_name()),
         paid_naming(convictor, d_reg, convict_ref()),
         paid_naming(refund_pkh, convict_pool, convict_ref()),
       ],
@@ -1024,7 +1025,7 @@ test convict_of_a_poisoned_checkpoint_pays_the_same() {
     convict_tx(
       v2_data(live(tip, True, False, refund_enterprise_key())),
       floor_unfrozen + convict_pool,
-      [pending_output(honest_pending(), mc, tip_name())]
+      [convicted_output(honest_convicted(), mc, tip_name())]
         |> list.concat(honest_payouts()),
       zero,
     ),
@@ -1043,7 +1044,7 @@ test convict_refunds_a_script_base_address_by_its_ledger_bytes() {
       v2_data(live(tip, False, False, refund_to)),
       floor_unfrozen + convict_pool,
       [
-        pending_output(honest_pending(), mc, tip_name()),
+        convicted_output(honest_convicted(), mc, tip_name()),
         paid_naming(convictor, d_reg, convict_ref()),
         Output {
           address: refund_address,
@@ -1069,7 +1070,7 @@ test convict_refunds_a_key_base_address_by_its_ledger_bytes() {
       v2_data(live(tip, False, False, refund_to)),
       floor_unfrozen + convict_pool,
       [
-        pending_output(honest_pending(), mc, tip_name()),
+        convicted_output(honest_convicted(), mc, tip_name()),
         paid_naming(convictor, d_reg, convict_ref()),
         Output {
           address: refund_address,
@@ -1103,7 +1104,7 @@ test convict_refuses_a_token_that_leaves_the_checkpoint_address() fail {
       floor_unfrozen + convict_pool,
       [
         Output {
-          ..pending_output(honest_pending(), mc, tip_name()),
+          ..convicted_output(honest_convicted(), mc, tip_name()),
           address: from_verification_key(other_recipient),
         },
         ..honest_payouts()
@@ -1113,25 +1114,31 @@ test convict_refuses_a_token_that_leaves_the_checkpoint_address() fail {
   )
 }
 
-test convict_refuses_a_pending_output_holding_one_lovelace_more() fail {
+test convict_refuses_a_convicted_output_holding_one_lovelace_more() fail {
   run_convict(
     1,
     convict_tx(
       v2_data(live(tip, False, False, refund_enterprise_key())),
       floor_unfrozen + convict_pool,
-      [pending_output(honest_pending(), mc + 1, tip_name()), ..honest_payouts()],
+      [
+        convicted_output(honest_convicted(), mc + 1, tip_name()),
+        ..honest_payouts()
+      ],
       zero,
     ),
   )
 }
 
-test convict_refuses_a_pending_output_holding_one_lovelace_less() fail {
+test convict_refuses_a_convicted_output_holding_one_lovelace_less() fail {
   run_convict(
     1,
     convict_tx(
       v2_data(live(tip, False, False, refund_enterprise_key())),
       floor_unfrozen + convict_pool,
-      [pending_output(honest_pending(), mc - 1, tip_name()), ..honest_payouts()],
+      [
+        convicted_output(honest_convicted(), mc - 1, tip_name()),
+        ..honest_payouts()
+      ],
       zero,
     ),
   )
@@ -1141,11 +1148,11 @@ fn convict_into(datum: CheckpointDatumV2) -> Bool {
   convict_unfrozen(v2_data(datum), honest_payouts())
 }
 
-test convict_refuses_a_pending_datum_of_another_aid() fail {
-  let base = pending_parts(pending(tip))
+test convict_refuses_a_convicted_datum_of_another_aid() fail {
+  let base = convicted_parts(convicted(tip))
   convict_into(
-    from_pending_parts(
-      PendingParts {
+    from_convicted_parts(
+      ConvictedParts {
         ..base,
         aid: qb64_aid(enforcement_vec.fork_convict_tip.cesr_aid),
       },
@@ -1153,22 +1160,22 @@ test convict_refuses_a_pending_datum_of_another_aid() fail {
   )
 }
 
-test convict_refuses_a_pending_datum_with_another_sn() fail {
-  let base = pending_parts(pending(tip))
-  convict_into(from_pending_parts(PendingParts { ..base, sn: base.sn + 1 }))
+test convict_refuses_a_convicted_datum_with_another_sn() fail {
+  let base = convicted_parts(convicted(tip))
+  convict_into(from_convicted_parts(ConvictedParts { ..base, sn: base.sn + 1 }))
 }
 
-test convict_refuses_a_pending_datum_with_another_epoch() fail {
-  let base = pending_parts(pending(tip))
+test convict_refuses_a_convicted_datum_with_another_epoch() fail {
+  let base = convicted_parts(convicted(tip))
   convict_into(
-    from_pending_parts(PendingParts { ..base, epoch: base.epoch + 1 }),
+    from_convicted_parts(ConvictedParts { ..base, epoch: base.epoch + 1 }),
   )
 }
 
-/// The earlier pending layout, with the key material of the convicted
+/// The earlier convicted layout, with the key material of the convicted
 /// checkpoint as a fourth field.
-fn pending_with_keys() -> Data {
-  let base = pending_parts(pending(tip))
+fn convicted_with_keys() -> Data {
+  let base = convicted_parts(convicted(tip))
   let key_data: Data = keys_of(tip)
   builtin.constr_data(
     1,
@@ -1186,8 +1193,8 @@ fn pending_with_keys() -> Data {
   )
 }
 
-test convict_refuses_a_pending_datum_that_carries_key_material() fail {
-  convict_unfrozen(pending_with_keys(), honest_payouts())
+test convict_refuses_a_convicted_datum_that_carries_key_material() fail {
+  convict_unfrozen(convicted_with_keys(), honest_payouts())
 }
 
 test convict_refuses_a_live_datum_on_the_output() fail {
@@ -1200,7 +1207,7 @@ test convict_refuses_a_version_1_datum_on_the_output() fail {
 
 test convict_refuses_a_convictor_paid_one_lovelace_short() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg - 1, convict_ref()),
       paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
@@ -1210,7 +1217,7 @@ test convict_refuses_a_convictor_paid_one_lovelace_short() fail {
 
 test convict_refuses_a_convictor_paid_one_lovelace_over() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg + 1, convict_ref()),
       paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
@@ -1220,7 +1227,7 @@ test convict_refuses_a_convictor_paid_one_lovelace_over() fail {
 
 test convict_refuses_a_refund_one_lovelace_short() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(refund_pkh, freeze_bond + convict_pool - 1, convict_ref()),
@@ -1230,7 +1237,7 @@ test convict_refuses_a_refund_one_lovelace_short() fail {
 
 test convict_refuses_a_refund_to_another_address() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(other_recipient, freeze_bond + convict_pool, convict_ref()),
@@ -1240,7 +1247,7 @@ test convict_refuses_a_refund_to_another_address() fail {
 
 test convict_refuses_a_missing_refund() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [paid_naming(convictor, d_reg, convict_ref())],
   )
 }
@@ -1256,7 +1263,7 @@ test convict_refuses_to_pay_the_refund_from_the_convictors_output() fail {
       v2_data(live(tip, False, False, refund_to)),
       floor_unfrozen + convict_pool,
       [
-        pending_output(honest_pending(), mc, tip_name()),
+        convicted_output(honest_convicted(), mc, tip_name()),
         paid_naming(convictor, d_reg, convict_ref()),
       ],
       zero,
@@ -1271,7 +1278,7 @@ test convict_refuses_a_mint_of_the_checkpoints_token() fail {
     convict_tx(
       v2_data(live(tip, False, False, refund_enterprise_key())),
       floor_unfrozen + convict_pool,
-      [pending_output(honest_pending(), mc, tip_name()), ..honest_payouts()],
+      [convicted_output(honest_convicted(), mc, tip_name()), ..honest_payouts()],
       representative(tip.cesr_aid, 1),
     ),
   )
@@ -1296,13 +1303,17 @@ test advance_refuses_a_mint_of_the_checkpoints_token() fail {
 test convict_refuses_a_version_1_input() fail {
   // The accepted conviction with the spent datum alone replaced by the
   // version 1 record of the same key state.
-  convict_unfrozen_from(v1_data(tip), honest_pending(), honest_payouts())
+  convict_unfrozen_from(v1_data(tip), honest_convicted(), honest_payouts())
 }
 
-test convict_refuses_a_termination_pending_input() fail {
+test convict_refuses_a_convicted_input() fail {
   // The accepted conviction with the spent datum alone replaced by the
-  // pending termination of the same key state.
-  convict_unfrozen_from(honest_pending(), honest_pending(), honest_payouts())
+  // convicted datum of the same key state.
+  convict_unfrozen_from(
+    honest_convicted(),
+    honest_convicted(),
+    honest_payouts(),
+  )
 }
 
 // ---------------------------------------------------------------------
@@ -1401,8 +1412,8 @@ test two_convictions_cannot_share_one_refund_output() fail {
     v2_data(live(tip, False, False, refund_enterprise_key())),
     floor_unfrozen + convict_pool,
     [
-      pending_output(honest_pending(), mc, tip_name()),
-      pending_output(v2_data(pending(tip_b)), mc, name_b),
+      convicted_output(honest_convicted(), mc, tip_name()),
+      convicted_output(v2_data(convicted(tip_b)), mc, name_b),
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
@@ -1449,7 +1460,7 @@ fn honest_convict_tx() -> Transaction {
   convict_tx(
     v2_data(live(tip, False, False, refund_enterprise_key())),
     floor_unfrozen + convict_pool,
-    [pending_output(honest_pending(), mc, tip_name()), ..honest_payouts()],
+    [convicted_output(honest_convicted(), mc, tip_name()), ..honest_payouts()],
     zero,
   )
 }
@@ -1606,8 +1617,8 @@ test enforcement_observer_refuses_a_recorded_event_that_conflicts_with_nothing()
     v2_data(live(honest_tip, False, False, refund_enterprise_key())),
     floor_unfrozen + convict_pool,
     [
-      pending_output(
-        v2_data(pending(honest_tip)),
+      convicted_output(
+        v2_data(convicted(honest_tip)),
         mc,
         active_name(honest_tip.cesr_aid),
       ),
@@ -1631,7 +1642,7 @@ test convict_of_a_frozen_checkpoint_with_an_empty_pool_needs_no_refund_output() 
       v2_data(live(tip, False, True, refund_enterprise_key())),
       floor_frozen,
       [
-        pending_output(honest_pending(), mc, tip_name()),
+        convicted_output(honest_convicted(), mc, tip_name()),
         paid_naming(convictor, d_reg, convict_ref()),
       ],
       zero,
@@ -1728,7 +1739,7 @@ test convict_refuses_an_observation_of_another_input() fail {
     wire,
     v2_data(live(tip, False, False, refund_enterprise_key())),
     floor_unfrozen + convict_pool,
-    [pending_output(honest_pending(), mc, tip_name()), ..honest_payouts()],
+    [convicted_output(honest_convicted(), mc, tip_name()), ..honest_payouts()],
     zero,
   )
   let tx = Transaction { ..base, inputs: [decoy, ..base.inputs] }
@@ -1878,7 +1889,7 @@ fn convict_base() -> Transaction {
   convict_tx(
     v2_data(live(tip, False, False, refund_enterprise_key())),
     floor_unfrozen + convict_pool,
-    [pending_output(honest_pending(), mc, tip_name()), ..honest_payouts()],
+    [convicted_output(honest_convicted(), mc, tip_name()), ..honest_payouts()],
     zero,
   )
 }
@@ -2089,14 +2100,14 @@ const return_refund: Int = 17
 
 /// The conviction of the checkpoint (whose refund address is the shared
 /// address) and the return of the expired request in one transaction: the
-/// pending output, the convictor's output, then `payouts`.
+/// convicted output, the convictor's output, then `payouts`.
 fn reproduced(convictor_output: Output, payouts: List<Output>) -> Transaction {
   expect Some(refund_to) = refund.ledger_bytes(network_id, shared_address())
   let convict = convict_tx(
     v2_data(live(tip, False, False, refund_to)),
     floor_unfrozen + convict_pool,
     [
-      pending_output(honest_pending(), mc, tip_name()),
+      convicted_output(honest_convicted(), mc, tip_name()),
       convictor_output,
       ..payouts
     ],
@@ -2291,12 +2302,12 @@ fn tagged_payouts() -> List<Output> {
 }
 
 test convict_pays_by_outputs_naming_the_checkpoint() {
-  convict_unfrozen(honest_pending(), tagged_payouts())
+  convict_unfrozen(honest_convicted(), tagged_payouts())
 }
 
 test convict_refunds_the_surplus_by_an_output_naming_the_checkpoint() {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(refund_pkh, freeze_bond + convict_pool + 9, convict_ref()),
@@ -2306,7 +2317,7 @@ test convict_refunds_the_surplus_by_an_output_naming_the_checkpoint() {
 
 test convict_accepts_a_refund_split_over_outputs_naming_the_checkpoint() {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(refund_pkh, freeze_bond, convict_ref()),
@@ -2322,7 +2333,7 @@ test convict_of_a_frozen_checkpoint_pays_the_pool_by_an_output_naming_it() {
       v2_data(live(tip, False, True, refund_enterprise_key())),
       floor_frozen + convict_pool,
       [
-        pending_output(honest_pending(), mc, tip_name()),
+        convicted_output(honest_convicted(), mc, tip_name()),
         paid_naming(convictor, d_reg, convict_ref()),
         paid_naming(refund_pkh, convict_pool, convict_ref()),
       ],
@@ -2353,7 +2364,7 @@ fn hunter_address() -> ByteArray {
 
 fn claimed_by(suspender: ByteArray) -> Data {
   datum.write_suspension(
-    Claimed {
+    CheckpointClaimed {
       live: live(tip, False, False, refund_enterprise_key()),
       claim: claim_of(suspender),
     },
@@ -2398,7 +2409,7 @@ fn naming_scripts(base: Transaction, more: List<Data>) -> Transaction {
   }
 }
 
-/// A conviction of the claimed checkpoint, the outputs after the pending one
+/// A conviction of the claimed checkpoint, the outputs after the convicted one
 /// given; `more` adds redeemers.
 fn convict_claimed(
   input_datum: Data,
@@ -2411,7 +2422,7 @@ fn convict_claimed(
       convict_tx(
         input_datum,
         floor_unfrozen + convict_pool + claim_stake,
-        [pending_output(honest_pending(), mc, tip_name()), ..outputs],
+        [convicted_output(honest_convicted(), mc, tip_name()), ..outputs],
         zero,
       ),
       more,
@@ -2527,7 +2538,7 @@ test convict_of_a_claimed_checkpoint_refuses_a_sixth_script() fail {
 test convict_refuses_one_output_paying_the_convictor_and_a_refund_address_that_is_the_convictor() fail {
   convict_unfrozen_from(
     v2_data(live(tip, False, False, bytearray.concat(#"61", convictor))),
-    honest_pending(),
+    honest_convicted(),
     [paid_naming(convictor, d_reg, convict_ref())],
   )
 }
@@ -2542,7 +2553,7 @@ test convict_of_a_claimed_checkpoint_refuses_a_stake_that_the_convictor_output_w
 
 fn suspended_tip() -> Data {
   datum.write_suspension(
-    Suspended {
+    CheckpointSuspended {
       live: live(tip, False, False, refund_enterprise_key()),
       rotation: RecordedRotation {
         sn: tip.native_sn + 1,
@@ -2560,7 +2571,7 @@ fn convict_suspended(refund: Int) -> Bool {
       suspended_tip(),
       floor_frozen + convict_pool,
       [
-        pending_output(honest_pending(), mc, tip_name()),
+        convicted_output(honest_convicted(), mc, tip_name()),
         paid_naming(convictor, d_reg, convict_ref()),
         paid_naming(refund_pkh, refund, convict_ref()),
       ],
@@ -2572,14 +2583,14 @@ fn convict_suspended(refund: Int) -> Bool {
 /// The payouts of the earlier validators: no datum on any of them.
 test convict_refuses_payouts_that_name_nothing() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [paid(convictor, d_reg), paid(refund_pkh, freeze_bond + convict_pool)],
   )
 }
 
 test convict_refuses_a_convictor_payout_that_names_nothing() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid(convictor, d_reg),
       paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
@@ -2589,7 +2600,7 @@ test convict_refuses_a_convictor_payout_that_names_nothing() fail {
 
 test convict_refuses_a_refund_that_names_nothing() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid(refund_pkh, freeze_bond + convict_pool),
@@ -2599,7 +2610,7 @@ test convict_refuses_a_refund_that_names_nothing() fail {
 
 test convict_refuses_a_refund_that_names_another_input() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(refund_pkh, freeze_bond + convict_pool, request_ref()),
@@ -2609,7 +2620,7 @@ test convict_refuses_a_refund_that_names_another_input() fail {
 
 test convict_refuses_a_convictor_payout_that_names_another_input() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, request_ref()),
       paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
@@ -2621,7 +2632,7 @@ test convict_refuses_a_convictor_payout_that_names_another_input() fail {
 /// output that names nothing: only the first half counts.
 test convict_refuses_a_refund_half_of_which_names_nothing() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(refund_pkh, freeze_bond, convict_ref()),
@@ -2634,7 +2645,7 @@ test convict_refuses_a_refund_half_of_which_names_nothing() fail {
 /// and the checkpoint: the output naming the request does not count.
 test convict_refuses_a_refund_half_of_which_names_the_request() fail {
   convict_unfrozen(
-    honest_pending(),
+    honest_convicted(),
     [
       paid_naming(convictor, d_reg, convict_ref()),
       paid_naming(refund_pkh, freeze_bond, convict_ref()),
@@ -2653,7 +2664,7 @@ test convict_of_a_frozen_empty_pool_owes_no_refund_and_names_the_checkpoint() {
       v2_data(live(tip, False, True, refund_enterprise_key())),
       floor_frozen,
       [
-        pending_output(honest_pending(), mc, tip_name()),
+        convicted_output(honest_convicted(), mc, tip_name()),
         paid_naming(convictor, d_reg, convict_ref()),
       ],
       zero,

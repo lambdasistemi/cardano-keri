@@ -76,11 +76,55 @@ def CarriedSpend.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transa
 /-- The actions of the suspended machine the checkpoint validator realizes through `validate_advance`:
 the ordinary rotation of an ordinary or a claimed checkpoint, the refutation of a claim by its own rotation
 or by an earlier one, and the lift of a suspension (`checkpoint_register.ak`: the `Advance` and
-`RefuteEarlier` redeemers). Each ends in an ordinary checkpoint, whose successor output the validator
+`RefuteEarlier` redeemers). Each ends in a checkpoint with nothing recorded, whose successor output the validator
 checks. -/
 def _root_.CardanoKeri.Checkpoint.Suspension.SAction.advances : Suspension.SAction → Bool
   | .base (.rotate ..) | .refute .. | .lift .. | .refuteEarlier .. => true
   | _ => false
+
+/-- **The actions whose redeemer names the index of the successor output** (`successor_index` in
+`checkpoint_register.ak`): every advance, the freeze, the suspension and the settlement. A conviction
+and a top-up name none and find their successor by the token and the address. Every constructor is
+named. -/
+def _root_.CardanoKeri.Checkpoint.Suspension.SAction.namesSuccessor : Suspension.SAction → Bool
+  | .base (.register ..) => false
+  | .base (.rotate ..) => true
+  | .base .poison => false
+  | .base (.freeze ..) => true
+  | .base (.topUp ..) => false
+  | .base (.convict ..) => false
+  | .suspend .. => true
+  | .refute .. => true
+  | .settle => true
+  | .lift .. => true
+  | .refuteEarlier .. => true
+
+/-- **The attestation a step of the suspended machine reads**: the ordinary action it runs and the
+checkpoint it runs it on. The rotations of an ordinary or a claimed checkpoint, the refutations and
+the lift read an advance; the freeze reads a freeze. The other steps read no attestation; the claim
+a suspension mints is not modelled (issue 777). -/
+def _root_.CardanoKeri.Checkpoint.Suspension.SAction.attestedSpend :
+    Suspension.SAction → Suspension.SState → Option (Checkpoint.Action × Checkpoint.Live)
+  | .base (.rotate target op who), .base (.checkpointLive l) => some (.rotate target op who, l)
+  | .base (.freeze target hunter), .base (.checkpointLive l) => some (.freeze target hunter, l)
+  | .base (.rotate target op who), .checkpointClaimed l _ => some (.rotate target op who, l)
+  | .refute r who, .checkpointClaimed l _ => some (.rotate r.sn .keep who, l)
+  | .refuteEarlier r who, .checkpointClaimed l _ => some (.rotate r.sn .keep who, l)
+  | .lift r who, .checkpointSuspended l _ => some (.rotate r.sn .keep who, l)
+  | _, _ => none
+
+/-- **The number of redeemers a spend of a claimed checkpoint asks of its transaction**: 3 for its
+rotation, a refutation and a refutation by an earlier rotation (`checkpoint_register.ak:515-523`: this
+spend and the two attestations), 5 for its conviction (`:674-679`) and 1 for the settlement
+(`:819`). No other spend asks for a number. -/
+def _root_.CardanoKeri.Checkpoint.Suspension.SAction.redeemerCount :
+    Suspension.SAction → Suspension.SState → Option Nat
+  | .base (.rotate ..), .checkpointClaimed .. => some 3
+  | .refute .., .checkpointClaimed .. => some 3
+  | .refuteEarlier .., .checkpointClaimed .. => some 3
+  | .base (.convict ..), .checkpointClaimed .. => some 5
+  | .settle, .checkpointClaimed .. => some 1
+  | _, _ => none
 
 /-- **The spent output of an advance holds its state.** The spent output holds the minimum ADA of the registry
 terms and what its state holds: the deposit, the bond unless frozen or settled, the pool and the stake of a
@@ -112,12 +156,12 @@ def _root_.CardanoKeri.Checkpoint.Suspension.SAction.realizedBySpend : Suspensio
   | .refuteEarlier .. => true
 
 /-- **The output is the successor checkpoint in the state `state`.** It carries one unit of the token
-and records the datum facts of the state: in an ordinary or pending form as the observer reads a
+and records the datum facts of the state: in an ordinary or convicted form as the observer reads a
 checkpoint datum (`Carries`), in a claimed or suspended form as the suspended machine's datum reader
 reads it (`Interpretation.decodeRecorded`). -/
 def CarriesState (i : Interpretation) (token : TokenId) (aid : AID) (out : ObservedOutput) :
     Suspension.SState → Prop
-  | .ordinary state => Carries i token aid out state
+  | .base state => Carries i token aid out state
   | state => quantity out token = 1 ∧ ∃ raw, out.datum = OutputDatum.application raw ∧
       i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts state)
 
@@ -139,7 +183,7 @@ def SuccessorValue (p : Suspension.SParams) (rp : CardanoKeri.Registry.Params) (
     (before after : Suspension.SState) (old : ObservedOutput) :
     Suspension.SAction → ObservedOutput → Prop
   | .base (.rotate ..), out | .refute .., out | .lift .., out | .refuteEarlier .., out =>
-      SuccessorHoldsItsState p.base rp token after.checkpoint out
+      SuccessorHoldsItsState p.base rp token after.withoutClaim out
   | .suspend .., out => HoldsExactly (old.lovelace + p.stake) token out
   | .settle, out => out.lovelace + p.base.B + before.stakeHeld = old.lovelace ∧
       exactAssets out [(token, 1)] = true
@@ -163,11 +207,21 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   now : Slot
   flow : Suspension.SFlow
   after : Suspension.SState
+  /-- The index the redeemer names for the successor output. An action that names none
+  (`SAction.namesSuccessor`) does not read it. -/
+  successorIndex : Nat
   past : Suspension.Reachable p e before
   input : namedInput tx.observation old.reference = some old
   datum : ∃ raw, old.datum = OutputDatum.application raw ∧
     i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts before)
   executed : Suspension.stepFn p e action now before = some (flow, after)
+  /-- An advance or a freeze reads the attestation of the step it runs, minted in this transaction,
+  and the attestation names the index the redeemer names. -/
+  attested : ∀ a l, action.attestedSpend before = some (a, l) →
+    AdvanceCorrespondence (e.snapshot now) a (.checkpointLive l) old tx.observation successorIndex
+  /-- A spend of a claimed checkpoint that rotates, refutes, convicts or settles is in a
+  transaction of exactly its number of redeemers. -/
+  redeemers : ∀ n, action.redeemerCount before = some n → tx.observation.redeemers = n
   token : TokenId
   /-- The registry terms of the deployment of the spent script (`Interpretation.deployedAt`). -/
   rp : CardanoKeri.Registry.Params
@@ -198,6 +252,7 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   is not modelled is the request of a suspension. -/
   successor : action.realizedBySpend = true → ∃ out, tx.creates out ∧
     CarriesState i token aid out after ∧
+    (action.namesSuccessor = true → out.reference.index = successorIndex) ∧
     ((∀ amount, action ≠ .base (.topUp amount)) → SuccessorAtScript old out) ∧
     SuccessorValue p rp token before after old action out ∧
     (∀ payee commitment, action = .base (.convict payee commitment) →
@@ -208,7 +263,7 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   /-- An advance of a claimed checkpoint, a refutation by its own rotation or by an earlier one, or the
   claimed checkpoint's own rotation, donates exactly the treasury amount of a refuted stake
   (`checkpoint_register.ak:520`). -/
-  donation : ∀ live claim, before = .claimed live claim → action.advances = true →
+  donation : ∀ live claim, before = .checkpointClaimed live claim → action.advances = true →
     tx.observation.donation = p.treasuryAmount
 
 /-- The output reference a carried suspension spend consumes. -/

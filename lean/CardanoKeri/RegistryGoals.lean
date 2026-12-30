@@ -310,10 +310,10 @@ local instance : LawfulBEq CkState where
 for the latter two; when observing the entire current system; then every
 projected field is the actual stored field, the complete named WellFormed
 predicate holds, and active means exactly one custody location in both
-directions. Prebooking terminationPending carriers count as carriers. No
+directions. Prebooking checkpointConvicted carriers count as carriers. No
 ignored extra holding, duplicate pending record or free parallel World is
 allowed. Required trace contains two registrations and two convictions,
-books one while leaving the other carrier pending, then books the second. -/
+books one while leaving the other carrier unbooked, then books the second. -/
 theorem total_projection (s : Sys) :
     s.toWorld.registry = {
       config := s.config, trie := s.trie,
@@ -334,13 +334,13 @@ witness. No same-token claim is based only on token count. -/
 theorem convictCkpt_iff (env : Env) (s s' : Sys) (aid : Nat) (f : Flow) :
     convictCkpt env s aid = .ok (f, s') ↔
       ∃ c, carrierAt s aid = some c ∧
-        c.st = .live ∧ (env.pendingSpend aid).isSome = true ∧
+        c.st = .checkpointNotConvicted ∧ (env.convictedSpend aid).isSome = true ∧
         f = {} ∧ s' = { s with carriers := s.carriers.map (fun old =>
           if old.aid == aid then (old.convicted env aid) else old) } := by
   cases hc : carrierAt s aid with
   | none => simp [convictCkpt, hc]
   | some c =>
-    cases hst : c.st <;> cases he : (env.pendingSpend aid).isSome <;>
+    cases hst : c.st <;> cases he : (env.convictedSpend aid).isSome <;>
       simp [convictCkpt, hc, hst, he, bind, Except.bind, pure, Except.pure]
     all_goals simp only [eq_comm]
 
@@ -401,12 +401,12 @@ theorem fold_plugin_swap_refused (p : Params) (s : Sys) (gen plugin : Nat)
 alive and not convicted, and any booker, fee and termination booking.
 When anyone books the termination of that identifier.
 Then the booking is refused with `keri-conviction-required`: only a convicted
-checkpoint, in pending termination, can be booked for retirement. There is no
+checkpoint can be booked for termination. There is no
 owner exit that books a live checkpoint. Reachable witness: the registered
 live carrier of `RegistryLifecycleExamples`. -/
-theorem live_cannot_book (p : Params) (s : Sys) (aid booker fee : Nat)
+theorem checkpoint_not_convicted_cannot_book (p : Params) (s : Sys) (aid booker fee : Nat)
     (b : CardanoKeri.Registry.TerminationBooking) (c : Carrier)
-    (hc : carrierAt s aid = some c) (hp : c.st = .live) :
+    (hc : carrierAt s aid = some c) (hp : c.st = .checkpointNotConvicted) :
     bookTermination p s aid booker fee b = .error "keri-conviction-required" := by
   simp [bookTermination, hc, hp, bind, Except.bind]
 
@@ -645,7 +645,7 @@ controls are exercised separately from the whole-record preservation claim. -/
 theorem bookTermination_iff (p : Params) (s s' : Sys) (aid booker fee : Nat)
     (b : CardanoKeri.Registry.TerminationBooking) (f : Flow) :
     bookTermination p s aid booker fee b = .ok (f, s') ↔
-      ∃ c world, carrierAt s aid = some c ∧ (c.st = .terminationPending ∧ c.pendingSpend = some b.spend) ∧
+      ∃ c world, carrierAt s aid = some c ∧ (c.st = .checkpointConvicted ∧ c.convictedSpend = some b.spend) ∧
         b.request.key = aid ∧ b.request.destination = c.original.output ∧
         b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧
         b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧
@@ -680,7 +680,7 @@ theorem bookTermination_iff (p : Params) (s s' : Sys) (aid booker fee : Nat)
             · contradiction
             · rename_i projected
               cases hs
-              have state' : c.st = .terminationPending ∧ c.pendingSpend = some b.spend := by simpa using state
+              have state' : c.st = .checkpointConvicted ∧ c.convictedSpend = some b.spend := by simpa using state
               have shape' : b.request.key = aid ∧ b.request.destination = c.original.output ∧
                   b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧
                   b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧
@@ -708,7 +708,7 @@ theorem booking_stores_spend {p s after aid booker fee b f}
 
 /-- Given an actual reachable/executed FoldReceipt and exact Completes relation;
 when using it for a Checkpoint focused completion; then actual imported
-acceptance, exact removal/retirement/supply/alias effects hold. If its tx did
+acceptance, exact removal/terminal key/supply/alias effects hold. If its tx did
 not consume the reference, that receipt cannot complete it. Wrong AID or alias
 must fail the full lookup binding; unrelated receipt and wrong pending-key
 controls are distinct. Full transactions remain authoritative over all their
@@ -770,9 +770,9 @@ theorem config_and_generation_frame (p : Params) (env : Env) {s s' : Sys}
     obtain ⟨gen, config, trie⟩ := nonfold_frame p env hs hn
     exact ⟨by simp [config], Or.inl gen, fun _ => ⟨gen, config, trie⟩⟩
 
-/-- Given an actual transition and changed leaf, or a reachable already-retired
+/-- Given an actual transition and changed leaf, or a reachable already-terminal
 key, or the exact lookup/state premises of the refusals; when taking/attempting
-the action; then only an actual fold can change a leaf, retirement cannot be
+the action; then only an actual fold can change a leaf, a terminal key cannot be
 re-registered, and unconvicted live booking is not admitted. An absent carrier after booking is separately refused
 by carrier-missing. No far-slot convention protects termination; its actual
 state and the generic request kind do. Positive registered/convicted/booked/folded
@@ -1127,7 +1127,7 @@ theorem terminal_leaf_permanent (p : Params) (env : Env) {s s' : Sys}
     exact hk
 /-- Given a pending termination in a reachable system and any return
 transaction naming its reference; when the return is attempted; then it is
-refused. The pending-termination output holds the convicted checkpoint's
+refused. The termination request's output holds the convicted checkpoint's
 custody, and only the registry's terminating fold consumes it. The positive
 companion is an actual terminating fold of the same pending output. -/
 theorem termination_return_refused (p : Params) (env : Env) (cfg : Singular.Config)

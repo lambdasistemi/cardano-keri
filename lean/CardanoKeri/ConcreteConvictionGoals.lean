@@ -22,12 +22,12 @@ theorem Env.inception_duplicity_refused (env : Env) (epoch : Epoch) :
     cases hr : env.convictionRival epoch 0 <;>
       simp [Env.duplicityAt, hc, hr, CardanoKeri.Duplicity.sequence_zero_refused]
 
-/-- Given any step entering pending termination, when its spent input and
+/-- Given any step convicting a checkpoint, when its spent input and
 rival are read, then the one-rival comparison succeeded for its native
 epoch and sequence. The permitted conclusion is the enforcement decision. -/
 theorem conviction_has_spent_tip_comparison (p : Params) (env : Env)
     {a : Action} {t : Slot} {l : Live} {f : Flow} {key : KeyState}
-    (h : Step p env a t (.present l) f (.terminationPending key)) :
+    (h : Step p env a t (.checkpointLive l) f (.checkpointConvicted key)) :
     ∃ comparison, env.comparison l.epoch l.sn = some comparison ∧
       comparison.tip.epoch = l.epoch ∧ comparison.tip.sn = l.sn ∧
       CheckpointConviction.accepts comparison.tip comparison.rival = true := by
@@ -41,7 +41,7 @@ theorem conviction_has_spent_tip_comparison (p : Params) (env : Env)
 
 /-- Given A concrete context/rival pair satisfies Duplicity.duplicityAt epoch sn; next is strictly larger than sn.
 When Evaluate that same pair at epoch,next.
-Then The target-bound predicate is false. The old declaration contains no Step or convicted successor, so its exact type survives; separately bind this false guard to refusal of actual live booking into pending. -/
+Then The target-bound predicate is false. The old declaration contains no Step or keyTerminal successor, so its exact type survives; separately bind this false guard to refusal of actual live booking into pending. -/
 theorem old_pair_cannot_convict_new_target (epoch sn next : Nat)
     (context : Duplicity.Context) (rival : Duplicity.SignedEvent)
     (old : Duplicity.duplicityAt epoch sn context rival = true) (later : sn < next) :

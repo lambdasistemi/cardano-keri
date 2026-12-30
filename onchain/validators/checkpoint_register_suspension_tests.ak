@@ -14,7 +14,7 @@ use checkpoint_register
 use suspension_fixture.{
   advance, change_policy, checkpoint_output, claim, claim_attested, claim_policy,
   claimed, d_reg, donating, freeze_bond, from_slot, key_of, live, mc, network_id,
-  nothing, opening, ordinary, paid, paid_naming, paid_untagged, premium,
+  no_record, nothing, opening, paid, paid_naming, paid_untagged, premium,
   refute_earlier, rotation_attested, settle, spending, spent_ref, stake, suspend,
   suspended, time, top_up, treasury_amount, unit, window,
 }
@@ -42,7 +42,7 @@ fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
   )
 }
 
-/// What an ordinary, unfrozen checkpoint with a pool of two units holds.
+/// What an unfrozen checkpoint with nothing recorded with a pool of two units holds.
 const held: Int = 112_000_000
 
 const claimant: Int = 4
@@ -66,7 +66,7 @@ fn bet() -> SuspensionClaim {
 fn opened(recorded: SuspensionClaim, lovelace: Int) -> Transaction {
   opening(
     spending(
-      ordinary(before()),
+      no_record(before()),
       held,
       checkpoint_output(claimed(before(), recorded), lovelace),
       [],
@@ -162,7 +162,7 @@ test a_claim_refuses_a_successor_that_changes_a_live_fact() fail {
     suspend(),
     opening(
       spending(
-        ordinary(before()),
+        no_record(before()),
         held,
         checkpoint_output(
           claimed(live(0, 1, False, False, False), bet()),
@@ -301,10 +301,10 @@ test settlement_refuses_another_recorded_rotation() fail {
   )
 }
 
-test settlement_refuses_an_ordinary_successor() fail {
+test settlement_refuses_a_successor_with_no_record() fail {
   run_spend(
     settle(1),
-    settling(ordinary(before()), after_settlement, payout(), 1, time(5)),
+    settling(no_record(before()), after_settlement, payout(), 1, time(5)),
   )
 }
 
@@ -366,7 +366,7 @@ fn refuting(others: List<Output>, redeemers: Int) -> Transaction {
     claimed(before(), bet()),
     held + stake,
     checkpoint_output(
-      ordinary(live(2, 1, False, False, False)),
+      no_record(live(2, 1, False, False, False)),
       after_refutation,
     ),
     others,
@@ -436,7 +436,7 @@ test a_refutation_of_an_unfunded_checkpoint_still_pays_the_share() {
       spending(
         claimed(before(), bet()),
         empty + stake,
-        checkpoint_output(ordinary(live(2, 1, False, False, False)), empty),
+        checkpoint_output(no_record(live(2, 1, False, False, False)), empty),
         [paid(refuter, stake - treasury_amount)],
         rotation_attested(),
         3,
@@ -456,7 +456,7 @@ fn refuting_earlier(others: List<Output>, redeemers: Int) -> Transaction {
     claimed(before(), claim(claimant, 4, 40, 2)),
     held + stake,
     checkpoint_output(
-      ordinary(live(2, 1, False, False, False)),
+      no_record(live(2, 1, False, False, False)),
       after_refutation,
     ),
     others,
@@ -543,7 +543,7 @@ fn lifting(lovelace: Int) -> Transaction {
   spending(
     suspended(before(), 2, 20),
     after_settlement,
-    checkpoint_output(ordinary(live(2, 1, False, False, False)), lovelace),
+    checkpoint_output(no_record(live(2, 1, False, False, False)), lovelace),
     [paid(refuter, premium)],
     rotation_attested(),
     3,
@@ -601,7 +601,7 @@ test a_top_up_refuses_a_successor_that_drops_the_claim() fail {
   run_spend(
     top_up(2 * unit),
     topping_up(
-      ordinary(live(0, 0, False, False, True)),
+      no_record(live(0, 0, False, False, True)),
       held + stake + 2 * unit,
     ),
   )

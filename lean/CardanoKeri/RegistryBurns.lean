@@ -258,7 +258,7 @@ theorem fold_consumes_exact (p : Params) (env : Env) (cfg : Singular.Config)
 
 /-- Given an actual reachable/executed FoldReceipt and exact Completes relation;
 when using it for a Checkpoint focused completion; then actual imported
-acceptance, exact removal/retirement/supply/alias effects hold. If its tx did
+acceptance, exact removal/terminal key/supply/alias effects hold. If its tx did
 not consume the reference, that receipt cannot complete it. Wrong AID or alias
 must fail the full lookup binding; unrelated receipt and wrong pending-key
 controls are distinct. Full transactions remain authoritative over all their

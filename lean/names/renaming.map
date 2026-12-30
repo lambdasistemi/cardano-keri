@@ -1,0 +1,140 @@
+# Map of names of the newest renaming of the model: old full name → new full name (#975).
+# The job "Names" holds the change that edits this file to it.
+
+# the checkpoint's state
+CardanoKeri.Checkpoint.State.present → CardanoKeri.Checkpoint.State.checkpointLive
+CardanoKeri.Checkpoint.State.terminationPending → CardanoKeri.Checkpoint.State.checkpointConvicted
+
+# the state with a claim
+CardanoKeri.Checkpoint.Suspension.SState.ordinary → CardanoKeri.Checkpoint.Suspension.SState.base
+CardanoKeri.Checkpoint.Suspension.SState.claimed → CardanoKeri.Checkpoint.Suspension.SState.checkpointClaimed
+CardanoKeri.Checkpoint.Suspension.SState.suspended → CardanoKeri.Checkpoint.Suspension.SState.checkpointSuspended
+CardanoKeri.Checkpoint.Suspension.SState.checkpoint → CardanoKeri.Checkpoint.Suspension.SState.withoutClaim
+
+# the registry machine
+CardanoKeri.Registry.CkState.live → CardanoKeri.Registry.CkState.checkpointNotConvicted
+CardanoKeri.Registry.CkState.terminationPending → CardanoKeri.Registry.CkState.checkpointConvicted
+
+# the reader's answer, what the holders show, and the relation that decides
+CardanoKeri.ReaderStatus.Status.active → CardanoKeri.ReaderStatus.Status.checkpointLive
+CardanoKeri.ReaderStatus.Status.pendingTermination → CardanoKeri.ReaderStatus.Status.checkpointConvicted
+CardanoKeri.ReaderStatus.Status.terminal → CardanoKeri.ReaderStatus.Status.keyTerminal
+CardanoKeri.ReaderStatus.Status.unavailable → CardanoKeri.ReaderStatus.Status.readUnavailable
+CardanoKeri.ReaderStatus.Custody.absent → CardanoKeri.ReaderStatus.Custody.noHolder
+CardanoKeri.ReaderStatus.Custody.live → CardanoKeri.ReaderStatus.Custody.checkpointLive
+CardanoKeri.ReaderStatus.Custody.convicted → CardanoKeri.ReaderStatus.Custody.checkpointConvicted
+CardanoKeri.ReaderStatus.Custody.request → CardanoKeri.ReaderStatus.Custody.terminationRequest
+CardanoKeri.ReaderStatus.Decides.active → CardanoKeri.ReaderStatus.Decides.checkpointLive
+CardanoKeri.ReaderStatus.Decides.terminal → CardanoKeri.ReaderStatus.Decides.keyTerminal
+
+# theorems about the convicted checkpoint
+CardanoKeri.Checkpoint.pending_step_impossible → CardanoKeri.Checkpoint.checkpoint_convicted_step_impossible
+CardanoKeri.Checkpoint.trace_from_pending → CardanoKeri.Checkpoint.trace_from_checkpoint_convicted
+CardanoKeri.Checkpoint.pending_only_by_conviction → CardanoKeri.Checkpoint.checkpoint_convicted_only_by_conviction
+CardanoKeri.Checkpoint.trace_pending_convicted → CardanoKeri.Checkpoint.trace_to_checkpoint_convicted
+CardanoKeri.Checkpoint.reachable_pending_convicted → CardanoKeri.Checkpoint.reachable_checkpoint_convicted
+CardanoKeri.Checkpoint.pending_has_no_local_exit → CardanoKeri.Checkpoint.checkpoint_convicted_has_no_local_exit
+CardanoKeri.Checkpoint.pending_consumer_refused → CardanoKeri.Checkpoint.checkpoint_convicted_consumer_refused
+CardanoKeri.Checkpoint.pending_custody_observations → CardanoKeri.Checkpoint.checkpoint_convicted_custody_observations
+CardanoKeri.Checkpoint.local_progress_unless_pending_or_key_terminal → CardanoKeri.Checkpoint.local_progress_unless_checkpoint_convicted_or_key_terminal
+CardanoKeri.Checkpoint.pending_holds_minimum_ada → CardanoKeri.Checkpoint.checkpoint_convicted_holds_minimum_ada
+CardanoKeri.Checkpoint.exists_conviction_after_opening_of_pending → CardanoKeri.Checkpoint.exists_conviction_after_opening_of_checkpoint_convicted
+CardanoKeri.Checkpoint.pending_step_origin → CardanoKeri.Checkpoint.checkpoint_convicted_step_origin
+CardanoKeri.Checkpoint.pending_spend_in_system_history → CardanoKeri.Checkpoint.checkpoint_convicted_has_spend_in_system_history
+CardanoKeri.Checkpoint.pending_conviction_in_system_history → CardanoKeri.Checkpoint.checkpoint_convicted_has_conviction_in_system_history
+CardanoKeri.Application.Custody.pending_output_observation → CardanoKeri.Application.Custody.convicted_output_observation
+CardanoKeri.Application.Custody.pending_output_has_both_mints → CardanoKeri.Application.Custody.convicted_output_has_both_mints
+CardanoKeri.Application.Custody.pending_output_producer → CardanoKeri.Application.Custody.convicted_output_producer
+CardanoKeri.Application.Custody.pending_release_with_unrelated_burns → CardanoKeri.Application.Custody.convicted_output_release_with_unrelated_burns
+CardanoKeri.Application.pending_released_only_into_booking → CardanoKeri.Application.convicted_output_released_only_into_booking
+CardanoKeri.Application.termination_approval_requires_pending → CardanoKeri.Application.termination_approval_requires_checkpoint_convicted
+CardanoKeri.Application.convictedPending_inversion → CardanoKeri.Application.convictedOutput_inversion
+CardanoKeri.CheckpointDatum.pending_arity_refused → CardanoKeri.CheckpointDatum.checkpoint_convicted_arity_refused
+CardanoKeri.CheckpointDatum.pending_fields_typed → CardanoKeri.CheckpointDatum.checkpoint_convicted_fields_typed
+CardanoKeri.CheckpointDatum.pending_size → CardanoKeri.CheckpointDatum.checkpoint_convicted_size
+CardanoKeri.CheckpointDatum.pending_size_le → CardanoKeri.CheckpointDatum.checkpoint_convicted_size_le
+CardanoKeri.CheckpointDatum.pending_size_le_bound → CardanoKeri.CheckpointDatum.checkpoint_convicted_size_le_bound
+CardanoKeri.CheckpointDatum.pending_size_bound_attained → CardanoKeri.CheckpointDatum.checkpoint_convicted_size_bound_attained
+
+# definitions about the convicted checkpoint
+CardanoKeri.CheckpointDatum.pendingSizeBound → CardanoKeri.CheckpointDatum.checkpointConvictedSizeBound
+CardanoKeri.CheckpointDatum.Vectors.pendingSizes → CardanoKeri.CheckpointDatum.Vectors.checkpointConvictedSizes
+CardanoKeri.Application.pendingState → CardanoKeri.Application.checkpointConvictedState
+CardanoKeri.Application.convictedPending → CardanoKeri.Application.convictedOutput
+CardanoKeri.Application.pendingReleased → CardanoKeri.Application.convictedOutputReleased
+CardanoKeri.Application.Vectors.pendingRaw → CardanoKeri.Application.Vectors.checkpointConvictedRaw
+CardanoKeri.Application.Vectors.pendingDatumOf → CardanoKeri.Application.Vectors.checkpointConvictedDatumOf
+CardanoKeri.Application.Custody.Examples.pendingPath → CardanoKeri.Application.Custody.Examples.convictedPath
+CardanoKeri.Checkpoint.Examples.pending → CardanoKeri.Checkpoint.Examples.checkpointConvicted
+CardanoKeri.Checkpoint.Examples.pending_step → CardanoKeri.Checkpoint.Examples.checkpoint_convicted_step
+CardanoKeri.Checkpoint.Examples.registryPending → CardanoKeri.Checkpoint.Examples.registryCheckpointConvicted
+CardanoKeri.Checkpoint.Examples.registry_pending_reachable → CardanoKeri.Checkpoint.Examples.registry_checkpoint_convicted_reachable
+CardanoKeri.Registry.Examples.pending → CardanoKeri.Registry.Examples.checkpointConvicted
+CardanoKeri.Registry.Examples.pending_reachable → CardanoKeri.Registry.Examples.checkpoint_convicted_reachable
+CardanoKeri.Registry.installMember_pending_old → CardanoKeri.Registry.installMember_convicted_old
+CardanoKeri.Registry.installMembers_pending_old → CardanoKeri.Registry.installMembers_convicted_old
+
+# the record of the convicted output
+CardanoKeri.Application.PendingSpend → CardanoKeri.Application.ConvictedSpend
+CardanoKeri.Application.readPendingSpend → CardanoKeri.Application.readConvictedSpend
+CardanoKeri.Registry.Env.pendingSpend → CardanoKeri.Registry.Env.convictedSpend
+CardanoKeri.Registry.Env.pendingSpend_iff → CardanoKeri.Registry.Env.convictedSpend_iff
+CardanoKeri.Registry.Carrier.pendingSpend → CardanoKeri.Registry.Carrier.convictedSpend
+CardanoKeri.Registry.TerminationBooking.pendingReference → CardanoKeri.Registry.TerminationBooking.convictedReference
+
+# names that say "present" for the live checkpoint
+CardanoKeri.Checkpoint.T6_dreg_never_moves_between_present_states → CardanoKeri.Checkpoint.T6_dreg_never_moves_between_checkpoint_live_states
+CardanoKeri.Checkpoint.step_from_present_keeps_refund → CardanoKeri.Checkpoint.step_from_checkpoint_live_keeps_refund
+CardanoKeri.Checkpoint.present_held_amounts → CardanoKeri.Checkpoint.checkpoint_live_held_amounts
+CardanoKeri.Checkpoint.present_held_value → CardanoKeri.Checkpoint.checkpoint_live_held_value
+CardanoKeri.ReaderStatus.realized_present_is_live → CardanoKeri.ReaderStatus.realized_checkpoint_live
+
+# names that say "ordinary" for the state with nothing recorded
+CardanoKeri.Checkpoint.Suspension.Inv.ordinary_iff → CardanoKeri.Checkpoint.Suspension.Inv.base_iff
+CardanoKeri.Checkpoint.Suspension.ordinary_successor → CardanoKeri.Checkpoint.Suspension.base_successor
+CardanoKeri.Checkpoint.Suspension.ordinary_value → CardanoKeri.Checkpoint.Suspension.base_value
+CardanoKeri.Checkpoint.Suspension.suspension_from_ordinary_needs_a_new_claim → CardanoKeri.Checkpoint.Suspension.suspension_from_base_needs_a_new_claim
+
+# names that say "live" for "not convicted", which "live" no longer means
+CardanoKeri.Registry.live_cannot_book → CardanoKeri.Registry.checkpoint_not_convicted_cannot_book
+CardanoKeri.Registry.Examples.liveCarrier → CardanoKeri.Registry.Examples.unconvictedCarrier
+CardanoKeri.Registry.Examples.W6_live_booking_refused → CardanoKeri.Registry.Examples.W6_unconvicted_booking_refused
+
+# the reader's answers
+CardanoKeri.ReaderStatus.active_iff → CardanoKeri.ReaderStatus.checkpointLive_iff
+CardanoKeri.ReaderStatus.pendingTermination_iff → CardanoKeri.ReaderStatus.checkpointConvicted_iff
+CardanoKeri.ReaderStatus.terminal_iff → CardanoKeri.ReaderStatus.keyTerminal_iff
+CardanoKeri.ReaderStatus.unavailable_iff → CardanoKeri.ReaderStatus.readUnavailable_iff
+CardanoKeri.ReaderStatus.unauthenticated_unavailable → CardanoKeri.ReaderStatus.unauthenticated_read_unavailable
+CardanoKeri.ReaderStatus.no_observation_unavailable → CardanoKeri.ReaderStatus.no_observation_read_unavailable
+CardanoKeri.ReaderStatus.missing_token_alone_unavailable → CardanoKeri.ReaderStatus.missing_token_alone_read_unavailable
+CardanoKeri.ReaderStatus.incomplete_history_refusing_unavailable → CardanoKeri.ReaderStatus.incomplete_history_refusing_read_unavailable
+CardanoKeri.ReaderStatus.broken_history_unavailable → CardanoKeri.ReaderStatus.broken_history_read_unavailable
+CardanoKeri.ReaderStatus.holder_against_history_unavailable → CardanoKeri.ReaderStatus.holder_against_history_read_unavailable
+CardanoKeri.ReaderStatus.two_holders_unavailable → CardanoKeri.ReaderStatus.two_holders_read_unavailable
+CardanoKeri.ReaderStatus.unrecognised_holder_unavailable → CardanoKeri.ReaderStatus.unrecognised_holder_read_unavailable
+CardanoKeri.ReaderStatus.holder_against_leaf_unavailable → CardanoKeri.ReaderStatus.holder_against_leaf_read_unavailable
+CardanoKeri.ReaderStatus.active_leaf_without_holder_unavailable → CardanoKeri.ReaderStatus.active_leaf_without_holder_read_unavailable
+CardanoKeri.ReaderStatus.active_holder_eligibility → CardanoKeri.ReaderStatus.checkpoint_live_holder_eligibility
+CardanoKeri.ReaderStatus.eligible_holder_is_active → CardanoKeri.ReaderStatus.eligible_holder_is_checkpoint_live
+CardanoKeri.ReaderStatus.pending_termination_custody → CardanoKeri.ReaderStatus.checkpoint_convicted_custody
+CardanoKeri.ReaderStatus.pending_or_terminal_holder_refused → CardanoKeri.ReaderStatus.checkpoint_convicted_or_key_terminal_holder_refused
+CardanoKeri.ReaderStatus.pending_or_terminal_never_consumable → CardanoKeri.ReaderStatus.checkpoint_convicted_or_key_terminal_never_consumable
+CardanoKeri.ReaderStatus.lifecycle_pending_or_terminal_not_consumable → CardanoKeri.ReaderStatus.lifecycle_checkpoint_convicted_or_key_terminal_not_consumable
+CardanoKeri.ReaderStatus.realized_pending_is_convicted → CardanoKeri.ReaderStatus.realized_checkpoint_convicted
+CardanoKeri.ReaderStatus.booked_termination_is_pending → CardanoKeri.ReaderStatus.booked_termination_is_checkpoint_convicted
+CardanoKeri.Application.Custody.RefundExample.pendingAfter → CardanoKeri.Application.Custody.RefundExample.convictedAfter
+
+# example and journey states that are a convicted checkpoint
+CardanoKeri.ConsumerIdentity.Witness.Journey.pending → CardanoKeri.ConsumerIdentity.Witness.Journey.checkpointConvicted
+CardanoKeri.Checkpoint.SystemFixtures.Fixture.pending → CardanoKeri.Checkpoint.SystemFixtures.Fixture.checkpointConvicted
+
+# the state with nothing recorded, further names
+CardanoKeri.CheckpointSuspensionDatum.OrdinaryUnchanged → CardanoKeri.CheckpointSuspensionDatum.BaseUnchanged
+CardanoKeri.CheckpointSuspensionDatum.ordinaryUnchanged_holds → CardanoKeri.CheckpointSuspensionDatum.baseUnchanged_holds
+CardanoKeri.Checkpoint.Sys.activeWriterDatum → CardanoKeri.Checkpoint.Sys.checkpointLiveWriterDatum
+# instances the compiler derived for the record of the convicted output
+CardanoKeri.Application.instDecidableEqPendingSpend → CardanoKeri.Application.instDecidableEqConvictedSpend
+CardanoKeri.Application.instFromJsonPendingSpend → CardanoKeri.Application.instFromJsonConvictedSpend
+CardanoKeri.Application.instReprPendingSpend → CardanoKeri.Application.instReprConvictedSpend
+CardanoKeri.Application.instToJsonPendingSpend → CardanoKeri.Application.instToJsonConvictedSpend

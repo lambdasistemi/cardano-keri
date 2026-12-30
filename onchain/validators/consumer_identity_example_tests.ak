@@ -12,7 +12,7 @@ use cardano/transaction.{
 }
 use cardano_keri/consumer.{Context, Params, Token}
 use cardano_keri/consumer_checkpoint_datum_check.{
-  live_datum, pending_datum, version_one_datum,
+  convicted_datum, live_datum, version_one_datum,
 }
 use cardano_keri/consumer_identity_check.{IdentityVector, context_of}
 use cardano_keri/consumer_identity_vectors.{
@@ -118,9 +118,9 @@ test refuses_quantity_two() {
 }
 
 /// Lean `written_holding_iff`: a written datum of a state that is not consumable is refused.
-test refuses_a_holding_with_termination_pending() {
+test refuses_a_convicted_holding() {
   let v = vector_transferable_aid()
-  spends(v, v.asset, 1) && !spends_with(v, v.asset, 1, pending_datum(v.aid))
+  spends(v, v.asset, 1) && !spends_with(v, v.asset, 1, convicted_datum(v.aid))
 }
 
 /// Lean `version_one_holding_refused`.

@@ -5,13 +5,15 @@
 //// datum with the top-up mark clear and set, beside the typed inputs they
 //// were built from.
 
-use cardano_keri/checkpoint/datum.{CheckpointDatumV2, KeyMaterial, Live}
+use cardano_keri/checkpoint/datum.{
+  CheckpointDatumV2, CheckpointLive, KeyMaterial,
+}
 use cardano_keri/checkpoint/threshold.{Unweighted}
 
 pub const amount: Int = 3500000
 
 pub const live_clear: CheckpointDatumV2 =
-  Live {
+  CheckpointLive {
     aid: #"454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550",
     sn: 4,
     epoch: 2,
@@ -37,7 +39,7 @@ pub const live_clear: CheckpointDatumV2 =
   }
 
 pub const live_marked: CheckpointDatumV2 =
-  Live {
+  CheckpointLive {
     aid: #"454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550",
     sn: 4,
     epoch: 2,

@@ -106,7 +106,7 @@ attesting deployment claims tx =
 
 liveOf :: TxOut ConwayEra -> CheckpointDatumV2
 liveOf out = case inlineDatumOf out >>= checkpointDatumFromData of
-    Just (V2 live@Live{}) -> live
+    Just (V2 live@CheckpointLive{}) -> live
     _ -> error "a live datum"
 
 checkpointPolicyOf :: RegistryDeployment -> ByteString

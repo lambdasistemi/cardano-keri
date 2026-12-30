@@ -263,7 +263,7 @@ theorem reach_ind {p : Params} {env : DEnv} {P : Sys → Prop} (hinit : P Sys.in
 /-- The parent relation as `known` records it. -/
 def KnownRel (s : Sys) (a b : AID) : Prop := s.known a = some (some b)
 
-/-- The structural invariants: every present checkpoint agrees with `known`
+/-- The structural invariants: every live checkpoint agrees with `known`
 and is well-formed; an unknown AID has no checkpoint and no certificate
 names it as parent; every `known` edge leads to a known AID and the edges
 admit a strict ranking; certificate names are distinct. -/

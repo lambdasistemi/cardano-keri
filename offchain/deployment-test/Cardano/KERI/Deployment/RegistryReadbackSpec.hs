@@ -403,14 +403,14 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             kinds [suspends, Move (Just (advanceAction Attested 0)) (Rewrite (\r -> withFacts (rotatedBy 2 r) (\l -> l{lvToppedUp = True})))]
                 >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
         it "leaves a Suspend or a Settle unclassified when it changes the facts or records another rotation" $ do
-            kinds [Move (Just (suspendSpendRedeemerData 0)) (Rewrite (\r -> ClaimedDatum (recordedLive r){lvEpoch = lvEpoch (recordedLive r) + 1} (SuspensionClaim "x" 5 "y" 1 1)))]
+            kinds [Move (Just (suspendSpendRedeemerData 0)) (Rewrite (\r -> CheckpointClaimedDatum (recordedLive r){lvEpoch = lvEpoch (recordedLive r) + 1} (SuspensionClaim "x" 5 "y" 1 1)))]
                 >>= (`shouldSatisfy` unclassifiedAs "changes the facts")
-            kinds [suspends, Move (Just (settleSpendRedeemerData 1 0)) (Rewrite (\case ClaimedDatum l c -> SuspendedDatum l (RecordedRotation (scSn c) "z"); other -> other))]
+            kinds [suspends, Move (Just (settleSpendRedeemerData 1 0)) (Rewrite (\case CheckpointClaimedDatum l c -> CheckpointSuspendedDatum l (RecordedRotation (scSn c) "z"); other -> other))]
                 >>= (`shouldSatisfy` lastUnclassifiedAs "another rotation")
         it "reads a TopUp of a claimed checkpoint as a TopUp only when the claim is kept byte for byte" $ do
             kinds [suspends, Move (Just (topUpAction 5)) marksRecord]
                 `shouldReturn` Right [(SuspendMove, RedeemerAndDatums), (TopUpMove, RedeemerAndDatums)]
-            kinds [suspends, Move (Just (topUpAction 5)) (Rewrite (\r -> case markedRecord r of ClaimedDatum l c -> ClaimedDatum l c{scDigest = "q"}; other -> other))]
+            kinds [suspends, Move (Just (topUpAction 5)) (Rewrite (\r -> case markedRecord r of CheckpointClaimedDatum l c -> CheckpointClaimedDatum l c{scDigest = "q"}; other -> other))]
                 >>= (`shouldSatisfy` lastUnclassifiedAs "changes more than the top-up mark")
         it "leaves a TopUp of an already marked checkpoint unclassified" $
             kinds [topsUp, topsUp] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [TopUpMove, UnclassifiedMove "the TopUp is of a checkpoint already marked"]))
@@ -438,8 +438,8 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
         it "leaves the moves on both sides of a datum that is supplied and is no live checkpoint datum unclassified, not as an absent one" $ do
             kinds [Move (Just (advanceAction Attested 0)) Garbage, advanceTo Attested 2]
                 >>= (`shouldSatisfy` allUnclassifiedAs ["the datum after the move", "the datum before the move"])
-            kinds [Move (Just (advanceAction Attested 0)) Terminated, advanceTo Attested 2]
-                >>= (`shouldSatisfy` allUnclassifiedAs ["pending-termination", "pending-termination"])
+            kinds [Move (Just (advanceAction Attested 0)) Convicted, advanceTo Attested 2]
+                >>= (`shouldSatisfy` allUnclassifiedAs ["convicted checkpoint", "convicted checkpoint"])
         it "reads the action alone, and says so, only for valid actions whose datum is not shown at all" $ do
             kinds [Move (Just (advanceAction Attested 0)) Absent, advanceTo Attested 2] `shouldReturn` Right [(AdvanceMove, RedeemerOnly), (AdvanceMove, RedeemerOnly)]
             kinds [Move (Just (freezeAction Attested 0)) Absent, topsUp] `shouldReturn` Right [(FreezeMove, RedeemerOnly), (TopUpMove, RedeemerOnly)]
@@ -470,7 +470,7 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             kinds [Move (Just (PLC.Constr 3 [PLC.B "x", PLC.I 0])) (Edit id)] >>= (`shouldSatisfy` invalidEvidence)
             kinds [Move (Just (freezeAttestedSpendRedeemerData 0 1)) (Edit (\l -> l{lvFrozen = True}))] >>= (`shouldSatisfy` invalidEvidence)
             kinds [Move (Just (advanceAction Attested 0)) Garbage, advanceTo Attested 2] >>= (`shouldSatisfy` allInvalidEvidence)
-            kinds [Move (Just (advanceAction Attested 0)) Terminated, advanceTo Attested 2] >>= (`shouldSatisfy` allInvalidEvidence)
+            kinds [Move (Just (advanceAction Attested 0)) Convicted, advanceTo Attested 2] >>= (`shouldSatisfy` allInvalidEvidence)
         it "is not linked when the move the provider shows does not spend a checkpoint of the identifier" $ do
             w <- worldOf "case:B empty"
             let stray = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.fromList [snd (wHolding w)])
@@ -641,8 +641,8 @@ garble tx = tx & witsTxL . rdmrsTxWitsL %~ (\(Redeemers m) -> Redeemers (Map.map
 -- | A move of the checkpoint: the spend redeemer it carries (none: no redeemer) and the datum it leaves.
 data Move = Move (Maybe PLC.Data) Leaves
 
--- | The datum a move leaves: the spent datum edited, the spent record rewritten, none shown, not a checkpoint datum, a pending termination.
-data Leaves = Edit (CheckpointDatumV2 -> CheckpointDatumV2) | Rewrite (RecordedDatum -> RecordedDatum) | Absent | Garbage | Terminated
+-- | The datum a move leaves: the spent datum edited, the spent record rewritten, none shown, not a checkpoint datum, a convicted checkpoint's datum.
+data Leaves = Edit (CheckpointDatumV2 -> CheckpointDatumV2) | Rewrite (RecordedDatum -> RecordedDatum) | Absent | Garbage | Convicted
 
 {- | The actions as the validator's wire carries them.
 | The generation of the deployment an action is written for: the attested one carries the successor index, the deployed one does not.
@@ -664,9 +664,9 @@ topUpAction = topUpSpendRedeemerData
 -- | The same record with its live facts edited.
 withFacts :: RecordedDatum -> (CheckpointDatumV2 -> CheckpointDatumV2) -> RecordedDatum
 withFacts record edit = case record of
-    OrdinaryDatum l -> OrdinaryDatum (edit l)
-    ClaimedDatum l c -> ClaimedDatum (edit l) c
-    SuspendedDatum l r -> SuspendedDatum (edit l) r
+    NoRecordDatum l -> NoRecordDatum (edit l)
+    CheckpointClaimedDatum l c -> CheckpointClaimedDatum (edit l) c
+    CheckpointSuspendedDatum l r -> CheckpointSuspendedDatum (edit l) r
 
 -- | The record with the top-up mark set and nothing else changed.
 markedRecord :: RecordedDatum -> RecordedDatum
@@ -681,14 +681,14 @@ suspends :: Move
 suspends =
     Move
         (Just (suspendSpendRedeemerData 0))
-        (Rewrite (\r -> ClaimedDatum (recordedLive r) (SuspensionClaim (BS.replicate 29 1) (lvSn (recordedLive r) + 2) (BS.replicate 32 9) 1_000 22_000_000)))
+        (Rewrite (\r -> CheckpointClaimedDatum (recordedLive r) (SuspensionClaim (BS.replicate 29 1) (lvSn (recordedLive r) + 2) (BS.replicate 32 9) 1_000 22_000_000)))
 
 -- | A Settle: the same facts, suspended on the claimed rotation.
 settles :: Move
 settles =
     Move
         (Just (settleSpendRedeemerData 1 0))
-        (Rewrite (\case ClaimedDatum l c -> SuspendedDatum l (RecordedRotation (scSn c) (scDigest c)); other -> other))
+        (Rewrite (\case CheckpointClaimedDatum l c -> CheckpointSuspendedDatum l (RecordedRotation (scSn c) (scDigest c)); other -> other))
 
 -- | An Advance that refutes a claim or lifts a suspension: the facts rotated by some sequences, ordinary again.
 resolvesBy :: Integer -> Move
@@ -702,7 +702,7 @@ refutesEarlierBy delta =
 
 rotatedBy :: Integer -> RecordedDatum -> RecordedDatum
 rotatedBy delta r =
-    let l = recordedLive r in OrdinaryDatum l{lvSn = lvSn l + delta, lvEpoch = lvEpoch l + 1, lvToppedUp = False}
+    let l = recordedLive r in NoRecordDatum l{lvSn = lvSn l + delta, lvEpoch = lvEpoch l + 1, lvToppedUp = False}
 
 -- | An Advance to a native sequence: one more epoch, nothing marked.
 advanceTo :: Form -> Integer -> Move
@@ -727,7 +727,7 @@ movedWorld :: [Move] -> IO (World, [HistoricalTransaction], (TxIn, TxOut ConwayE
 movedWorld moves = do
     w <- worldOf "case:B empty"
     let baseLive = case inlineDatumOf (snd (wHolding w)) >>= checkpointDatumFromData of
-            Just (V2 live@Live{}) -> live
+            Just (V2 live@CheckpointLive{}) -> live
             _ -> error "the fold leaves a live datum"
         step (acc, spent) move =
             let tx = movedTx baseLive move spent
@@ -744,12 +744,12 @@ movedTx base (Move action leaves) (ref, out) =
         & witsTxL . rdmrsTxWitsL .~ Redeemers (maybe Map.empty (\a -> Map.singleton (ConwaySpending (AsIx 0)) (Data a, ExUnits 0 0)) action)
   where
     moved = case (leaves, inlineDatumOf out >>= checkpointDatumFromData) of
-        (Rewrite change, _) -> out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (change (fromMaybe (OrdinaryDatum base) (inlineDatumOf out >>= recordedDatumFromData))))
-        (Edit change, Just (V2 live@Live{})) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change live)))
+        (Rewrite change, _) -> out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (change (fromMaybe (NoRecordDatum base) (inlineDatumOf out >>= recordedDatumFromData))))
+        (Edit change, Just (V2 live@CheckpointLive{})) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change live)))
         (Edit change, _) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (change base)))
         (Absent, _) -> out & datumTxOutL .~ NoDatum
         (Garbage, _) -> out & datumTxOutL .~ mkInlineDatum (PLC.I 5)
-        (Terminated, _) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (TerminationPending "x" 0 0)))
+        (Convicted, _) -> out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (CheckpointConvicted "x" 0 0)))
 
 transitionsOf :: Either ReadFailure (Maybe Readback) -> Either String [(TransitionKind, TransitionEvidence)]
 transitionsOf = \case

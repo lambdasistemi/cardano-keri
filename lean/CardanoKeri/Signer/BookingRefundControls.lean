@@ -44,7 +44,7 @@ def requests (first second : Nat) : Nat → Option ApplicationDatum
 
 /-- The initial state of `aid`, recording the refund address `raw`. -/
 def committed (aid raw : Nat) : CardanoKeri.ConsumerIdentity.DecodedDatum :=
-  ⟨aid, .present ⟨0, 0, false, false, 1, raw, 0, false⟩⟩
+  ⟨aid, .checkpointLive ⟨0, 0, false, false, 1, raw, 0, false⟩⟩
 
 theorem requests_are_two (first second raw : Nat) (h : requests first second raw ≠ none) :
     raw = 700 ∨ raw = 702 := by
@@ -111,7 +111,7 @@ def oneBooking (payer : Address) : Observation :=
 
 /-- Two bookings, two keys, two approvals and two attestations, paid by `payer`. -/
 def twoBookings (payer : Address) (actions : List Application.Action) : Observation :=
-  observation [owned payer (cash 91 0 0 50)]
+  observation (redeemers := 3) [owned payer (cash 91 0 0 50)]
     [request, secondRequest ⟨100, 1⟩, owned payer { cash 100 2 0 16 with
       assets := [(bookingAttestation, 1), (secondAttestation 1, 1)] }]
     [(approval, 1), (secondApproval, 1), (bookingAttestation, 1), (secondAttestation 1, 1)]
@@ -119,7 +119,7 @@ def twoBookings (payer : Address) (actions : List Application.Action) : Observat
 
 /-- The second request is folded and the first is booked, paid by `payer`. -/
 def foldAndBooking (payer : Address) (actions : List Application.Action) : Observation :=
-  observation [secondRequest ⟨95, 3⟩, owned payer bookerFunds]
+  observation (redeemers := 6) [secondRequest ⟨95, 3⟩, owned payer bookerFunds]
     [request, { carrier with reference := ⟨100, 1⟩, datum := .application 776 },
       owned payer { cash 100 2 0 14 with assets := [(bookingAttestation, 1)] }]
     [(approval, 1), (bookingAttestation, 1), (secondApproval, -1), (active, 1)]
@@ -134,7 +134,7 @@ def terminationBooking (payer : Address) : Observation :=
 /-- Two bookings with a termination booking between them, paid by `payer`, with a fee of 1. -/
 def bookingAfterTwoActions (payer : Address) : Observation :=
   let two := twoBookings payer []
-  observation (convicted :: two.inputs) (two.outputs ++ [{ bookedRequest with reference := ⟨100, 3⟩ }])
+  observation (redeemers := 4) (convicted :: two.inputs) (two.outputs ++ [{ bookedRequest with reference := ⟨100, 3⟩ }])
     (two.assets.mint ++ [(terminationToken, 1)])
     [.bookRegistration 0, .bookTermination convicted.reference 3 rid 11, .bookRegistration 1]
     [record] [7, 51] ⟨0, 1⟩

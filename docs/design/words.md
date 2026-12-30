@@ -18,14 +18,14 @@ links each to its clause of the specification.
 
 ```mermaid
 flowchart TB
-    start(( )) --> Absent["<b>Absent</b><br/>register — the conviction bond D_reg, the freeze bond B and the pool are posted"]
-    Absent -->|register| Active["<b>Active</b><br/>rotate — a hunter lands it; the premium P goes to the payee it names when the pool covers it<br/>poison — the owner's lock#59; any witnessed rotation clears it<br/>freeze — B goes to the payee the freeze names when the pool is below P<br/>deposit — a rotation that refills B"]
-    Active -->|duplicity proof| Pending["<b>Pending conviction</b><br/>retained custody#59; no local exit"]
-    Pending -->|associated consuming Registry fold| Convicted["<b>Convicted</b><br/>token burned#59; registry key permanently retired"]
+    start(( )) --> KeyUnknown["<b>Key unknown</b><br/>register — the conviction bond D_reg, the freeze bond B and the pool are posted"]
+    KeyUnknown -->|register| Live["<b>Checkpoint live</b><br/>rotate — a hunter lands it; the premium P goes to the payee it names when the pool covers it<br/>poison — the owner's lock#59; any witnessed rotation clears it<br/>freeze — B goes to the payee the freeze names when the pool is below P<br/>deposit — a rotation that refills B"]
+    Live -->|duplicity proof| Convicted["<b>Checkpoint convicted</b><br/>no local exit#59; a booked termination moves the token to the request"]
+    Convicted -->|associated consuming Registry fold| KeyTerminal["<b>Key terminal</b><br/>token burned#59; registry key terminal for good"]
 ```
 
-A consumer trusts an active checkpoint only once it is at least the juvenility window `W` old (`born_at + W ≤ now`). There is no owner exit: no close, no parked output and
-no revival; a checkpoint is alive until it is convicted.
+A consumer trusts a live checkpoint only once it is at least the juvenility window `W` old (`born_at + W ≤ now`). There is no owner exit: no close, no parked output and
+no revival; only a conviction ends a checkpoint.
 
 A conviction pays the addressed D/B/pool flows defined by Checkpoint.
 `Samaritan.Reap` describes termination booking after conviction.
@@ -52,7 +52,13 @@ than paid here.
 | **the cage** | An MPFS store: a Merkle Patricia Forestry map whose every update passes through one validator. The registry is such a store, made permissionless. | Undefined jargon on the pages that use it. | *store*, *vault*, *registry contract*. | Keep and define. It is the MPFS project's own word for the pattern. |
 | **the samaritan** | The economic role of a termination booker; the folder is a separate role, and a request's declared tip is ordinary transaction value, not an automatic payment to a named person. `Samaritan.Reap` models the convicted carrier’s booking split: carrier minimum ADA funds request minimum ADA plus declared tip, and the remainder is the booking premium. Booker non-loss requires that premium to cover the external booking fee; self-fold recovery also requires the theorem’s accepted-fold and addressed-output premises. | Appears as a Lean file name in prose, undefined. | *reaper*, *applier*. | Keep, define, and confine it to the registry design page. |
 | **parked** | Retired. It named a retained output after the owner's close, revived by a later rotation; there is no owner exit, so there is no parked state. Parking may return only with an economic model that settles who holds the deposit while parked and how a sponsor is tracked. | None; the objection was to its undefined use. | *dormant*, *closed*, *tombstoned*. | Retired. |
-| **convicted** | The terminal state after a duplicity proof and its associated consuming Registry fold. The proof first enters pending custody; the conviction pays the conviction bond to the payee of its commitment and the freeze bond still held and the pool to the refund address. Nothing reopens the retired identity. | None; the objection was to its undefined use. | *tombstoned*, *burned*. | Keep and define. |
+| **checkpoint convicted** | Said of a checkpoint only: a duplicity proof was accepted against it. The token stays with the convicted checkpoint until the termination is booked, then with the request until the fold; the conviction pays the conviction bond to the payee of its commitment and the freeze bond still held and the pool to the refund address. The fold burns the token and makes the key terminal; the alias stays. Nothing reopens a terminal key. | None; the objection was to its undefined use. | *tombstoned*, *burned*. | Keep and define. |
+| **key unknown** | The state of a key the registry has no record of. Two refusals name it. The registry simulator's `key-unknown` refuses the termination of a key with no record (a key it records as absent is refused as `not-booked`). The checkpoint simulator's `key-unknown-needs-register` refuses any local step but a registration in this state. | | | Keep and define. |
+| **checkpoint live** | A checkpoint that is not convicted, not claimed and not suspended. A consumer may still refuse it, for example while it is poisoned, frozen or younger than `W`. | None. | | Keep and define. |
+| **checkpoint claimed** | A bonded claim is open against the checkpoint: that the rotation following its establishment event, signed by its committed next keys, lacks the outgoing quorum. Its keys are refused while the claim is open; whoever refutes it removes the claim and takes its bond, less a treasury amount. | None. | | Keep and define. |
+| **checkpoint suspended** | A claim settled unrefuted: the claimant took back its bond and was paid the freeze bond. Consumers refuse the checkpoint until the claimed rotation arrives with its quorum receipts and the freeze bond is posted again. A suspension is not a conviction. | None. | | Keep and define. |
+| **key active** | The state of a registered key that is not terminal: its checkpoint is live, claimed, suspended or convicted, or its termination is booked and not yet folded. | | | Keep and define. |
+| **key terminal** | The state after a duplicity proof and its associated consuming Registry fold. Nothing reopens it. | | | Keep and define. |
 | **freeze bond** `B` | What a freeze pays to the payee it names when the owner's pool is below the premium; a `deposit` rotation refills it. | Older pages call the same money the *delay bond*. | *delay bond* (the retired enforcement economy's name). | Keep and define; *delay bond* is not used for the accepted design. |
 | **conviction bond** `D_reg` | The stake a duplicity proof seizes. Never a fee source. | Older pages call it the *divergence bond*, the *registration bond* or the *deposit*. | *registration bond* (survives only as the shipped V1 deployment parameter). | Keep and define. |
 | **the pool** | The owner's advance funds, from which the premium is paid; anyone may top it up. | Collides with the *witness pool* and the *stake pool*. | *advance fund*, *purse*. | Keep and define; the other two pools are always written with their qualifier. |

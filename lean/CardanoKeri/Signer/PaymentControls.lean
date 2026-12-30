@@ -86,7 +86,7 @@ theorem tagged_payment_is_a_payment :
     paymentOf (releaseTerms i rp Checkpoint.Examples.p) carrier.reference hunterPayment =
       some (6, 1) ∧
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 5) carrier rotatedFlow (.present rotatedLive) rotationOfFive := by
+      (payerOf 5) carrier rotatedFlow (.checkpointLive rotatedLive) rotationOfFive := by
   signer_decide
 
 /-- A payment made without a datum, with another input's repayment datum, with a token or with a
@@ -104,11 +104,11 @@ theorem payment_needs_its_checkpoint_tag :
 /-- The transactions that pay the hunter so are not nothing but the step's payments. -/
 theorem checkpoint_payment_without_its_tag_is_refused :
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-        (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithoutDatum ∧
+        (payerOf 5) carrier rotatedFlow (.checkpointLive rotatedLive) paymentWithoutDatum ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-        (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithOtherDatum ∧
+        (payerOf 5) carrier rotatedFlow (.checkpointLive rotatedLive) paymentWithOtherDatum ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-        (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithStake := by
+        (payerOf 5) carrier rotatedFlow (.checkpointLive rotatedLive) paymentWithStake := by
   signer_decide
 
 /-! ## The conviction's refund and convictor -/
@@ -132,13 +132,13 @@ def convictorPaymentOtherDatum : Observation :=
 the conviction spends. -/
 theorem conviction_payments_need_their_checkpoint_tag :
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-        (payerOf 7) advanced convictFlow (.terminationPending rotatedLive.hash)
+        (payerOf 7) advanced convictFlow (.checkpointConvicted rotatedLive.hash)
         convictionRefundWithoutDatum ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-        (payerOf 8) advanced convictFlow (.terminationPending rotatedLive.hash)
+        (payerOf 8) advanced convictFlow (.checkpointConvicted rotatedLive.hash)
         convictorPaymentWithoutDatum ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-        (payerOf 8) advanced convictFlow (.terminationPending rotatedLive.hash)
+        (payerOf 8) advanced convictFlow (.checkpointConvicted rotatedLive.hash)
         convictorPaymentOtherDatum := by
   signer_decide
 
@@ -175,11 +175,11 @@ def hunterToPayerUntagged : Observation :=
 /-- A hunter who is the payer is paid by an output naming the carrier, or the signer refuses. -/
 theorem hunter_who_is_the_payer_needs_the_tag :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 6) carrier rotatedFlow (.present rotatedLive) advanceObs ∧
+      (payerOf 6) carrier rotatedFlow (.checkpointLive rotatedLive) advanceObs ∧
     FlowPaid (releaseTerms i rp Checkpoint.Examples.p) advanceObs.outputs carrier.reference
       rotatedFlow ∧
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 6) carrier rotatedFlow (.present rotatedLive) hunterToPayerUntagged ∧
+      (payerOf 6) carrier rotatedFlow (.checkpointLive rotatedLive) hunterToPayerUntagged ∧
     ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) hunterToPayerUntagged.outputs
       carrier.reference rotatedFlow := by
   refine ⟨by signer_decide, flowPaid_of_payments (by signer_decide), by signer_decide, ?_⟩
@@ -197,11 +197,11 @@ def convictorToPayerUntagged : Observation :=
 refuses. -/
 theorem convictor_who_is_the_payer_needs_the_tag :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 7) advanced convictFlow (.terminationPending rotatedLive.hash) convictionObs ∧
+      (payerOf 7) advanced convictFlow (.checkpointConvicted rotatedLive.hash) convictionObs ∧
     FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictionObs.outputs advanced.reference
       convictFlow ∧
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 7) advanced convictFlow (.terminationPending rotatedLive.hash)
+      (payerOf 7) advanced convictFlow (.checkpointConvicted rotatedLive.hash)
       convictorToPayerUntagged ∧
     ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictorToPayerUntagged.outputs
       advanced.reference convictFlow := by
@@ -227,12 +227,12 @@ def convictionRefundeeUntagged : Observation :=
 the signer refuses. -/
 theorem conviction_refund_to_the_payer_needs_the_tag :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 42) advanced convictFlow (.terminationPending rotatedLive.hash)
+      (payerOf 42) advanced convictFlow (.checkpointConvicted rotatedLive.hash)
       convictionRefundeeTagged ∧
     FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictionRefundeeTagged.outputs
       advanced.reference convictFlow ∧
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 42) advanced convictFlow (.terminationPending rotatedLive.hash)
+      (payerOf 42) advanced convictFlow (.checkpointConvicted rotatedLive.hash)
       convictionRefundeeUntagged ∧
     ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictionRefundeeUntagged.outputs
       advanced.reference convictFlow := by
@@ -250,7 +250,7 @@ def secondRequest : ObservedOutput := {request with reference := ⟨95, 3⟩}
 /-- Two returns, to the same refund address (42), each paid 16 in an output of its own, naming its
 own request (802 and 803). -/
 def twoReturnsPaidEach : Observation :=
-  observation [request, secondRequest, returnFunds]
+  observation (redeemers := 3) [request, secondRequest, returnFunds]
     [{cash 104 0 42 16 with datum := .application 802},
       {cash 104 1 42 16 with datum := .application 803}, cash 104 2 6 10]
     [(approval, -2)] [.returnRegistration request.reference, .returnRegistration secondRequest.reference]

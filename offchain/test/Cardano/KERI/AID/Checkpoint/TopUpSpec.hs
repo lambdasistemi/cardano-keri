@@ -105,7 +105,7 @@ baseFields =
 
 toDatum :: Fields -> CheckpointDatumV2
 toDatum Fields{..} =
-    Live
+    CheckpointLive
         { lvAid = fAid
         , lvSn = fSn
         , lvEpoch = fEpoch
@@ -122,8 +122,8 @@ live :: Bool -> Bool -> Bool -> CheckpointDatumV2
 live poisoned frozen toppedUp =
     toDatum baseFields{fPoisoned = poisoned, fFrozen = frozen, fToppedUp = toppedUp}
 
-pending :: CheckpointDatumV2
-pending = TerminationPending{tpAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P", tpSn = 4, tpEpoch = 2}
+convicted :: CheckpointDatumV2
+convicted = CheckpointConvicted{tpAid = "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P", tpSn = 4, tpEpoch = 2}
 
 floorOf :: CheckpointDatumV2 -> Integer
 floorOf = valueFloor (tuMinAda params) (tuDeposit params) (tuBond params)
@@ -147,9 +147,9 @@ the amount with the mark set, so a refused cell is refused by a guard.
 -}
 cellInput :: CorpusTopUp -> TopUpInput
 cellInput cell
-    | tuPending cell =
+    | tuConvicted cell =
         TopUpInput
-            { tiSpentDatum = pending
+            { tiSpentDatum = convicted
             , tiSpentLovelace = tuMinAda params
             , tiAmount = amount
             , tiSuccessorDatum = live False False True
@@ -262,8 +262,8 @@ spec = describe "bounded top-up (Lean Step.topUp, Step.register)" $ do
                         }
         it "writes the mark and nothing else" $
             markedLive (live True False False) `shouldBe` Just (live True False True)
-        it "writes no mark on a pending termination or a marked datum" $ do
-            markedLive pending `shouldBe` Nothing
+        it "writes no mark on a convicted datum or a marked datum" $ do
+            markedLive convicted `shouldBe` Nothing
             markedLive (live False False True) `shouldBe` Nothing
 
     describe "what a top-up refuses in its successor" $ do

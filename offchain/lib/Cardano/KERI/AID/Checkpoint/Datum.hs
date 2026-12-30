@@ -17,9 +17,9 @@ The datum carries the facts of a checkpoint state:
 
 @
 CheckpointDatumV2
-  = Live                -- Constr 0, 9 fields:
+  = CheckpointLive      -- Constr 0, 9 fields:
       { aid, sn, epoch, poisoned, frozen, born_at, refund_to, topped_up, keys }
-  | TerminationPending  -- Constr 1, 3 fields, no key material:
+  | CheckpointConvicted  -- Constr 1, 3 fields, no key material:
       { aid, sn, epoch }
 KeyMaterial             -- Constr 0, 6 fields:
   { cur_keys, cur_threshold, next_keys, next_threshold, witnesses, toad }
@@ -76,7 +76,7 @@ module Cardano.KERI.AID.Checkpoint.Datum (
     spellingOfView,
     datumKeyState,
     datumFacts,
-    isTerminationPending,
+    isCheckpointConvicted,
     keyMaterialOf,
     rotatedLive,
     convictedOf,
@@ -187,7 +187,7 @@ data KeyMaterial = KeyMaterial
 -- | The version 2 checkpoint datum.
 data CheckpointDatumV2
     = -- | A checkpoint that is alive (Constr 0, nine fields).
-      Live
+      CheckpointLive
         { lvAid :: !ByteString
         -- ^ the qualified CESR text of the identifier
         , lvSn :: !Integer
@@ -207,9 +207,9 @@ data CheckpointDatumV2
         , lvKeys :: !KeyMaterial
         }
     | {- | A convicted checkpoint awaiting completion (Constr 1, three fields,
-      no key material: no step reads the keys of a pending checkpoint).
+      no key material: no step reads the keys of a convicted checkpoint).
       -}
-      TerminationPending
+      CheckpointConvicted
         { tpAid :: !ByteString
         , tpSn :: !Integer
         , tpEpoch :: !Integer
@@ -304,7 +304,7 @@ instance FromData KeyMaterial where
     fromBuiltinData _ = Nothing
 
 instance ToData CheckpointDatumV2 where
-    toBuiltinData Live{..} =
+    toBuiltinData CheckpointLive{..} =
         BuiltinData $
             Constr
                 0
@@ -318,7 +318,7 @@ instance ToData CheckpointDatumV2 where
                 , boolData lvToppedUp
                 , asData lvKeys
                 ]
-    toBuiltinData TerminationPending{..} =
+    toBuiltinData CheckpointConvicted{..} =
         BuiltinData $
             Constr 1 [B tpAid, I tpSn, I tpEpoch]
 
@@ -335,7 +335,7 @@ instance FromData CheckpointDatumV2 where
             lvToppedUp <- unBool toppedUp
             lvKeys <- fromBuiltinData (BuiltinData keys)
             pure
-                Live
+                CheckpointLive
                     { lvAid = aid
                     , lvSn = sn
                     , lvEpoch = epoch
@@ -344,7 +344,7 @@ instance FromData CheckpointDatumV2 where
                     , ..
                     }
     fromBuiltinData (BuiltinData (Constr 1 [B aid, I sn, I epoch])) =
-        Just TerminationPending{tpAid = aid, tpSn = sn, tpEpoch = epoch}
+        Just CheckpointConvicted{tpAid = aid, tpSn = sn, tpEpoch = epoch}
     fromBuiltinData _ = Nothing
 
 -- | The public Plutus 'Data' tree of a checkpoint datum.
@@ -469,13 +469,13 @@ declaration.
 -}
 datumV2InceptionWellFormed :: CheckpointDatumV2 -> Either DatumError ()
 datumV2InceptionWellFormed = \case
-    Live{lvSn, lvEpoch, lvBornAt, lvKeys = KeyMaterial{..}} -> do
+    CheckpointLive{lvSn, lvEpoch, lvBornAt, lvKeys = KeyMaterial{..}} -> do
         unless (lvSn >= 0) (Left NegativeSn)
         unless (lvEpoch >= 0) (Left NegativeEpoch)
         unless (lvBornAt >= 0) (Left NegativeBornAt)
         raw <- maybe (Left KeyNotQualified) Right (keyPayloads kmCurKeys)
         keyMaterialDeclaration raw kmCurThreshold kmNextKeys kmNextThreshold kmWitnesses kmToad
-    d@TerminationPending{} -> datumV2WellFormed d
+    d@CheckpointConvicted{} -> datumV2WellFormed d
 
 {- | Write-time validity of a version 2 datum: the numbers it carries are
 non-negative and its key material obeys the key-state rules. No rule on
@@ -483,12 +483,12 @@ the identifier text or the refund address.
 -}
 datumV2WellFormed :: CheckpointDatumV2 -> Either DatumError ()
 datumV2WellFormed = \case
-    Live{lvSn, lvEpoch, lvBornAt, lvKeys} -> do
+    CheckpointLive{lvSn, lvEpoch, lvBornAt, lvKeys} -> do
         unless (lvSn >= 0) (Left NegativeSn)
         unless (lvEpoch >= 0) (Left NegativeEpoch)
         unless (lvBornAt >= 0) (Left NegativeBornAt)
         keysWellFormed lvKeys
-    TerminationPending{tpSn, tpEpoch} -> do
+    CheckpointConvicted{tpSn, tpEpoch} -> do
         unless (tpSn >= 0) (Left NegativeSn)
         unless (tpEpoch >= 0) (Left NegativeEpoch)
 
@@ -536,19 +536,19 @@ keyStateView rawAid sn epoch KeyMaterial{..} = do
 
 {- | The key state of a live checkpoint, in the record the shared predicates and
 the readers use: a live version 2 datum whose identifier is canonical. A
-pending termination is not an active checkpoint (Lean @terminationPending@: not
-present, not consumable).
+convicted checkpoint is not a live checkpoint (Lean @CkState.checkpointConvicted@: not
+live, not consumable).
 -}
 datumKeyState :: CheckpointDatum -> Maybe KeyStateView
 datumKeyState = \case
-    V2 Live{lvAid, lvSn, lvEpoch, lvKeys} ->
+    V2 CheckpointLive{lvAid, lvSn, lvEpoch, lvKeys} ->
         aidDigest lvAid >>= \raw -> keyStateView raw lvSn lvEpoch lvKeys
-    V2 TerminationPending{} -> Nothing
+    V2 CheckpointConvicted{} -> Nothing
 
 -- | Whether the datum is a convicted checkpoint awaiting completion.
-isTerminationPending :: CheckpointDatum -> Bool
-isTerminationPending = \case
-    V2 TerminationPending{} -> True
+isCheckpointConvicted :: CheckpointDatum -> Bool
+isCheckpointConvicted = \case
+    V2 CheckpointConvicted{} -> True
     _ -> False
 
 {- | The version 2 datum of a live checkpoint output with its key state, for a
@@ -578,7 +578,7 @@ address are unchanged. 'Nothing' for a datum that is not live.
 -}
 rotatedLive :: CheckpointDatumV2 -> KeyStateView -> Maybe CheckpointDatumV2
 rotatedLive old view@KeyStateView{..} = case old of
-    Live{} ->
+    CheckpointLive{} ->
         Just
             old
                 { lvSn = cdNativeSn
@@ -587,22 +587,22 @@ rotatedLive old view@KeyStateView{..} = case old of
                 , lvToppedUp = False
                 , lvKeys = keyMaterialOf view
                 }
-    TerminationPending{} -> Nothing
+    CheckpointConvicted{} -> Nothing
 
 {- | The datum a conviction writes (Lean @Step.convict@): the identifier, the
-sequence number and the epoch of the live datum, as a pending
-termination without key material. 'Nothing' for a datum that is not live.
+sequence number and the epoch of the live datum, as a convicted
+datum without key material. 'Nothing' for a datum that is not live.
 -}
 convictedOf :: CheckpointDatumV2 -> Maybe CheckpointDatumV2
 convictedOf = \case
-    Live{lvAid, lvSn, lvEpoch} ->
+    CheckpointLive{lvAid, lvSn, lvEpoch} ->
         Just
-            TerminationPending
+            CheckpointConvicted
                 { tpAid = lvAid
                 , tpSn = lvSn
                 , tpEpoch = lvEpoch
                 }
-    TerminationPending{} -> Nothing
+    CheckpointConvicted{} -> Nothing
 
 {- | The live version 2 datum of a key state: the identifier text of its
 digest, the sequence number and epoch from the record, no poison, not frozen,
@@ -617,7 +617,7 @@ liveOfKeyState ::
     KeyStateView ->
     CheckpointDatumV2
 liveOfKeyState refund bornAt view@KeyStateView{..} =
-    Live
+    CheckpointLive
         { lvAid = qb64Aid cdCesrAid
         , lvSn = cdNativeSn
         , lvEpoch = cdSeq
@@ -648,9 +648,9 @@ liveOfInception ::
     ByteString -> Integer -> KeyStateView -> QualifiedIdentity -> CheckpointDatumV2
 liveOfInception refund bornAt view QualifiedIdentity{..} =
     case liveOfKeyState refund bornAt view of
-        live@Live{lvKeys} ->
+        live@CheckpointLive{lvKeys} ->
             live{lvAid = qiAid, lvKeys = lvKeys{kmCurKeys = qiCurKeys}}
-        pending -> pending
+        convicted -> convicted
 
 -- | The qualified spellings the datum keeps: the identifier and each current key, exactly as the event signed them.
 data QualifiedSpelling = QualifiedSpelling

@@ -2,7 +2,7 @@
 /* Fresh proof-producing Lean certificates, both actual consumers and corruption
  * controls. A build failure is setup failure, never a semantic mutation kill. */
 import assert from 'node:assert/strict';
-import{readFileSync,writeFileSync,mkdtempSync,cpSync}from'node:fs';
+import{readFileSync,writeFileSync,mkdtempSync,cpSync,rmSync}from'node:fs';
 import{execFileSync}from'node:child_process';
 import{join,resolve}from'node:path';
 import{tmpdir}from'node:os';
@@ -27,8 +27,9 @@ try {
     assert(equal(out.state,trace.final),'CLI complete final');
     assert(equal(out.records,trace.cells.map(c=>({input:c.input,command:c.command,result:c.result}))),'CLI complete records');
   }
+  let work; // the self-test's folder: removed at the very end of a passing run, kept by a failing one
   if(process.argv.includes('--selftest')) {
-    const work=mkdtempSync(join(process.env.TMPDIR||tmpdir(),'checkpoint-system-trace-'));console.log('Control artifacts: '+work);
+    work=mkdtempSync(join(process.env.TMPDIR||tmpdir(),'checkpoint-system-trace-'));console.log('Control folder, kept only if a control fails: '+work);
     for(const[name,change,expected]of[
       ['empty',c=>c.traces=[],/schema\/roster/],
       ['version',c=>c.version++,/schema\/roster/],
@@ -48,5 +49,7 @@ try {
     const rebuilt=fresh(cold);writeFileSync(join(work,'cold-rebuilt.json'),JSON.stringify(rebuilt));assert(equal(rebuilt,corpus),'cold full system output');
     console.log('PASS cold rebuild equals fresh complete output');
   }
-  console.log(JSON.stringify({...result,page,cliTraces:corpus.traces.length,corpusSha256:sha(JSON.stringify(corpus)),sources:Object.fromEntries(sources.map(f=>[f,sha(readFileSync(join(root,f)))]))}));
+  const line=JSON.stringify({...result,page,cliTraces:corpus.traces.length,corpusSha256:sha(JSON.stringify(corpus)),sources:Object.fromEntries(sources.map(f=>[f,sha(readFileSync(join(root,f)))]))});
+  if(work)rmSync(work,{recursive:true,force:true});
+  console.log(line);
 }catch(e){console.error(e.stack);process.exitCode=1;}

@@ -285,7 +285,7 @@ def refundLedger : Nat := (refundTo refundAddress).getD 0
 /-- The initial state's datum facts for an AID, with the fields a case changes. -/
 def initialFacts (sn epoch : Nat := 0) (poisoned frozen toppedUp : Bool := false)
     (bornAt : Nat := 10) (refund : Nat := refundLedger) : CardanoKeri.Checkpoint.State :=
-  .present ⟨sn, epoch, poisoned, frozen, bornAt, refund, 0, toppedUp⟩
+  .checkpointLive ⟨sn, epoch, poisoned, frozen, bornAt, refund, 0, toppedUp⟩
 
 def checkpointData (aid : String) (s : CardanoKeri.Checkpoint.State) : CheckpointDatum.Data :=
   (CheckpointDatum.datum (aidOfCesr aid) CheckpointDatum.Vectors.simpleKeys s).getD (.int 0)
@@ -304,7 +304,7 @@ def frozenRaw : Nat := otherRaw (initialFacts (frozen := true))
 def toppedUpRaw : Nat := otherRaw (initialFacts (toppedUp := true))
 def bornLaterRaw : Nat := otherRaw (initialFacts (bornAt := 11))
 def otherRefundRaw : Nat := otherRaw (initialFacts (refund := (refundTo otherAddress).getD 0))
-def pendingRaw : Nat := otherRaw (.terminationPending ⟨0, 0⟩)
+def checkpointConvictedRaw : Nat := otherRaw (.checkpointConvicted ⟨0, 0⟩)
 
 /-- The initial state of the request's AID with other key material than the committed datum. -/
 def otherKeysRaw : Nat :=
@@ -360,7 +360,7 @@ def requests : List (Nat × RegistrationData) := [
   (9015, committing toppedUpRaw),
   (9016, committing bornLaterRaw),
   (9017, committing otherRefundRaw),
-  (9018, committing pendingRaw),
+  (9018, committing checkpointConvictedRaw),
   (9019, committing (initialRaw aidE2))]
 
 def decode : DecodeApplication := fun raw =>
@@ -508,7 +508,7 @@ def booking (raw lovelace : Nat) (mint : Int := 1) (references : Bool := true)
     inputs := [], outputs := [request raw lovelace published],
     referenceInputs := if references then [config.reference] else [],
     referenceOutputs := [config, configuration foreignRegistry],
-    interval, donation := 0, actions := [.bookRegistration 0] }
+    interval, donation := 0, redeemers := if attest then 3 else 1, actions := [.bookRegistration 0] }
 
 def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation : Nat := 2)
     (datum : Nat := initialRaw aidE) (burn : Int := -1) (raw : Nat := 9001)
@@ -517,7 +517,7 @@ def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation
     inputs := [request raw (requestLovelace parameters (dataOf raw))],
     outputs := [holding holdingLovelace datum address],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval, donation, actions := [.foldRegistration ⟨60, 0⟩ 0] }
+    interval, donation, redeemers := 4, actions := [.foldRegistration ⟨60, 0⟩ 0] }
 
 /-! ## The fold the Singular client builds -/
 
@@ -556,7 +556,7 @@ the configuration record read by reference and the treasury donation. With a
 donation it is the balanced transaction (`donatingFold`); with none it is the
 fold exactly as the client builds it. -/
 def clientFoldAdapted (donation : Nat := 2) : Observation :=
-  adapted (donatingFold donation) (configuration registry) donation
+  adapted (donatingFold donation) (configuration registry) donation 4
 
 /-- A transaction of the checkpoint's own lifecycle (an advance, say) spending
 the delivered checkpoint at `address`, with no application action. The
@@ -565,7 +565,7 @@ checkpoint model's. -/
 def checkpointSpend (address : Nat) : Observation :=
   { assets := view [⟨70, 0⟩] [] [], inputs := [holding 15 (initialRaw aidE) address],
     outputs := [holding 15 (initialRaw aidE) address], referenceInputs := [], referenceOutputs := [],
-    interval := ⟨16, 17⟩, donation := 0, actions := [] }
+    interval := ⟨16, 17⟩, donation := 0, redeemers := 3, actions := [] }
 
 def return_ (refund : Nat) (interval : Interval := ⟨15, 20⟩) (address : Nat := refundAddress)
     (repayment : Nat := 9501) : Observation :=
@@ -573,7 +573,7 @@ def return_ (refund : Nat) (interval : Interval := ⟨15, 20⟩) (address : Nat 
     inputs := [request 9001 18],
     outputs := [payNaming repayment address refund, pay spenderAddress (18 - refund)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval, donation := 0, actions := [.returnRegistration ⟨60, 0⟩] }
+    interval, donation := 0, redeemers := 2, actions := [.returnRegistration ⟨60, 0⟩] }
 
 def terminationApprovalAsset : TokenId :=
   terminationApproval i.hash i.code release registry (aidOfCesr aidE)
@@ -590,23 +590,23 @@ def terminationFold (donation : Nat := 2) (references : Bool := true) : Observat
   { assets := view [⟨80, 0⟩] [(terminationApprovalAsset, -1), (active, -1)] [release.statePolicy],
     inputs := [pending], outputs := [], referenceInputs := if references then [⟨50, 0⟩] else [],
     referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation,
+    interval := ⟨12, 15⟩, donation, redeemers := 4,
     actions := [.foldTermination ⟨80, 0⟩ registry (aidOfCesr aidE)] }
 
 def terminationReturn : Observation :=
   { assets := view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [],
     inputs := [pending], outputs := [], referenceInputs := [⟨50, 0⟩],
     referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation := 0, actions := [.returnRegistration ⟨80, 0⟩] }
+    interval := ⟨12, 15⟩, donation := 0, redeemers := 2, actions := [.returnRegistration ⟨80, 0⟩] }
 
-/-- The pending-termination datum of an AID at sequence number and epoch 0. -/
-def pendingDatumOf (aid : String) : Nat :=
-  CheckpointDatum.raw (checkpointData aid (.terminationPending ⟨0, 0⟩))
+/-- The convicted datum of an AID at sequence number and epoch 0. -/
+def checkpointConvictedDatumOf (aid : String) : Nat :=
+  CheckpointDatum.raw (checkpointData aid (.checkpointConvicted ⟨0, 0⟩))
 
 /-- The output a conviction leaves: at the checkpoint validator, the
-pending-termination datum of the AID, exactly the minimum ADA 4 and the active
+convicted datum of the AID, exactly the minimum ADA 4 and the active
 token. -/
-def convicted (datum : Nat := pendingDatumOf aidE) (lovelace : Nat := 4)
+def convicted (datum : Nat := checkpointConvictedDatumOf aidE) (lovelace : Nat := 4)
     (address : Nat := checkpointCredential) (assets : List (TokenId × Nat) := [(active, 1)]) :
     ObservedOutput :=
   ⟨⟨90, 0⟩, address, lovelace, .application datum, assets, none⟩
@@ -620,10 +620,10 @@ def terminationBooking (input : ObservedOutput := convicted) (request : Observed
     inputs := [input], outputs := [request, pay spenderAddress 1],
     referenceInputs := if references then [⟨50, 0⟩] else [],
     referenceOutputs := [configuration registry, configuration foreignRegistry],
-    interval := ⟨12, 15⟩, donation := 0, actions := [.bookTermination input.reference 0 r key] }
+    interval := ⟨12, 15⟩, donation := 0, redeemers := 2, actions := [.bookTermination input.reference 0 r key] }
 
 /-- A booking under a registry whose state policy is not `state(A_keri)`,
-consistent in every other respect: the pending output holds that registry's
+consistent in every other respect: the convicted output holds that registry's
 active token and the request its termination approval. -/
 def foreignTerminationBooking : Observation :=
   let foreignActive := activeAsset i.hash i.code foreignRegistry (aidOfCesr aidE)
@@ -647,10 +647,12 @@ def otherTerminationApproval : TokenId :=
 /-- A termination approval minted onto a pending termination with no action. -/
 def terminationApprovalMinted : Observation :=
   { assets := view [] [(terminationApprovalAsset, 1)] [], inputs := [], outputs := [pending],
-    referenceInputs := [], referenceOutputs := [], interval := ⟨12, 15⟩, donation := 0, actions := [] }
+    referenceInputs := [], referenceOutputs := [], interval := ⟨12, 15⟩, donation := 0, redeemers := 1,
+    actions := [] }
 
 def terminationActiveKept : Observation :=
-  { terminationFold with assets := (view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [release.statePolicy]) }
+  { terminationFold with
+    assets := (view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [release.statePolicy]), redeemers := 3 }
 
 /-- A fold that also spends a second booked request no action names. -/
 def foldWithUnnamed : Observation :=
@@ -659,7 +661,7 @@ def foldWithUnnamed : Observation :=
       [(approvalOf 9001, 1)], none⟩],
     outputs := [holding 15 (initialRaw aidE)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation := 2, actions := [.foldRegistration ⟨60, 0⟩ 0] }
+    interval := ⟨12, 15⟩, donation := 2, redeemers := 5, actions := [.foldRegistration ⟨60, 0⟩ 0] }
 
 /-- An approval minted onto a request output with no booking. -/
 def approvalWithoutBooking : Observation :=
@@ -683,7 +685,8 @@ def foldOnePayloadTwice : Observation :=
     assets := view [⟨60, 0⟩, ⟨61, 0⟩] [(approvalOf 9001, -2), (active, 1)] [release.statePolicy],
     inputs := [request 9001 18, ⟨⟨61, 0⟩, release.applicationCredential, 18, .application 9001,
       [(approvalOf 9001, 1)], none⟩],
-    donation := 4, actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
+    donation := 4, redeemers := 5,
+    actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
 
 /-- The registry a creation names is the state token of the seed and the release's own
 application; the transaction mints it and the configuration token once, and places the
@@ -694,7 +697,7 @@ def genesis (raw : Nat) (minted : TokenId := registry)
   { assets := view [seed] [(minted, 1), (configurationAsset i release registry, quantity)]
       [release.statePolicy, release.applicationPolicy],
     inputs := [], outputs := [output], referenceInputs := [], referenceOutputs := [],
-    interval := ⟨0, 1⟩, donation := 0, actions }
+    interval := ⟨0, 1⟩, donation := 0, redeemers := 2, actions }
 
 /-- The state token named from the seed and another application's policy. -/
 def otherApplicationRegistry : TokenId :=
@@ -761,7 +764,7 @@ def cases : List Case := [
   ⟨"fold-other-datum", "the holding carries the initial state of the AID with other key material than the committed datum: refused",
     "fold", fold 15 (datum := otherKeysRaw)⟩,
   ⟨"fold-approval-kept", "the approval is not burned: refused",
-    "fold", fold 15 (burn := 0)⟩,
+    "fold", { fold 15 (burn := 0) with redeemers := 3 }⟩,
   ⟨"fold-one-payload-twice", "two requests of one payload folded into one holding, both approvals burned: refused",
     "fold", foldOnePayloadTwice⟩,
   ⟨"fold-at-application-address", "the holding is delivered to the application address instead of the checkpoint validator: refused",
@@ -796,7 +799,7 @@ def cases : List Case := [
     "booking", booking 9016 18⟩,
   ⟨"booking-other-refund", "the committed datum refunds to another address than the request names: refused",
     "booking", booking 9017 18⟩,
-  ⟨"booking-pending-termination", "the committed datum is a pending termination: refused",
+  ⟨"booking-convicted-checkpoint", "the committed datum is of a convicted checkpoint: refused",
     "booking", booking 9018 18⟩,
   ⟨"booking-other-aid", "the committed datum is the initial datum of another AID: refused",
     "booking", booking 9019 18⟩,
@@ -824,20 +827,20 @@ def cases : List Case := [
     "return", return_ 17 (repayment := 9502)⟩,
   ⟨"return-refund-split-across-tagged-and-untagged", "half of the refund is paid by the tagged output and the rest by an untagged one: refused",
     "return", { return_ 17 with outputs := [payNaming 9501 refundAddress 9, pay refundAddress 8, pay spenderAddress 1] }⟩,
-  ⟨"termination-booking", "anyone books the termination of a convicted checkpoint: the pending output (4 lovelace, the active token, a pending-termination datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted",
+  ⟨"termination-booking", "anyone books the termination of a convicted checkpoint: the convicted checkpoint's output (4 lovelace, the active token, a convicted datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted",
     "termination-booking", terminationBooking⟩,
   ⟨"termination-booking-live-checkpoint", "the spent output carries the live datum of the AID: no conviction, refused",
     "termination-booking", terminationBooking (input := convicted (datum := initialRaw aidE))⟩,
-  ⟨"termination-booking-other-aid", "the pending datum is of another AID than the key booked: refused",
-    "termination-booking", terminationBooking (input := convicted (datum := pendingDatumOf aidE2))⟩,
-  ⟨"termination-booking-other-key", "the booking names another key than the pending output's, with the approval of that key: refused",
+  ⟨"termination-booking-other-aid", "the convicted datum is of another AID than the key booked: refused",
+    "termination-booking", terminationBooking (input := convicted (datum := checkpointConvictedDatumOf aidE2))⟩,
+  ⟨"termination-booking-other-key", "the booking names another key than the convicted output's, with the approval of that key: refused",
     "termination-booking", { terminationBooking (key := aidOfCesr aidE2) with
       assets := view [⟨90, 0⟩] [(otherTerminationApproval, 1)] [release.applicationPolicy] }⟩,
-  ⟨"termination-booking-at-other-address", "the pending output sits at another address than the checkpoint validator's: refused",
+  ⟨"termination-booking-at-other-address", "the convicted output sits at another address than the checkpoint validator's: refused",
     "termination-booking", terminationBooking (input := convicted (address := otherAddress))⟩,
-  ⟨"termination-booking-pending-one-more", "the pending output holds the minimum ADA plus one: refused",
+  ⟨"termination-booking-convicted-one-more", "the convicted output holds the minimum ADA plus one: refused",
     "termination-booking", terminationBooking (input := convicted (lovelace := 5))⟩,
-  ⟨"termination-booking-without-active-token", "the pending output does not hold the active token: refused",
+  ⟨"termination-booking-without-active-token", "the convicted output does not hold the active token: refused",
     "termination-booking", terminationBooking (input := convicted (assets := []))⟩,
   ⟨"termination-booking-request-one-more", "the request holds 4, one more than Mr plus the tip: refused",
     "termination-booking", terminationBooking (request := pending 4)⟩,
@@ -967,7 +970,7 @@ def approvals : List Json := [
   approvalRow "approval-other-deposit" "the same registration committing 16: another approval" aidE 16,
   approvalRow "approval-other-aid" "another AID in the same registry: another key, datum and approval" aidE2 15]
 
-/-! ## The checkpoint validator's release of a pending output -/
+/-! ## The checkpoint validator's release of a convicted output -/
 
 structure ReleaseCase where
   id : String
@@ -976,10 +979,10 @@ structure ReleaseCase where
   observation : Observation
 
 def releaseCases : List ReleaseCase := [
-  ⟨"release-into-booking", "the transaction mints one termination approval of the registry and of the key of the pending datum's AID: released",
+  ⟨"release-into-booking", "the transaction mints one termination approval of the registry and of the key of the convicted datum's AID: released",
     convicted, terminationBooking⟩,
   ⟨"release-without-approval", "no termination approval minted: kept",
-    convicted, { terminationBooking with assets := view [⟨90, 0⟩] [] [] }⟩,
+    convicted, { terminationBooking with assets := view [⟨90, 0⟩] [] [], redeemers := 1 }⟩,
   ⟨"release-two-approvals", "two termination approvals of the key minted: kept",
     convicted, terminationBooking (mint := 2)⟩,
   ⟨"release-other-key-approval", "the termination approval of another key minted: kept",
@@ -992,7 +995,7 @@ def releaseRow (c : ReleaseCase) : Json :=
   let datum := match c.input.datum with | .application raw => hexOf raw | _ => ""
   Json.mkObj [("id", toJson c.id), ("note", toJson c.note), ("datum", toJson datum),
     ("mint", mintJson c.observation),
-    ("verdict", toJson (if pendingReleased i release registry c.input c.observation then "released" else "kept"))]
+    ("verdict", toJson (if convictedOutputReleased i release registry c.input c.observation then "released" else "kept"))]
 
 /-- The termination approval of an AID, with every byte it is derived from. -/
 def terminationApprovalRow (id note aid : String) : Json :=
@@ -1033,10 +1036,10 @@ def table : Json :=
     ("holding", toJson "the approval commits the checkpoint validator's credential, which the configuration record names and which is not the application's; the fold delivers there"),
     ("request", toJson "deposit + registrationCost + minimumTip"),
     ("treasury", toJson "a fold's treasury_donation is at least the registration costs it folds and, for each termination request it folds, the request's lovelace less the minimum tip"),
-    ("termination", toJson ("a conviction leaves at the checkpoint validator a pending-termination datum, exactly Mc and the active token; " ++
+    ("termination", toJson ("a conviction leaves at the checkpoint validator a convicted datum, exactly Mc and the active token; " ++
       "anyone books it: one termination approval of the registry and the key of the datum's AID is minted, and the request is placed " ++
       "at the application address with an empty datum, exactly the active token and the approval, holding Mr plus the minimum tip; " ++
-      "the booker keeps Mc less the request; the checkpoint validator releases a pending output only when exactly one termination " ++
+      "the booker keeps Mc less the request; the checkpoint validator releases a convicted output only when exactly one termination " ++
       "approval of its key is minted; the request has no deadline and only the terminating fold spends it")),
     ("Mr", toJson rp.Mr),
     ("mint", toJson ("the mint under the application policy is exactly what the actions justify: configuration +1 per " ++

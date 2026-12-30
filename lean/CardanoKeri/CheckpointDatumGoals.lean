@@ -620,17 +620,17 @@ with the pool, which the datum does not carry, at zero. -/
 theorem decodeData_datum (aid : AID) (k : KeyMaterial) (s : State) (d : Data)
     (h : datum aid k s = some d) : decodeData d = some ⟨aid, s.datumFacts⟩ := by
   cases s with
-  | present l =>
+  | checkpointLive l =>
     simp only [datum, Option.some.injEq] at h
     subst h
     simp [decodeData, byteString?_unpack, nat?, bool?_boolData, keyMaterial?_keyMaterialData,
       pack_unpack, State.datumFacts]
-  | terminationPending h' =>
+  | checkpointConvicted h' =>
     simp only [datum, Option.some.injEq] at h
     subst h
     simp [decodeData, byteString?_unpack, nat?, pack_unpack, State.datumFacts]
-  | absent => simp [datum] at h
-  | convicted => simp [datum] at h
+  | keyUnknown => simp [datum] at h
+  | keyTerminal => simp [datum] at h
 
 /-! ## The decoder accepts nothing else -/
 
@@ -753,7 +753,7 @@ theorem version_arity_refused (fs : List Data) (h : fs.length ≠ 1) :
   refused_unless_written _ fun aid k s hd => by
     cases s <;> simp [datum] at hd <;> (subst hd; simp at h)
 
-/-- Given a version 2 datum whose form is neither live (0) nor pending termination (1); when
+/-- Given a version 2 datum whose form is neither live (0) nor convicted (1); when
 decoded; then it is refused. -/
 theorem unknown_form_refused (j : Nat) (gs : List Data) (hj : 2 ≤ j) :
     decodeData (.constr 1 [.constr j gs]) = none :=
@@ -766,9 +766,9 @@ theorem live_arity_refused (gs : List Data) (h : gs.length ≠ 9) :
   refused_unless_written _ fun aid k s hd => by
     cases s <;> simp [datum] at hd <;> (subst hd; simp at h)
 
-/-- Given a pending-termination datum without exactly three fields, the earlier layout with
+/-- Given a convicted datum without exactly three fields, the earlier layout with
 key material included; when decoded; then it is refused. -/
-theorem pending_arity_refused (gs : List Data) (h : gs.length ≠ 3) :
+theorem checkpoint_convicted_arity_refused (gs : List Data) (h : gs.length ≠ 3) :
     decodeData (.constr 1 [.constr 1 gs]) = none :=
   refused_unless_written _ fun aid k s hd => by
     cases s <;> simp [datum] at hd <;> (subst hd; simp at h)
@@ -784,28 +784,28 @@ theorem live_fields_typed (gs : List Data) (r : DecodedDatum)
         .bytes refund, boolData toppedUp, keyMaterialData k] := by
   obtain ⟨k, hk, _⟩ := decodeData_complete _ r h
   cases hs : r.state with
-  | present l =>
+  | checkpointLive l =>
     rw [hs] at hk
     simp [datum] at hk
     exact ⟨_, _, _, _, _, _, _, _, _, hk.symm⟩
-  | terminationPending h' => rw [hs] at hk; simp [datum] at hk
-  | absent => rw [hs] at hk; simp [datum] at hk
-  | convicted => rw [hs] at hk; simp [datum] at hk
+  | checkpointConvicted h' => rw [hs] at hk; simp [datum] at hk
+  | keyUnknown => rw [hs] at hk; simp [datum] at hk
+  | keyTerminal => rw [hs] at hk; simp [datum] at hk
 
-/-- Given a pending-termination datum the decoder accepts; when its fields are inspected; then
+/-- Given a convicted datum the decoder accepts; when its fields are inspected; then
 each has its kind: AID bytes and two non-negative integers, and there is no key material. -/
-theorem pending_fields_typed (gs : List Data) (r : DecodedDatum)
+theorem checkpoint_convicted_fields_typed (gs : List Data) (r : DecodedDatum)
     (h : decodeData (.constr 1 [.constr 1 gs]) = some r) :
     ∃ (aid : List Nat) (sn epoch : Nat), gs = [.bytes aid, .int sn, .int epoch] := by
   obtain ⟨k, hk, _⟩ := decodeData_complete _ r h
   cases hs : r.state with
-  | terminationPending h' =>
+  | checkpointConvicted h' =>
     rw [hs] at hk
     simp [datum] at hk
     exact ⟨_, _, _, hk.symm⟩
-  | present l => rw [hs] at hk; simp [datum] at hk
-  | absent => rw [hs] at hk; simp [datum] at hk
-  | convicted => rw [hs] at hk; simp [datum] at hk
+  | checkpointLive l => rw [hs] at hk; simp [datum] at hk
+  | keyUnknown => rw [hs] at hk; simp [datum] at hk
+  | keyTerminal => rw [hs] at hk; simp [datum] at hk
 
 /-! ## The raw datum -/
 
@@ -864,18 +864,18 @@ theorem datum_bytewise (aid : AID) (k : KeyMaterial) (s : State) (d : Data)
     (h : datum aid k s = some d) (hk : k.Bytewise) : d.Bytewise := by
   have km := keyMaterialData_bytewise k hk
   cases s with
-  | present l =>
+  | checkpointLive l =>
     simp only [datum, Option.some.injEq] at h
     subst h
     simp [Data.Bytewise, itemsBytewise, unpack_bytes, km, boolData_bytewise]
-  | terminationPending h' =>
+  | checkpointConvicted h' =>
     simp only [datum, Option.some.injEq] at h
     subst h
     simp [Data.Bytewise, itemsBytewise, unpack_bytes]
-  | absent => simp [datum] at h
-  | convicted => simp [datum] at h
+  | keyUnknown => simp [datum] at h
+  | keyTerminal => simp [datum] at h
 
-/-! ## The size of a pending termination -/
+/-! ## The size of a convicted datum -/
 
 /-- Given any CBOR head; when written; then it is at most nine bytes. -/
 theorem head_length_le (m n : Nat) : (head m n).length ≤ 9 := by
@@ -900,11 +900,11 @@ theorem intBytes_length_le (n : Nat) (h : n < 18446744073709551616) :
   simp only [intBytes, Bytes.int, if_pos h]
   exact head_length_le 0 n
 
-/-- Given any AID, key material and pending termination; when its version 2 datum is
+/-- Given any AID, key material and convicted datum; when its version 2 datum is
 serialised; then it takes eight bytes of constructor framing plus the serialised AID, sequence
 number and epoch: the key material, which it does not carry, does not count. -/
-theorem pending_size (aid : AID) (k : KeyMaterial) (h : Hash) (d : Data)
-    (hd : datum aid k (.terminationPending h) = some d) :
+theorem checkpoint_convicted_size (aid : AID) (k : KeyMaterial) (h : Hash) (d : Data)
+    (hd : datum aid k (.checkpointConvicted h) = some d) :
     (cbor d).length = 8 + (bstr (unpack aid)).length + (intBytes (.ofNat h.sn)).length +
       (intBytes (.ofNat h.epoch)).length := by
   simp only [datum, Option.some.injEq] at hd
@@ -912,42 +912,42 @@ theorem pending_size (aid : AID) (k : KeyMaterial) (h : Hash) (d : Data)
   simp [cbor, cborItems, constrTag, wrapList, head, be]
   omega
 
-/-- Given an AID of at most 64 bytes and a pending termination whose sequence number and epoch
+/-- Given an AID of at most 64 bytes and a convicted datum whose sequence number and epoch
 are below 2^64; when its version 2 datum is serialised; then it takes at most the AID's length
 plus 28 bytes, whatever the key material. -/
-theorem pending_size_le (aid : AID) (k : KeyMaterial) (h : Hash) (d : Data)
-    (hd : datum aid k (.terminationPending h) = some d) (haid : (unpack aid).length ≤ 64)
+theorem checkpoint_convicted_size_le (aid : AID) (k : KeyMaterial) (h : Hash) (d : Data)
+    (hd : datum aid k (.checkpointConvicted h) = some d) (haid : (unpack aid).length ≤ 64)
     (hsn : h.sn < 18446744073709551616) (hep : h.epoch < 18446744073709551616) :
     (cbor d).length ≤ (unpack aid).length + 28 := by
   have := bstr_length_le _ haid
   have := intBytes_length_le _ hsn
   have := intBytes_length_le _ hep
-  rw [pending_size aid k h d hd]
+  rw [checkpoint_convicted_size aid k h d hd]
   omega
 
 /-- Given an AID of at most 44 bytes, the qualified CESR text of a one-character code, and a
-pending termination whose sequence number and epoch are below 2^64; when its version 2 datum is
-serialised; then it takes at most `pendingSizeBound` bytes, whatever the key material. -/
-theorem pending_size_le_bound (aid : AID) (k : KeyMaterial) (h : Hash) (d : Data)
-    (hd : datum aid k (.terminationPending h) = some d) (haid : (unpack aid).length ≤ 44)
+convicted datum whose sequence number and epoch are below 2^64; when its version 2 datum is
+serialised; then it takes at most `checkpointConvictedSizeBound` bytes, whatever the key material. -/
+theorem checkpoint_convicted_size_le_bound (aid : AID) (k : KeyMaterial) (h : Hash) (d : Data)
+    (hd : datum aid k (.checkpointConvicted h) = some d) (haid : (unpack aid).length ≤ 44)
     (hsn : h.sn < 18446744073709551616) (hep : h.epoch < 18446744073709551616) :
-    (cbor d).length ≤ pendingSizeBound := by
-  have := pending_size_le aid k h d hd (by omega) hsn hep
-  simp only [pendingSizeBound]
+    (cbor d).length ≤ checkpointConvictedSizeBound := by
+  have := checkpoint_convicted_size_le aid k h d hd (by omega) hsn hep
+  simp only [checkpointConvictedSizeBound]
   omega
 
-/-- Given a 44-byte AID and a pending termination with sequence number and epoch at 2^64 - 1;
-when its version 2 datum is serialised; then it takes exactly `pendingSizeBound` bytes: the
+/-- Given a 44-byte AID and a convicted datum with sequence number and epoch at 2^64 - 1;
+when its version 2 datum is serialised; then it takes exactly `checkpointConvictedSizeBound` bytes: the
 bound is attained. -/
-theorem pending_size_bound_attained :
+theorem checkpoint_convicted_size_bound_attained :
     ∃ (aid : AID) (h : Hash) (d : Data), (unpack aid).length = 44 ∧
       h.sn < 18446744073709551616 ∧ h.epoch < 18446744073709551616 ∧
-      datum aid default (.terminationPending h) = some d ∧ (cbor d).length = pendingSizeBound := by
+      datum aid default (.checkpointConvicted h) = some d ∧ (cbor d).length = checkpointConvictedSizeBound := by
   have hb : Bytes (List.replicate 44 69) := by simp [Bytes]
   refine ⟨pack (List.replicate 44 69), ⟨18446744073709551615, 18446744073709551615⟩, _,
     by rw [unpack_pack _ hb]; simp, by decide, by decide, rfl, ?_⟩
-  rw [pending_size _ default _ _ rfl, unpack_pack _ hb]
-  simp [bstr, intBytes, Bytes.int, head, be, pendingSizeBound]
+  rw [checkpoint_convicted_size _ default _ _ rfl, unpack_pack _ hb]
+  simp [bstr, intBytes, Bytes.int, head, be, checkpointConvictedSizeBound]
 
 /-- Given any AID, any state with an output and key material holding bytes; when its version 2
 datum is carried as a raw application datum and decoded under any release; then the decoder
@@ -1039,12 +1039,12 @@ funded registration for its pool. -/
 theorem funded_registration_agrees (c : Context) (p : Params) (env : Env) (now : Slot)
     (refund : Addr) (pool0 : Value) (flow : Flow) (st : State) (k : KeyMaterial) (d : Data)
     (o : AH.ObservedOutput)
-    (registration : stepFn p env (.register refund pool0) now .absent = some (flow, st))
+    (registration : stepFn p env (.register refund pool0) now .keyUnknown = some (flow, st))
     (hd : datum c.aid k st = some d) (hk : k.Bytewise) (held : o.datum = .application (raw d)) :
-    st = .present ⟨0, 0, false, false, now, refund, pool0, false⟩ ∧
+    st = .checkpointLive ⟨0, 0, false, false, now, refund, pool0, false⟩ ∧
       decide ((decoded interpretation c o).map DecodedDatum.facts =
         some ⟨c.aid, st.datumFacts⟩) = true := by
-  have born : st = .present ⟨0, 0, false, false, now, refund, pool0, false⟩ := by
+  have born : st = .checkpointLive ⟨0, 0, false, false, now, refund, pool0, false⟩ := by
     simp only [stepFn] at registration
     split at registration
     · simp only [Option.some.injEq, Prod.mk.injEq] at registration

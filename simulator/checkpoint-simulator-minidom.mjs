@@ -68,9 +68,11 @@ class Node {
 }
 
 class Text extends Node {
-  constructor(doc, data) { super(doc); this.nodeType = 3; this.data = String(data); }
+  constructor(doc, data) { super(doc); this.nodeType = 3; this.data = data; }
+  get data() { return this._data; }
+  set data(v) { this._data = String(v); this.ownerDocument.given?.push(this._data); }
   get textContent() { return this.data; }
-  set textContent(v) { this.data = String(v); }
+  set textContent(v) { this.data = v; }
   get nodeValue() { return this.data; }
 }
 
@@ -91,13 +93,15 @@ class ClassList {
 }
 
 class CanvasContext {
-  constructor() { this.calls = 0; }
+  constructor() { this.calls = 0; this.texts = []; }   // texts: what was written since the last clearRect
 }
-function makeContext() {
+function makeContext(doc) {
   const ctx = new CanvasContext();
   return new Proxy(ctx, {
     get(t, p) {
       if (p in t) return t[p];
+      if (p === 'fillText' || p === 'strokeText') return s => { t.calls++; t.texts.push(String(s)); doc.given?.push(String(s)); };
+      if (p === 'clearRect') return () => { t.calls++; t.texts.length = 0; };
       if (p === 'measureText') return s => ({ width: String(s).length * 6 });
       if (p === 'createLinearGradient' || p === 'createRadialGradient') return () => ({ addColorStop() {} });
       if (p === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) });
@@ -107,6 +111,8 @@ function makeContext() {
     set(t, p, v) { t[p] = v; return true; },
   });
 }
+
+const SHOWN_ATTRIBUTES = new Set(['title', 'aria-label', 'alt', 'placeholder']);
 
 class Element extends Node {
   constructor(doc, tag) {
@@ -127,7 +133,10 @@ class Element extends Node {
   }
   // attributes
   getAttribute(n) { return this.attributes.has(n) ? this.attributes.get(n) : null; }
-  setAttribute(n, v) { this.attributes.set(n, String(v)); }
+  setAttribute(n, v) {
+    this.attributes.set(n, String(v));
+    if (SHOWN_ATTRIBUTES.has(n)) this.ownerDocument.given?.push(String(v));
+  }
   removeAttribute(n) { this.attributes.delete(n); }
   hasAttribute(n) { return this.attributes.has(n); }
   get id() { return this.getAttribute('id') || ''; }
@@ -253,7 +262,7 @@ class Element extends Node {
   // canvas
   getContext(kind) {
     if (this.localName !== 'canvas') return null;
-    if (!this.__ctx) this.__ctx = makeContext();
+    if (!this.__ctx) this.__ctx = makeContext(this.ownerDocument);
     return this.__ctx;
   }
   get width() { return Number(this.getAttribute('width') || 640); }
@@ -492,6 +501,9 @@ export function createWindow(html, opts = {}) {
     Uint8ClampedArray, Uint8Array, Float64Array, TextEncoder, TextDecoder, Intl, encodeURIComponent, decodeURIComponent,
   });
   win.window = win; win.self = win; win.globalThis = win;
+  // keepTexts: every text given to a node from here on stays in document.given until the reader takes it, so that
+  // what is shown only during an animation can still be read
+  if (opts.keepTexts) doc.given = [];
   vm.createContext(win);
   for (const s of doc.querySelectorAll('script')) {
     if (s.hasAttribute('src')) throw new Error('external script: ' + s.getAttribute('src'));

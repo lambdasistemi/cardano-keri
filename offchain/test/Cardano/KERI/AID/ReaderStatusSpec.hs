@@ -135,7 +135,7 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
                 , envCheckpointCredential = Just (cxCheckpointCredential context)
                 }
         authenticated = [r | r <- rows, rowEnvironment r == authentic]
-        answered = [r | r <- rows, rowStatus r /= Unavailable]
+        answered = [r | r <- rows, rowStatus r /= ReadUnavailable]
         statusOfRow r = readerStatus (rowEnvironment r) context (rowDetermined r)
         supplied = [rowDetermined r | r <- authenticated]
         statusesAt d = nub [rowStatus r | r <- authenticated, rowDetermined r == d]
@@ -155,7 +155,7 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
             length (nub (map (dtEstablishedLeaf . rowDetermined) rows)) `shouldBe` 1 + length [minBound .. maxBound :: RegistryLeaf]
         it "keeps the rows that do not authenticate apart: they are the context refusals of the corpus" $ do
             length authenticated `shouldSatisfy` (< length rows)
-            mapM_ (\r -> (rowId r, rowStatus r) `shouldBe` (rowId r, Unavailable)) [r | r <- rows, rowId r `notElem` map rowId authenticated]
+            mapM_ (\r -> (rowId r, rowStatus r) `shouldBe` (rowId r, ReadUnavailable)) [r | r <- rows, rowId r `notElem` map rowId authenticated]
         it "gives every combination it holds one status" $
             mapM_ (\d -> (d, length (statusesAt d)) `shouldBe` (d, 1)) supplied
 
@@ -164,13 +164,13 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
             mapM_ (\r -> (rowId r, statusOfRow r) `shouldBe` (rowId r, rowStatus r)) rows
         it "answers each of the five outcomes" $
             nub (map statusOfRow rows) `shouldSatisfy` ((== length [minBound .. maxBound :: Status]) . length)
-        it "answers a termination request that the history agrees with as pending termination" $ do
-            let r = rowNamed corpus "pending-requested-with-history"
-            (dtCustody (rowDetermined r), dtHistoryAdmitsHolder (rowDetermined r)) `shouldBe` (CustodyRequest, True)
-            statusOfRow r `shouldBe` PendingTermination
+        it "answers a termination request that the history agrees with as checkpoint convicted" $ do
+            let r = rowNamed corpus "checkpoint-convicted-termination-request-with-history"
+            (dtCustody (rowDetermined r), dtHistoryAdmitsHolder (rowDetermined r)) `shouldBe` (CustodyTerminationRequest, True)
+            statusOfRow r `shouldBe` CheckpointConvicted
         it "answers a history that contradicts the holder as unavailable" $ do
-            let r = rowNamed corpus "pending-requested-with-history"
-            readerStatus (rowEnvironment r) context (rowDetermined r){dtHistoryAdmitsHolder = False} `shouldBe` Unavailable
+            let r = rowNamed corpus "checkpoint-convicted-termination-request-with-history"
+            readerStatus (rowEnvironment r) context (rowDetermined r){dtHistoryAdmitsHolder = False} `shouldBe` ReadUnavailable
 
     describe "an established unknown leaf and a missing leaf are different" $ do
         let r = rowNamed corpus "never-registered-history-only"
@@ -178,13 +178,13 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
         it "the row establishes the unknown leaf and answers never registered" $ do
             dtEstablishedLeaf (rowDetermined r) `shouldBe` Just LeafUnknown
             statusOfRow r `shouldBe` NeverRegistered
-        it "the same row with no leaf established answers unavailable" $
-            withLeaf Nothing `shouldBe` Unavailable
-        it "the same row with the terminal leaf answers terminal, with the active leaf unavailable" $ do
-            withLeaf (Just LeafTerminal) `shouldBe` Terminal
-            withLeaf (Just LeafActive) `shouldBe` Unavailable
+        it "the same row with no leaf established answers read unavailable" $
+            withLeaf Nothing `shouldBe` ReadUnavailable
+        it "the same row with the terminal leaf answers key terminal, with the active leaf read unavailable" $ do
+            withLeaf (Just LeafTerminal) `shouldBe` KeyTerminal
+            withLeaf (Just LeafActive) `shouldBe` ReadUnavailable
 
-    describe "an environment that does not authenticate the context answers unavailable" $ do
+    describe "an environment that does not authenticate the context answers read unavailable" $ do
         it "is exercised over rows that do answer" $
             length answered `shouldSatisfy` (>= 20)
         mapM_
@@ -194,7 +194,7 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
                         ( \r -> do
                             let environment = rowEnvironment r
                             (rowId r, mutate environment /= environment) `shouldBe` (rowId r, True)
-                            (rowId r, readerStatus (mutate environment) context (rowDetermined r)) `shouldBe` (rowId r, Unavailable)
+                            (rowId r, readerStatus (mutate environment) context (rowDetermined r)) `shouldBe` (rowId r, ReadUnavailable)
                         )
                         answered
             )
@@ -205,21 +205,21 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
                     mapM_
                         ( \r -> do
                             (rowId r, mutate context /= context) `shouldBe` (rowId r, True)
-                            (rowId r, readerStatus (rowEnvironment r) (mutate context) (rowDetermined r)) `shouldBe` (rowId r, Unavailable)
+                            (rowId r, readerStatus (rowEnvironment r) (mutate context) (rowDetermined r)) `shouldBe` (rowId r, ReadUnavailable)
                         )
                         answered
             )
             contextRefusals
 
     describe "combinations of the supplied values that no authenticated row holds" $ do
-        let holders = [CustodyLive, CustodyConvicted, CustodyRequest]
-            settled = [CustodyNotEstablished, CustodyAbsent]
+        let holders = [CustodyCheckpointLive, CustodyCheckpointConvicted, CustodyTerminationRequest]
+            settled = [CustodyNotEstablished, CustodyNoHolder]
             holderAdmitted = [d | d <- absentFromCorpus, dtCustody d `elem` holders, dtHistoryAdmitsHolder d]
             holderRefused = [d | d <- absentFromCorpus, dtCustody d `elem` holders, not (dtHistoryAdmitsHolder d)]
             leafDecides = [d | d <- absentFromCorpus, dtCustody d `elem` settled]
             unrecognised = [d | d <- absentFromCorpus, dtCustody d == CustodyInconsistent]
             -- the status the corpus gives a holder custody the history admits, whatever the leaf
-            holderAnswer c = nub [rowStatus r | r <- authenticated, dtCustody (rowDetermined r) == c, dtHistoryAdmitsHolder (rowDetermined r), rowStatus r /= Unavailable]
+            holderAnswer c = nub [rowStatus r | r <- authenticated, dtCustody (rowDetermined r) == c, dtHistoryAdmitsHolder (rowDetermined r), rowStatus r /= ReadUnavailable]
             check = readerStatus authentic context
         it "fall in four families that together are all of them, each non-empty" $ do
             length absentFromCorpus `shouldSatisfy` (>= 20)
@@ -231,7 +231,7 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
                 (\d -> (d, [check d]) `shouldBe` (d, holderAnswer (dtCustody d)))
                 holderAdmitted
         it "a holder the history refuses is never decided by the leaf (no clause of verdict)" $
-            mapM_ (\d -> (d, check d) `shouldBe` (d, Unavailable)) holderRefused
+            mapM_ (\d -> (d, check d) `shouldBe` (d, ReadUnavailable)) holderRefused
         it "with no holder the leaf decides alone, whatever the history agreement (the terminal and never registered clauses)" $
             mapM_
                 ( \d -> do
@@ -241,4 +241,4 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
                 )
                 leafDecides
         it "an inconsistent custody is never decided (no clause of verdict)" $
-            mapM_ (\d -> (d, check d) `shouldBe` (d, Unavailable)) unrecognised
+            mapM_ (\d -> (d, check d) `shouldBe` (d, ReadUnavailable)) unrecognised

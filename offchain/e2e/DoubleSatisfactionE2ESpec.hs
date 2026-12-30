@@ -215,14 +215,14 @@ setupCombinedState baseEnv = do
         checkpointCoin = unCoin (snd (checkpointUtxo active) ^. coinTxOutL)
         expectedRefundBytes = serialiseAddr (envRefund env)
     (bondHeld, pool) <- case facts of
-        Live{lvFrozen, lvRefundTo} -> do
+        CheckpointLive{lvFrozen, lvRefundTo} -> do
             unless (lvRefundTo == expectedRefundBytes) $
                 fail "dsat: live checkpoint refund_to does not match dedicated refund address"
             poolVal <-
                 requireJust "dsat: checkpoint holds less than its floor" $
                     withValue checkpointMinAda registrationBond freezeBond facts checkpointCoin
             pure (if lvFrozen then 0 else freezeBond, poolVal)
-        TerminationPending{} -> fail "dsat: checkpoint is not live"
+        CheckpointConvicted{} -> fail "dsat: checkpoint is not live"
     unless (requestRefundAddress (bookingRecord expiredBooking) == plutusAddressOf (envRefund env)) $
         fail "dsat: expired request refund_address does not match dedicated refund address"
     let convictOwed = bondHeld + pool
@@ -512,10 +512,10 @@ readBackCombinedTx setup label txId payments = do
             && hasAsset (statePolicyId env) aidName out2
             && unCoin (out2 ^. coinTxOutL) == checkpointMinAda
         )
-        $ fail (label <> ": pending termination output mismatch")
+        $ fail (label <> ": convicted output mismatch")
     case extractDatum out2 of
-        Just (V2 TerminationPending{}) -> pure ()
-        other -> fail (label <> ": pending output datum is not TerminationPending: " <> show other)
+        Just (V2 CheckpointConvicted{}) -> pure ()
+        other -> fail (label <> ": convicted output datum is not CheckpointConvicted: " <> show other)
     forM_ (zip [3 ..] payments) $ \(index, Payment amount names) -> do
         out <- outputAt index
         unless

@@ -150,8 +150,9 @@ def SpendAccepted (i : Interpretation) (rp : CardanoKeri.Registry.Params) (p : C
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
     (state : Checkpoint.State) : Prop :=
   namedInput tx.observation old.reference = some old ∧
-  (tx.creates out ∧ AdvanceCorrespondence (env aid) action (s.states aid) old tx.observation ∧
-    ∀ key, state = .terminationPending key →
+  (tx.creates out ∧
+    AdvanceCorrespondence (env aid) action (s.states aid) old tx.observation out.reference.index ∧
+    ∀ key, state = .checkpointConvicted key →
       ((env aid).convictionSpend key.epoch key.sn).map Registry.Conviction.output =
         some out.reference ∧
       (env aid).convictionReads.corresponds old.reference out.reference old.credential

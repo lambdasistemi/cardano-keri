@@ -8,7 +8,7 @@ simulator/checkpoint-simulator-corpus.json. DO NOT EDIT.
 
 The same 150 cells the Aiken module
 @checkpoint_register_freeze_corpus_tests@ runs: parameters @P = 2@,
-@B = 5@, @D = 1000@, every live state, the pending state, a requested
+@B = 5@, @D = 1000@, every live state, the convicted state, a requested
 sequence number earlier than, equal to and later than the state's, under an
 oracle that evidences the rotation and one that does not. Pools are in Lean
 units; the expected verdict is the Lean's.
@@ -23,8 +23,8 @@ module Cardano.KERI.AID.Checkpoint.FreezeCorpus (
 -- | One freeze cell.
 data CorpusCell = CorpusCell
     { ccName :: String
-    , ccPending :: Bool
-    -- ^ the state is a termination pending
+    , ccConvicted :: Bool
+    -- ^ the state is a convicted checkpoint
     , ccPoisoned :: Bool
     , ccFrozen :: Bool
     , ccToppedUp :: Bool
@@ -49,8 +49,8 @@ corpusB = 5
 corpusCells :: [CorpusCell]
 corpusCells =
     [ CorpusCell
-        { ccName = "cell_pending_s1_sn0_rotation"
-        , ccPending = True
+        { ccName = "cell_checkpoint_convicted_s1_sn0_rotation"
+        , ccConvicted = True
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -60,8 +60,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_pending_s1_sn0_norotation"
-        , ccPending = True
+        { ccName = "cell_checkpoint_convicted_s1_sn0_norotation"
+        , ccConvicted = True
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -71,8 +71,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_pending_s1_sn1_rotation"
-        , ccPending = True
+        { ccName = "cell_checkpoint_convicted_s1_sn1_rotation"
+        , ccConvicted = True
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -82,8 +82,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_pending_s1_sn1_norotation"
-        , ccPending = True
+        { ccName = "cell_checkpoint_convicted_s1_sn1_norotation"
+        , ccConvicted = True
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -93,8 +93,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_pending_s1_sn2_rotation"
-        , ccPending = True
+        { ccName = "cell_checkpoint_convicted_s1_sn2_rotation"
+        , ccConvicted = True
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -104,8 +104,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_pending_s1_sn2_norotation"
-        , ccPending = True
+        { ccName = "cell_checkpoint_convicted_s1_sn2_norotation"
+        , ccConvicted = True
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -115,8 +115,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s3_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s3_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -126,8 +126,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s3_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s3_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -137,8 +137,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s3_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s3_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -148,8 +148,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s3_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s3_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -159,8 +159,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s3_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s3_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -170,8 +170,8 @@ corpusCells =
         , ccAccepted = True
         }
     , CorpusCell
-        { ccName = "cell_present_s3_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s3_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -181,8 +181,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s4_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s4_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -192,8 +192,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s4_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s4_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -203,8 +203,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s4_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s4_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -214,8 +214,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s4_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s4_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -225,8 +225,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s4_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s4_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -236,8 +236,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s4_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s4_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -247,8 +247,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s5_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s5_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -258,8 +258,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s5_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s5_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -269,8 +269,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s5_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s5_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -280,8 +280,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s5_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s5_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -291,8 +291,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s5_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s5_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -302,8 +302,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s5_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s5_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = False
@@ -313,8 +313,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s6_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s6_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -324,8 +324,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s6_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s6_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -335,8 +335,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s6_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s6_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -346,8 +346,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s6_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s6_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -357,8 +357,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s6_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s6_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -368,8 +368,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s6_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s6_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -379,8 +379,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s7_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s7_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -390,8 +390,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s7_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s7_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -401,8 +401,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s7_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s7_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -412,8 +412,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s7_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s7_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -423,8 +423,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s7_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s7_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -434,8 +434,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s7_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s7_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -445,8 +445,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s8_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s8_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -456,8 +456,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s8_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s8_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -467,8 +467,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s8_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s8_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -478,8 +478,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s8_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s8_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -489,8 +489,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s8_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s8_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -500,8 +500,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s8_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s8_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = False
@@ -511,8 +511,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s9_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s9_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -522,8 +522,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s9_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s9_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -533,8 +533,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s9_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s9_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -544,8 +544,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s9_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s9_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -555,8 +555,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s9_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s9_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -566,8 +566,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s9_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s9_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -577,8 +577,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s10_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s10_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -588,8 +588,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s10_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s10_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -599,8 +599,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s10_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s10_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -610,8 +610,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s10_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s10_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -621,8 +621,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s10_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s10_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -632,8 +632,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s10_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s10_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -643,8 +643,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s11_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s11_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -654,8 +654,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s11_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s11_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -665,8 +665,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s11_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s11_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -676,8 +676,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s11_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s11_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -687,8 +687,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s11_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s11_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -698,8 +698,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s11_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s11_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = False
@@ -709,8 +709,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s12_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s12_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -720,8 +720,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s12_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s12_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -731,8 +731,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s12_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s12_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -742,8 +742,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s12_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s12_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -753,8 +753,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s12_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s12_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -764,8 +764,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s12_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s12_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -775,8 +775,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s13_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s13_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -786,8 +786,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s13_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s13_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -797,8 +797,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s13_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s13_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -808,8 +808,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s13_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s13_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -819,8 +819,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s13_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s13_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -830,8 +830,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s13_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s13_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -841,8 +841,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s14_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s14_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -852,8 +852,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s14_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s14_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -863,8 +863,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s14_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s14_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -874,8 +874,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s14_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s14_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -885,8 +885,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s14_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s14_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -896,8 +896,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s14_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s14_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = False
@@ -907,8 +907,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s15_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s15_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -918,8 +918,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s15_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s15_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -929,8 +929,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s15_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s15_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -940,8 +940,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s15_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s15_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -951,8 +951,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s15_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s15_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -962,8 +962,8 @@ corpusCells =
         , ccAccepted = True
         }
     , CorpusCell
-        { ccName = "cell_present_s15_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s15_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -973,8 +973,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s16_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s16_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -984,8 +984,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s16_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s16_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -995,8 +995,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s16_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s16_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1006,8 +1006,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s16_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s16_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1017,8 +1017,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s16_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s16_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1028,8 +1028,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s16_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s16_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1039,8 +1039,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s17_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s17_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1050,8 +1050,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s17_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s17_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1061,8 +1061,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s17_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s17_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1072,8 +1072,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s17_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s17_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1083,8 +1083,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s17_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s17_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1094,8 +1094,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s17_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s17_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = False
         , ccToppedUp = True
@@ -1105,8 +1105,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s18_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s18_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1116,8 +1116,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s18_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s18_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1127,8 +1127,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s18_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s18_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1138,8 +1138,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s18_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s18_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1149,8 +1149,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s18_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s18_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1160,8 +1160,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s18_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s18_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1171,8 +1171,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s19_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s19_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1182,8 +1182,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s19_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s19_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1193,8 +1193,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s19_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s19_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1204,8 +1204,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s19_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s19_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1215,8 +1215,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s19_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s19_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1226,8 +1226,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s19_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s19_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1237,8 +1237,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s20_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s20_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1248,8 +1248,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s20_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s20_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1259,8 +1259,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s20_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s20_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1270,8 +1270,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s20_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s20_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1281,8 +1281,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s20_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s20_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1292,8 +1292,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s20_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s20_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = False
         , ccFrozen = True
         , ccToppedUp = True
@@ -1303,8 +1303,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s21_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s21_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1314,8 +1314,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s21_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s21_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1325,8 +1325,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s21_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s21_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1336,8 +1336,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s21_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s21_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1347,8 +1347,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s21_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s21_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1358,8 +1358,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s21_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s21_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1369,8 +1369,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s22_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s22_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1380,8 +1380,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s22_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s22_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1391,8 +1391,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s22_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s22_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1402,8 +1402,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s22_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s22_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1413,8 +1413,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s22_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s22_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1424,8 +1424,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s22_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s22_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1435,8 +1435,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s23_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s23_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1446,8 +1446,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s23_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s23_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1457,8 +1457,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s23_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s23_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1468,8 +1468,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s23_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s23_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1479,8 +1479,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s23_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s23_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1490,8 +1490,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s23_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s23_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = False
         , ccToppedUp = True
@@ -1501,8 +1501,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s24_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s24_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1512,8 +1512,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s24_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s24_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1523,8 +1523,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s24_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s24_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1534,8 +1534,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s24_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s24_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1545,8 +1545,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s24_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s24_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1556,8 +1556,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s24_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s24_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1567,8 +1567,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s25_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s25_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1578,8 +1578,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s25_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s25_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1589,8 +1589,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s25_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s25_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1600,8 +1600,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s25_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s25_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1611,8 +1611,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s25_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s25_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1622,8 +1622,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s25_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s25_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1633,8 +1633,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s26_sn0_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s26_sn0_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1644,8 +1644,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s26_sn0_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s26_sn0_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1655,8 +1655,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s26_sn1_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s26_sn1_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1666,8 +1666,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s26_sn1_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s26_sn1_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1677,8 +1677,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s26_sn2_rotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s26_sn2_rotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True
@@ -1688,8 +1688,8 @@ corpusCells =
         , ccAccepted = False
         }
     , CorpusCell
-        { ccName = "cell_present_s26_sn2_norotation"
-        , ccPending = False
+        { ccName = "cell_checkpoint_live_s26_sn2_norotation"
+        , ccConvicted = False
         , ccPoisoned = True
         , ccFrozen = True
         , ccToppedUp = True

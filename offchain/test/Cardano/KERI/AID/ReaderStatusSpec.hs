@@ -48,6 +48,7 @@ import Cardano.KERI.AID.Reader (
     RegistryLeaf (..),
     Status (..),
     readerStatus,
+    statusWord,
  )
 import Cardano.KERI.AID.ReaderCorpus (
     Corpus (..),
@@ -58,6 +59,7 @@ import Cardano.KERI.AID.ReaderCorpus (
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.List (nub)
+import Data.Text qualified as T
 import Test.Hspec (
     Spec,
     describe,
@@ -142,10 +144,10 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
         absentFromCorpus = [d | d <- allCombinations, d `notElem` supplied]
 
     describe "the corpus the table is driven over" $ do
-        it "is the frozen corpus: 72 rows with distinct names" $ do
-            length rows `shouldBe` 72
-            length (nub (map rowId rows)) `shouldBe` 72
-        it "answers each of the five outcomes in several rows" $
+        it "is the frozen corpus: 90 rows with distinct names" $ do
+            length rows `shouldBe` 90
+            length (nub (map rowId rows)) `shouldBe` 90
+        it "answers each of the seven outcomes in several rows" $
             mapM_
                 (\s -> (s, length [() | r <- rows, rowStatus r == s]) `shouldSatisfy` ((>= 3) . snd))
                 [minBound .. maxBound]
@@ -159,10 +161,10 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
         it "gives every combination it holds one status" $
             mapM_ (\d -> (d, length (statusesAt d)) `shouldBe` (d, 1)) supplied
 
-    describe "the decision table over the 72 rows" $ do
+    describe "the decision table over the 90 rows" $ do
         it "answers every row with the status the corpus gives it" $
             mapM_ (\r -> (rowId r, statusOfRow r) `shouldBe` (rowId r, rowStatus r)) rows
-        it "answers each of the five outcomes" $
+        it "answers each of the seven outcomes" $
             nub (map statusOfRow rows) `shouldSatisfy` ((== length [minBound .. maxBound :: Status]) . length)
         it "answers a termination request that the history agrees with as checkpoint convicted" $ do
             let r = rowNamed corpus "checkpoint-convicted-termination-request-with-history"
@@ -171,6 +173,24 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
         it "answers a history that contradicts the holder as unavailable" $ do
             let r = rowNamed corpus "checkpoint-convicted-termination-request-with-history"
             readerStatus (rowEnvironment r) context (rowDetermined r){dtHistoryAdmitsHolder = False} `shouldBe` ReadUnavailable
+
+    describe "a claimed and a suspended holder" $
+        mapM_
+            ( \form -> do
+                let word = "checkpoint-" <> form
+                    name = T.pack form <> "-holder-"
+                it (word <> " beside a history that refuses it is read-unavailable") $ do
+                    let r = rowNamed corpus (name <> "terminal-history")
+                        allowed = r{rowDetermined = (rowDetermined r){dtHistoryAdmitsHolder = True}}
+                    (rowCustody r, dtHistoryAdmitsHolder (rowDetermined r)) `shouldBe` (T.pack word, False)
+                    statusWord (statusOfRow r) `shouldBe` "read-unavailable"
+                    statusWord (statusOfRow allowed) `shouldBe` word
+                it (word <> " recorded for another identifier is read-unavailable") $ do
+                    let r = rowNamed corpus (name <> "of-another-identifier")
+                    rowCustody r `shouldBe` "inconsistent"
+                    statusWord (statusOfRow r) `shouldBe` "read-unavailable"
+            )
+            ["claimed", "suspended"]
 
     describe "an established unknown leaf and a missing leaf are different" $ do
         let r = rowNamed corpus "never-registered-history-only"
@@ -212,7 +232,7 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
             contextRefusals
 
     describe "combinations of the supplied values that no authenticated row holds" $ do
-        let holders = [CustodyCheckpointLive, CustodyCheckpointConvicted, CustodyTerminationRequest]
+        let holders = [CustodyCheckpointLive, CustodyCheckpointClaimed, CustodyCheckpointSuspended, CustodyCheckpointConvicted, CustodyTerminationRequest]
             settled = [CustodyNotEstablished, CustodyNoHolder]
             holderAdmitted = [d | d <- absentFromCorpus, dtCustody d `elem` holders, dtHistoryAdmitsHolder d]
             holderRefused = [d | d <- absentFromCorpus, dtCustody d `elem` holders, not (dtHistoryAdmitsHolder d)]
@@ -226,7 +246,7 @@ spec = describe "reader status (reader-status-vectors.json)" $ do
             length holderAdmitted + length holderRefused + length leafDecides + length unrecognised
                 `shouldBe` length absentFromCorpus
             mapM_ (\family -> length family `shouldSatisfy` (> 0)) [holderAdmitted, holderRefused, leafDecides, unrecognised]
-        it "a holder the history admits decides alone, whatever the leaf; pairs with an unknown or terminal leaf are synthetic table controls (the three holder clauses of verdict)" $
+        it "a holder the history admits decides alone, whatever the leaf; pairs with an unknown or terminal leaf are synthetic table controls (the five holder clauses of verdict)" $
             mapM_
                 (\d -> (d, [check d]) `shouldBe` (d, holderAnswer (dtCustody d)))
                 holderAdmitted

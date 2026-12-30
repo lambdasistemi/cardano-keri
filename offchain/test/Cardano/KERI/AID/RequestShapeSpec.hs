@@ -131,9 +131,9 @@ spec = describe "request shape (reader-status-vectors.json)" $ do
                 establishedHolder context (rowNamed corpus "checkpoint-convicted-termination-request")
 
     describe "the corpus" $ do
-        it "is the frozen reader corpus: 72 rows with distinct names" $ do
-            length rows `shouldBe` 72
-            length (nub (map rowId rows)) `shouldBe` 72
+        it "is the frozen reader corpus: 90 rows with distinct names" $ do
+            length rows `shouldBe` 90
+            length (nub (map rowId rows)) `shouldBe` 90
         it "holds the five rows of the story, each once" $
             mapM_ (\i -> length [() | r <- rows, rowId r == i] `shouldBe` 1) namedRows
         it "is the Lean file byte for byte, where the repository is present" $ do

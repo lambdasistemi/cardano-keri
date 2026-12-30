@@ -58,8 +58,8 @@ import Singular.State.Records (decodeStateDatum)
 
 -- | The answer about one identifier.
 data IdentifierStatus
-    = -- | A live checkpoint holds the token: what it stores, and its status; none while it is under a claim.
-      Checkpointed !Readback !(Maybe Status)
+    = -- | A checkpoint that is not convicted holds the token: what it stores, its status, and what it records beside its live state.
+      Checkpointed !Readback !Status !CheckpointRecord
     | -- | The convicted checkpoint holds the token: its output and the sequence number it was convicted at.
       Convicted !Status !TxIn !Integer
     | -- | The booked termination holds the token: the request output.
@@ -96,34 +96,29 @@ data Shortfall
     | -- | what was read contradicts itself
       Contradicts
 
--- | A holder the reader recognises.
-data Holder
-    = Recognised !Custody
-    | -- | a live checkpoint under a claim or suspended, whose status is not decided
-      UnderClaim
-
 {- | What the status of an identifier whose token one recognised output holds is:
 the one place where it is chosen.
 -}
-holderStatus :: Environment -> Context -> Holder -> Maybe Status
-holderStatus environment context = \case
-    Recognised custody -> Just (readerStatus environment context (Determined custody True Nothing))
-    UnderClaim -> Nothing
+holderStatus :: Environment -> Context -> Custody -> Status
+holderStatus environment context custody = readerStatus environment context (Determined custody True Nothing)
 
-{- | The holder an output is for the context's identifier, with the sequence
-number it states where it is a convicted checkpoint; 'Nothing' when it is none.
+{- | The custody an output establishes for the context's identifier, with what a checkpoint records beside its live state and
+the sequence number a convicted checkpoint states; 'Nothing' when it is no holder.
 -}
-recognise :: Context -> ObservedOutput -> Maybe (Holder, Integer)
+recognise :: Context -> ObservedOutput -> Maybe (Custody, CheckpointRecord, Integer)
 recognise context out = case decoded of
     Just (DecodedCheckpointLive{dcAid, dcSn}, record)
-        | atCheckpoint && dcAid == cxAid context ->
-            Just (if record == NoRecord then Recognised CustodyCheckpointLive else UnderClaim, dcSn)
+        | atCheckpoint && dcAid == cxAid context -> Just (checkpointCustody record, record, dcSn)
     Just (DecodedCheckpointConvicted{dcAid, dcSn}, NoRecord)
-        | atCheckpoint && dcAid == cxAid context -> Just (Recognised CustodyCheckpointConvicted, dcSn)
+        | atCheckpoint && dcAid == cxAid context -> Just (CustodyCheckpointConvicted, NoRecord, dcSn)
     _
-        | requestShape context out -> Just (Recognised CustodyTerminationRequest, 0)
+        | requestShape context out -> Just (CustodyTerminationRequest, NoRecord, 0)
         | otherwise -> Nothing
   where
+    checkpointCustody = \case
+        NoRecord -> CustodyCheckpointLive
+        OpenClaim _ -> CustodyCheckpointClaimed
+        SettledClaim _ -> CustodyCheckpointSuspended
     decoded = case ooDatum out of
         DatumInline bytes -> decodeRecordedCheckpoint bytes
         _ -> Nothing
@@ -172,12 +167,13 @@ readStatus identity deployment session identifier =
     held :: (TxIn, TxOut ConwayEra) -> IO (Either ReadFailure IdentifierStatus)
     held holder@(ref, out) = case recognise context (observedOutputOf out) of
         Nothing -> none
-        Just (found, sn) -> case (found, holderStatus environment context found) of
-            (Recognised CustodyCheckpointLive, word) -> fmap (`Checkpointed` word) <$> checkpointAt deployment session identifier holder
-            (UnderClaim, word) -> fmap (`Checkpointed` word) <$> checkpointAt deployment session identifier holder
-            (Recognised CustodyCheckpointConvicted, Just word) -> pure (Right (Convicted word ref sn))
-            (Recognised CustodyTerminationRequest, Just word) -> pure (Right (TerminationBooked word ref))
-            _ -> none
+        Just (custody, record, sn) -> do
+            let word = holderStatus environment context custody
+            case custody of
+                CustodyCheckpointConvicted -> pure (Right (Convicted word ref sn))
+                CustodyTerminationRequest -> pure (Right (TerminationBooked word ref))
+                -- the three forms of a checkpoint that is not convicted
+                _ -> fmap (\readback -> Checkpointed readback word record) <$> checkpointAt deployment session identifier holder
       where
         none = pure (Right (contradicted "the output that holds the identifier's token is neither its checkpoint nor the request of its termination"))
 

@@ -25,7 +25,7 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (StreamEvent (..), parseInceptionExport, streamEvents)
 import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
-import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
+import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Read (renderReadback)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Pending (pendingBookings)
@@ -37,6 +37,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletA
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (resolverOf, runWith, stub)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.Ledger.Address (serialiseAddr)
 import Cardano.Ledger.Api.Scripts.Data (Datum (NoDatum))
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
@@ -220,12 +221,58 @@ notAHolder = "the output that holds the identifier's token is neither its checkp
 twoHolders = "more than one output holds the active token"
 activeWithoutHolder = "the registry's history holds this identifier active, and the provider shows no output with its token; a fold may have landed between the two reads; ask again"
 
--- | The two recorded forms whose status is not decided yet, over the facts of a live checkpoint.
-undecided :: [(String, CheckpointDatumV2 -> RecordedDatum)]
-undecided =
-    [ ("under a claim", (`CheckpointClaimedDatum` SuspensionClaim (BS.replicate 28 0x11) 1 (BS.replicate 32 0x22) 0 5_000_000))
-    , ("suspended", \facts -> CheckpointSuspendedDatum facts (RecordedRotation 1 (BS.replicate 32 0x22)))
+-- | 2027-01-01T00:00:00Z in POSIX milliseconds.
+newYear :: Integer
+newYear = 1_798_761_600_000
+
+-- | A claim made from the wallet's address against rotation 1, with five ada posted, opened at the time given.
+claimOpenedAt :: Integer -> SuspensionClaim
+claimOpenedAt opened = SuspensionClaim (serialiseAddr walletAddress) 1 (BS.replicate 32 0x22) opened 5_000_000
+
+{- | The two recorded forms over the facts of a live checkpoint: the status of each, and the lines that follow it. The claim
+opened at the new year of 2027 under the release's window of seven days.
+-}
+recordedForms :: [(String, CheckpointDatumV2 -> RecordedDatum, [String])]
+recordedForms =
+    [
+        ( "checkpoint-claimed"
+        , (`CheckpointClaimedDatum` claimOpenedAt newYear)
+        ,
+            [ "keys: do not rely on them; a rotation to sequence number 1 is claimed and the claim is open"
+            , "claimant: " <> renderAddress walletAddress
+            , "claim-stake: 5000000"
+            , "settle-from: 2027-01-08T00:00:00Z"
+            ]
+        )
+    ,
+        ( "checkpoint-suspended"
+        , \facts -> CheckpointSuspendedDatum facts (RecordedRotation 1 (BS.replicate 32 0x22))
+        , ["keys: do not rely on them, nor on content this checkpoint anchors; the claimed rotation to sequence number 1 has settled"]
+        )
     ]
+
+-- | The same world, over a registry record that gives no claim window.
+withoutClaimWindow :: World -> World
+withoutClaimWindow world =
+    let deployed = worldDeployed world
+     in world{worldDeployed = deployed{deployedIdentity = (deployedIdentity deployed){riClaimTerms = Nothing}}}
+
+{- | Both commands over the folded identifier's checkpoint recorded in another form, with the lines the stored checkpoint
+alone prints.
+-}
+recordedAs :: (CheckpointDatumV2 -> RecordedDatum) -> (World -> World) -> IO ((ExitCode, [String], String), [String])
+recordedAs recorded changed = do
+    Scene{scWorld = world, scFolded = key} <- scene
+    view <- viewOf world
+    (ref, out) <- holdingOf world key
+    facts <- liveFactsOf out
+    session <- sessionFor world (replacing ref (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (recorded facts))) view)
+    deployment <- deploymentOf world
+    readback <- readCheckpoint deployment session key >>= either (fail . show) pure
+    let address = fromJust (providerAddress "http://provider.invalid")
+        today = renderReadback (riMaxEquivocators (deployedIdentity (worldDeployed world))) address (TE.decodeUtf8 key) readback
+    answer <- asked (changed world) session key
+    pure (answer, today)
 
 -- | What a read that fails ends a command with.
 data Answered = NotReached | NotHad | Contradicts
@@ -633,8 +680,8 @@ spec = describe "#239 one status for an identifier" $ do
                 asked world session{tokenPath = \_ _ -> pure (Left failure)} waiting >>= ends (show failure) ending
 
     describe "a qualified export" $ do
-        forM_ undecided $ \(what, recorded) ->
-            it ("does not verify an identifier whose checkpoint is " <> what) $ do
+        forM_ recordedForms $ \(word, recorded, _) ->
+            it ("does not verify an identifier that is " <> word) $ do
                 whole@Joint{jointWorld = world, jointKey = key, jointExport = bytes} <- joint
                 -- the checkpoint stands at the inception, so the export offered is the signed export through it
                 events <- either fail pure (streamEvents bytes)
@@ -650,8 +697,8 @@ spec = describe "#239 one status for an identifier" $ do
                 (plain, why, filter ("qualified-prefix" `isPrefixOf`) unmarked) `shouldBe` (ExitSuccess, "", ["qualified-prefix: verified through the installed checkpoint"])
                 (code, printed, err) <- offered j (replacing ref (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (recorded facts))) view) key
                 (code, err) `shouldBe` (ExitFailure 1, "nothing was submitted; nothing was spent\n")
-                filter ("qualified-prefix" `isPrefixOf`) printed `shouldBe` ["qualified-prefix: not verified: the checkpoint is under a claim or suspended"]
-                printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
+                filter ("qualified-prefix" `isPrefixOf`) printed `shouldBe` ["qualified-prefix: not verified: the status of this identifier is " <> word]
+                filter ("status:" `isPrefixOf`) printed `shouldBe` ["status: " <> word]
                 printed `shouldSatisfy` (not . any ("checkpoint-live" `isInfixOf`))
         it "does not verify an identifier whose termination is pending" $ do
             j@Joint{jointWorld = world, jointKey = key} <- joint
@@ -676,20 +723,35 @@ spec = describe "#239 one status for an identifier" $ do
             (TxIn made _, out) <- holdingOf world key
             unqualified j (replacing (TxIn made (TxIx 7)) out view) key "read-unavailable" (ExitFailure 18)
 
-    describe "a checkpoint whose status is not decided yet" $ do
-        forM_ undecided $ \(what, recorded) ->
-            it ("prints the lines of a checkpoint " <> what <> " as before, with no status") $ do
+    describe "checkpoint-claimed and checkpoint-suspended" $ do
+        forM_ recordedForms $ \(word, recorded, following) ->
+            it ("says " <> word <> " third, then what not to rely on, and keeps the stored lines") $ do
+                ((code, printed, err), today) <- recordedAs recorded id
+                (code, err) `shouldBe` (ExitSuccess, "")
+                fst (apart printed) `shouldBe` take 2 today <> (("status: " <> word) : following) <> drop 2 today
+                (printed <> lines err) `shouldSatisfy` (not . any ("checkpoint-live" `isInfixOf`))
+        -- the bound is closed: the model's @c.openedAt + p.window ≤ t@, the contract's @opened_at + window <= from@
+        it "gives the opening time plus the window to the millisecond, the first moment a settlement is accepted" $ do
+            ((_, printed, _), _) <- recordedAs (`CheckpointClaimedDatum` claimOpenedAt (newYear + 1)) id
+            filter ("settle-from" `isPrefixOf`) printed `shouldBe` ["settle-from: 2027-01-08T00:00:00.001Z"]
+        it "says when the claim opened, and why, where the registry's claim window is not recorded" $ do
+            ((code, printed, _), _) <- recordedAs (`CheckpointClaimedDatum` claimOpenedAt newYear) withoutClaimWindow
+            code `shouldBe` ExitSuccess
+            printed `shouldSatisfy` elem "claim-opened-at: 2027-01-01T00:00:00Z (the registry's claim window is not recorded, so the time a settlement is accepted from is not shown)"
+            printed `shouldSatisfy` (not . any ("settle-from" `isPrefixOf`))
+        it "shows the recorded bytes, and says they are not an address, where the claim records none" $ do
+            let unreadable = (claimOpenedAt newYear){scSuspender = BS.replicate 28 0x11}
+            ((code, printed, _), _) <- recordedAs (`CheckpointClaimedDatum` unreadable) id
+            code `shouldBe` ExitSuccess
+            filter ("claimant:" `isPrefixOf`) printed `shouldBe` ["claimant: not an address (" <> concat (replicate 28 "11") <> ")"]
+        forM_ recordedForms $ \(word, recorded, _) ->
+            it ("says read-unavailable of a holder recorded as " <> word <> " for another identifier") $ do
                 Scene{scWorld = world, scFolded = key} <- scene
                 view <- viewOf world
                 (ref, out) <- holdingOf world key
                 facts <- liveFactsOf out
-                session <- sessionFor world (replacing ref (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (recorded facts))) view)
-                deployment <- deploymentOf world
-                readback <- readCheckpoint deployment session key >>= either (fail . show) pure
-                let address = fromJust (providerAddress "http://provider.invalid")
-                    today = renderReadback (riMaxEquivocators (deployedIdentity (worldDeployed world))) address (TE.decodeUtf8 key) readback
-                (code, printed, err) <- asked world session key
-                (code, err) `shouldBe` (ExitSuccess, "")
-                fst (apart printed) `shouldBe` today
-                printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
-                printed `shouldSatisfy` (not . any ("checkpoint-live" `isInfixOf`))
+                other <- case facts of
+                    ours@CheckpointLive{} -> pure (recorded ours{lvAid = "another"})
+                    _ -> fail "the holding is not a live checkpoint"
+                session <- sessionFor world (replacing ref (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData other)) view)
+                asked world session key >>= contradiction key notAHolder

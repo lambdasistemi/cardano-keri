@@ -26,8 +26,10 @@ module Cardano.KERI.Deployment.Registry.Command.Read (
     renderStatus,
 ) where
 
+import Cardano.KERI.AID.Checkpoint.Suspension (RecordedRotation (..), SuspensionClaim (..))
+import Cardano.KERI.AID.Consumer (CheckpointRecord (..))
 import Cardano.KERI.AID.Reader (Status (..), statusWord)
-import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.AID.Release (ClaimTerms (..), ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (replayJointExport)
 import Cardano.KERI.Deployment.Registry.Addresses (hidingAddresses)
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, tryNode, txInOfReference)
@@ -38,6 +40,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     intSetting,
     loadPrimaryBlueprint,
     nonEmptyDirectorySetting,
+    renderAddress,
     renderInstantUtc,
     renderRefusal,
     renderRegistryRefusal,
@@ -60,6 +63,7 @@ import Cardano.KERI.Deployment.Registry.Readback (
 import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 import Cardano.KERI.Deployment.Registry.Status (IdentifierStatus (..), Proof (..), Unanswered (..), readStatus)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.Ledger.Address (decodeAddr)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Applicative ((<|>))
 import Control.Exception (Exception (..), IOException, catch, throwIO, try)
@@ -69,7 +73,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -280,17 +284,15 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                         -- a read the provider did not answer ends the command as any other such read does
                         (_, Left _) -> throwIO Unread
                         (Nothing, Right found) -> pure (Right (found, Nothing))
-                        (Just (writer, tip), Right found@(Checkpointed result (Just CheckpointLive))) ->
+                        (Just (writer, tip), Right found@(Checkpointed result CheckpointLive _)) ->
                             case readbackLinks result of
                                 -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
                                 Left (link, failure) -> pure (Right (found, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
                                 Right _ -> do
                                     verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
                                     pure ((\() -> (found, Nothing)) <$> verified)
-                        -- a fact of the output, not a status: the export may well match what is recorded under it
-                        (Just _, Right found@(Checkpointed _ Nothing)) -> pure (Right (found, Just "the checkpoint is under a claim or suspended"))
-                        -- nothing but an active identifier qualifies a prefix
-                        (Just _, Right found) -> pure (Right (found, Just ("the status of this identifier is " <> statusWord (fromMaybe ReadUnavailable (statusOf found)))))
+                        -- nothing but a live checkpoint qualifies a prefix
+                        (Just _, Right found) -> pure (Right (found, Just ("the status of this identifier is " <> statusWord (statusOf found))))
                     -- the requests that wait are listed beside the state: a read of them that fails is said and takes nothing else away
                     traverse (\(found, unverified) -> (,,) found unverified <$> waitingRequests served) checked
                 )
@@ -298,7 +300,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                     Left failure -> unacquired failure
                     Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
                     Right (Right (found, unverified, waiting)) -> do
-                        mapM_ putStrLn (renderStatus (riMaxEquivocators identity) address aid found <> renderWaiting waiting)
+                        mapM_ putStrLn (renderStatus (riMaxEquivocators identity) (claimWindowMilliseconds <$> riClaimTerms identity) address aid found <> renderWaiting waiting)
                         case (proof, unverified) of
                             (Just _, Just why) -> putStrLn ("qualified-prefix: not verified: " <> why)
                             (Just _, Nothing) -> do
@@ -311,14 +313,14 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                             Just code -> hPutStrLn stderr zeroSpend >> exitWith code
                             Nothing -> unless (null unverified) (hPutStrLn stderr zeroSpend >> exitFailure)
 
--- | The status of an identifier, where it is decided or said to be unavailable.
-statusOf :: IdentifierStatus -> Maybe Status
+-- | The status of an identifier, which where nothing is decided is that the read is unavailable.
+statusOf :: IdentifierStatus -> Status
 statusOf = \case
-    Checkpointed _ word -> word
-    Convicted word _ _ -> Just word
-    TerminationBooked word _ -> Just word
-    Unheld word _ -> Just word
-    Unavailability _ _ -> Just ReadUnavailable
+    Checkpointed _ word _ -> word
+    Convicted word _ _ -> word
+    TerminationBooked word _ -> word
+    Unheld word _ -> word
+    Unavailability _ _ -> ReadUnavailable
 
 {- | The status a command ends with where nothing is decided: Singular's proof
 that is missing for a history not had, its proof that is inconsistent for what
@@ -333,14 +335,14 @@ statusExit = \case
 
 {- | What @status@ and @checkpoint@ print of an identifier: the status third,
 or fourth after @checkpoint: none@, and in every answer a line that begins
-@checkpoint@. A checkpoint under a claim
-or suspended has no status line.
+@checkpoint@. A claimed or a suspended checkpoint says, before what it stores,
+that its keys are not to be relied on.
 -}
-renderStatus :: Maybe Natural -> ProviderAddress -> Text -> IdentifierStatus -> [String]
-renderStatus faultBound url aid = \case
-    Checkpointed readback word ->
+renderStatus :: Maybe Natural -> Maybe Integer -> ProviderAddress -> Text -> IdentifierStatus -> [String]
+renderStatus faultBound claimWindow url aid = \case
+    Checkpointed readback word record ->
         let (heading', stored) = splitAt 2 (renderReadback faultBound url aid (Just readback))
-         in heading' <> [statusLine decided | Just decided <- [word]] <> stored
+         in heading' <> [statusLine word] <> renderRecord claimWindow record <> stored
     Convicted word ref sn ->
         heading <> [statusLine word, "checkpoint-output: " <> renderTxIn ref, "holder: convicted checkpoint " <> renderTxIn ref, "sequence-number: " <> show sn]
     TerminationBooked word ref ->
@@ -364,6 +366,27 @@ renderStatus faultBound url aid = \case
             <> renderTxIn proofOutput
             <> ", root "
             <> hex proofRoot
+
+{- | What a checkpoint records beside its live state: that its keys are not to be relied on, and of an open claim who made it,
+what they posted, and the first moment a settlement is accepted. That moment is the claim's opening time plus the claim window
+of the registry (the Lean @c.openedAt + p.window ≤ t@); where the window is not recorded it is not stated.
+-}
+renderRecord :: Maybe Integer -> CheckpointRecord -> [String]
+renderRecord claimWindow = \case
+    NoRecord -> []
+    OpenClaim SuspensionClaim{scSuspender, scSn, scOpenedAt, scStake} ->
+        [ "keys: do not rely on them; a rotation to sequence number " <> show scSn <> " is claimed and the claim is open"
+        , "claimant: " <> maybe ("not an address (" <> hex scSuspender <> ")") renderAddress (decodeAddr scSuspender)
+        , "claim-stake: " <> show scStake
+        , case claimWindow of
+            Just window -> "settle-from: " <> renderInstantUtc (scOpenedAt + window)
+            Nothing ->
+                "claim-opened-at: "
+                    <> renderInstantUtc scOpenedAt
+                    <> " (the registry's claim window is not recorded, so the time a settlement is accepted from is not shown)"
+        ]
+    SettledClaim RecordedRotation{rrSn} ->
+        ["keys: do not rely on them, nor on content this checkpoint anchors; the claimed rotation to sequence number " <> show rrSn <> " has settled"]
 
 {- | The requests the provider shows pending for the identifier, one to a line with its output, deposit and deadline. A provider
 may leave one out, so with none it says only that it shows none; nothing is read when it says it was not.

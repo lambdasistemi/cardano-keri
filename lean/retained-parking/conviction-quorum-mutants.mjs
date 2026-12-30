@@ -221,6 +221,13 @@ const openingRow = (id, event, witnesses, profile, ...edits) => {
       `((openingWith changed (readsOf "B" ${event} ${witnesses}) 11 (some 777)).filter
         ((Sys.init deployment ${profile}).witnessProfile.inception 11)).isSome`, false]]);
 };
+// The statement on conviction. The smallest edit under which the inception of a checkpoint is judged:
+// the arm for a tip with no previous event. One edit is enough, since that arm reads no commitment.
+row('aSecondInceptionIsJudged',
+  copy('CheckpointConviction', 'accepts', 'changed', ['| none => false',
+    '| none => tip.aid == rival.event.aid && tip.sn == rival.event.sn && decide (tip.writer.eventDigest ≠ rival.event.eventDigest)']),
+  [['conviction', 'honestTip fixedKeyTip secondInception', 'changed fixedKeyTip secondInception', false]]);
+
 openingRow('aFixedKeyMayNameWitnesses', 'fixedKeyWitnessed', 'roster', '(.joint policy)',
   [' && e.witnesses.isEmpty', '']);
 openingRow('aFixedKeyMayPromiseAKey', 'fixedKeyPromising', '[]', '.abandoned',

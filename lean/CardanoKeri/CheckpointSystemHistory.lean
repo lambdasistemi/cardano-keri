@@ -899,9 +899,9 @@ theorem nontransferable_never_opens_under_a_bound {s : Sys} {env : Env} {aid dat
     subst unwitnessed
     simp [bounded, WitnessProfile.inception, JointWitnessRotation.witnessedInception] at allowed
 
-/-- Given a registry with a fault bound, when any identifier is registered, then a key that cannot
-rotate is left without an origin. -/
-theorem nontransferable_never_registers_under_a_bound {p env s s' aid policy}
+/-- Given a registry with a fault bound, when a registration runs, of whichever identifier, then the
+origin of a key that cannot rotate is what it was before. -/
+theorem registration_keeps_a_fixed_key_origin_under_a_bound {p env s s' aid policy}
     (bounded : s.witnessProfile = .joint policy)
     (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
       some (.basic false))
@@ -913,6 +913,74 @@ theorem nontransferable_never_registers_under_a_bound {p env s s' aid policy}
     rw [refused] at facts
     cases facts.2
   · simp [Sys.installOrigin, Sys.set, same]
+
+private theorem local_writes_nothing {s : Sys} {env : Env} {aid action}
+    (absent : s.writers aid = none) : (s.localWriter env aid action).join = none := by
+  have refused : ∀ sn, s.rotationHistory env aid sn = none := fun sn => by
+    unfold Sys.rotationHistory
+    split <;> simp_all
+  cases action <;> simp [Sys.localWriter, refused]
+  all_goals (split <;> rfl)
+
+private theorem set_stays_absent {s : Sys} {subject aid : AID} {st : State}
+    {writer : Option EventHistory} {spend : Option Registry.Conviction}
+    (absent : s.origins aid = none ∧ s.writers aid = none) (nothing : subject = aid → writer = none) :
+    (s.set subject st writer spend).origins aid = none ∧ (s.set subject st writer spend).writers aid = none := by
+  by_cases same : aid = subject
+  · rw [nothing same.symm]; simpa [Sys.set, same] using absent
+  · simpa [Sys.set, same] using absent
+
+private theorem never_installed {p env s aid policy} (reach : SysReach p env s)
+    (bounded : s.witnessProfile = .joint policy)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false)) : s.origins aid = none ∧ s.writers aid = none := by
+  revert bounded
+  induction reach with
+  | init => intro _; exact ⟨rfl, rfl⟩
+  | step _ step prior =>
+    intro bounded
+    have earlier := (SysStep.registry_preserved step).2.symm.trans bounded
+    have absent := prior earlier
+    cases step with
+    | register registration =>
+      obtain ⟨subject, _, _, _, _, st, _, _, _, _, b, origin, _, _, _, _, facts, rfl⟩ := registration
+      have other : aid ≠ subject := by
+        intro same
+        cases same
+        have refused := nontransferable_never_opens_under_a_bound (datum := b.request.datum) earlier kind
+        rw [refused] at facts
+        cases facts.2
+      simpa [Sys.installOrigin, Sys.set, other] using absent
+    | «local» transition =>
+      obtain ⟨subject, action, _, _, st, _, _, _, rfl⟩ := transition
+      have kept := set_stays_absent (subject := subject) (st := st)
+        (spend := st.producingSpend (env subject)) absent
+        (fun same => show (Sys.localWriter _ (env subject) subject action).join = none from
+          local_writes_nothing (same ▸ absent.2))
+      unfold Sys.retireRevealed
+      cases action.revealed <;> exact kept
+    | book booking =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := booking
+      exact absent
+    | complete completion =>
+      obtain ⟨subject, _, _, _, rfl⟩ := completion
+      exact set_stays_absent (subject := subject) (st := .keyTerminal) (writer := none)
+        (spend := none) absent (fun _ => rfl)
+    | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact absent
+    | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact absent
+    | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact absent
+
+/-- Given any reachable system whose registry has a bound, then a key that cannot rotate has no origin
+there, and so no live checkpoint. -/
+theorem nontransferable_has_no_origin_under_a_bound {p env s aid policy}
+    (reach : SysReach p env s) (bounded : s.witnessProfile = .joint policy)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false)) : s.origins aid = none ∧ ∀ live, s.states aid ≠ .checkpointLive live := by
+  have absent := never_installed reach bounded kind
+  refine ⟨absent.1, fun live present => ?_⟩
+  obtain ⟨_, stored, _⟩ := live_has_authenticated_writer reach present
+  rw [absent.2] at stored
+  cases stored
 
 /-- Every history stored for this identifier is its inception, and promises no next key. -/
 private def OnlyItsInception (s : Sys) (aid : AID) : Prop :=

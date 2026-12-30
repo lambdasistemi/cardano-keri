@@ -526,4 +526,24 @@ theorem fixed_key_checkpoint_is_reachable :
     CardanoKeri.Registry.Examples.p, registryEnv, cfg, registrationReceipt, registration, fixedKeyOrigin,
     rfl, rfl, Step.register 1 42 5 (by decide), delivered_origin, ⟨by decide, opened⟩, rfl⟩
 
+/-! The judgment of a conviction, on that checkpoint. A second inception of the same key, signed by it,
+is committed and presented with the checkpoint's own tip. Every other condition of a conviction edge
+holds: the comparison is this registry's, the commitment is open and entitles. Only the rival's
+judgment refuses it. -/
+def secondInception : SignedEvent :=
+  signed { fixedKey.event with extension := [1], eventDigest := "fixed/second" } [11] []
+def fixedKeyTip : Tip := (EventHistory.inception fixedKey []).datum.tip KeyEncoding.symbolic 0 .abandoned
+def fixedKeyEnv : Env := { readsOf "B" fixedKey [] with
+  presentedSpend := fun _ _ => some ⟨⟨105, 0⟩, ⟨fixedKeyTip, secondInception⟩⟩ }
+def fixedKeyCommitment : Commitment := { commitment secondInception with keyState := live.hash }
+def fixedKeyCommitted : Sys :=
+  { fixedKeyRegistered with commitments := fun k =>
+      if k = fixedKeyCommitment.marker then some fixedKeyCommitment else fixedKeyRegistered.commitments k }
+
+#guard fixedKeyCommitted.comparisonMatchesWriter fixedKeyEnv 11
+#guard fixedKeyCommitted.revealOpenB 11 (.convict 7 fixedKeyCommitment)
+#guard decide (fixedKeyCommitment.entitles fixedKeyEnv live 7 5)
+#guard !fixedKeyEnv.acceptsRival live.epoch live.sn
+#guard (stepFn p fixedKeyEnv (.convict 7 fixedKeyCommitment) 5 (.checkpointLive live)).isNone
+
 end CardanoKeri.Checkpoint.ConvictionQuorum

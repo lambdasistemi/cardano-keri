@@ -39,7 +39,7 @@ for (const file of files) {
 }
 assert.equal(cells, 67, 'story and fork cell census');
 const sc = JSON.parse(readFileSync(join(here, 'registry-simulator-scenarios', files.find(f => f.startsWith('12-'))), 'utf8'));
-const tree = playStory(sc.id), live = tree.nodes.find(n => n.session.state.carriers[0]?.pendingSpend === null);
+const tree = playStory(sc.id), live = tree.nodes.find(n => n.session.state.carriers[0]?.convictedSpend === null);
 assert(live, 'reachable live input');
 const session = live.session;
 const legacy = newSession({...sc.params, tip: 99}, sc.config, sc.env);
@@ -52,7 +52,7 @@ const valid = { convictCkpt: { aid: 11 } };
 const before = JSON.stringify(session);
 const success = attempt(session, valid);
 assert(success.record.result.ok, 'positive conviction');
-assert.deepEqual(success.session.state.carriers[0].pendingSpend, {reference: {tx:105,index:0}, aid:11, position:{epoch:1,sn:1}}, 'conviction retains pending custody');
+assert.deepEqual(success.session.state.carriers[0].convictedSpend, {reference: {tx:105,index:0}, aid:11, position:{epoch:1,sn:1}}, 'conviction retains custody');
 assert.equal(JSON.stringify(session), before, 'immutable source session');
 assert.equal(success.session.state.carriers[0].token, session.state.carriers[0].token, 'retained token');
 assert.deepEqual(success.session.state.trie, session.state.trie, 'retained active key');
@@ -82,7 +82,7 @@ for (const change of each('altered conviction evidence refused', [
   row => {row.output.tx++;},
 ])) {
   const env = structuredClone(session.env);
-  change(env.convictionTransactions.find(r => equal(r.output, success.session.state.carriers[0].pendingSpend.reference)));
+  change(env.convictionTransactions.find(r => equal(r.output, success.session.state.carriers[0].convictedSpend.reference)));
   assert.equal(attempt(setEvidence(session, env), valid).record.result.error, 'keri-conviction-refused');
   controls++;
 }
@@ -97,7 +97,7 @@ differentOutput.convictions[0].output.index = 3;
 assert.equal(attempt(setEvidence(session, differentOutput), valid).record.result.error, 'keri-conviction-refused');
 differentOutput.convictionTransactions[0].output.index = 3;
 const changedReceipt = attempt(setEvidence(session, differentOutput), valid);
-assert.equal(changedReceipt.session.state.carriers[0].pendingSpend.reference.index, 3);
+assert.equal(changedReceipt.session.state.carriers[0].convictedSpend.reference.index, 3);
 const oldBooking = sc.steps.find(step => step.action.bookTermination).action;
 assert.equal(attempt(changedReceipt.session, oldBooking).record.result.error, 'keri-conviction-required');
 controls += 3;
@@ -126,10 +126,10 @@ assert.throws(() => init({ ...sc.config, root: [256] }), /invalid-wire/, 'root b
 assert.throws(() => newSession({ ...sc.params, D: 0 }, sc.config, sc.env), /params.proofs/, 'positive bond'); controls++;
 const large = structuredClone(session);
 large.env.convictions[0].comparison.tip.epoch = '9007199254740992';
-assert.equal(attempt(large, valid).session.state.carriers[0].pendingSpend.position.epoch, '9007199254740992', 'exact key above Number bound');
+assert.equal(attempt(large, valid).session.state.carriers[0].convictedSpend.position.epoch, '9007199254740992', 'exact key above Number bound');
 const fakeCell = { params: session.params, env: session.env, input: session.state, action: valid, result: success.record.result };
 const broken = structuredClone(fakeCell); broken.result.ok.state.nextToken = 9007199254740992;
 assert.throws(() => checkCell(broken), /invalid-exact-integer/, 'corpus result exact-number validation'); controls++;
-assert.equal(stepFn(session.params, session.env, valid, success.session.state).error, 'keri-conviction-refused', 'pending custody is not convicted again');
+assert.equal(stepFn(session.params, session.env, valid, success.session.state).error, 'keri-conviction-refused', 'convicted custody is not convicted again');
 assert(equal(checkCell(fakeCell).actual, fakeCell.result));
 console.log(JSON.stringify({ stories: files.length, replayedCells: cells, negativeControls: controls, cliAndForks: 'pass', exactIntegerKey: 'pass' }));

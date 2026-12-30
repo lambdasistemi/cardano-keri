@@ -25,15 +25,15 @@
 ////   poisoned, frozen, toppedUp  Bool
 ////   threshold unweighted n      Unweighted(n)
 ////   threshold weighted          Weighted([[Weight { num, den }, ..], ..])
-////   form live, terminationPending   Live, TerminationPending
+////   form checkpointLive, checkpointConvicted   CheckpointLive, CheckpointConvicted
 ////   data (row with a tagged big number)   the Data built with the builtins,
 ////                               checked to serialise to the row's bytes
 
 use aiken/builtin
 use aiken/cbor
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, DatumValid, KeyMaterial, Live, TerminationPending,
-  datum_v2_well_formed,
+  CheckpointConvicted, CheckpointDatumV2, CheckpointLive, DatumValid,
+  KeyMaterial, datum_v2_well_formed,
 }
 use cardano_keri/checkpoint/spelling_fixture.{qualified_datum}
 use cardano_keri/checkpoint/threshold.{Unweighted, Weight, Weighted}
@@ -74,7 +74,7 @@ pub fn keys_registered_funded() -> KeyMaterial {
 
 /// The facts of vector `registered-funded`: just registered with a funded premium pool, read after its juvenility window: accepted; the pool is held in the value, not the datum.
 pub fn facts_registered_funded() -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: #"454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550",
     sn: 0,
     epoch: 0,
@@ -127,7 +127,7 @@ pub fn keys_registered_juvenile() -> KeyMaterial {
 
 /// The facts of vector `registered-juvenile`: the same checkpoint read one slot before its juvenility window ends: decoded, refused by the consumer.
 pub fn facts_registered_juvenile() -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: #"454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550",
     sn: 0,
     epoch: 0,
@@ -192,7 +192,7 @@ pub fn keys_rotated() -> KeyMaterial {
 
 /// The facts of vector `rotated`: a live checkpoint after rotations, with weighted thresholds and witnesses: accepted.
 pub fn facts_rotated() -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: #"4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f",
     sn: 7,
     epoch: 3,
@@ -257,7 +257,7 @@ pub fn keys_topped_up() -> KeyMaterial {
 
 /// The facts of vector `topped-up`: a live checkpoint topped up once since its last rotation: accepted; the mark only refuses a second top-up.
 pub fn facts_topped_up() -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: #"4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f",
     sn: 7,
     epoch: 3,
@@ -310,7 +310,7 @@ pub fn keys_poisoned() -> KeyMaterial {
 
 /// The facts of vector `poisoned`: a live checkpoint its current keys have poisoned: decoded, refused by the consumer.
 pub fn facts_poisoned() -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: #"454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550",
     sn: 4,
     epoch: 2,
@@ -363,7 +363,7 @@ pub fn keys_frozen() -> KeyMaterial {
 
 /// The facts of vector `frozen`: a live checkpoint whose bond is frozen: decoded, refused by the consumer.
 pub fn facts_frozen() -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: #"454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550",
     sn: 4,
     epoch: 2,
@@ -398,35 +398,35 @@ test accepted_frozen() {
   writer_accepts(data_frozen())
 }
 
-/// The facts of vector `pending-termination`: a convicted checkpoint awaiting its terminating fold: decoded, refused by the consumer.
-pub fn facts_pending_termination() -> CheckpointDatumV2 {
-  TerminationPending {
+/// The facts of vector `checkpoint-convicted`: a convicted checkpoint awaiting its terminating fold: decoded, refused by the consumer.
+pub fn facts_checkpoint_convicted() -> CheckpointDatumV2 {
+  CheckpointConvicted {
     aid: #"454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550",
     sn: 4,
     epoch: 2,
   }
 }
 
-/// The Data of vector `pending-termination`.
-fn data_pending_termination() -> Data {
+/// The Data of vector `checkpoint-convicted`.
+fn data_checkpoint_convicted() -> Data {
   parse(
     #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffff",
   )
 }
 
 /// Lean `datum`: the value built from the row's input serialises to the row's datum.
-test layout_pending_termination() {
-  cbor.serialise(datum.write(facts_pending_termination())) == #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffff"
+test layout_checkpoint_convicted() {
+  cbor.serialise(datum.write(facts_checkpoint_convicted())) == #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffff"
 }
 
 /// Lean `datum`: the row's datum reads back into the value built from its input.
-test reads_back_pending_termination() {
-  datum.read(data_pending_termination()) == facts_pending_termination()
+test reads_back_checkpoint_convicted() {
+  datum.read(data_checkpoint_convicted()) == facts_checkpoint_convicted()
 }
 
 /// The writer's read accepts the row's datum.
-test accepted_pending_termination() {
-  writer_accepts(data_pending_termination())
+test accepted_checkpoint_convicted() {
+  writer_accepts(data_checkpoint_convicted())
 }
 
 /// The key material of vector `large-numbers`.
@@ -447,7 +447,7 @@ pub fn keys_large_numbers() -> KeyMaterial {
 
 /// The facts of vector `large-numbers`: sequence number and epoch beyond 2^64 (tagged big numbers) and a 70-byte refund address (chunked): accepted.
 pub fn facts_large_numbers() -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: #"42506265435445557a507a35554558344a394d6b384a535432625a56337068764351386857733064694d3134",
     sn: 18446744073709551621,
     epoch: 1180591620717411303424,
@@ -584,7 +584,7 @@ test refused_version_two_fields() fail {
   )
 }
 
-/// Vector `unknown-form` is one whole `Data`: a version 2 form that is neither live nor pending termination.
+/// Vector `unknown-form` is one whole `Data`: a version 2 form that is neither checkpoint live nor checkpoint convicted.
 test parses_unknown_form() {
   parses(
     #"d87a9fd87b9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff",
@@ -648,15 +648,15 @@ test refused_live_ten_fields() fail {
   )
 }
 
-/// Vector `pending-with-keys` is one whole `Data`: a pending-termination datum carrying key material, the earlier four-field layout.
-test parses_pending_with_keys() {
+/// Vector `convicted-with-keys` is one whole `Data`: a convicted datum carrying key material, the earlier four-field layout.
+test parses_convicted_with_keys() {
   parses(
     #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff",
   )
 }
 
-/// The writer's read does not accept vector `pending-with-keys`.
-test refused_pending_with_keys() fail {
+/// The writer's read does not accept vector `convicted-with-keys`.
+test refused_convicted_with_keys() fail {
   writer_accepts(
     parse(
       #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff",
@@ -664,15 +664,15 @@ test refused_pending_with_keys() fail {
   )
 }
 
-/// Vector `pending-negative-epoch` is one whole `Data`: a pending-termination datum with a negative epoch.
-test parses_pending_negative_epoch() {
+/// Vector `convicted-negative-epoch` is one whole `Data`: a convicted datum with a negative epoch.
+test parses_convicted_negative_epoch() {
   parses(
     #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500421ffff",
   )
 }
 
-/// The writer's read does not accept vector `pending-negative-epoch`.
-test refused_pending_negative_epoch() fail {
+/// The writer's read does not accept vector `convicted-negative-epoch`.
+test refused_convicted_negative_epoch() fail {
   writer_accepts(
     parse(
       #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500421ffff",

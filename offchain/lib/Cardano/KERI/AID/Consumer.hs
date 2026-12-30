@@ -160,7 +160,7 @@ representativeAsset Context{cxRelease, cxSeed, cxAid} =
 
 -- | The facts the consumer reads from a checkpoint datum.
 data DecodedCheckpoint
-    = DecodedLive
+    = DecodedCheckpointLive
         { dcAid :: !ByteString
         , dcSn :: !Integer
         , dcEpoch :: !Integer
@@ -168,7 +168,7 @@ data DecodedCheckpoint
         , dcFrozen :: !Bool
         , dcBornAt :: !Integer
         }
-    | DecodedPending
+    | DecodedCheckpointConvicted
         { dcAid :: !ByteString
         , dcSn :: !Integer
         , dcEpoch :: !Integer
@@ -198,7 +198,7 @@ data CheckpointRecord
     deriving stock (Eq, Show)
 
 {- | Every form of a checkpoint datum, read strictly: the version 2 datum, or
-a claimed or suspended live checkpoint with its record (@decodeRecorded@ of
+a claimed or suspended checkpoint with its record (@decodeRecorded@ of
 @CardanoKeri.CheckpointSuspensionDatum@).
 -}
 decodeRecordedCheckpoint ::
@@ -226,8 +226,8 @@ recordedData = \case
   where
     liveData facts =
         decodeData (Constr 1 [facts]) >>= \case
-            live@DecodedLive{} -> Just live
-            DecodedPending{} -> Nothing
+            live@DecodedCheckpointLive{} -> Just live
+            DecodedCheckpointConvicted{} -> Nothing
 
 claimShape :: Data -> Maybe SuspensionClaim
 claimShape = \case
@@ -263,12 +263,12 @@ decodeData = \case
             _ <- bytesOf refundTo
             _ <- boolOf toppedUp
             keyMaterialShape keys
-            pure DecodedLive{..}
+            pure DecodedCheckpointLive{..}
     Constr 1 [Constr 1 [aid, sn, epoch]] -> do
         dcAid <- bytesOf aid
         dcSn <- natOf sn
         dcEpoch <- natOf epoch
-        pure DecodedPending{..}
+        pure DecodedCheckpointConvicted{..}
     _ -> Nothing
 
 bytesOf :: Data -> Maybe ByteString
@@ -330,7 +330,7 @@ data Clause
     | CheckpointPoisoned
     | -- | @born_at + W > now@.
       CheckpointJuvenile
-    | CheckpointTerminationPending
+    | CheckpointConvicted
     | {- | A claim that the next rotation lacks its quorum is open: no keys
       are served until it is refuted or settles.
       -}
@@ -391,17 +391,17 @@ holdingClauses window now recordClauses env cx out =
                     <> recordClauses record
 
 {- | The clauses of the Lean @consumableStateB@ a decoded datum fails: frozen,
-poisoned and juvenile (@born_at + W > now@) for a live checkpoint, pending
+poisoned and juvenile (@born_at + W > now@) for a live checkpoint, convicted
 termination for the other form. They are evaluated whatever AID the datum
 names, as the Lean conjunction is.
 -}
 stateClauses :: Integer -> Integer -> DecodedCheckpoint -> [Clause]
 stateClauses window now = \case
-    DecodedLive{..} ->
+    DecodedCheckpointLive{..} ->
         [CheckpointFrozen | dcFrozen]
             <> [CheckpointPoisoned | dcPoisoned]
             <> [CheckpointJuvenile | dcBornAt + window > now]
-    DecodedPending{} -> [CheckpointTerminationPending]
+    DecodedCheckpointConvicted{} -> [CheckpointConvicted]
 
 {- | The Lean @authenticatedContextB@: the environment resolves the context's
 network, its release and its checkpoint credential, each as a whole. An

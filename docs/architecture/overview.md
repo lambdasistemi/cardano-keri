@@ -149,7 +149,7 @@ In that design there was no conviction role: conviction burned the AID token and
 projection law — the chain never originates identity state, and no key event
 says "this AID is dead" for a validator to project.
 
-### In 0.7.0: the frozen bit, the age and the pending termination
+### In 0.7.0: the frozen bit, the age and the convicted checkpoint
 
 The three roles go. What replaces them is smaller and reads directly off the
 checkpoint a consumer already resolves:
@@ -159,10 +159,10 @@ checkpoint a consumer already resolves:
 | poisoned | one bit in the datum, set by the current quorum: the owner's own lock on the checkpoint. In the model only: no validator of 0.7.0 sets it | reject |
 | frozen | the frozen bit in the datum, set by a freeze that paid `B` to the payee it named, cleared by a depositing rotation | reject |
 | juvenile | `now − born_at < W` | reject |
-| pending termination | retained custody awaiting the matching Registry fold | reject |
+| checkpoint convicted | a datum of its own; the token stays with the convicted checkpoint until the termination is booked, then with the request until the fold | reject |
 | key terminal | made terminal by the matching fold; no output remains | no candidate alone does not tell it from never registered (the reader answers from a complete history) |
 
-Nothing there is a flag a caller can set: the poison and frozen bits change only by the validated steps, and the rest are facts about the output and when the checkpoint was born. The holding predicate is: authenticated context, output at the checkpoint credential, exactly one representative asset, a datum that names the expected AID, state present, unfrozen and unpoisoned, and `born_at + W ≤ now`. The payment's own signature is checked separately.
+Nothing there is a flag a caller can set: the poison and frozen bits change only by the validated steps, and the rest are facts about the output and when the checkpoint was born. The holding predicate is: authenticated context, output at the checkpoint credential, exactly one representative asset, a datum that names the expected AID, state live, unfrozen and unpoisoned, and `born_at + W ≤ now`. The payment's own signature is checked separately.
 
 ## Uniqueness: the one shared object
 
@@ -174,8 +174,8 @@ The registry is the one shared structure, and confines it to the
 narrowest possible job: a **registry** mapping each AID to
 key unknown, key active or key terminal. A registration must prove absence before inserting,
 preventing a second first-registration of that AID. A checkpoint keeps
-the token and the active key while it is live. Conviction first enters pending custody, where both stay; only its
-associated consuming Registry fold burns the token and makes the key terminal. See
+the token and the active key while it is live. A conviction first leaves the checkpoint convicted, and the key stays active; only the
+Registry fold of its termination burns the token and makes the key terminal. See
 [the registration guarantee](follow-one-identity.md#what-registration-guarantees).
 Rotate, poison, freeze and top-up leave the key active, and consumers do not
 use an active key alone as authority.
@@ -242,11 +242,11 @@ decided. In version 1, close bound the refund address in a message
 the current controllers signed; `ckeri` no longer offers that close.
 
 !!! note "In 0.7.0"
-    There is no owner exit: no close, no parking and no revival; a checkpoint
-    is alive until it is convicted
-    ([#493](https://github.com/lambdasistemi/cardano-keri/issues/493)). An
-    identity is active, pending termination after a conviction, or terminated
-    after the fold of its termination. A `deposit` is signed by the keys of
+    There is no owner exit: no close, no parking and no revival; only a
+    conviction ends a checkpoint
+    ([#493](https://github.com/lambdasistemi/cardano-keri/issues/493)). A
+    checkpoint is live until a conviction leaves it convicted; the fold of its
+    termination makes the key terminal. A `deposit` is signed by the keys of
     the epoch the rotation opens, so a relayer landing a public rotation can
     never unfreeze the owner. The refund address is chosen by whoever pays the
     registration and no step ever changes it. In the

@@ -23,6 +23,7 @@ module Cardano.KERI.Deployment.Registry.Advance (
     planAdvance,
     planAdvanceFor,
     renderAdvanceRefusal,
+    renderWriterMissing,
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
@@ -60,7 +61,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     txInOfReference,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttestedUntil)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), activeTokenName, checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint)
@@ -191,7 +192,7 @@ planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
     -- suspension, which the validator judges
     datum <- maybe (Left (CheckpointNotLive spentIn)) (Right . V2 . recordedLive) (recordedDatumFromData spentDatum)
     facts <- case datum of
-        V2 live@Live{} -> Right live
+        V2 live@CheckpointLive{} -> Right live
         _ -> Left (CheckpointNotLive spentIn)
     old <- maybe (Left (CheckpointNotLive spentIn)) Right (datumKeyState datum)
     rotation <- first (RotationRefused spentIn) (maybe rotationOverWriter jointRotationOverWriter bound old writer export)
@@ -253,7 +254,7 @@ advancing attemptRef rt report request = runExceptT $ do
     let references = AttestedReferences checkpointScript fact change (Just (referenceConfiguration (loadedReferences loaded))) (loadedClaimReference loaded)
     -- an advance whose window closed is built again from the tip, with a window of its own
     advanced <-
-        ExceptT . rebuildingExpired rt "advance" $ \rt' -> runExceptT $ do
+        ExceptT . rebuildingStep rt "advance" $ \rt' -> runExceptT $ do
             end <-
                 reading (rtValidityEnd rt') >>= \case
                     EndNotSet -> pure Nothing

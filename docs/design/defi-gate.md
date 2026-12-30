@@ -11,7 +11,7 @@ solves. Companion to the [vLEI Bridge](vlei.md) use-case analysis.
 !!! warning "The gate is a target consumer"
     The settled small-identity stories prove checkpoint registration and
     lifecycle moves. They do not yet ship this DeFi application. The boundary
-    below follows the accepted checkpoint model: only an eligible checkpoint holding — present, unfrozen, unpoisoned and at least `W` old — may authorize a gated action (in version 1, only an **ACTIVE** checkpoint). See
+    below follows the accepted checkpoint model: only an eligible checkpoint holding — live, unfrozen, unpoisoned and at least `W` old — may authorize a gated action (in version 1, only an **ACTIVE** checkpoint). See
     [Value authorization](../architecture/value-auth.md) for the complete
     fail-closed consumer checklist.
 
@@ -129,7 +129,7 @@ revocation status** as KEL-anchored seals and MPF-rooted TEL registries — and 
       revalidated by the consuming tx).
 
     **Lifecycle / freeze are not caller-supplied flags.** The
-    `CheckpointDatum` carries the AID/sequence binding, the poison and freeze bits and the current weighted key state, and only the validated steps change them (in version 1 the token's role address carried the lifecycle). A consumer accepts only a present, unfrozen, unpoisoned checkpoint at least `W` old (in version 1, only the current **ACTIVE** checkpoint); pending-termination, convicted, missing, duplicated, or stale candidates all reject. There is no separate shared
+    `CheckpointDatum` carries the AID/sequence binding, the poison and freeze bits and the current weighted key state, and only the validated steps change them (in version 1 the token's role address carried the lifecycle). A consumer accepts only a live, unfrozen, unpoisoned checkpoint at least `W` old (in version 1, only the current **ACTIVE** checkpoint); claimed, suspended, convicted, missing, duplicated, or stale candidates all reject. There is no separate shared
     freeze registry.
 
 ### Gate flow
@@ -171,7 +171,7 @@ trade: the **acting entity's** signature(s) meeting the weighted threshold of th
 current keys in its **sovereign per-AID checkpoint** (read as a CIP-31 reference
 input); that exactly one referenced checkpoint is the **current eligible UTxO in
 the accepted lineage** (in version 1, the ACTIVE one); and non-revocation across the credential chain's issuer
-TELs. Frozen, poisoned, juvenile, pending-termination, missing, duplicated, or stale candidates fail
+TELs. Frozen, poisoned, juvenile, convicted, missing, duplicated, or stale candidates fail
 closed (in version 1, ARMED and FROZEN), as does an identity whose key is terminal. Lifecycle is enforced by the checkpoint's datum and the registry's token (in version 1, by its role address and lineage),
 not by a separate shared registry.
 

@@ -198,7 +198,7 @@ async function selftest(work) {
         const changed = JSON.parse(freshRaw);
         const trace = changed.traces.find(t => t.name === 'happy-path');
         const step = trace.steps.find(st => st.action?.rotate?.op === 'keep' && st.result);
-        const {epoch, sn} = step.input.present.l;
+        const {epoch, sn} = step.input.checkpointLive.l;
         const row = trace.env.mintTransactions.advances.find(r => r.kind === 'advance' &&
           r.epoch === epoch && r.sn === sn && r.next === step.action.rotate["sn'"]);
         row.observation.transaction.mint = [];

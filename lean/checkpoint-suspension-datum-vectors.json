@@ -34,8 +34,8 @@
    "datum":
    "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9055820171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f018961a014fb180ff00ffff",
    "consumer": {"now": 200, "keys": false, "anchors": false}},
-  {"note": "a pending-termination record in place of the live record",
-   "id": "live-pending",
+  {"note": "a convicted record in place of the live record",
+   "id": "convicted",
    "decoded": null,
    "datum":
    "d87b9fd8799fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9055820171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f018961a014fb180ffffff",
@@ -141,14 +141,15 @@
  "layout":
  {"pool":
   "not in the datum: decoded as 0; the amount is held in the output's value",
-  "Suspended":
-  "constructor 1 [live: CheckpointDatumV2.Live, rotation: Rotation]",
   "Rotation": "constructor 0 [sn: int, digest: bytes]",
-  "Claimed": "constructor 0 [live: CheckpointDatumV2.Live, claim: Claim]",
   "Claim":
   "constructor 0 [suspender: bytes, sn: int, digest: bytes, opened_at: int, stake: int]",
+  "CheckpointSuspended":
+  "constructor 1 [live: CheckpointDatumV2.CheckpointLive, rotation: Rotation]",
   "CheckpointDatum":
-  "V3 = constructor 2 [form]; an ordinary checkpoint keeps V2 = constructor 1"},
+  "V3 = constructor 2 [form]; a checkpoint with nothing recorded keeps V2 = constructor 1",
+  "CheckpointClaimed":
+  "constructor 0 [live: CheckpointDatumV2.CheckpointLive, claim: Claim]"},
  "description":
  "Vectors of the claimed and suspended checkpoint datums: for each state, AID and key material, the serialised inline datum, what the recorded reader returns and the two consumer verdicts over the datum; and serialised datums every reader refuses.",
  "accepted":
@@ -164,7 +165,7 @@
       "pool": 5000000,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "claimed",
@@ -197,7 +198,7 @@
       "pool": 0,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "claimed",
@@ -226,7 +227,7 @@
       "pool": 5000000,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "claimed",
@@ -259,7 +260,7 @@
       "pool": 0,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "claimed",
@@ -288,7 +289,7 @@
       "pool": 5000000,
       "poisoned": true,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "claimed",
@@ -321,7 +322,7 @@
       "pool": 0,
       "poisoned": true,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "claimed",
@@ -349,7 +350,7 @@
       "pool": 5000000,
       "poisoned": false,
       "frozen": true,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "claimed",
@@ -382,7 +383,7 @@
       "pool": 0,
       "poisoned": false,
       "frozen": true,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "claimed",
@@ -411,7 +412,7 @@
       "pool": 5000000,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 3,
       "bornAt": 100},
      "form": "claimed",
@@ -450,7 +451,7 @@
       "pool": 0,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 3,
       "bornAt": 100},
      "form": "claimed",
@@ -482,7 +483,7 @@
       "pool": 5000000,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "suspended"},
@@ -511,7 +512,7 @@
       "pool": 0,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
      "form": "suspended"},
@@ -535,7 +536,7 @@
       "pool": 5000000,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 3,
       "bornAt": 100},
      "form": "suspended"},
@@ -570,7 +571,7 @@
       "pool": 0,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 3,
       "bornAt": 100},
      "form": "suspended"},
@@ -580,7 +581,7 @@
    "d87b9fd87a9fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58205d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f3658207c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e5558209ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d74ffd87a9f9f9fd8799f0102ffd8799f0102ffff9fd8799f0101ffffffff9f5820bac1c8cfd6dde4ebf2f900070e151c232a31383f464d545b626970777e858c935820d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2ffd8799f02ff9f5820f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad15820171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f05820363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080fff02ffffd8799f095820747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e151c232a31383f464dffffff",
    "consumer": {"now": 200, "keys": false, "anchors": false}},
   {"note":
-   "an ordinary checkpoint: the version 2 datum, keys and anchored content served",
+   "a checkpoint with nothing recorded: the version 2 datum, keys and anchored content served",
    "input":
    {"state":
     {"state":
@@ -591,10 +592,10 @@
       "pool": 5000000,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
-     "form": "ordinary"},
+     "form": "no-record"},
     "keys":
     {"witnesses": [],
      "toad": 0,
@@ -605,7 +606,7 @@
      "curKeys":
      ["1f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8"]},
     "aid": "EMMcQtoqOkACLvyswJTFXUQmRbZhWt4ALjjhXzLGhr5P"},
-   "id": "ordinary",
+   "id": "no-record",
    "decoded":
    {"state":
     {"state":
@@ -616,10 +617,10 @@
       "pool": 0,
       "poisoned": false,
       "frozen": false,
-      "form": "live",
+      "form": "checkpointLive",
       "epoch": 2,
       "bornAt": 100},
-     "form": "ordinary"},
+     "form": "no-record"},
     "aid":
     "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"},
    "datum":

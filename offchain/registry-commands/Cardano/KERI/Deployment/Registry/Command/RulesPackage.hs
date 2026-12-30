@@ -622,7 +622,7 @@ refundKeyAddress setting = case settingPayer setting of
         Just (first, rest) -> BS.cons (first `xor` 4) rest
         Nothing -> bytes
 
--- | A checkpoint that owes a refund when it is convicted: it holds the pending termination's lovelace, the convictor's payment and 6 ada of refund, with its token.
+-- | A checkpoint that owes a refund when it is convicted: it holds the convicted checkpoint's lovelace, the convictor's payment and 6 ada of refund, with its token.
 refundingProducer :: Setting -> ConwayTx
 refundingProducer setting =
     mkBasicTx
@@ -644,7 +644,7 @@ stateProgram setting = ScriptHash (fromMaybe (error "the state policy is 28 byte
 checkpointTokenName :: ByteString
 checkpointTokenName = constantBytes 32 0x66
 
--- | A conviction of the refunding checkpoint: the convictor's payment at the index the action names, the pending termination at the checkpoint script, and the outputs given.
+-- | A conviction of the refunding checkpoint: the convictor's payment at the index the action names, the convicted output at the checkpoint script, and the outputs given.
 convicting :: Setting -> [TxOut ConwayEra] -> ConwayTx
 convicting setting refunds =
     repaying
@@ -804,7 +804,7 @@ requestOf setting =
 -- | A live checkpoint whose refund is owed to the address bytes given.
 checkpointRefundingTo :: ByteString -> CheckpointDatumV2
 checkpointRefundingTo refundTo =
-    Live
+    CheckpointLive
         { lvAid = constantBytes 32 0x66
         , lvSn = 0
         , lvEpoch = 0

@@ -124,7 +124,7 @@ theorem minted_iff (policy : Policy) (tx : TxView) (claim : Claim) :
     policy.minted tx claim = true ↔ mintQty tx (policy.asset claim) = 1 := by
   simp [Policy.minted]
 
-/-- Given the observed producer of a pending checkpoint, when the conviction
+/-- Given the observed producer of a convicted checkpoint, when the conviction
 check accepts and its read corresponds to the spending transaction, then its mint
 field contains one enforcement token and one entitlement token for the actual
 spent reference and relying script. -/

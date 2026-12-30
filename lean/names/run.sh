@@ -5,7 +5,9 @@
 # usage: run.sh OLD-LEAN-DIR NEW-LEAN-DIR MAP [ALLOWANCE]
 # MAP: lines "old full name → new full name". ALLOWANCE: one line for each occurrence, the old
 # declaration, the number of the occurrence among the texts of its value, the old text and the new
-# one, separated by tabs. Exit 0: the same model; 1: a difference or a refusal.
+# one, separated by tabs. The indent of a derived printing function that moved with a field name is
+# listed the same way, numbered among the indents of the value. Exit 0: the same model; 1: a
+# difference or a refusal.
 set -euo pipefail
 (( $# == 3 || $# == 4 )) || { echo "usage: run.sh OLD-LEAN-DIR NEW-LEAN-DIR MAP [ALLOWANCE]" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)

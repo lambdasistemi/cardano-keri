@@ -25,7 +25,7 @@ private def withMint (a : Authorization) (tx : TxView) : Env :=
 private def depositRelease : SingularApplicationHeld.PublishedRelease := ⟨7, 71, 8, 8⟩
 private def depositEconomics : ReleaseEconomicsOf := fun _ => ⟨Registry.Examples.p, params⟩
 private def moves (a : Authorization) (op : BondOp) (tx : TxView) :=
-  (stepForRelease depositEconomics depositRelease (withMint a tx) (.rotate frozenCase.newSn op 0) 200 (.present frozenState)).isSome
+  (stepForRelease depositEconomics depositRelease (withMint a tx) (.rotate frozenCase.newSn op 0) 200 (.checkpointLive frozenState)).isSome
 
 -- Both operations read the same single +1. The spending script alone checks the
 -- deposit signatures, including when the signers are from the wrong key set.
@@ -57,7 +57,7 @@ private def batch : TxView :=
 private def inBatch (ref : OutRef) (tx : TxView) : Bool :=
   let env := {signedDeposit.env with advanceReads := ⟨observed.checkpointPolicy,
     Fixtures.advancePolicy, fun _ _ _ _ => some ⟨⟨ref, tx⟩, 0⟩⟩}
-  (stepFn params env (.rotate frozenCase.newSn .keep 0) 200 (.present frozenState)).isSome
+  (stepFn params env (.rotate frozenCase.newSn .keep 0) 200 (.checkpointLive frozenState)).isSome
 #guard token != otherToken && inBatch observed.spentRef batch && inBatch otherRef batch
 #guard inBatch observed.spentRef {batch with mint := [(token, 1)]} &&
   !inBatch otherRef {batch with mint := [(token, 1)]}
@@ -90,7 +90,7 @@ private def convicts (view : TxView) : Bool :=
   let reads : ConvictionReads := {env.convictionReads with
     producingSpend := fun out => if out = (⟨105, 0⟩ : OutRef) then some ⟨input, view⟩ else none}
   (stepFn Examples.p {env with convictionReads := reads} (.convict 7 Examples.commitment)
-    5 (.present Examples.rotatedLive)).isSome
+    5 (.checkpointLive Examples.rotatedLive)).isSome
 #guard observed.spentRef != input && inBatch observed.spentRef mixed && convicts mixed
 #guard inBatch observed.spentRef {mixed with mint := [(token, 1)]} &&
   !convicts {mixed with mint := [(token, 1)]}
@@ -100,7 +100,7 @@ private def freezeToken := Fixtures.advancePolicy.asset (.spend (.freeze 0) obse
 private def freezeSecond (view : TxView) : Bool :=
   let env := {signedDeposit.env with advanceReads := ⟨observed.checkpointPolicy,
     Fixtures.advancePolicy, fun _ _ _ _ => some ⟨⟨otherRef, view⟩, 0⟩⟩}
-  (stepFn params env (.freeze frozenCase.newSn 0) 200 (.present {frozenState with frozen := false})).isSome
+  (stepFn params env (.freeze frozenCase.newSn 0) 200 (.checkpointLive {frozenState with frozen := false})).isSome
 private def rotationAndFreeze := {batch with mint := [(token, 1), (freezeToken, 1)]}
 #guard inBatch observed.spentRef rotationAndFreeze && freezeSecond rotationAndFreeze
 #guard !freezeSecond batch
@@ -123,7 +123,7 @@ private def reading : Interpretation where
   decodersDisjoint := fun _ request => absurd rfl request
   decodeCheckpoint := fun raw =>
     [observed.spentRef, otherRef].findSome? fun ref =>
-      if raw = ref.index then some ⟨aidFor ref, (State.present (liveFor ref)).datumFacts⟩ else none
+      if raw = ref.index then some ⟨aidFor ref, (State.checkpointLive (liveFor ref)).datumFacts⟩ else none
   addressOf := fun raw => ⟨raw, none⟩
   addressOf_plain := fun _ _ => rfl
   addressOf_credential := fun _ => rfl
@@ -138,7 +138,7 @@ private def reading : Interpretation where
   requestNotRecorded := fun _ _ => rfl
 
 private def actualInput (ref : OutRef) : ObservedOutput :=
-  ⟨ref, observed.checkpointPolicy, (State.present (liveFor ref)).heldValue params Registry.Examples.p,
+  ⟨ref, observed.checkpointPolicy, (State.checkpointLive (liveFor ref)).heldValue params Registry.Examples.p,
     .application ref.index, [(activeAsset reading.hash reading.code registryId (aidFor ref), 1)], none⟩
 private def pairObservation : Observation :=
   ⟨batch, [actualInput observed.spentRef, actualInput otherRef], [], [], [], ⟨0, 1⟩, 0, 4, []⟩
@@ -148,7 +148,7 @@ private def useInput (ref : OutRef)
     (mint : Fixtures.advancePolicy.minted batch (.spend (.advance 0) observed.checkpointPolicy ref) = true)
     (spent : batch.spent.contains ref = true)
     (decoded : checkpointDatum reading (actualInput ref) =
-      some ⟨aidFor ref, (State.present (liveFor ref)).datumFacts⟩) : CheckpointSpendAt reading pairObservation where
+      some ⟨aidFor ref, (State.checkpointLive (liveFor ref)).datumFacts⟩) : CheckpointSpendAt reading pairObservation where
   params := params
   env := {signedDeposit.env with advanceReads := ⟨observed.checkpointPolicy,
     Fixtures.advancePolicy, fun _ _ _ _ => some ⟨⟨ref, batch⟩, 0⟩⟩}
@@ -157,7 +157,7 @@ private def useInput (ref : OutRef)
   action := .rotate frozenCase.newSn .keep 0
   time := 200
   flow := {}
-  successor := .present {liveFor ref with
+  successor := .checkpointLive {liveFor ref with
     sn := frozenCase.newSn, epoch := frozenState.epoch + 1, poisoned := false, toppedUp := false}
   input := input
   step := Step.rotateKeepUnpaid 200 _ 0 (by
@@ -186,10 +186,10 @@ example : mintQty batch token = 1 ∧ mintQty batch otherToken = 1 ∧ token ≠
 -- Keeping A's reference, active token, AID and mint cannot make B's state
 -- decode from A. The pool is read independently from the input lovelace.
 example : ¬ Carries reading (activeAsset reading.hash reading.code registryId firstUse.aid)
-    firstUse.aid firstUse.old (.present secondUse.live) := by
+    firstUse.aid firstUse.old (.checkpointLive secondUse.live) := by
   intro h
   exact (by decide : checkpointDatum reading firstUse.old ≠
-    some ⟨firstUse.aid, (State.present secondUse.live).datumFacts⟩) h.2
-#guard firstUse.old.lovelace != (State.present {firstUse.live with pool := firstUse.live.pool + 1}).heldValue
+    some ⟨firstUse.aid, (State.checkpointLive secondUse.live).datumFacts⟩) h.2
+#guard firstUse.old.lovelace != (State.checkpointLive {firstUse.live with pool := firstUse.live.pool + 1}).heldValue
   firstUse.params firstUse.registryParams
 end CardanoKeri.Attestation.Checks

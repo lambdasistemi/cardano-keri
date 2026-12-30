@@ -68,7 +68,7 @@ only() {
     shift
     checks=$((checks + 1))
     printf '%s\n' "$@" > "$work/allowed"
-    lines=$(matching -E '^(missing|new|kind|type|value|constructors|reused|text only|refused) ' "$work/out")
+    lines=$(matching -E '^(missing|new|kind|type|value|constructors|reused|text only|indent only|refused) ' "$work/out")
     other=$(matching -vxF -f "$work/allowed" <<< "$lines")
     if [ -n "$other" ]; then failures=$((failures + 1)); echo "FAILED  $label: other differences"; head -20 <<< "$other" | sed 's/^/        | /'; else echo "ok      $label"; fi
 }
@@ -236,6 +236,64 @@ def «A.label✝» (s : String) : Bool := s == "lost"
 EOF
 expect "one allowance line that two declarations match" 1 "$a" "$b" "" "$pn.A.label✝\t1\tlive\tlost\n" \
     "refused allowance used twice: $pn.A.label✝ 1 live lost"
+
+# The one number that may differ: the indent of a derived printing function, by the field's name.
+planted a <<'P'
+structure Slot where
+  short : Nat
+  rest : Nat
+  deriving Repr
+P
+planted b <<'P'
+structure Slot where
+  longerName : Nat
+  rest : Nat
+  deriving Repr
+P
+slot="$pn.Slot.short → $pn.Slot.longerName\n"
+label="$pn.instReprSlot.repr\t2\tshort\tlongerName\n"
+expect "a field renamed to a longer name, its indent allowed" 0 "$a" "$b" "$slot" "$label$pn.instReprSlot.repr\t1\t9\t14\n" \
+    "allowed indent $pn.instReprSlot.repr #1: 9 → 14"
+expect "  and the same without the line of the indent" 1 "$a" "$b" "$slot" "$label" \
+    "indent only $pn.instReprSlot.repr #1: 9 → 14"
+only "    and nothing else" "indent only $pn.instReprSlot.repr #1: 9 → 14"
+
+# A number that no derived printing function holds: an ordinary definition, and a printing function
+# written by hand in the shape of a derived one.
+planted a <<'P'
+def wide : Std.Format := Std.Format.nest 20 (Std.Format.text "x")
+structure Box where
+  short : Nat
+def instReprBox.repr (x : Box) (_ : Nat) : Std.Format := Std.Format.nest 9 (_root_.repr x.short)
+instance instReprBox : Repr Box := ⟨instReprBox.repr⟩
+P
+planted b <<'P'
+def wide : Std.Format := Std.Format.nest 22 (Std.Format.text "x")
+structure Box where
+  longerName : Nat
+def instReprBox.repr (x : Box) (_ : Nat) : Std.Format := Std.Format.nest 14 (_root_.repr x.longerName)
+instance instReprBox : Repr Box := ⟨instReprBox.repr⟩
+P
+expect "a number of an ordinary definition and of a written printer, with lines for them" 1 "$a" "$b" \
+    "$pn.Box.short → $pn.Box.longerName\n" "$pn.wide\t1\t20\t22\n$pn.instReprBox.repr\t1\t9\t14\n" \
+    "value $pn.wide" "value $pn.instReprBox.repr" \
+    "refused allowance matches nothing: $pn.wide 1 20 22" "refused allowance matches nothing: $pn.instReprBox.repr 1 9 14"
+
+# The compiler indents by the name as it prints it, guillemets included: that is not the length of
+# the field's name plus four, and no line permits it.
+planted a <<'P'
+structure Slot where
+  short : Nat
+  deriving Repr
+P
+planted b <<'P'
+structure Slot where
+  «longer name» : Nat
+  deriving Repr
+P
+expect "an indent of a derived printer that is not the length of the name plus four" 1 "$a" "$b" \
+    "$pn.Slot.short → $pn.Slot.«longer name»\n" "$pn.instReprSlot.repr\t2\tshort\t«longer name»\n$pn.instReprSlot.repr\t1\t9\t17\n" \
+    "value $pn.instReprSlot.repr" "refused allowance matches nothing: $pn.instReprSlot.repr 1 9 17"
 
 planted a <<'EOF'
 def same : Nat := 0

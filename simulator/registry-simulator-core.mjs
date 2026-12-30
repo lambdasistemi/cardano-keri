@@ -36,15 +36,15 @@ function execute(p, env, s, action) {
     const c = carrierAt(s, a.aid); require(c !== null, 'keri-carrier-missing');
     if (kind === 'convictCkpt') {
       const observed = env.convictions.find(row => row.comparison.tip.aid === a.aid);
-      require(c.pendingSpend === null && observed && A.convictionAttested(env.convictionTransactions, observed.output) && acceptsComparison(observed.comparison), 'keri-conviction-refused');
+      require(c.convictedSpend === null && observed && A.convictionAttested(env.convictionTransactions, observed.output) && acceptsComparison(observed.comparison), 'keri-conviction-refused');
       const {epoch, sn} = observed.comparison.tip;
-      const pendingSpend = {reference: observed.output, aid: a.aid, position: {epoch, sn}};
-      after = { ...s, carriers: s.carriers.map(old => old.aid === a.aid ? { ...old, pendingSpend } : old) };
+      const convictedSpend = {reference: observed.output, aid: a.aid, position: {epoch, sn}};
+      after = { ...s, carriers: s.carriers.map(old => old.aid === a.aid ? { ...old, convictedSpend } : old) };
     } else {
       const b = a.booking, r = b.request;
-      const { pendingReference, position, ...publicBooking } = b;
-      const spend = { reference: pendingReference, aid: r.key, position };
-      require(E.equal(c.pendingSpend, spend), 'keri-conviction-required');
+      const { convictedReference, position, ...publicBooking } = b;
+      const spend = { reference: convictedReference, aid: r.key, position };
+      require(E.equal(c.convictedSpend, spend), 'keri-conviction-required');
       require(r.key === a.aid && r.destination === c.original.output && E.equal(b.custodyInputs, [c.original]) && c.minAda === p.Mc && r.carrierAda === p.Mr && r.declaredTip === s.config.maxFee && r.contents.lovelace === p.Mr + s.config.maxFee, 'keri-termination-binding-mismatch');
       const next = E.bookTermination(world, publicBooking);
       after = { ...s, carriers: s.carriers.filter(old => old.aid !== a.aid), terminations: [{ booking: publicBooking, payload: { spend, aid: a.aid, token: c.token, original: c.original, booker: a.booker, bookingFee: a.fee } }, ...s.terminations] };
@@ -63,7 +63,7 @@ function execute(p, env, s, action) {
         require(E.equal(e.booking, b), 'keri-termination-metadata-mismatch');
       } else {
         require(s.registrations.some(old => E.equal(old, b)), 'keri-registration-metadata-missing');
-        const c = { aid: b.request.key, token: after.nextToken, original: { key: b.request.key, kind: 'active', output: b.request.destination, datum: b.request.datum }, pendingSpend: null, minAda: p.Mc };
+        const c = { aid: b.request.key, token: after.nextToken, original: { key: b.request.key, kind: 'active', output: b.request.destination, datum: b.request.datum }, convictedSpend: null, minAda: p.Mc };
         after = { ...after, carriers: [c, ...after.carriers], bindings: [[c.aid, c.token], ...after.bindings], nextToken: after.nextToken + 1n };
       }
     }

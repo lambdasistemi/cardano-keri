@@ -21522,8 +21522,8 @@ test row_auth_no_inline_datum_verdict() {
   check_row(row_auth_no_inline_datum())
 }
 
-/// auth_termination_pending: Lean notCheckpointState: the datum is a termination-pending checkpoint
-pub fn row_auth_termination_pending() -> MintRow {
+/// auth_checkpoint_convicted: Lean notCheckpointState: the datum is a convicted checkpoint
+pub fn row_auth_checkpoint_convicted() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
@@ -21550,11 +21550,11 @@ pub fn row_auth_termination_pending() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: "EG2mf6skyNt5QrgDkTiMaLsfy3zuNv36b1bXT7O26BkD",
+          said: "EJLpT6U9QHjjOBbmfyTPq2Vnsb9Gzq-HPfwQAmSMOBzh",
           dt: "2026-01-01T00:00:05.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: #"ec11d63d9f22a86f214eb64c55b8be8155608f1b7598d2967fabbeaa695cd5b837b142085354017efedcd74fbc379242d0c471ba1d8f62146fb92d379ea1e301",
+          signature: #"4d81d3251b2d10c7993c4796384c7b3473cded9c8ca30eaccb0998233b8e98ed03be8abd50524571bf33ac19b5366dee274756a8530022b48fa94dbbf1ed6c0d",
         },
       ],
     },
@@ -21573,12 +21573,12 @@ pub fn row_auth_termination_pending() -> MintRow {
     inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
-    claimed: #"3b58162e330c83d6df705e368fd4aa2d92fb531d92709b83e06d7c55e654b904",
+    claimed: #"ea1a0167bac1ba8b0a62b58405386f2f8833cefccbbb82a5d1826a301b8e1af3",
   }
 }
 
-test row_auth_termination_pending_verdict() {
-  check_row(row_auth_termination_pending())
+test row_auth_checkpoint_convicted_verdict() {
+  check_row(row_auth_checkpoint_convicted())
 }
 
 /// auth_datum_of_another_identifier: Lean notCheckpointState: the datum names another identifier
@@ -23628,7 +23628,7 @@ pub fn rows() -> List<MintRow> {
     row_auth_asset_of_another_identifier(),
     row_auth_quantity_two(),
     row_auth_no_inline_datum(),
-    row_auth_termination_pending(),
+    row_auth_checkpoint_convicted(),
     row_auth_datum_of_another_identifier(),
     row_auth_weighted_threshold(),
     row_termination_request_holding_no_datum(),

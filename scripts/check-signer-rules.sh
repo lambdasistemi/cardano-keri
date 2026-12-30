@@ -893,7 +893,7 @@ derive "$conviction" "$work/convict-datum-absent.ttl" "/cardano:hasDatum _:[0-9a
 expect_pairs "checkpoint-convict, the datum of the checkpoint not given by the graph (control)" "$work/convict-datum-absent.ttl" "$conviction_overlay" "0=nodatum 3=checkpointunread"
 derive "$conviction" "$work/convict-datum-other.ttl" "/^$checkpoint_datum_node a cardano:PlutusConstr/{n;s/constrIndex 1/constrIndex 3/}"
 expect_pairs "checkpoint-convict, the datum of the checkpoint of another constructor (control)" "$work/convict-datum-other.ttl" "$conviction_overlay" "0=nodatum 3=checkpointunread"
-# The refund is required when the graph shows that something is owed: what the checkpoint input holds, less what the pending termination keeps, less the convictor's payment, less a claim's stake. The captured input holds 6 ada more than the first two.
+# The refund is required when the graph shows that something is owed: what the checkpoint input holds, less what the convicted output keeps, less the convictor's payment, less a claim's stake. The captured input holds 6 ada more than the first two.
 input_block='/^_:[0-9a-f]*_resolvedInput[0-9] a cardano:Output/,/^$/'
 holding() { # FILE OUT LOVELACE: the checkpoint input holding LOVELACE
     derive "$1" "$2" "$input_block s/cardano:lovelace 58000000 /cardano:lovelace $3 /"

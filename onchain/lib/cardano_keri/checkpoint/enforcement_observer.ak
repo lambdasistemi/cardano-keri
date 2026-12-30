@@ -15,7 +15,7 @@
 
 use cardano/transaction.{InlineDatum, Transaction, find_input}
 use cardano_keri/bounty_commitment.{CommitmentFamily}
-use cardano_keri/checkpoint/datum.{KeyStateView, Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive, KeyStateView}
 use cardano_keri/checkpoint/enforcement.{
   ConvictValid, EnforcementBindingValid, bind_enforcement_evidence,
   convict_predicate,
@@ -73,7 +73,7 @@ fn observe_convict_impl(
   expect InlineDatum(source_data) = own_input.output.datum
   expect own_input.output.address == role.address(policy_id, Active)
   let (facts, _) = datum.read_recorded(source_data)
-  expect Live { aid, sn, epoch, keys, .. } = facts
+  expect CheckpointLive { aid, sn, epoch, keys, .. } = facts
   expect Some(digest) = aid_digest(aid)
   // The tip the conviction is about: the live checkpoint's key state, its
   // epoch and sequence number standing for the predicate's counter and

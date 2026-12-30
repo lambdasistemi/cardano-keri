@@ -139,13 +139,13 @@ demonstrates that registration boundary using an assumed inception fact.
 
 The registry records an AID's key as unknown, active or terminal; terminal is permanent. An active
 key identifies an existing incarnation; it does not certify that its checkpoint
-is consumable. Live, poisoned, frozen and pending termination are
-application conditions.
+is consumable. Live and convicted are states of the checkpoint;
+poisoned and frozen are conditions of it.
 
 There is no owner exit: no parking and no revival. A checkpoint keeps its
 representative token and active registry key while it is live.
-Conviction first leaves a pending carrier, where both stay. Booking
-transfers its custody into a complete pending termination entry; only the
+A conviction first leaves the checkpoint convicted, and both stay. Booking
+transfers them into a complete pending termination entry; only the
 accepted fold consuming that exact request burns the token and makes the key terminal.
 
 The Registry simulator's token and key counters are abstract integers. Its
@@ -196,7 +196,7 @@ checkpoint is neither frozen nor poisoned. Registration itself remains allowed.
     --8<-- "docs/architecture/scenarios/register.dsl"
     ```
 
-**What to observe:** before registration the verdict is `not-present`.
+**What to observe:** before registration the verdict is `not-checkpoint-live`.
 Registration at slot 0 locks the two bonds and pool 10, with Alice at refund
 address 1. The verdict remains `juvenile` at slot 9 and becomes `consumable` at
 slot 10. The alternative **Registering the same AID again** refuses the action

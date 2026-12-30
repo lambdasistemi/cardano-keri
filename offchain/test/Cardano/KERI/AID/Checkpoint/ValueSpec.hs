@@ -52,7 +52,7 @@ live frozen = liveMarked frozen False
 
 liveMarked :: Bool -> Bool -> CheckpointDatumV2
 liveMarked frozen toppedUp =
-    Live
+    CheckpointLive
         { lvAid = "aid"
         , lvSn = 4
         , lvEpoch = 2
@@ -64,9 +64,9 @@ liveMarked frozen toppedUp =
         , lvKeys = keys
         }
 
-pending :: CheckpointDatumV2
-pending =
-    TerminationPending{tpAid = "aid", tpSn = 4, tpEpoch = 2}
+convicted :: CheckpointDatumV2
+convicted =
+    CheckpointConvicted{tpAid = "aid", tpSn = 4, tpEpoch = 2}
 
 spec :: Spec
 spec = describe "Checkpoint.Value (Lean checkpoint-value-vectors)" $ do
@@ -80,9 +80,9 @@ spec = describe "Checkpoint.Value (Lean checkpoint-value-vectors)" $ do
         heldValue mc d b marked 4 `shouldBe` heldValue mc d b (live False) 4
         withValue mc d b marked 18 `shouldBe` withValue mc d b (live False) 18
 
-    it "floors a pending termination at Mc whatever the pool" $ do
-        valueFloor mc d b pending `shouldBe` 4
-        heldValue mc d b pending 9 `shouldBe` 4
+    it "floors a convicted checkpoint at Mc whatever the pool" $ do
+        valueFloor mc d b convicted `shouldBe` 4
+        heldValue mc d b convicted 9 `shouldBe` 4
 
     it "holds the floor plus the pool" $ do
         heldValue mc d b (live False) 5_000_000 `shouldBe` 5_000_014
@@ -95,10 +95,10 @@ spec = describe "Checkpoint.Value (Lean checkpoint-value-vectors)" $ do
         withValue mc d b (live True) 15 `shouldBe` Just 3
         withValue mc d b (live True) 11 `shouldBe` Nothing
 
-    it "reads a pending termination only at exactly Mc" $ do
-        withValue mc d b pending 4 `shouldBe` Just 0
-        withValue mc d b pending 5 `shouldBe` Nothing
-        withValue mc d b pending 3 `shouldBe` Nothing
+    it "reads a convicted checkpoint only at exactly Mc" $ do
+        withValue mc d b convicted 4 `shouldBe` Just 0
+        withValue mc d b convicted 5 `shouldBe` Nothing
+        withValue mc d b convicted 3 `shouldBe` Nothing
 
     it "pays the premium out of a pool that covers it, to the lovelace" $ do
         rotationSettlement mc d b 3 (live False) 20
@@ -114,6 +114,6 @@ spec = describe "Checkpoint.Value (Lean checkpoint-value-vectors)" $ do
         rotationSettlement mc d b 3 (live True) 18
             `shouldBe` Just (RotationSettlement 3 3)
 
-    it "refuses an output below its floor or pending" $ do
+    it "refuses an output below its floor or convicted" $ do
         rotationSettlement mc d b 3 (live False) 13 `shouldBe` Nothing
-        rotationSettlement mc d b 3 pending 4 `shouldBe` Nothing
+        rotationSettlement mc d b 3 convicted 4 `shouldBe` Nothing

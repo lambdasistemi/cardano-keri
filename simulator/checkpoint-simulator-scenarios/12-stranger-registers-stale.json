@@ -35,7 +35,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 0,
                 "epoch": 0,
@@ -50,7 +50,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 0,
               "epoch": 0,
@@ -83,7 +83,7 @@
           "T9_juvenility_is_consumer_only",
           "at_most_one_topUp_between_rotations",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_key_terminal",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
           "registration_pool_at_least_premium"
         ]
       }
@@ -133,7 +133,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 1,
                 "epoch": 1,
@@ -148,7 +148,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 1,
               "epoch": 1,
@@ -190,7 +190,7 @@
           "T5_keep_needs_no_intent",
           "T6_component_conservation",
           "T6_dreg_never_a_fee",
-          "T6_dreg_never_moves_between_present_states",
+          "T6_dreg_never_moves_between_checkpoint_live_states",
           "T6_refund_fixed",
           "T6_refund_fixed_along_trace",
           "T6_refund_is_registration_address",
@@ -200,10 +200,10 @@
           "T9_juvenility_is_consumer_only",
           "at_most_one_topUp_between_rotations",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_key_terminal",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
           "rotation_clears_topped_up",
           "rotation_voids_commitment",
-          "step_from_present_keeps_refund",
+          "step_from_checkpoint_live_keeps_refund",
           "trace_poison_fold",
           "trace_sn_monotone_all"
         ]
@@ -261,7 +261,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 2,
                 "epoch": 2,
@@ -276,7 +276,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 2,
               "epoch": 2,
@@ -318,7 +318,7 @@
           "T5_keep_needs_no_intent",
           "T6_component_conservation",
           "T6_dreg_never_a_fee",
-          "T6_dreg_never_moves_between_present_states",
+          "T6_dreg_never_moves_between_checkpoint_live_states",
           "T6_refund_fixed",
           "T6_refund_fixed_along_trace",
           "T6_refund_is_registration_address",
@@ -328,10 +328,10 @@
           "T9_juvenility_is_consumer_only",
           "at_most_one_topUp_between_rotations",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_key_terminal",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
           "rotation_clears_topped_up",
           "rotation_voids_commitment",
-          "step_from_present_keeps_refund",
+          "step_from_checkpoint_live_keeps_refund",
           "trace_poison_fold",
           "trace_sn_monotone_all"
         ]
@@ -382,7 +382,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 3,
                 "epoch": 3,
@@ -397,7 +397,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 3,
               "epoch": 3,
@@ -439,7 +439,7 @@
           "T5_keep_needs_no_intent",
           "T6_component_conservation",
           "T6_dreg_never_a_fee",
-          "T6_dreg_never_moves_between_present_states",
+          "T6_dreg_never_moves_between_checkpoint_live_states",
           "T6_refund_fixed",
           "T6_refund_fixed_along_trace",
           "T6_refund_is_registration_address",
@@ -449,10 +449,10 @@
           "T9_juvenility_is_consumer_only",
           "at_most_one_topUp_between_rotations",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_key_terminal",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
           "rotation_clears_topped_up",
           "rotation_voids_commitment",
-          "step_from_present_keeps_refund",
+          "step_from_checkpoint_live_keeps_refund",
           "trace_poison_fold",
           "trace_sn_monotone_all"
         ]

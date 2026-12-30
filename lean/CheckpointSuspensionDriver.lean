@@ -50,7 +50,7 @@ def specs : List (String × Spec) :=
     .step healthy emptyClaim 4 (convictAt 4).2, .step healthy advanced 4 (convictAt 4).2] ++
   rows "convictionInstance" [
     .step healthy (emptyClaim ++ [(3, .base (.topUp 3))]) 5 (convictAt 5).2] ++
-  rows "ordinary" [
+  rows "base" [
     .step healthy [] 0 (.base (.register 6 2)), .step healthy booked 1 (rotate2 2),
     .step late booked 8 (rotate2 2)] ++
   rows "open" [

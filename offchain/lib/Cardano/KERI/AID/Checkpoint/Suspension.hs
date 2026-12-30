@@ -7,7 +7,7 @@ The wire codec of the version 3 checkpoint datum (Lean
 @write_suspension@ and @read_recorded@:
 
 @
-CheckpointDatum = V2 CheckpointDatumV2  -- Constr 1: an ordinary checkpoint
+CheckpointDatum = V2 CheckpointDatumV2  -- Constr 1: a checkpoint with nothing recorded
                 | V3 SuspensionForm     -- Constr 2
 SuspensionForm
   = Claimed   -- Constr 0: { live, claim }
@@ -16,7 +16,7 @@ claim    -- Constr 0: { suspender, sn, digest, opened_at, stake }
 rotation -- Constr 0: { sn, digest }
 @
 
-@live@ is the version 2 @Live@ record; a pending termination in its place is
+@live@ is the version 2 @CheckpointLive@ record; a convicted datum in its place is
 refused. 'checkpointDatumFromData' of "Cardano.KERI.AID.Checkpoint.Datum"
 reads version 2 only, so a reader of it refuses both forms.
 -}
@@ -64,20 +64,20 @@ data RecordedRotation = RecordedRotation
 
 -- | Every form of a checkpoint datum.
 data RecordedDatum
-    = -- | version 2, live or pending termination
-      OrdinaryDatum !CheckpointDatumV2
+    = -- | version 2, live or convicted
+      NoRecordDatum !CheckpointDatumV2
     | -- | a live checkpoint under an open claim
-      ClaimedDatum !CheckpointDatumV2 !SuspensionClaim
+      CheckpointClaimedDatum !CheckpointDatumV2 !SuspensionClaim
     | -- | a live checkpoint whose claim settled
-      SuspendedDatum !CheckpointDatumV2 !RecordedRotation
+      CheckpointSuspendedDatum !CheckpointDatumV2 !RecordedRotation
     deriving stock (Show, Eq)
 
 -- | The checkpoint facts a datum carries, whatever it records beside them.
 recordedLive :: RecordedDatum -> CheckpointDatumV2
 recordedLive = \case
-    OrdinaryDatum facts -> facts
-    ClaimedDatum facts _ -> facts
-    SuspendedDatum facts _ -> facts
+    NoRecordDatum facts -> facts
+    CheckpointClaimedDatum facts _ -> facts
+    CheckpointSuspendedDatum facts _ -> facts
 
 claimData :: SuspensionClaim -> Data
 claimData SuspensionClaim{..} =
@@ -89,9 +89,9 @@ rotationData RecordedRotation{..} = Constr 0 [I rrSn, B rrDigest]
 -- | The inline datum of a checkpoint.
 recordedDatumToData :: RecordedDatum -> Data
 recordedDatumToData = \case
-    OrdinaryDatum facts -> checkpointDatumToData (V2 facts)
-    ClaimedDatum facts claim -> Constr 2 [Constr 0 [liveData facts, claimData claim]]
-    SuspendedDatum facts rotation -> Constr 2 [Constr 1 [liveData facts, rotationData rotation]]
+    NoRecordDatum facts -> checkpointDatumToData (V2 facts)
+    CheckpointClaimedDatum facts claim -> Constr 2 [Constr 0 [liveData facts, claimData claim]]
+    CheckpointSuspendedDatum facts rotation -> Constr 2 [Constr 1 [liveData facts, rotationData rotation]]
   where
     liveData facts = let BuiltinData d = toBuiltinData facts in d
 
@@ -104,13 +104,13 @@ recordedDatumFromData :: Data -> Maybe RecordedDatum
 recordedDatumFromData = \case
     Constr 2 [Constr 0 [facts, Constr 0 [B scSuspender, I scSn, B scDigest, I scOpenedAt, I scStake]]]
         | all (>= 0) [scSn, scOpenedAt, scStake] ->
-            flip ClaimedDatum SuspensionClaim{..} <$> liveFacts facts
+            flip CheckpointClaimedDatum SuspensionClaim{..} <$> liveFacts facts
     Constr 2 [Constr 1 [facts, Constr 0 [I rrSn, B rrDigest]]]
         | rrSn >= 0 ->
-            flip SuspendedDatum RecordedRotation{..} <$> liveFacts facts
-    other -> (\(V2 facts) -> OrdinaryDatum facts) <$> checkpointDatumFromData other
+            flip CheckpointSuspendedDatum RecordedRotation{..} <$> liveFacts facts
+    other -> (\(V2 facts) -> NoRecordDatum facts) <$> checkpointDatumFromData other
   where
     liveFacts d = case fromBuiltinData (BuiltinData d) of
-        Just facts@Live{..}
+        Just facts@CheckpointLive{..}
             | all (>= 0) [lvSn, lvEpoch, lvBornAt] -> Just facts
         _ -> Nothing

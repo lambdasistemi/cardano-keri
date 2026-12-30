@@ -9,6 +9,7 @@ Publish the reference scripts, and create the registry's locator, configuration 
 module Cardano.KERI.Deployment.Registry.Transaction.Deploy (
     publishReferenceScript,
     publishReferenceScriptAndSeed,
+    publishSeed,
     matchesJointConfiguration,
     createConfiguration,
 ) where
@@ -127,6 +128,21 @@ publishReferenceScriptAndSeed end parameters payer lovelace seedLovelace script 
             & referenceScriptTxOutL .~ SJust script
         , mkBasicTxOut (payerAddress payer) (inject seedLovelace)
         ]
+
+{- | The output the registry will be created from, made alone: for a wallet that holds one output of lovelace alone and already
+carries every script that names no seed, so that no publication is left to make it. It is the first output, and the change the
+next.
+-}
+publishSeed ::
+    -- | the exclusive upper slot of the transaction
+    Maybe SlotNo ->
+    PParams ConwayEra ->
+    Payer ->
+    -- | the lovelace of the seed
+    Coin ->
+    Either RegistryTransactionError ConwayTx
+publishSeed end parameters payer lovelace =
+    publishOutput end parameters payer (mkBasicTxOut (payerAddress payer) (inject lovelace))
 
 publishOutputs ::
     Maybe SlotNo ->

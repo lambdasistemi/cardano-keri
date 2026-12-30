@@ -29,13 +29,13 @@ def retention : Except String Unit := do
     (original.token = 0 ∧ bindingAt live.state 11 = some 0 ∧ live.state.nextToken = 1))
   check "fold-generation-advances" (live.state.gen == 1)
   let liveBooking ← termination live.state 11 200
-  check "live-booking-refused" (refused (bookTermination p live.state 11 7 1 liveBooking))
+  check "unconvicted-booking-refused" (refused (bookTermination p live.state 11 7 1 liveBooking))
   let (convictFlow, pending) ← execute live (.convictCkpt 11)
   check "conviction-still-active" (decide
     (pending.state.toWorld = live.state.toWorld ∧ convictFlow = {} ∧
       carrierAt pending.state 11 = some (original.convicted env 11) ∧
       Singular.worldSingularSupply pending.state.toWorld 11 = 1))
-  check "pending-cannot-reconvict" (refused (convictCkpt env pending.state 11))
+  check "convicted-cannot-reconvict" (refused (convictCkpt env pending.state 11))
   check "missing-duplicity" (refused
     (convictCkpt { env with presentedConviction := fun _ => none } live.state 11))
 

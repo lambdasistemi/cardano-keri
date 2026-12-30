@@ -22,9 +22,9 @@ structure AdvanceAt (o : Observation) where
   flow : Checkpoint.Flow
   successor : State
   input : namedInput o old.reference = some old
-  step : Step params env action time (.present live) flow successor
+  step : Step params env action time (.checkpointLive live) flow successor
   index : Nat
-  observed : AdvanceCorrespondence env action (.present live) old o index
+  observed : AdvanceCorrespondence env action (.checkpointLive live) old o index
 
 /-- Given the matching input, script and mint, when the decoded reading accepts,
 then the actual ledger mint has quantity +1 for that claim. -/
@@ -74,8 +74,8 @@ structure CheckpointSpendAt (i : Interpretation) (o : Observation) extends Advan
   registry : Singular.TokenId
   registryParams : Registry.Params
   aid : AID
-  carries : Carries i (activeAsset i.hash i.code registry (i.keyOf aid)) aid old (.present live)
-  value : old.lovelace = (State.present live).heldValue params registryParams
+  carries : Carries i (activeAsset i.hash i.code registry (i.keyOf aid)) aid old (.checkpointLive live)
+  value : old.lovelace = (State.checkpointLive live).heldValue params registryParams
 
 /-- Given two checkpoints spending distinct references in one transaction under
 the same advance policy, with each local state read from its own input datum
@@ -116,15 +116,15 @@ theorem top_up_independent_of_evidence (p : Checkpoint.Params) (a b : Checkpoint
     stepFn p a (.topUp amount) now s = stepFn p b (.topUp amount) now s := by
   cases s <;> rfl
 
-/-- Given a pending checkpoint, when unrelated tokens are burned alongside its
+/-- Given a convicted checkpoint, when unrelated tokens are burned alongside its
 release, then its verdict still depends on its own termination approval. -/
-theorem pending_release_with_unrelated_burns (i : Interpretation) (release : PublishedRelease)
+theorem convicted_output_release_with_unrelated_burns (i : Interpretation) (release : PublishedRelease)
     (registry : Singular.TokenId) (input : ObservedOutput) (o : Observation)
     (burns : List (Singular.TokenId × Int))
     (unrelated : ∀ entry ∈ burns, entry.2 < 0 ∧ entry.1.policy ≠ release.applicationPolicy) :
-    pendingReleased i release registry input {o with assets.mint := o.assets.mint ++ burns} =
-      pendingReleased i release registry input o := by
-  unfold pendingReleased
+    convictedOutputReleased i release registry input {o with assets.mint := o.assets.mint ++ burns} =
+      convictedOutputReleased i release registry input o := by
+  unfold convictedOutputReleased
   cases checkpointDatum i input with
   | none => rfl
   | some d =>

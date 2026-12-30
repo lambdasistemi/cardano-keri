@@ -8,7 +8,7 @@
 ////
 //// Top-up: every live state (poisoned and frozen both ways, the pool at one
 //// below, exactly and one above the premium, the top-up mark clear and set) and
-//// the termination-pending state, against a top-up of 1, 2 and 5 units, under
+//// the convicted state, against a top-up of 1, 2 and 5 units, under
 //// two oracles. A top-up is accepted exactly when the mark is clear and the
 //// amount is at least one premium; no oracle changes a verdict.
 ////
@@ -21,7 +21,7 @@
 ////   pool (Lean units)       lovelace: pool x 1,000,000 (premium 2,000,000, bond 5,000,000)
 ////   topUp x                 the redeemer's amount: x x 1,000,000 lovelace, and the
 ////                           successor holds exactly that much more
-////   termination pending     a termination-pending datum
+////   checkpoint convicted    a convicted datum
 ////   keyUnknown, keyTerminal no checkpoint output to spend: 12 top-up cells, not realizable
 ////                           as a transaction
 
@@ -35,7 +35,7 @@ use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond,
   network_id, premium, spent_ref,
 }
-use topup_fixture.{TopUp, corpus_topup, corpus_topup_pending, topup_redeemer}
+use topup_fixture.{TopUp, corpus_topup, corpus_topup_convicted, topup_redeemer}
 
 fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
   checkpoint_register.checkpoint_register.spend(
@@ -64,752 +64,752 @@ fn run(t: TopUp) -> Bool {
   run_spend(topup_redeemer(t.amount), t.tx)
 }
 
-/// Lean grid state 1 (termination pending) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_pending_s1_x5_e0() fail {
-  run(corpus_topup_pending(5))
+/// Lean grid state 1 (checkpoint convicted) x topUp(x = 5) x oracle 0: refused.
+test cell_topup_checkpoint_convicted_s1_x5_e0() fail {
+  run(corpus_topup_convicted(5))
 }
 
-/// Lean grid state 1 (termination pending) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_pending_s1_x5_e1() fail {
-  run(corpus_topup_pending(5))
+/// Lean grid state 1 (checkpoint convicted) x topUp(x = 5) x oracle 1: refused.
+test cell_topup_checkpoint_convicted_s1_x5_e1() fail {
+  run(corpus_topup_convicted(5))
 }
 
-/// Lean grid state 1 (termination pending) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_pending_s1_x1_e0() fail {
-  run(corpus_topup_pending(1))
+/// Lean grid state 1 (checkpoint convicted) x topUp(x = 1) x oracle 0: refused.
+test cell_topup_checkpoint_convicted_s1_x1_e0() fail {
+  run(corpus_topup_convicted(1))
 }
 
-/// Lean grid state 1 (termination pending) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_pending_s1_x1_e1() fail {
-  run(corpus_topup_pending(1))
+/// Lean grid state 1 (checkpoint convicted) x topUp(x = 1) x oracle 1: refused.
+test cell_topup_checkpoint_convicted_s1_x1_e1() fail {
+  run(corpus_topup_convicted(1))
 }
 
-/// Lean grid state 1 (termination pending) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_pending_s1_x2_e0() fail {
-  run(corpus_topup_pending(2))
+/// Lean grid state 1 (checkpoint convicted) x topUp(x = 2) x oracle 0: refused.
+test cell_topup_checkpoint_convicted_s1_x2_e0() fail {
+  run(corpus_topup_convicted(2))
 }
 
-/// Lean grid state 1 (termination pending) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_pending_s1_x2_e1() fail {
-  run(corpus_topup_pending(2))
+/// Lean grid state 1 (checkpoint convicted) x topUp(x = 2) x oracle 1: refused.
+test cell_topup_checkpoint_convicted_s1_x2_e1() fail {
+  run(corpus_topup_convicted(2))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, pool 1, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s3_x5_e0() {
+test cell_topup_checkpoint_live_s3_x5_e0() {
   run(corpus_topup(False, False, 1, False, 5))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, pool 1, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s3_x5_e1() {
+test cell_topup_checkpoint_live_s3_x5_e1() {
   run(corpus_topup(False, False, 1, False, 5))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, pool 1, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s3_x1_e0() fail {
+test cell_topup_checkpoint_live_s3_x1_e0() fail {
   run(corpus_topup(False, False, 1, False, 1))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, pool 1, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s3_x1_e1() fail {
+test cell_topup_checkpoint_live_s3_x1_e1() fail {
   run(corpus_topup(False, False, 1, False, 1))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, pool 1, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s3_x2_e0() {
+test cell_topup_checkpoint_live_s3_x2_e0() {
   run(corpus_topup(False, False, 1, False, 2))
 }
 
 /// Lean grid state 3 (live, poisoned False, frozen False, pool 1, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s3_x2_e1() {
+test cell_topup_checkpoint_live_s3_x2_e1() {
   run(corpus_topup(False, False, 1, False, 2))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, pool 2, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s4_x5_e0() {
+test cell_topup_checkpoint_live_s4_x5_e0() {
   run(corpus_topup(False, False, 2, False, 5))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, pool 2, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s4_x5_e1() {
+test cell_topup_checkpoint_live_s4_x5_e1() {
   run(corpus_topup(False, False, 2, False, 5))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, pool 2, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s4_x1_e0() fail {
+test cell_topup_checkpoint_live_s4_x1_e0() fail {
   run(corpus_topup(False, False, 2, False, 1))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, pool 2, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s4_x1_e1() fail {
+test cell_topup_checkpoint_live_s4_x1_e1() fail {
   run(corpus_topup(False, False, 2, False, 1))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, pool 2, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s4_x2_e0() {
+test cell_topup_checkpoint_live_s4_x2_e0() {
   run(corpus_topup(False, False, 2, False, 2))
 }
 
 /// Lean grid state 4 (live, poisoned False, frozen False, pool 2, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s4_x2_e1() {
+test cell_topup_checkpoint_live_s4_x2_e1() {
   run(corpus_topup(False, False, 2, False, 2))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, pool 3, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s5_x5_e0() {
+test cell_topup_checkpoint_live_s5_x5_e0() {
   run(corpus_topup(False, False, 3, False, 5))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, pool 3, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s5_x5_e1() {
+test cell_topup_checkpoint_live_s5_x5_e1() {
   run(corpus_topup(False, False, 3, False, 5))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, pool 3, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s5_x1_e0() fail {
+test cell_topup_checkpoint_live_s5_x1_e0() fail {
   run(corpus_topup(False, False, 3, False, 1))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, pool 3, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s5_x1_e1() fail {
+test cell_topup_checkpoint_live_s5_x1_e1() fail {
   run(corpus_topup(False, False, 3, False, 1))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, pool 3, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s5_x2_e0() {
+test cell_topup_checkpoint_live_s5_x2_e0() {
   run(corpus_topup(False, False, 3, False, 2))
 }
 
 /// Lean grid state 5 (live, poisoned False, frozen False, pool 3, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s5_x2_e1() {
+test cell_topup_checkpoint_live_s5_x2_e1() {
   run(corpus_topup(False, False, 3, False, 2))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, pool 1, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s6_x5_e0() {
+test cell_topup_checkpoint_live_s6_x5_e0() {
   run(corpus_topup(False, True, 1, False, 5))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, pool 1, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s6_x5_e1() {
+test cell_topup_checkpoint_live_s6_x5_e1() {
   run(corpus_topup(False, True, 1, False, 5))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, pool 1, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s6_x1_e0() fail {
+test cell_topup_checkpoint_live_s6_x1_e0() fail {
   run(corpus_topup(False, True, 1, False, 1))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, pool 1, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s6_x1_e1() fail {
+test cell_topup_checkpoint_live_s6_x1_e1() fail {
   run(corpus_topup(False, True, 1, False, 1))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, pool 1, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s6_x2_e0() {
+test cell_topup_checkpoint_live_s6_x2_e0() {
   run(corpus_topup(False, True, 1, False, 2))
 }
 
 /// Lean grid state 6 (live, poisoned False, frozen True, pool 1, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s6_x2_e1() {
+test cell_topup_checkpoint_live_s6_x2_e1() {
   run(corpus_topup(False, True, 1, False, 2))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, pool 2, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s7_x5_e0() {
+test cell_topup_checkpoint_live_s7_x5_e0() {
   run(corpus_topup(False, True, 2, False, 5))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, pool 2, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s7_x5_e1() {
+test cell_topup_checkpoint_live_s7_x5_e1() {
   run(corpus_topup(False, True, 2, False, 5))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, pool 2, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s7_x1_e0() fail {
+test cell_topup_checkpoint_live_s7_x1_e0() fail {
   run(corpus_topup(False, True, 2, False, 1))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, pool 2, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s7_x1_e1() fail {
+test cell_topup_checkpoint_live_s7_x1_e1() fail {
   run(corpus_topup(False, True, 2, False, 1))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, pool 2, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s7_x2_e0() {
+test cell_topup_checkpoint_live_s7_x2_e0() {
   run(corpus_topup(False, True, 2, False, 2))
 }
 
 /// Lean grid state 7 (live, poisoned False, frozen True, pool 2, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s7_x2_e1() {
+test cell_topup_checkpoint_live_s7_x2_e1() {
   run(corpus_topup(False, True, 2, False, 2))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, pool 3, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s8_x5_e0() {
+test cell_topup_checkpoint_live_s8_x5_e0() {
   run(corpus_topup(False, True, 3, False, 5))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, pool 3, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s8_x5_e1() {
+test cell_topup_checkpoint_live_s8_x5_e1() {
   run(corpus_topup(False, True, 3, False, 5))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, pool 3, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s8_x1_e0() fail {
+test cell_topup_checkpoint_live_s8_x1_e0() fail {
   run(corpus_topup(False, True, 3, False, 1))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, pool 3, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s8_x1_e1() fail {
+test cell_topup_checkpoint_live_s8_x1_e1() fail {
   run(corpus_topup(False, True, 3, False, 1))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, pool 3, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s8_x2_e0() {
+test cell_topup_checkpoint_live_s8_x2_e0() {
   run(corpus_topup(False, True, 3, False, 2))
 }
 
 /// Lean grid state 8 (live, poisoned False, frozen True, pool 3, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s8_x2_e1() {
+test cell_topup_checkpoint_live_s8_x2_e1() {
   run(corpus_topup(False, True, 3, False, 2))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, pool 1, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s9_x5_e0() {
+test cell_topup_checkpoint_live_s9_x5_e0() {
   run(corpus_topup(True, False, 1, False, 5))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, pool 1, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s9_x5_e1() {
+test cell_topup_checkpoint_live_s9_x5_e1() {
   run(corpus_topup(True, False, 1, False, 5))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, pool 1, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s9_x1_e0() fail {
+test cell_topup_checkpoint_live_s9_x1_e0() fail {
   run(corpus_topup(True, False, 1, False, 1))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, pool 1, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s9_x1_e1() fail {
+test cell_topup_checkpoint_live_s9_x1_e1() fail {
   run(corpus_topup(True, False, 1, False, 1))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, pool 1, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s9_x2_e0() {
+test cell_topup_checkpoint_live_s9_x2_e0() {
   run(corpus_topup(True, False, 1, False, 2))
 }
 
 /// Lean grid state 9 (live, poisoned True, frozen False, pool 1, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s9_x2_e1() {
+test cell_topup_checkpoint_live_s9_x2_e1() {
   run(corpus_topup(True, False, 1, False, 2))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, pool 2, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s10_x5_e0() {
+test cell_topup_checkpoint_live_s10_x5_e0() {
   run(corpus_topup(True, False, 2, False, 5))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, pool 2, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s10_x5_e1() {
+test cell_topup_checkpoint_live_s10_x5_e1() {
   run(corpus_topup(True, False, 2, False, 5))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, pool 2, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s10_x1_e0() fail {
+test cell_topup_checkpoint_live_s10_x1_e0() fail {
   run(corpus_topup(True, False, 2, False, 1))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, pool 2, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s10_x1_e1() fail {
+test cell_topup_checkpoint_live_s10_x1_e1() fail {
   run(corpus_topup(True, False, 2, False, 1))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, pool 2, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s10_x2_e0() {
+test cell_topup_checkpoint_live_s10_x2_e0() {
   run(corpus_topup(True, False, 2, False, 2))
 }
 
 /// Lean grid state 10 (live, poisoned True, frozen False, pool 2, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s10_x2_e1() {
+test cell_topup_checkpoint_live_s10_x2_e1() {
   run(corpus_topup(True, False, 2, False, 2))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, pool 3, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s11_x5_e0() {
+test cell_topup_checkpoint_live_s11_x5_e0() {
   run(corpus_topup(True, False, 3, False, 5))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, pool 3, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s11_x5_e1() {
+test cell_topup_checkpoint_live_s11_x5_e1() {
   run(corpus_topup(True, False, 3, False, 5))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, pool 3, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s11_x1_e0() fail {
+test cell_topup_checkpoint_live_s11_x1_e0() fail {
   run(corpus_topup(True, False, 3, False, 1))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, pool 3, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s11_x1_e1() fail {
+test cell_topup_checkpoint_live_s11_x1_e1() fail {
   run(corpus_topup(True, False, 3, False, 1))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, pool 3, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s11_x2_e0() {
+test cell_topup_checkpoint_live_s11_x2_e0() {
   run(corpus_topup(True, False, 3, False, 2))
 }
 
 /// Lean grid state 11 (live, poisoned True, frozen False, pool 3, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s11_x2_e1() {
+test cell_topup_checkpoint_live_s11_x2_e1() {
   run(corpus_topup(True, False, 3, False, 2))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, pool 1, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s12_x5_e0() {
+test cell_topup_checkpoint_live_s12_x5_e0() {
   run(corpus_topup(True, True, 1, False, 5))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, pool 1, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s12_x5_e1() {
+test cell_topup_checkpoint_live_s12_x5_e1() {
   run(corpus_topup(True, True, 1, False, 5))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, pool 1, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s12_x1_e0() fail {
+test cell_topup_checkpoint_live_s12_x1_e0() fail {
   run(corpus_topup(True, True, 1, False, 1))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, pool 1, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s12_x1_e1() fail {
+test cell_topup_checkpoint_live_s12_x1_e1() fail {
   run(corpus_topup(True, True, 1, False, 1))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, pool 1, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s12_x2_e0() {
+test cell_topup_checkpoint_live_s12_x2_e0() {
   run(corpus_topup(True, True, 1, False, 2))
 }
 
 /// Lean grid state 12 (live, poisoned True, frozen True, pool 1, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s12_x2_e1() {
+test cell_topup_checkpoint_live_s12_x2_e1() {
   run(corpus_topup(True, True, 1, False, 2))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, pool 2, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s13_x5_e0() {
+test cell_topup_checkpoint_live_s13_x5_e0() {
   run(corpus_topup(True, True, 2, False, 5))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, pool 2, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s13_x5_e1() {
+test cell_topup_checkpoint_live_s13_x5_e1() {
   run(corpus_topup(True, True, 2, False, 5))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, pool 2, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s13_x1_e0() fail {
+test cell_topup_checkpoint_live_s13_x1_e0() fail {
   run(corpus_topup(True, True, 2, False, 1))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, pool 2, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s13_x1_e1() fail {
+test cell_topup_checkpoint_live_s13_x1_e1() fail {
   run(corpus_topup(True, True, 2, False, 1))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, pool 2, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s13_x2_e0() {
+test cell_topup_checkpoint_live_s13_x2_e0() {
   run(corpus_topup(True, True, 2, False, 2))
 }
 
 /// Lean grid state 13 (live, poisoned True, frozen True, pool 2, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s13_x2_e1() {
+test cell_topup_checkpoint_live_s13_x2_e1() {
   run(corpus_topup(True, True, 2, False, 2))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, pool 3, topped up False) x topUp(x = 5) x oracle 0: accepted.
-test cell_topup_present_s14_x5_e0() {
+test cell_topup_checkpoint_live_s14_x5_e0() {
   run(corpus_topup(True, True, 3, False, 5))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, pool 3, topped up False) x topUp(x = 5) x oracle 1: accepted.
-test cell_topup_present_s14_x5_e1() {
+test cell_topup_checkpoint_live_s14_x5_e1() {
   run(corpus_topup(True, True, 3, False, 5))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, pool 3, topped up False) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s14_x1_e0() fail {
+test cell_topup_checkpoint_live_s14_x1_e0() fail {
   run(corpus_topup(True, True, 3, False, 1))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, pool 3, topped up False) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s14_x1_e1() fail {
+test cell_topup_checkpoint_live_s14_x1_e1() fail {
   run(corpus_topup(True, True, 3, False, 1))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, pool 3, topped up False) x topUp(x = 2) x oracle 0: accepted.
-test cell_topup_present_s14_x2_e0() {
+test cell_topup_checkpoint_live_s14_x2_e0() {
   run(corpus_topup(True, True, 3, False, 2))
 }
 
 /// Lean grid state 14 (live, poisoned True, frozen True, pool 3, topped up False) x topUp(x = 2) x oracle 1: accepted.
-test cell_topup_present_s14_x2_e1() {
+test cell_topup_checkpoint_live_s14_x2_e1() {
   run(corpus_topup(True, True, 3, False, 2))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, pool 1, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s15_x5_e0() fail {
+test cell_topup_checkpoint_live_s15_x5_e0() fail {
   run(corpus_topup(False, False, 1, True, 5))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, pool 1, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s15_x5_e1() fail {
+test cell_topup_checkpoint_live_s15_x5_e1() fail {
   run(corpus_topup(False, False, 1, True, 5))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, pool 1, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s15_x1_e0() fail {
+test cell_topup_checkpoint_live_s15_x1_e0() fail {
   run(corpus_topup(False, False, 1, True, 1))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, pool 1, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s15_x1_e1() fail {
+test cell_topup_checkpoint_live_s15_x1_e1() fail {
   run(corpus_topup(False, False, 1, True, 1))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, pool 1, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s15_x2_e0() fail {
+test cell_topup_checkpoint_live_s15_x2_e0() fail {
   run(corpus_topup(False, False, 1, True, 2))
 }
 
 /// Lean grid state 15 (live, poisoned False, frozen False, pool 1, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s15_x2_e1() fail {
+test cell_topup_checkpoint_live_s15_x2_e1() fail {
   run(corpus_topup(False, False, 1, True, 2))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, pool 2, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s16_x5_e0() fail {
+test cell_topup_checkpoint_live_s16_x5_e0() fail {
   run(corpus_topup(False, False, 2, True, 5))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, pool 2, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s16_x5_e1() fail {
+test cell_topup_checkpoint_live_s16_x5_e1() fail {
   run(corpus_topup(False, False, 2, True, 5))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, pool 2, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s16_x1_e0() fail {
+test cell_topup_checkpoint_live_s16_x1_e0() fail {
   run(corpus_topup(False, False, 2, True, 1))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, pool 2, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s16_x1_e1() fail {
+test cell_topup_checkpoint_live_s16_x1_e1() fail {
   run(corpus_topup(False, False, 2, True, 1))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, pool 2, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s16_x2_e0() fail {
+test cell_topup_checkpoint_live_s16_x2_e0() fail {
   run(corpus_topup(False, False, 2, True, 2))
 }
 
 /// Lean grid state 16 (live, poisoned False, frozen False, pool 2, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s16_x2_e1() fail {
+test cell_topup_checkpoint_live_s16_x2_e1() fail {
   run(corpus_topup(False, False, 2, True, 2))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, pool 3, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s17_x5_e0() fail {
+test cell_topup_checkpoint_live_s17_x5_e0() fail {
   run(corpus_topup(False, False, 3, True, 5))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, pool 3, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s17_x5_e1() fail {
+test cell_topup_checkpoint_live_s17_x5_e1() fail {
   run(corpus_topup(False, False, 3, True, 5))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, pool 3, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s17_x1_e0() fail {
+test cell_topup_checkpoint_live_s17_x1_e0() fail {
   run(corpus_topup(False, False, 3, True, 1))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, pool 3, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s17_x1_e1() fail {
+test cell_topup_checkpoint_live_s17_x1_e1() fail {
   run(corpus_topup(False, False, 3, True, 1))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, pool 3, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s17_x2_e0() fail {
+test cell_topup_checkpoint_live_s17_x2_e0() fail {
   run(corpus_topup(False, False, 3, True, 2))
 }
 
 /// Lean grid state 17 (live, poisoned False, frozen False, pool 3, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s17_x2_e1() fail {
+test cell_topup_checkpoint_live_s17_x2_e1() fail {
   run(corpus_topup(False, False, 3, True, 2))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, pool 1, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s18_x5_e0() fail {
+test cell_topup_checkpoint_live_s18_x5_e0() fail {
   run(corpus_topup(False, True, 1, True, 5))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, pool 1, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s18_x5_e1() fail {
+test cell_topup_checkpoint_live_s18_x5_e1() fail {
   run(corpus_topup(False, True, 1, True, 5))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, pool 1, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s18_x1_e0() fail {
+test cell_topup_checkpoint_live_s18_x1_e0() fail {
   run(corpus_topup(False, True, 1, True, 1))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, pool 1, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s18_x1_e1() fail {
+test cell_topup_checkpoint_live_s18_x1_e1() fail {
   run(corpus_topup(False, True, 1, True, 1))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, pool 1, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s18_x2_e0() fail {
+test cell_topup_checkpoint_live_s18_x2_e0() fail {
   run(corpus_topup(False, True, 1, True, 2))
 }
 
 /// Lean grid state 18 (live, poisoned False, frozen True, pool 1, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s18_x2_e1() fail {
+test cell_topup_checkpoint_live_s18_x2_e1() fail {
   run(corpus_topup(False, True, 1, True, 2))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, pool 2, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s19_x5_e0() fail {
+test cell_topup_checkpoint_live_s19_x5_e0() fail {
   run(corpus_topup(False, True, 2, True, 5))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, pool 2, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s19_x5_e1() fail {
+test cell_topup_checkpoint_live_s19_x5_e1() fail {
   run(corpus_topup(False, True, 2, True, 5))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, pool 2, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s19_x1_e0() fail {
+test cell_topup_checkpoint_live_s19_x1_e0() fail {
   run(corpus_topup(False, True, 2, True, 1))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, pool 2, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s19_x1_e1() fail {
+test cell_topup_checkpoint_live_s19_x1_e1() fail {
   run(corpus_topup(False, True, 2, True, 1))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, pool 2, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s19_x2_e0() fail {
+test cell_topup_checkpoint_live_s19_x2_e0() fail {
   run(corpus_topup(False, True, 2, True, 2))
 }
 
 /// Lean grid state 19 (live, poisoned False, frozen True, pool 2, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s19_x2_e1() fail {
+test cell_topup_checkpoint_live_s19_x2_e1() fail {
   run(corpus_topup(False, True, 2, True, 2))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, pool 3, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s20_x5_e0() fail {
+test cell_topup_checkpoint_live_s20_x5_e0() fail {
   run(corpus_topup(False, True, 3, True, 5))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, pool 3, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s20_x5_e1() fail {
+test cell_topup_checkpoint_live_s20_x5_e1() fail {
   run(corpus_topup(False, True, 3, True, 5))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, pool 3, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s20_x1_e0() fail {
+test cell_topup_checkpoint_live_s20_x1_e0() fail {
   run(corpus_topup(False, True, 3, True, 1))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, pool 3, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s20_x1_e1() fail {
+test cell_topup_checkpoint_live_s20_x1_e1() fail {
   run(corpus_topup(False, True, 3, True, 1))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, pool 3, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s20_x2_e0() fail {
+test cell_topup_checkpoint_live_s20_x2_e0() fail {
   run(corpus_topup(False, True, 3, True, 2))
 }
 
 /// Lean grid state 20 (live, poisoned False, frozen True, pool 3, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s20_x2_e1() fail {
+test cell_topup_checkpoint_live_s20_x2_e1() fail {
   run(corpus_topup(False, True, 3, True, 2))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, pool 1, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s21_x5_e0() fail {
+test cell_topup_checkpoint_live_s21_x5_e0() fail {
   run(corpus_topup(True, False, 1, True, 5))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, pool 1, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s21_x5_e1() fail {
+test cell_topup_checkpoint_live_s21_x5_e1() fail {
   run(corpus_topup(True, False, 1, True, 5))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, pool 1, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s21_x1_e0() fail {
+test cell_topup_checkpoint_live_s21_x1_e0() fail {
   run(corpus_topup(True, False, 1, True, 1))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, pool 1, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s21_x1_e1() fail {
+test cell_topup_checkpoint_live_s21_x1_e1() fail {
   run(corpus_topup(True, False, 1, True, 1))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, pool 1, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s21_x2_e0() fail {
+test cell_topup_checkpoint_live_s21_x2_e0() fail {
   run(corpus_topup(True, False, 1, True, 2))
 }
 
 /// Lean grid state 21 (live, poisoned True, frozen False, pool 1, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s21_x2_e1() fail {
+test cell_topup_checkpoint_live_s21_x2_e1() fail {
   run(corpus_topup(True, False, 1, True, 2))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, pool 2, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s22_x5_e0() fail {
+test cell_topup_checkpoint_live_s22_x5_e0() fail {
   run(corpus_topup(True, False, 2, True, 5))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, pool 2, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s22_x5_e1() fail {
+test cell_topup_checkpoint_live_s22_x5_e1() fail {
   run(corpus_topup(True, False, 2, True, 5))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, pool 2, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s22_x1_e0() fail {
+test cell_topup_checkpoint_live_s22_x1_e0() fail {
   run(corpus_topup(True, False, 2, True, 1))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, pool 2, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s22_x1_e1() fail {
+test cell_topup_checkpoint_live_s22_x1_e1() fail {
   run(corpus_topup(True, False, 2, True, 1))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, pool 2, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s22_x2_e0() fail {
+test cell_topup_checkpoint_live_s22_x2_e0() fail {
   run(corpus_topup(True, False, 2, True, 2))
 }
 
 /// Lean grid state 22 (live, poisoned True, frozen False, pool 2, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s22_x2_e1() fail {
+test cell_topup_checkpoint_live_s22_x2_e1() fail {
   run(corpus_topup(True, False, 2, True, 2))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, pool 3, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s23_x5_e0() fail {
+test cell_topup_checkpoint_live_s23_x5_e0() fail {
   run(corpus_topup(True, False, 3, True, 5))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, pool 3, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s23_x5_e1() fail {
+test cell_topup_checkpoint_live_s23_x5_e1() fail {
   run(corpus_topup(True, False, 3, True, 5))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, pool 3, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s23_x1_e0() fail {
+test cell_topup_checkpoint_live_s23_x1_e0() fail {
   run(corpus_topup(True, False, 3, True, 1))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, pool 3, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s23_x1_e1() fail {
+test cell_topup_checkpoint_live_s23_x1_e1() fail {
   run(corpus_topup(True, False, 3, True, 1))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, pool 3, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s23_x2_e0() fail {
+test cell_topup_checkpoint_live_s23_x2_e0() fail {
   run(corpus_topup(True, False, 3, True, 2))
 }
 
 /// Lean grid state 23 (live, poisoned True, frozen False, pool 3, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s23_x2_e1() fail {
+test cell_topup_checkpoint_live_s23_x2_e1() fail {
   run(corpus_topup(True, False, 3, True, 2))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, pool 1, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s24_x5_e0() fail {
+test cell_topup_checkpoint_live_s24_x5_e0() fail {
   run(corpus_topup(True, True, 1, True, 5))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, pool 1, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s24_x5_e1() fail {
+test cell_topup_checkpoint_live_s24_x5_e1() fail {
   run(corpus_topup(True, True, 1, True, 5))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, pool 1, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s24_x1_e0() fail {
+test cell_topup_checkpoint_live_s24_x1_e0() fail {
   run(corpus_topup(True, True, 1, True, 1))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, pool 1, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s24_x1_e1() fail {
+test cell_topup_checkpoint_live_s24_x1_e1() fail {
   run(corpus_topup(True, True, 1, True, 1))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, pool 1, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s24_x2_e0() fail {
+test cell_topup_checkpoint_live_s24_x2_e0() fail {
   run(corpus_topup(True, True, 1, True, 2))
 }
 
 /// Lean grid state 24 (live, poisoned True, frozen True, pool 1, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s24_x2_e1() fail {
+test cell_topup_checkpoint_live_s24_x2_e1() fail {
   run(corpus_topup(True, True, 1, True, 2))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, pool 2, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s25_x5_e0() fail {
+test cell_topup_checkpoint_live_s25_x5_e0() fail {
   run(corpus_topup(True, True, 2, True, 5))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, pool 2, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s25_x5_e1() fail {
+test cell_topup_checkpoint_live_s25_x5_e1() fail {
   run(corpus_topup(True, True, 2, True, 5))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, pool 2, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s25_x1_e0() fail {
+test cell_topup_checkpoint_live_s25_x1_e0() fail {
   run(corpus_topup(True, True, 2, True, 1))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, pool 2, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s25_x1_e1() fail {
+test cell_topup_checkpoint_live_s25_x1_e1() fail {
   run(corpus_topup(True, True, 2, True, 1))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, pool 2, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s25_x2_e0() fail {
+test cell_topup_checkpoint_live_s25_x2_e0() fail {
   run(corpus_topup(True, True, 2, True, 2))
 }
 
 /// Lean grid state 25 (live, poisoned True, frozen True, pool 2, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s25_x2_e1() fail {
+test cell_topup_checkpoint_live_s25_x2_e1() fail {
   run(corpus_topup(True, True, 2, True, 2))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, pool 3, topped up True) x topUp(x = 5) x oracle 0: refused.
-test cell_topup_present_s26_x5_e0() fail {
+test cell_topup_checkpoint_live_s26_x5_e0() fail {
   run(corpus_topup(True, True, 3, True, 5))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, pool 3, topped up True) x topUp(x = 5) x oracle 1: refused.
-test cell_topup_present_s26_x5_e1() fail {
+test cell_topup_checkpoint_live_s26_x5_e1() fail {
   run(corpus_topup(True, True, 3, True, 5))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, pool 3, topped up True) x topUp(x = 1) x oracle 0: refused.
-test cell_topup_present_s26_x1_e0() fail {
+test cell_topup_checkpoint_live_s26_x1_e0() fail {
   run(corpus_topup(True, True, 3, True, 1))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, pool 3, topped up True) x topUp(x = 1) x oracle 1: refused.
-test cell_topup_present_s26_x1_e1() fail {
+test cell_topup_checkpoint_live_s26_x1_e1() fail {
   run(corpus_topup(True, True, 3, True, 1))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, pool 3, topped up True) x topUp(x = 2) x oracle 0: refused.
-test cell_topup_present_s26_x2_e0() fail {
+test cell_topup_checkpoint_live_s26_x2_e0() fail {
   run(corpus_topup(True, True, 3, True, 2))
 }
 
 /// Lean grid state 26 (live, poisoned True, frozen True, pool 3, topped up True) x topUp(x = 2) x oracle 1: refused.
-test cell_topup_present_s26_x2_e1() fail {
+test cell_topup_checkpoint_live_s26_x2_e1() fail {
   run(corpus_topup(True, True, 3, True, 2))
 }

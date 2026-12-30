@@ -141,7 +141,7 @@ step:
         state:
           bindings:
             - [11, 0]
-          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
           config:
             activePolicy: 8
             applicationPolicy: 7
@@ -291,7 +291,7 @@ fork:
       - [13, 2]
       - [12, 1]
       - [11, 0]
-    carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+    carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
     config:
       activePolicy: 8
       applicationPolicy: 7
@@ -491,7 +491,7 @@ fork:
             bindings:
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"pendingSpend":null,"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"convictedSpend":null,"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -534,7 +534,7 @@ fork:
             bindings:
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"pendingSpend":null,"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"convictedSpend":null,"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -553,7 +553,7 @@ fork:
             trie:
               - [12,{"known":{"s":"active"}}]
               - [11,{"known":{"s":"active"}}]
-    note: "Cora presents one conflicting rival. Alice’s checkpoint spend accepts the comparison with its spent tip and creates her pending termination output."
+    note: "Cora presents one conflicting rival. Alice’s checkpoint spend accepts the comparison with its spent tip and creates her convicted output."
   step:
     now: 0
     actor: anyone
@@ -577,7 +577,7 @@ fork:
             bindings:
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"pendingSpend":{"aid":12,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":106}},"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"convictedSpend":{"aid":12,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":106}},"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -596,7 +596,7 @@ fork:
             trie:
               - [12,{"known":{"s":"active"}}]
               - [11,{"known":{"s":"active"}}]
-    note: "Cora presents one conflicting rival. Bob’s checkpoint spend accepts the comparison with its spent tip and creates his pending termination output."
+    note: "Cora presents one conflicting rival. Bob’s checkpoint spend accepts the comparison with its spent tip and creates his convicted output."
   step:
     now: 0
     actor: anyone
@@ -625,7 +625,7 @@ fork:
             singularTags: [{"registryId":9,"token":{"name":11,"policy":8}}]
             submittedAt: null
           trieReadyTagsMinted: [{"name":"5600603241348410377","policy":9}]
-          pendingReference:
+          convictedReference:
             index: 0
             tx: 105
           position:
@@ -648,7 +648,7 @@ fork:
             bindings:
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"pendingSpend":{"aid":12,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":106}},"token":1}]
+            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"convictedSpend":{"aid":12,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":106}},"token":1}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -667,7 +667,7 @@ fork:
             trie:
               - [12,{"known":{"s":"active"}}]
               - [11,{"known":{"s":"active"}}]
-    note: "Sam books Alice’s pending termination."
+    note: "Sam books the termination of Alice’s convicted checkpoint."
   step:
     now: 0
     actor: anyone
@@ -696,7 +696,7 @@ fork:
             singularTags: [{"registryId":9,"token":{"name":12,"policy":8}}]
             submittedAt: null
           trieReadyTagsMinted: [{"name":"2457363527023764289","policy":9}]
-          pendingReference:
+          convictedReference:
             index: 0
             tx: 106
           position:
@@ -738,7 +738,7 @@ fork:
             trie:
               - [12,{"known":{"s":"active"}}]
               - [11,{"known":{"s":"active"}}]
-    note: "Sam books Bob’s pending termination without changing Alice’s."
+    note: "Sam books the termination of Bob’s convicted checkpoint without changing Alice’s."
   step:
     now: 0
     actor: anyone
@@ -861,7 +861,7 @@ fork:
               - [13, 2]
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -929,7 +929,7 @@ fork:
               - [13, 2]
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -1005,7 +1005,7 @@ fork:
               - [13, 2]
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -1076,7 +1076,7 @@ fork:
               - [13, 2]
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -1100,7 +1100,7 @@ fork:
 expectFinal:
   bindings:
     - [11, 0]
-  carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+  carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
   config:
     activePolicy: 8
     applicationPolicy: 7

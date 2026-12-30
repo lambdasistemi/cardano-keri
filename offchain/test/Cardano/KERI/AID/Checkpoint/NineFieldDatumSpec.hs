@@ -7,7 +7,7 @@ poisoned, frozen, born_at, refund_to, @topped_up@ (a Boolean), keys. The
 datums below are built field by field as 'Data', beside the typed codec the
 library exposes: a spec that built them with the codec under test could not
 disagree with it. An eight-field live datum (the retired width), a ten-field
-one and a mark that is not a Boolean are refused; the termination-pending
+one and a mark that is not a Boolean are refused; the convicted
 datum is unchanged.
 -}
 module Cardano.KERI.AID.Checkpoint.NineFieldDatumSpec (
@@ -87,11 +87,11 @@ spec = describe "live checkpoint datum of nine fields" $ do
             ]
         it "reads the mark as the Boolean at index 7" $ do
             let mark wire = case checkpointDatumFromData wire of
-                    Just (V2 Live{lvToppedUp}) -> Just lvToppedUp
+                    Just (V2 CheckpointLive{lvToppedUp}) -> Just lvToppedUp
                     _ -> Nothing
             mark (live (nineFields False False False)) `shouldBe` Just False
             mark (live (nineFields False False True)) `shouldBe` Just True
-        it "leaves the termination-pending datum as it was" $ do
+        it "leaves the convicted datum as it was" $ do
             let wire = Constr 1 [Constr 1 [B aidText, I 4, I 2]]
             fmap checkpointDatumToData (checkpointDatumFromData wire)
                 `shouldBe` Just wire

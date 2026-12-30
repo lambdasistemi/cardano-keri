@@ -22,7 +22,7 @@ __The genuine journeys.__ The consumer reads checkpoints that the production
 validators produced: a registration booked through the application and folded
 by another party into the checkpoint validator's address, the same identity
 frozen by its controller's honest freeze rotation and restored by its deposit
-rotation, and the same identity convicted, its pending termination left at the
+rotation, and the same identity convicted, its convicted output left at the
 checkpoint validator's address. The consumer's context (network, application
 policy and credential, state program and policy, seed, the AID as its qualified
 CESR text, the checkpoint credential) is taken from the devnet's registry
@@ -186,6 +186,7 @@ import Cardano.KERI.AID.Consumer (
     representativeAsset,
     representativeQuantity,
  )
+import Cardano.KERI.AID.Consumer qualified as Consumer
 import Cardano.KERI.AID.E2E.Script (
     applyDataArgs,
     cageScriptAddr,
@@ -455,7 +456,7 @@ spec =
                     settle
                 )
             it
-                "#350 books the termination of a convicted identity with a third party's fee, folds it with another party, reads the terminal key back, and refuses each clause's violation, a second booking and a registration of the terminal key; the consumer reads the standing checkpoint, settled, the pending output its conviction left, refused, and no checkpoint after the terminating fold"
+                "#350 books the termination of a convicted identity with a third party's fee, folds it with another party, reads the terminal key back, and refuses each clause's violation, a second booking and a registration of the terminal key; the consumer reads the standing checkpoint, settled, the convicted output its conviction left, refused, and no checkpoint after the terminating fold"
                 ( \env -> do
                     (observer, settle) <- convictedReading env
                     terminationJourney env observer
@@ -1037,7 +1038,7 @@ observedOutput out =
 -- | The identifier and the birth of a checkpoint the chain holds, live.
 liveFactsOf :: CheckpointInput -> IO (ByteString, Integer)
 liveFactsOf input = case checkpointFacts input of
-    facts@Live{} -> pure (lvAid facts, lvBornAt facts)
+    facts@CheckpointLive{} -> pure (lvAid facts, lvBornAt facts)
     _ -> fail "the checkpoint is not live"
 
 {- | The time the consumer script is to read: at or after an instant, or at or
@@ -1251,9 +1252,9 @@ frozenThenRestored env = do
     pure (observer, expectStages stages [Frozen, Restored] >> settleFindings findings)
 
 {- | The standing checkpoint of an identity is settled; once convicted, the
-pending output its conviction left is refused for its pending state alone; after
+output its conviction left is refused for its convicted state alone; after
 the terminating fold no output at the checkpoint validator holds the token. The
-same count over the validator's outputs finds the token once while the pending
+same count over the validator's outputs finds the token once while the convicted
 output stands, so an empty count after the fold is not an empty query.
 -}
 convictedReading :: CheckpointEnv -> IO (Observer, IO ())
@@ -1274,15 +1275,15 @@ convictedReading env = do
                     (consumer, bornAt) <- genuineConsumer rd standing
                     writeIORef seen (Just (consumer, bornAt))
                     readHolding rd consumer (checkpointUtxo standing) (NotBefore (bornAt + maturityWindowMs)) [] "standing-holding-accepted"
-                (Pending, Just left) -> do
-                    reading findings "pending-termination-refused" $ do
+                (Convicted, Just left) -> do
+                    reading findings "checkpoint-convicted-refused" $ do
                         (consumer, bornAt) <- known
-                        readHolding rd consumer (checkpointUtxo left) (NotBefore (bornAt + maturityWindowMs)) [CheckpointTerminationPending] "pending-termination-refused"
-                    reading findings "pending-output-holds-the-token" $ do
+                        readHolding rd consumer (checkpointUtxo left) (NotBefore (bornAt + maturityWindowMs)) [Consumer.CheckpointConvicted] "checkpoint-convicted-refused"
+                    reading findings "convicted-output-holds-the-token" $ do
                         (consumer, _) <- known
                         count <- holders consumer
                         unless (count == 1) $
-                            fail ("the pending output does not hold the representative token once: " <> show count)
+                            fail ("the convicted output does not hold the representative token once: " <> show count)
                 (Terminated, Nothing) -> reading findings "terminated-key-has-no-holding" $ do
                     (consumer, _) <- known
                     count <- holders consumer
@@ -1291,5 +1292,5 @@ convictedReading env = do
                 _ -> pure ()
     pure
         ( observer
-        , expectStages stages [Standing, Pending, Terminated] >> settleFindings findings
+        , expectStages stages [Standing, Convicted, Terminated] >> settleFindings findings
         )

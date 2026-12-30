@@ -27,7 +27,7 @@ def journey : Except String Unit := do
   check "registration-bonds" (decide (registeredFlow = { dregIn := 3, bIn := 2, poolIn := 5 }))
   let (rotateFlow, rotated) ← execute live (.rotate 1 .keep 7) 3
   check "rotation-premium" (decide (rotateFlow = { hunter := some { addr := 7, pool := 1 } }))
-  check "rotation-exact-key" (decide (rotated = .present ⟨1, 1, false, false, 2, 42, 4, false⟩))
+  check "rotation-exact-key" (decide (rotated = .checkpointLive ⟨1, 1, false, false, 2, 42, 4, false⟩))
   let wrongKey := { env with advanceReads := CardanoKeri.Attestation.Fixtures.advances 0 (fun e sn sn' => decide (e = 2 ∧ sn = 1 ∧ sn' = 2)) }
   check "wrong-key-refused" ((stepFn p wrongKey (.rotate 2 .keep 7) 4 rotated).isNone)
   let commitment : Commitment := {
@@ -35,16 +35,16 @@ def journey : Except String Unit := do
     evidence := (CardanoKeri.CheckpointConviction.Fixtures.comparison 11 1 1).rival, payee := 8,
     openedAt := 4, eligibleAfter := 5, expiresAt := 20, marker := 1 }
   let (convictFlow, pending) ← execute rotated (.convict 8 commitment) 5
-  check "live-conviction-pending-key" (decide
-    (pending = .terminationPending ⟨1, 1⟩ ∧ pending.hasOutput = true ∧ pending.leaf = .keyActive))
+  check "live-conviction-convicted-key" (decide
+    (pending = .checkpointConvicted ⟨1, 1⟩ ∧ pending.hasOutput = true ∧ pending.leaf = .keyActive))
   check "conviction-addressed-components" (decide (convictFlow = {
     refund := some { addr := 42, b := 2, pool := 4 }
     convictor := some { addr := 8, dreg := 3 } }))
-  check "pending-consumer-refused" (!consumableStateB p 100 pending)
-  check "pending-no-local-rotation" ((stepFn p env (.rotate 2 .keep 7) 6 pending).isNone)
-  check "pending-no-local-top-up" ((stepFn p env (.topUp 1) 6 pending).isNone)
+  check "convicted-consumer-refused" (!consumableStateB p 100 pending)
+  check "convicted-no-local-rotation" ((stepFn p env (.rotate 2 .keep 7) 6 pending).isNone)
+  check "convicted-no-local-top-up" ((stepFn p env (.topUp 1) 6 pending).isNone)
 
 def main : IO Unit := do
   match journey with
   | .error message => throw (IO.userError message)
-  | .ok () => IO.println "PASS Checkpoint registration, rotation and concrete conviction; pending has no local exit"
+  | .ok () => IO.println "PASS Checkpoint registration, rotation and concrete conviction; a convicted checkpoint has no local exit"

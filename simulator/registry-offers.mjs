@@ -23,7 +23,7 @@ export function describeAction(action) {
   const a = dataOf(action);
   switch (actionTag(action)) {
     case 'bookRegistration': return `book registration of AID ${a.booking.request.key}`;
-    case 'convictCkpt': return `convict AID ${a.aid}; retain pending custody`;
+    case 'convictCkpt': return `convict AID ${a.aid}; custody stays until termination`;
     case 'bookTermination': return `book termination of AID ${a.aid}`;
     case 'fold': return `process a batch at generation ${a.expectedGen}`;
     case 'returnRequests': return 'return a registration after its deadline, less its tip';

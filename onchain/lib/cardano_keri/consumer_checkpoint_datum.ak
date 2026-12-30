@@ -12,8 +12,8 @@
 //// `decode_anchor` is the read of anchored content, which refuses a suspended
 //// checkpoint, and `decode_data`, the read of keys, refuses both new forms.
 ////
-//// The ordinary datum is version 2 only: constructor 1 with one field, which is a live
-//// datum (constructor 0, eight fields) or a termination-pending datum
+//// The datum with nothing recorded is version 2 only: constructor 1 with one field, which is a live
+//// datum (constructor 0, eight fields) or a convicted datum
 //// (constructor 1, four fields). Every shape error anywhere in the datum,
 //// including inside the key material, is a refusal. The fields it reads are
 //// validated (`sn`, `epoch` and `born_at` non-negative; `aid` and `refund_to`
@@ -32,7 +32,8 @@
 
 use aiken/builtin
 use cardano_keri/consumer.{
-  DecodedDatum, Hash, Live, Present, PublishedRelease, TerminationPending,
+  CheckpointConvicted, CheckpointLive, DecodedDatum, Hash, Live,
+  PublishedRelease,
 }
 use cardano_keri/consumer_identity_bytes.{pack}
 
@@ -256,7 +257,7 @@ fn live_datum(fields: List<Data>) -> Option<DecodedDatum> {
               Some(
                 DecodedDatum {
                   aid: pack(aid),
-                  state: Present(
+                  state: CheckpointLive(
                     Live {
                       sn,
                       epoch,
@@ -278,8 +279,8 @@ fn live_datum(fields: List<Data>) -> Option<DecodedDatum> {
   }
 }
 
-/// The termination-pending form of `decode_data`: three fields, no key material.
-fn pending_datum(fields: List<Data>) -> Option<DecodedDatum> {
+/// The convicted form of `decode_data`: three fields, no key material.
+fn convicted_datum(fields: List<Data>) -> Option<DecodedDatum> {
   when fields is {
     [aid, sn, epoch] ->
       when (byte_string(aid), nat(sn), nat(epoch)) is {
@@ -287,7 +288,7 @@ fn pending_datum(fields: List<Data>) -> Option<DecodedDatum> {
           Some(
             DecodedDatum {
               aid: pack(aid),
-              state: TerminationPending(Hash { epoch, sn }),
+              state: CheckpointConvicted(Hash { epoch, sn }),
             },
           )
         _ -> None
@@ -305,7 +306,7 @@ pub fn decode_data(d: Data) -> Option<DecodedDatum> {
         Some(fields) -> live_datum(fields)
         None ->
           when constr_fields(form, 1) is {
-            Some(fields) -> pending_datum(fields)
+            Some(fields) -> convicted_datum(fields)
             None -> None
           }
       }
@@ -320,7 +321,7 @@ pub fn decode(_release: PublishedRelease, raw: Data) -> Option<DecodedDatum> {
 }
 
 /// What a checkpoint datum records beside the checkpoint's facts (the claim of
-/// Lean `SState.claimed`, the rotation of `SState.suspended`).
+/// Lean `SState.checkpointClaimed`, the rotation of `SState.checkpointSuspended`).
 pub type CheckpointRecord {
   NoRecord
   OpenClaim { suspender: Int, sn: Int, digest: Int, opened_at: Int, stake: Int }
@@ -366,7 +367,7 @@ fn rotation_record(d: Data) -> Option<CheckpointRecord> {
 }
 
 /// Lean `live?` beside a record: the live record with exactly the checks of the
-/// version 2 decoder; a pending termination is refused.
+/// version 2 decoder; a convicted checkpoint is refused.
 fn recorded_live(
   facts: Data,
   record: Option<CheckpointRecord>,
@@ -404,7 +405,7 @@ pub fn decode_recorded(d: Data) -> Option<(DecodedDatum, CheckpointRecord)> {
   }
 }
 
-/// Lean `decodeAnchorData`: ordinary and claimed checkpoints, never a
+/// Lean `decodeAnchorData`: checkpoints with nothing recorded and claimed ones, never a
 /// suspended one.
 pub fn decode_anchor_data(d: Data) -> Option<DecodedDatum> {
   when decode_recorded(d) is {

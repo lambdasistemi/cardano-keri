@@ -84,11 +84,11 @@ private def i : Interpretation where
         decide
       · simp [h700, h702] at h
   decodeCheckpoint := fun raw => match raw with
-    | 777 => some ⟨11, (State.present live).datumFacts⟩
-    | 778 => some ⟨11, (State.present rotatedLive).datumFacts⟩
-    | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
-    | 780 => some ⟨11, .terminationPending ⟨1, 2⟩⟩
-    | 790 => some ⟨12, (State.present ⟨0, 0, false, false, 1, 42, 0, false⟩).datumFacts⟩
+    | 777 => some ⟨11, (State.checkpointLive live).datumFacts⟩
+    | 778 => some ⟨11, (State.checkpointLive rotatedLive).datumFacts⟩
+    | 779 => some ⟨11, .checkpointConvicted rotatedLive.hash⟩
+    | 780 => some ⟨11, .checkpointConvicted ⟨1, 2⟩⟩
+    | 790 => some ⟨12, (State.checkpointLive ⟨0, 0, false, false, 1, 42, 0, false⟩).datumFacts⟩
     | _ => none
   addressOf := fun raw => if raw = 4277 then ⟨42, some 77⟩ else ⟨raw, none⟩
   addressOf_plain := by intro raw; by_cases h : raw = 4277 <;> simp [h]
@@ -136,13 +136,13 @@ private def i : Interpretation where
       · simp [h700, h702] at h
   decodeRecorded := fun raw =>
     if raw == 900 then
-      some (11, CheckpointSuspensionDatum.datumFacts (.claimed Suspension.Scenarios.tip claim))
+      some (11, CheckpointSuspensionDatum.datumFacts (.checkpointClaimed Suspension.Scenarios.tip claim))
     else if raw == 901 then
       some (11, CheckpointSuspensionDatum.datumFacts
-        (.suspended Suspension.Scenarios.tip Suspension.Scenarios.second))
+        (.checkpointSuspended Suspension.Scenarios.tip Suspension.Scenarios.second))
     else if raw == 902 then
       some (11, CheckpointSuspensionDatum.datumFacts
-        (.suspended settledTip Suspension.Scenarios.second))
+        (.checkpointSuspended settledTip Suspension.Scenarios.second))
     else none
   requestNotRecorded := by
     intro raw h
@@ -246,7 +246,7 @@ private def convictionMint := Attestation.Fixtures.convictionMint advanced.refer
 the opener's pledge (1) and the expired second request (17); it returns the
 request to its refund address 42 with one output of 16, the larger of what the
 conviction (6) and the return (16) owe it; the convictor's payee 7 receives its
-deposit share and the attestations; the checkpoint's pending output stays; the
+deposit share and the attestations; the checkpoint's convicted output stays; the
 rest, 7, is the submitter's change. The return burns the request's approval, so
 the mint carries the two conviction attestations and that burn. -/
 private def reproducedObs (datum : OutputDatum) :=
@@ -368,7 +368,7 @@ private def suspendedConvictionMint := Attestation.Fixtures.convictionMint suspe
 /-- The observation of a transaction that convicts the suspended checkpoint and returns the expired
 second request: the request is paid its 16 by an output naming it (802), the checkpoint's refund
 address its pool 2 by an output naming the checkpoint (803), the convictor's payee 7 its deposit
-share 100 by another; the pending output stays. The number of redeemers is that of the conviction
+share 100 by another; the convicted output stays. The number of redeemers is that of the conviction
 and of the return together. -/
 private def suspendedConvictionObs :=
   observation (redeemers := 7) [suspendedTipOut, pledgeOut, request2]
@@ -429,7 +429,7 @@ private def witnessEnv (aid : AID) : Checkpoint.Env :=
 
 private theorem registeredStep : SysStep Checkpoint.Examples.p witnessEnv (Sys.init deployment) registered := by
   apply SysStep.register
-  exact ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .present live,
+  exact ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .checkpointLive live,
     CardanoKeri.Registry.Examples.p, CardanoKeri.Registry.Examples.env, CardanoKeri.Registry.Examples.cfg,
     registrationReceipt, CardanoKeri.Registry.Examples.registration, origin,
     rfl, rfl, Step.register 1 42 5 (by decide), delivered_origin, ⟨by decide, by decide⟩, rfl⟩
@@ -437,7 +437,7 @@ private theorem registeredStep : SysStep Checkpoint.Examples.p witnessEnv (Sys.i
 private theorem rotatedStep : SysStep Checkpoint.Examples.p witnessEnv registered rotated := by
   apply SysStep.local
   refine ⟨11, .rotate 1 .keep 6, 3, { hunter := some { addr := 6, pool := 1 } },
-    .present rotatedLive, ?_, ?_, ?_, rfl⟩
+    .checkpointLive rotatedLive, ?_, ?_, ?_, rfl⟩
   · intro refund pool equal; cases equal
   · exact Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)
   · exact ⟨rfl, by decide⟩
@@ -446,8 +446,8 @@ private theorem committedStep : SysStep Checkpoint.Examples.p witnessEnv rotated
   apply SysStep.openCommitment
   exact ⟨commitment, rfl, by decide, rfl⟩
 
-private def pendingAfter : Sys :=
-  (committed.set 11 (.terminationPending rotatedLive.hash) none ((witnessEnv 11).convictionSpend 1 1)).retire
+private def convictedAfter : Sys :=
+  (committed.set 11 (.checkpointConvicted rotatedLive.hash) none ((witnessEnv 11).convictionSpend 1 1)).retire
     commitment.marker
 
 private abbrev startEdges := [(Sys.init deployment, registered, carrier)]
@@ -456,7 +456,7 @@ private abbrev rotationEdges := (registered, rotated, advanced) :: startEdges
 private theorem registeredPath :
     CarrierHistory Checkpoint.Examples.p witnessEnv i active 11 startEdges registered foldWorld carrier := by
   have installed : RegistrationEvent Checkpoint.Examples.p witnessEnv (Sys.init deployment) registered :=
-    ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .present live,
+    ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .checkpointLive live,
       rp, Registry.Examples.env, Registry.Examples.cfg, registrationReceipt, Registry.Examples.registration, origin,
       rfl, rfl, Step.register 1 42 5 (by decide), delivered_origin, ⟨by decide, by decide⟩, rfl⟩
   exact .register (.init deployment) installed rfl (origin := origin) rfl (live := live) rfl
@@ -465,7 +465,7 @@ private theorem registeredPath :
 private theorem rotatedPath :
     CarrierHistory Checkpoint.Examples.p witnessEnv i active 11 rotationEdges rotated advancedWorld advanced := by
   exact .spend registeredPath advanceTx (action := .rotate 1 .keep 6) (now := 3)
-    (state := .present rotatedLive)
+    (state := .checkpointLive rotatedLive)
     { input := rfl
       created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl, rfl⟩, by intro key h; cases h⟩
       datum := ⟨rfl,rfl⟩
@@ -512,13 +512,13 @@ private def fullConviction : CarriedSpend i fullTx where
   aid := 11
   edges := rotationEdges
   before := committed
-  after := pendingAfter
+  after := convictedAfter
   old := advanced
   out := convicted
   action := .convict 7 commitment
   now := 6
   flow := convictionFlow
-  state := .terminationPending rotatedLive.hash
+  state := .checkpointConvicted rotatedLive.hash
   past := pledgedPath
   edge :=
     { input := rfl
@@ -650,10 +650,10 @@ private def settleFlow : Suspension.SFlow :=
 pays the claimant the freeze bond and the stake and the checkpoint is suspended. -/
 private theorem settlement_is_the_machines_step :
     Suspension.Reachable Suspension.Scenarios.p Suspension.Witnesses.reuse
-      (.claimed Suspension.Scenarios.tip claim) ∧
+      (.checkpointClaimed Suspension.Scenarios.tip claim) ∧
     Suspension.stepFn Suspension.Scenarios.p Suspension.Witnesses.reuse .settle 6
-        (.claimed Suspension.Scenarios.tip claim) =
-      some (settleFlow, .suspended Suspension.Scenarios.tip Suspension.Scenarios.second) :=
+        (.checkpointClaimed Suspension.Scenarios.tip claim) =
+      some (settleFlow, .checkpointSuspended Suspension.Scenarios.tip Suspension.Scenarios.second) :=
   ⟨⟨Suspension.Scenarios.booked ++ [(2, .suspend Suspension.Scenarios.second 42)], by decide⟩,
     by decide⟩
 
@@ -669,9 +669,9 @@ private theorem stake_return_is_the_machines_step :
     ∃ s, Suspension.Reachable Suspension.Scenarios.p Suspension.Scenarios.healthy.read s ∧
       ∃ next, Suspension.stepFn Suspension.Scenarios.p Suspension.Scenarios.healthy.read
         (Suspension.Scenarios.convictAt 5).2 5 s = some (stakeReturnFlow, next) :=
-  ⟨.claimed Suspension.Scenarios.moved ⟨4, Suspension.Scenarios.second, 2, 11⟩,
+  ⟨.checkpointClaimed Suspension.Scenarios.moved ⟨4, Suspension.Scenarios.second, 2, 11⟩,
     ⟨Suspension.Scenarios.emptyClaim, by decide⟩,
-    .ordinary (.terminationPending Suspension.Scenarios.moved.hash), by decide⟩
+    .base (.checkpointConvicted Suspension.Scenarios.moved.hash), by decide⟩
 
 /-- **A settlement paid by an untagged output is refused.** One output naming the request pays the
 return its full 16, so the application accepts the transaction; in the third case the settlement's
@@ -733,7 +733,7 @@ writes for that state, for any key material. The fixture's checkpoint is funded 
 holds a pool of 2), and its spend is inside the guarantee. -/
 theorem recorded_fixture_is_the_models_reader (k : CardanoKeri.CheckpointDatum.KeyMaterial) :
     ∃ d, CheckpointSuspensionDatum.suspensionDatum 11 k
-        (.claimed Suspension.Scenarios.tip claim) = some d ∧
+        (.checkpointClaimed Suspension.Scenarios.tip claim) = some d ∧
       CheckpointSuspensionDatum.decodeRecorded d = i.decodeRecorded 900 ∧
       Suspension.Scenarios.tip.pool ≠ 0 := by
   refine ⟨_, rfl, CheckpointSuspensionDatum.writtenDecodes_holds 11 k _ _ rfl, by decide⟩
@@ -791,14 +791,14 @@ private def suspendedConvictionFlow : Suspension.SFlow :=
 
 /-- Given a suspended checkpoint the machine reaches by its own history, when a duplicity conviction
 arrives at slot 6, then it pays the pool to the refund address and the deposit to the convictor, and
-the checkpoint's termination is pending. -/
+the checkpoint is convicted. -/
 private theorem suspended_conviction_is_the_machines_step :
     Suspension.Reachable Suspension.Scenarios.p Suspension.Scenarios.healthy.read
-      (.suspended settledTip Suspension.Scenarios.second) ∧
+      (.checkpointSuspended settledTip Suspension.Scenarios.second) ∧
     Suspension.stepFn Suspension.Scenarios.p Suspension.Scenarios.healthy.read
         (.base (.convict 7 Suspension.Scenarios.conviction)) 6
-        (.suspended settledTip Suspension.Scenarios.second) =
-      some (suspendedConvictionFlow, .ordinary (.terminationPending ⟨1, 2⟩)) :=
+        (.checkpointSuspended settledTip Suspension.Scenarios.second) =
+      some (suspendedConvictionFlow, .base (.checkpointConvicted ⟨1, 2⟩)) :=
   ⟨⟨[(0, .base (.register 42 4)), (1, .base (.rotate 2 .keep 2)),
       (2, .suspend Suspension.Scenarios.second 42), (5, .settle)], by decide⟩,
     by decide⟩
@@ -809,12 +809,12 @@ private def suspendedConviction : CarriedSuspension i suspendedConvictionTx wher
   p := Suspension.Scenarios.p
   e := Suspension.Scenarios.healthy.read
   aid := 11
-  before := .suspended settledTip Suspension.Scenarios.second
+  before := .checkpointSuspended settledTip Suspension.Scenarios.second
   old := suspendedTipOut
   action := .base (.convict 7 Suspension.Scenarios.conviction)
   now := 6
   flow := suspendedConvictionFlow
-  after := .ordinary (.terminationPending ⟨1, 2⟩)
+  after := .base (.checkpointConvicted ⟨1, 2⟩)
   past := suspended_conviction_is_the_machines_step.1
   input := rfl
   datum := ⟨902, rfl, rfl⟩
@@ -856,7 +856,7 @@ namespace EarlierRefutation
 
 open Checkpoint.Suspension.Scenarios (moved)
 
-private abbrev movedState := State.present moved
+private abbrev movedState := State.checkpointLive moved
 private abbrev terms := Suspension.Scenarios.p.base
 
 /-- The interpretation that reads datum 778 as the moved checkpoint and takes the release's terms from the
@@ -893,7 +893,7 @@ private def attestationAsset :=
   Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) prior.credential prior.reference)
 
 private theorem attesting_claimed :
-    Suspension.Reachable Suspension.Scenarios.p attesting (.claimed Suspension.Scenarios.tip claim) :=
+    Suspension.Reachable Suspension.Scenarios.p attesting (.checkpointClaimed Suspension.Scenarios.tip claim) :=
   ⟨Suspension.Scenarios.booked ++ [(2, .suspend Suspension.Scenarios.second 42)], by decide⟩
 
 /-- The successor with credential `c` and `n` lovelace. -/
@@ -913,22 +913,22 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
     (successor : Suspension.SAction.advances (.refuteEarlier Suspension.Scenarios.first 42) = true →
       reader.deployedAt prior.credential = some ⟨rid, rp, Suspension.Scenarios.p⟩ ∧
       active = activeAsset reader.hash reader.code rid (reader.keyOf 11) ∧ quantity prior active = 1 ∧
-      SpentHoldsItsState Suspension.Scenarios.p rp (.claimed Suspension.Scenarios.tip claim) prior ∧
+      SpentHoldsItsState Suspension.Scenarios.p rp (.checkpointClaimed Suspension.Scenarios.tip claim) prior ∧
       ∃ out, (⟨107, txnView c n, 0, ledger⟩ : Transaction initial (wall c n)).creates out ∧
-        Carries reader active 11 out (Suspension.SState.ordinary (.present moved)).checkpoint ∧
+        Carries reader active 11 out (Suspension.SState.base (.checkpointLive moved)).withoutClaim ∧
         SuccessorAtScript prior out ∧
-        SuccessorHoldsItsState terms rp active (Suspension.SState.ordinary (.present moved)).checkpoint out ∧
+        SuccessorHoldsItsState terms rp active (Suspension.SState.base (.checkpointLive moved)).withoutClaim out ∧
         out.reference.index = 0) :
     CarriedSuspension reader (show Transaction initial (wall c n) from ⟨107, txnView c n, 0, ledger⟩) where
   p := Suspension.Scenarios.p
   e := attesting
   aid := 11
-  before := .claimed Suspension.Scenarios.tip claim
+  before := .checkpointClaimed Suspension.Scenarios.tip claim
   old := prior
   action := .refuteEarlier Suspension.Scenarios.first 42
   now := 6
   flow := Suspension.Witnesses.refutedFlow 42
-  after := .ordinary (.present moved)
+  after := .base (.checkpointLive moved)
   past := attesting_claimed
   input := rfl
   datum := ⟨900, rfl, rfl⟩
@@ -965,7 +965,7 @@ this one. -/
 theorem honest_earlier_refutation_is_carried :
     ∃ (tx : Transaction initial (wall 111 109)) (s : CarriedSuspension reader tx),
       s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
-      s.after = .ordinary movedState ∧ tx.creates (nextOut 111 109) := by
+      s.after = .base movedState ∧ tx.creates (nextOut 111 109) := by
   have good : ValidLedger initial (wall 111 109) (txnView 111 109) := by
     constructor <;> first | rfl | decide
   exact ⟨_, carries 111 109 good (by decide)
@@ -977,7 +977,7 @@ there is none: no output of the transaction is at the script of the spent checkp
 theorem earlier_refutation_to_a_key_address_is_not_carried :
     ¬ ∃ (tx : Transaction initial (wall 6 109)) (s : CarriedSuspension reader tx),
       s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
-      s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 6 109).outputs := by
+      s.after = .base movedState ∧ tx.observation.outputs = (txnView 6 109).outputs := by
   rintro ⟨tx, s, hact, hold, hafter, hout⟩
   have adv : s.action.advances = true := by rw [hact]; rfl
   refine Custody.RotationRefusals.earlier_refutation_off_the_script_refused s adv fun x hx => ?_
@@ -991,7 +991,7 @@ there is none: no output of the transaction holds the lovelace of the moved chec
 theorem earlier_refutation_holding_one_lovelace_is_not_carried :
     ¬ ∃ (tx : Transaction initial (wall 111 1)) (s : CarriedSuspension reader tx),
       s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
-      s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 111 1).outputs := by
+      s.after = .base movedState ∧ tx.observation.outputs = (txnView 111 1).outputs := by
   rintro ⟨tx, s, hact, hold, hafter, hout⟩
   have adv : s.action.advances = true := by rw [hact]; rfl
   obtain ⟨d, hd, hreg, hrp, hp⟩ := Custody.RotationRefusals.advance_runs_under_its_deployment s adv
@@ -1080,12 +1080,12 @@ private def carry (r t : Singular.TokenId)
   p := Suspension.Scenarios.p
   e := attesting
   aid := 11
-  before := .claimed Suspension.Scenarios.tip claim
+  before := .checkpointClaimed Suspension.Scenarios.tip claim
   old := both
   action := .refuteEarlier Suspension.Scenarios.first 42
   now := 6
   flow := Suspension.Witnesses.refutedFlow 42
-  after := .ordinary movedState
+  after := .base movedState
   past := attesting_claimed
   input := rfl
   datum := ⟨900, rfl, rfl⟩
@@ -1167,7 +1167,7 @@ theorem suspended_conviction_and_return_paid_exactly_is_accepted :
       CandidateReachable i.hash i.code commit release w ∧
       accepted i aenv rp cp release tx.observation = true ∧
       (∃ payee commitment, conviction.action = .base (.convict payee commitment)) ∧
-      (∃ live rotation, conviction.before = .suspended live rotation ∧ convictionRefund = live.pool) ∧
+      (∃ live rotation, conviction.before = .checkpointSuspended live rotation ∧ convictionRefund = live.pool) ∧
       tx.observation.actions = [.returnRegistration request] ∧
       0 < convictionRefund ∧ 0 < returnRefund ∧
       sflowOwed conviction.flow A = convictionRefund ∧

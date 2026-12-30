@@ -78,7 +78,7 @@ def convictionByAnother : Observation :=
 than the convictor does not make that payment a stranger's. -/
 theorem convictor_is_paid_what_the_flow_owes :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 8) advanced convictFlow (.terminationPending rotatedLive.hash)
+      (payerOf 8) advanced convictFlow (.checkpointConvicted rotatedLive.hash)
       convictionByAnother := by
   signer_decide
 

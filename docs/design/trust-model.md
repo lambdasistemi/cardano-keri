@@ -116,7 +116,7 @@ complete checkpoint value only to that address.
 
 !!! warning "Close is removed in the accepted design"
     In the accepted model there is no owner exit: no close, no parking and
-    no revival; a checkpoint is alive until it is convicted. That is what
+    no revival; only a conviction ends a checkpoint. That is what
     stops a thief holding only the current keys from erasing the owner's
     Cardano presence. See
     [Compromise of the current keys](key-compromise.md).
@@ -201,7 +201,7 @@ Each item below is a theorem of the Lean machine defined in `lean/CardanoKeri/Ch
 | The keys move only by a rotation; the poison (the owner's own lock on the checkpoint) never moves them | a poison touches the poison bit and nothing else |
 | The poison is epoch-local | any witnessed rotation clears it, and only a poison sets it |
 | Poisoned checkpoints cannot authorize a consumer | the consumer rejects poison; a rotation clears it |
-| A present state whose top-up mark is clear has a step | a top-up of at least `P` is enabled while the mark is clear; a later rotation needs an advance attestation for the spent checkpoint, and a deposit also needs the new keys' signature on its intent |
+| A live state whose top-up mark is clear has a step | a top-up of at least `P` is enabled while the mark is clear; a later rotation needs an advance attestation for the spent checkpoint, and a deposit also needs the new keys' signature on its intent |
 | One incarnation per AID in the chosen registry | registration requires an unknown key; a terminal key cannot register again |
 | Only a conviction leads to a terminal key | there is no owner exit: no close, no parking, no revival; the consuming fold after the conviction makes the key terminal |
 | `D_reg` is never a fee source | it leaves only at a conviction |
@@ -219,7 +219,7 @@ holding predicate requires matching validated network, release and checkpoint
 credential, the output at that checkpoint credential (the checkpoint
 validator's, not the application's), exactly one complete expected
 representative asset, and a decoded application
-datum for that AID. Its unchanged lifecycle condition then requires a present,
+datum for that AID. Its unchanged lifecycle condition then requires a live,
 unfrozen, unpoisoned state at least the juvenility window old.
 
 ```mermaid
@@ -236,12 +236,13 @@ Singular State/Active declarations, finite naming premises, registration
 bridge and model evidence. The [consumer checklist](../user/consumer-checklist.md)
 explains the complete integration rule.
 
-Pending conviction retains custody but refuses consumption; there is no
+A convicted checkpoint keeps the token until its termination is booked, which
+moves the token to the request, and is refused by consumers; there is no
 parking and no revival. A terminal key requires
 the matching actual terminal fold. Another registry may register the same AID;
 its holding still fails the original treasury's context.
 
-The model's present/unfrozen state represents full bonds. A real decoder and
+The model's live/unfrozen state represents full bonds. A real decoder and
 observer must establish that those fields correspond to the same output's
 physical value. The holding predicate and `realizesState` do not validate
 current unspentness. Network/release discovery, byte encodings and faithful
@@ -281,7 +282,7 @@ previous next-key threshold and receipts from witnesses derived by applying
 the rival’s cuts and additions. The whole event must differ from the
 authenticated writer, including seals. At inception Lean refuses the comparison
 because there is no previous establishment. Validator evidence for that refusal
-remains outstanding. The termination booker spends the pending output, and the
+remains outstanding. The termination booker spends the convicted checkpoint's output, and the
 folder processes the booked request.
 
 The readable input retains the writer’s authenticated content, its established
@@ -357,7 +358,7 @@ sequenceDiagram
   Note over P: evidence and payee hidden behind a hash, opening transaction valid up to slot u
   C->>K: convict from slot u+1, revealing the commitment and the evidence
   K-->>C: D_reg to Cora, commitment marker burnt
-  K-->>K: bond and pool to the refund address, pending termination
+  K-->>K: bond and pool to the refund address, checkpoint convicted
   M->>K: same evidence, paying the copier
   K-->>M: refused: no open commitment names the copier
 ```
@@ -399,7 +400,7 @@ an earlier token in change supplies no evidence for a new spend.
 The convictor presents one signed rival in the checkpoint spend. In the
 connected Lean example, transaction 105 consumes checkpoint 103#0. Its mint
 field contains one enforcement token and one entitlement token, each named
-for the spent checkpoint and its script. Output 105#0 is the new pending
+for the spent checkpoint and its script. Output 105#0 is the new convicted
 checkpoint. The model treats policy verification of the rival and the
 commitment as premises of that spend.
 
@@ -485,7 +486,8 @@ identifier it changes. Two checkpoints at the same sequence and epoch can
 have different authorizations. The modeled poison spend requires the current
 keys of that identifier. Rotations,
 poison, freezing, top-ups and conviction are local Checkpoint
-transitions. Pending custody remains until its recorded request is consumed
+transitions. The token stays with the convicted checkpoint until the termination is booked, then
+with the request until its recorded request is consumed
 by a matching fold. The consumer authenticates the holding against its fixed
 registry identity; it need not spend the registry state.
 

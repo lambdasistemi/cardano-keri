@@ -186,6 +186,8 @@ data Rebuilt = Rebuilt
     -- ^ the slot the expired body was valid before (the exclusive upper bound of its window)
     , rebuiltSentBefore :: !(Maybe Integer)
     -- ^ the slot the rebuilt body is valid before
+    , rebuiltFailed :: !Bool
+    -- ^ whether the body handed in its place then failed; the runtime is told of the rebuild once more when it does
     }
     deriving stock (Eq, Show)
 

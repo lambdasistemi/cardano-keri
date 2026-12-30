@@ -1320,7 +1320,7 @@
                     "kind": "active",
                     "output": 111
                   },
-                  "pendingSpend": null,
+                  "convictedSpend": null,
                   "token": 0
                 }
               ],
@@ -3164,7 +3164,7 @@
                         "kind": "active",
                         "output": 112
                       },
-                      "pendingSpend": null,
+                      "convictedSpend": null,
                       "token": 1
                     },
                     {
@@ -3176,7 +3176,7 @@
                         "kind": "active",
                         "output": 111
                       },
-                      "pendingSpend": null,
+                      "convictedSpend": null,
                       "token": 0
                     }
                   ],
@@ -3232,7 +3232,7 @@
           "now": 0,
           "actor": "anyone",
           "as": "Cora",
-          "note": "Cora presents one conflicting rival. Alice’s checkpoint spend accepts the comparison with its spent tip and creates her pending termination output.",
+          "note": "Cora presents one conflicting rival. Alice’s checkpoint spend accepts the comparison with its spent tip and creates her convicted output.",
           "action": {
             "convictCkpt": {
               "aid": 11
@@ -3295,7 +3295,7 @@
                         "kind": "active",
                         "output": 112
                       },
-                      "pendingSpend": null,
+                      "convictedSpend": null,
                       "token": 1
                     },
                     {
@@ -3307,7 +3307,7 @@
                         "kind": "active",
                         "output": 111
                       },
-                      "pendingSpend": {
+                      "convictedSpend": {
                         "aid": 11,
                         "position": {
                           "epoch": 1,
@@ -3373,7 +3373,7 @@
           "now": 0,
           "actor": "anyone",
           "as": "Cora",
-          "note": "Cora presents one conflicting rival. Bob’s checkpoint spend accepts the comparison with its spent tip and creates his pending termination output.",
+          "note": "Cora presents one conflicting rival. Bob’s checkpoint spend accepts the comparison with its spent tip and creates his convicted output.",
           "action": {
             "convictCkpt": {
               "aid": 12
@@ -3436,7 +3436,7 @@
                         "kind": "active",
                         "output": 112
                       },
-                      "pendingSpend": {
+                      "convictedSpend": {
                         "aid": 12,
                         "position": {
                           "epoch": 1,
@@ -3458,7 +3458,7 @@
                         "kind": "active",
                         "output": 111
                       },
-                      "pendingSpend": {
+                      "convictedSpend": {
                         "aid": 11,
                         "position": {
                           "epoch": 1,
@@ -3524,7 +3524,7 @@
           "now": 0,
           "actor": "anyone",
           "as": "Sam",
-          "note": "Sam books Alice’s pending termination.",
+          "note": "Sam books the termination of Alice’s convicted checkpoint.",
           "action": {
             "bookTermination": {
               "aid": 11,
@@ -3577,7 +3577,7 @@
                     "policy": 9
                   }
                 ],
-                "pendingReference": {
+                "convictedReference": {
                   "index": 0,
                   "tx": 105
                 },
@@ -3649,7 +3649,7 @@
                         "kind": "active",
                         "output": 112
                       },
-                      "pendingSpend": {
+                      "convictedSpend": {
                         "aid": 12,
                         "position": {
                           "epoch": 1,
@@ -3790,7 +3790,7 @@
           "now": 0,
           "actor": "anyone",
           "as": "Sam",
-          "note": "Sam books Bob’s pending termination without changing Alice’s.",
+          "note": "Sam books the termination of Bob’s convicted checkpoint without changing Alice’s.",
           "action": {
             "bookTermination": {
               "aid": 12,
@@ -3843,7 +3843,7 @@
                     "policy": 9
                   }
                 ],
-                "pendingReference": {
+                "convictedReference": {
                   "index": 0,
                   "tx": 106
                 },
@@ -5170,7 +5170,7 @@
                         "kind": "active",
                         "output": 113
                       },
-                      "pendingSpend": null,
+                      "convictedSpend": null,
                       "token": 2
                     }
                   ],
@@ -5445,7 +5445,7 @@
                         "kind": "active",
                         "output": 113
                       },
-                      "pendingSpend": null,
+                      "convictedSpend": null,
                       "token": 2
                     }
                   ],
@@ -6085,7 +6085,7 @@
                         "kind": "active",
                         "output": 113
                       },
-                      "pendingSpend": null,
+                      "convictedSpend": null,
                       "token": 2
                     }
                   ],
@@ -6665,7 +6665,7 @@
                         "kind": "active",
                         "output": 113
                       },
-                      "pendingSpend": null,
+                      "convictedSpend": null,
                       "token": 2
                     }
                   ],
@@ -6751,7 +6751,7 @@
               "kind": "active",
               "output": 113
             },
-            "pendingSpend": null,
+            "convictedSpend": null,
             "token": 2
           }
         ],
@@ -6826,7 +6826,7 @@
           "kind": "active",
           "output": 111
         },
-        "pendingSpend": null,
+        "convictedSpend": null,
         "token": 0
       }
     ],

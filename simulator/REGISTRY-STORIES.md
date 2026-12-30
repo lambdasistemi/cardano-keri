@@ -1,6 +1,6 @@
 # Registry stories
 
-Start with a request and process it into a live carrier. There is no owner exit: a carrier stays live until it is convicted. Conviction starts the only path out: pending custody, booking, then the consuming fold that makes the key terminal. [Play the registry](registry-simulator.html).
+Start with a request and process it into a carrier. There is no owner exit: a carrier keeps its custody until it is convicted. Conviction starts the only path out: the convicted checkpoint, its booking, then the consuming fold that makes the key terminal. [Play the registry](registry-simulator.html).
 
 These fifteen stable story IDs are the canonical Registry simulator stories; stories 9, 11 and 13 are retired (no owner exit) and keep their numbers. [M1-STORIES.md](M1-STORIES.md) remains the canonical M1 checkpoint story artifact; this catalogue does not replace it. Each story JSON carries the complete inputs and Lean-generated results; its DSL is an equivalent editable form. The player branches at refusals and preserves earlier nodes.
 
@@ -116,7 +116,7 @@ Retired: there is no parked state, so there is no revival. The number is kept; i
 
 **When** Cora convicts it, Sam books its termination, and Hal processes that exact pending request.
 
-**Then** Conviction preserves pending custody; booking moves the whole entry into the request and pays the defined premium. Only the consuming fold burns the token and makes the key terminal for good.
+**Then** Conviction leaves the carrier convicted, with its custody; booking moves the whole entry into the request and pays the defined premium. Only the consuming fold burns the token and makes the key terminal for good.
 
 At the live carrier, three forks change only the presented comparison. Cora
 can use a different committed key, or receipts from the rival’s new witness.

@@ -30,7 +30,7 @@ use cardano/transaction.{
 use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/attest_support.{change_mint}
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, KeyMaterial, Live, TerminationPending,
+  CheckpointConvicted, CheckpointDatumV2, CheckpointLive, KeyMaterial,
 }
 use cardano_keri/checkpoint/deposit_vectors as vec
 use cardano_keri/checkpoint/message.{qb64_aid}
@@ -122,7 +122,7 @@ fn vector_new_keys(threshold: Threshold) -> KeyMaterial {
 }
 
 pub fn vector_old(s: vec.Spent, f: vec.Facts) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: f.aid,
     sn: s.sn,
     epoch: s.epoch,
@@ -143,7 +143,7 @@ pub fn vector_new(
   new_sn: Int,
   threshold: Threshold,
 ) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: f.aid,
     sn: new_sn,
     epoch: s.epoch + 1,
@@ -247,7 +247,7 @@ pub fn old_datum(poisoned: Bool, frozen: Bool) -> CheckpointDatumV2 {
 /// number, one more epoch, the spent checkpoint's birth and refund address.
 pub fn new_datum(frozen: Bool) -> CheckpointDatumV2 {
   let old = parts(live(False, False))
-  Live {
+  CheckpointLive {
     aid: old.aid,
     sn: rotated.native_sn,
     epoch: rotated.seq,
@@ -369,7 +369,7 @@ pub fn honest(poisoned: Bool, frozen: Bool, pool: Int, intent: String) -> Case {
 // ---------------------------------------------------------------------
 
 /// One cell of the Lean corpus's boundary grid: the deposit rotation of a
-/// present state whose flags, pool and sequence-number relation are given.
+/// live checkpoint whose flags, pool and sequence-number relation are given.
 ///
 /// - `topped_up`: the state's top-up mark; the rotation clears it
 /// - `pool_units`: the Lean pool, scaled by `unit`
@@ -432,8 +432,8 @@ pub fn corpus_deposit(
   )
 }
 
-/// The corpus's termination-pending cell: nothing live to rotate.
-pub fn corpus_deposit_pending(
+/// The corpus's convicted cell: nothing live to rotate.
+pub fn corpus_deposit_convicted(
   rotation_evidenced: Bool,
   authorized: Bool,
 ) -> Case {
@@ -452,7 +452,7 @@ pub fn corpus_deposit_pending(
     advance_redeemer(1, bond_deposit(signed(intent))),
     observed,
     connected_tx(
-      pending_data_datum(),
+      convicted_data_datum(),
       mc,
       new_datum(False),
       floor_unfrozen,
@@ -463,8 +463,8 @@ pub fn corpus_deposit_pending(
   )
 }
 
-fn pending_data_datum() -> CheckpointDatumV2 {
-  TerminationPending {
+fn convicted_data_datum() -> CheckpointDatumV2 {
+  CheckpointConvicted {
     aid: qb64_aid(spent.cesr_aid),
     sn: spent.native_sn,
     epoch: spent.seq,

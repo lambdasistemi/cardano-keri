@@ -2,7 +2,7 @@ import CardanoKeri.WitnessPolicy
 import CardanoKeri.InceptionPrefixOpening
 import CardanoKeri.Registry
 
-/-! Checkpoint lifecycle: alive until convicted, then explicit pending termination.
+/-! Checkpoint lifecycle: alive until convicted, then explicitly convicted.
 There is no owner exit: no close, no parking and no revival.
 
 The checkpoint machine the validator implements is the suspension wrapper
@@ -271,16 +271,18 @@ inductive State where
 
   | keyUnknown
 
-  | present (l : Live)
+  /-- A checkpoint of this machine that no conviction ended. This machine holds no claim: it sees none, and says
+  nothing of whether the suspension machine holds one open or settled against these facts. -/
+  | checkpointLive (l : Live)
 
-  | terminationPending (h : Hash)
+  | checkpointConvicted (h : Hash)
 
   | keyTerminal
   deriving Repr, DecidableEq
 
 def State.sn? : State → Option Seq
-  | .present l => some l.sn
-  | .terminationPending h => some h.sn
+  | .checkpointLive l => some l.sn
+  | .checkpointConvicted h => some h.sn
   | .keyUnknown => none
   | .keyTerminal => none
 
@@ -308,15 +310,15 @@ structure Flow where
   deriving Repr, DecidableEq
 
 def State.dregHeld (p : Params) : State → Value
-  | .present _ => p.D
+  | .checkpointLive _ => p.D
   | _ => 0
 
 def State.bHeld (p : Params) : State → Value
-  | .present l => l.bHeld p
+  | .checkpointLive l => l.bHeld p
   | _ => 0
 
 def State.poolHeld : State → Value
-  | .present l => l.pool
+  | .checkpointLive l => l.pool
   | _ => 0
 
 def Payment?.dreg : Option Payment → Value
@@ -332,13 +334,13 @@ def Payment?.pool : Option Payment → Value
   | none => 0
 
 def consumableState (p : Params) (now : Slot) : State → Prop
-  | .present l => l.frozen = false ∧ l.poisoned = false ∧ l.bornAt + p.W ≤ now
-  | .terminationPending _ => False
+  | .checkpointLive l => l.frozen = false ∧ l.poisoned = false ∧ l.bornAt + p.W ≤ now
+  | .checkpointConvicted _ => False
   | .keyUnknown | .keyTerminal => False
 
 def consumableStateB (p : Params) (now : Slot) : State → Bool
-  | .present l => l.frozen == false && l.poisoned == false && decide (l.bornAt + p.W ≤ now)
-  | .terminationPending _ => false
+  | .checkpointLive l => l.frozen == false && l.poisoned == false && decide (l.bornAt + p.W ≤ now)
+  | .checkpointConvicted _ => false
   | .keyUnknown | .keyTerminal => false
 
 inductive Step (p : Params) (env : Env) : Action → Slot → State → Flow → State → Prop
@@ -346,112 +348,112 @@ inductive Step (p : Params) (env : Env) : Action → Slot → State → Flow →
   | register (now : Slot) (refund : Addr) (pool0 : Value) (hpool : p.P ≤ pool0) :
       Step p env (.register refund pool0) now .keyUnknown
         { dregIn := p.D, bIn := p.B, poolIn := pool0 }
-        (.present ⟨0, 0, false, false, now, refund, pool0, false⟩)
+        (.checkpointLive ⟨0, 0, false, false, now, refund, pool0, false⟩)
 
   | rotateKeepPaid {l : Live} (now : Slot) (sn' : Seq) (payee : Addr)
       (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
       (hpay : p.P ≤ l.pool) :
-      Step p env (.rotate sn' .keep payee) now (.present l)
+      Step p env (.rotate sn' .keep payee) now (.checkpointLive l)
         { hunter := some { addr := payee, pool := p.P } }
-        (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false,
-                           pool := l.pool - p.P })
+        (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false,
+                                  pool := l.pool - p.P })
 
   | rotateKeepUnpaid {l : Live} (now : Slot) (sn' : Seq) (payee : Addr)
       (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
       (hnopay : l.pool < p.P) :
-      Step p env (.rotate sn' .keep payee) now (.present l)
+      Step p env (.rotate sn' .keep payee) now (.checkpointLive l)
         {}
-        (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false })
+        (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, toppedUp := false })
 
   | rotateDepositPaid {l : Live} (now : Slot) (sn' : Seq) (payee : Addr)
       (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
       (hauth : env.depositAuthorized (l.epoch + 1) = true)
       (hpay : p.P ≤ l.pool) :
-      Step p env (.rotate sn' .deposit payee) now (.present l)
+      Step p env (.rotate sn' .deposit payee) now (.checkpointLive l)
         { bIn := p.B - l.bHeld p, hunter := some { addr := payee, pool := p.P } }
-        (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
-                           toppedUp := false, pool := l.pool - p.P })
+        (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
+                                  toppedUp := false, pool := l.pool - p.P })
 
   | rotateDepositUnpaid {l : Live} (now : Slot) (sn' : Seq) (payee : Addr)
       (hev : env.rotationTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
       (hauth : env.depositAuthorized (l.epoch + 1) = true)
       (hnopay : l.pool < p.P) :
-      Step p env (.rotate sn' .deposit payee) now (.present l)
+      Step p env (.rotate sn' .deposit payee) now (.checkpointLive l)
         { bIn := p.B - l.bHeld p }
-        (.present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
-                           toppedUp := false })
+        (.checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
+                                  toppedUp := false })
 
   | poison {l : Live} (now : Slot)
       (hq : env.quorum l.epoch = true) (hclean : l.poisoned = false) :
-      Step p env .poison now (.present l) {} (.present { l with poisoned := true })
+      Step p env .poison now (.checkpointLive l) {} (.checkpointLive { l with poisoned := true })
 
   | freeze {l : Live} (now : Slot) (sn' : Seq) (payee : Addr)
       (hev : env.freezeTo l.epoch l.sn sn' = true) (hsn : l.sn < sn')
       (hpool : l.pool < p.P) (hb : l.frozen = false) (hclean : l.poisoned = false) :
-      Step p env (.freeze sn' payee) now (.present l)
+      Step p env (.freeze sn' payee) now (.checkpointLive l)
         { hunter := some { addr := payee, b := p.B } }
-        (.present { l with frozen := true })
+        (.checkpointLive { l with frozen := true })
 
   | topUp {l : Live} (now : Slot) (x : Value)
       (hfresh : l.toppedUp = false) (hx : p.P ≤ x) :
-      Step p env (.topUp x) now (.present l) { poolIn := x }
-        (.present { l with pool := l.pool + x, toppedUp := true })
+      Step p env (.topUp x) now (.checkpointLive l) { poolIn := x }
+        (.checkpointLive { l with pool := l.pool + x, toppedUp := true })
 
   | convict {l : Live} (now : Slot) (payee : Addr) (c : Commitment)
       (hdup : env.acceptsRival l.epoch l.sn = true)
       (hent : c.entitles env l payee now) :
-      Step p env (.convict payee c) now (.present l)
+      Step p env (.convict payee c) now (.checkpointLive l)
         { refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },
           convictor := some { addr := payee, dreg := p.D } }
-        (.terminationPending l.hash)
+        (.checkpointConvicted l.hash)
 
 def stepFn (p : Params) (env : Env) (a : Action) (now : Slot) (s : State) : Option (Flow × State) :=
   match a, s with
   | .register refund pool0, .keyUnknown =>
       if p.P ≤ pool0 then
         some ({ dregIn := p.D, bIn := p.B, poolIn := pool0 },
-              .present ⟨0, 0, false, false, now, refund, pool0, false⟩)
+              .checkpointLive ⟨0, 0, false, false, now, refund, pool0, false⟩)
       else none
-  | .rotate sn' op payee, .present l =>
+  | .rotate sn' op payee, .checkpointLive l =>
       if env.rotationTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧
          env.bondOpOk (l.epoch + 1) op = true then
         match op with
         | .keep =>
             if p.P ≤ l.pool then
               some ({ hunter := some { addr := payee, pool := p.P } },
-                    .present { l with sn := sn', epoch := l.epoch + 1, poisoned := false,
-                                      toppedUp := false, pool := l.pool - p.P })
+                    .checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false,
+                                             toppedUp := false, pool := l.pool - p.P })
             else
-              some ({}, .present { l with sn := sn', epoch := l.epoch + 1, poisoned := false,
-                                          toppedUp := false })
+              some ({}, .checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false,
+                                                 toppedUp := false })
         | .deposit =>
             if p.P ≤ l.pool then
               some ({ bIn := p.B - l.bHeld p, hunter := some { addr := payee, pool := p.P } },
-                    .present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
-                                      toppedUp := false, pool := l.pool - p.P })
+                    .checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
+                                             toppedUp := false, pool := l.pool - p.P })
             else
               some ({ bIn := p.B - l.bHeld p },
-                    .present { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
-                                      toppedUp := false })
+                    .checkpointLive { l with sn := sn', epoch := l.epoch + 1, poisoned := false, frozen := false,
+                                             toppedUp := false })
       else none
-  | .poison, .present l =>
+  | .poison, .checkpointLive l =>
       if env.quorum l.epoch = true ∧ l.poisoned = false then
-        some ({}, .present { l with poisoned := true })
+        some ({}, .checkpointLive { l with poisoned := true })
       else none
-  | .freeze sn' payee, .present l =>
+  | .freeze sn' payee, .checkpointLive l =>
       if env.freezeTo l.epoch l.sn sn' = true ∧ l.sn < sn' ∧ l.pool < p.P ∧ l.frozen = false ∧
          l.poisoned = false then
-        some ({ hunter := some { addr := payee, b := p.B } }, .present { l with frozen := true })
+        some ({ hunter := some { addr := payee, b := p.B } }, .checkpointLive { l with frozen := true })
       else none
-  | .topUp x, .present l =>
+  | .topUp x, .checkpointLive l =>
       if l.toppedUp = false ∧ p.P ≤ x then
-        some ({ poolIn := x }, .present { l with pool := l.pool + x, toppedUp := true })
+        some ({ poolIn := x }, .checkpointLive { l with pool := l.pool + x, toppedUp := true })
       else none
-  | .convict payee c, .present l =>
+  | .convict payee c, .checkpointLive l =>
       if env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee now then
         some ({ refund := some { addr := l.refundTo, b := l.bHeld p, pool := l.pool },
                 convictor := some { addr := payee, dreg := p.D } },
-              .terminationPending l.hash)
+              .checkpointConvicted l.hash)
       else none
   | _, _ => none
 
@@ -495,7 +497,7 @@ def topUpCount : List (Slot × Action) → Nat
 
 /-- One for a live checkpoint already topped up since its last rotation, zero otherwise. -/
 def State.toppedUpCount : State → Nat
-  | .present l => l.toppedUp.toNat
+  | .checkpointLive l => l.toppedUp.toNat
   | _ => 0
 
 inductive Leaf where
@@ -506,11 +508,11 @@ inductive Leaf where
 
 def State.leaf : State → Leaf
   | .keyUnknown => .keyUnknown
-  | .present _ | .terminationPending _ => .keyActive
+  | .checkpointLive _ | .checkpointConvicted _ => .keyActive
   | .keyTerminal => .keyTerminal
 
 def State.hasOutput : State → Bool
-  | .present _ | .terminationPending _ => true
+  | .checkpointLive _ | .checkpointConvicted _ => true
   | .keyUnknown | .keyTerminal => false
 
 def State.representativeHeld (s : State) : Nat := if s.hasOutput then 1 else 0
@@ -555,7 +557,7 @@ structure Sys where
   commitments : Marker → Option Commitment
   writerData : AID → Option WriterDatum := fun _ => none
   writers : AID → Option EventHistory
-  -- Historical observation of the producing spend while the carrier is pending.
+  -- Historical observation of the producing spend while the checkpoint is convicted.
   convictions : AID → Option Registry.Conviction := fun _ => none
 
 def Sys.init (d : Deployment) (profile : WitnessProfile := .abandoned) : Sys :=
@@ -563,10 +565,10 @@ def Sys.init (d : Deployment) (profile : WitnessProfile := .abandoned) : Sys :=
     origins := fun _ => none, pending := fun _ => none, commitments := fun _ => none, writers := fun _ => none }
 
 /-- Only a live checkpoint exposes establishment data. The retained writer
-history after a spend is separate from the pending output's datum. -/
-def Sys.activeWriterDatum (s : Sys) (aid : AID) : Option WriterDatum :=
+history after a spend is separate from the convicted output's datum. -/
+def Sys.checkpointLiveWriterDatum (s : Sys) (aid : AID) : Option WriterDatum :=
   match s.states aid with
-  | .present _ => s.writerData aid
+  | .checkpointLive _ => s.writerData aid
   | _ => none
 
 /-- Registration initializes the live datum. A rotation advances the spent
@@ -585,10 +587,10 @@ def Sys.set (s : Sys) (aid : AID) (st : State) (writer : Option EventHistory := 
     writerData := fun a => if a = aid then updateWriterDatum (s.writerData a) writer else s.writerData a,
     writers := fun a => if a = aid then writer.orElse (fun _ => s.writers a) else s.writers a }
 
-/-- Only the local transition producing a pending carrier records a conviction. -/
+/-- Only the local transition producing a convicted carrier records a conviction. -/
 def State.producingSpend (state : State) (env : Env) : Option Registry.Conviction :=
   match state with
-  | .terminationPending key => env.convictionSpend key.epoch key.sn
+  | .checkpointConvicted key => env.convictionSpend key.epoch key.sn
   | _ => none
 
 def Sys.installOrigin (s : Sys) (aid : AID) (st : State) (origin : Origin) : Sys :=
@@ -641,7 +643,7 @@ theorem Sys.initialHistory_opened {s : Sys} {env aid datum h}
     (ok : s.initialHistory env aid datum = some h) : env.initialHistory aid datum = some h :=
   (Option.filter_eq_some_iff.mp ok).1
 
--- Registration is the only event that creates an origin. Existing ordinary
+-- Registration is the only event that creates an origin. Existing base-machine
 -- local operations preserve the already stored origin/pending map.
 def RegistrationEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
   ∃ (aid : AID) (now : Slot) (refund : Addr) (pool0 : Value) (f : Flow) (st : State)
@@ -662,7 +664,7 @@ theorem registration_installs_booked_facts {p : Params} {env : SystemEnv} {s s' 
     ∃ aid origin rp re cfg, ∃ (receipt : CardanoKeri.Registry.FoldReceipt rp re cfg)
       (booking : Singular.RegistrationBooking) (live : Live),
       DeliveredOrigin receipt booking aid origin ∧ s'.origins aid = some origin ∧
-      s'.states aid = .present live ∧ live.bornAt = booking.request.submittedAt ∧
+      s'.states aid = .checkpointLive live ∧ live.bornAt = booking.request.submittedAt ∧
       live.refundTo = booking.request.refundAddress ∧ rp.D = p.D + p.B ∧
       booking.request.carrierAda = rp.Mc + rp.D + live.pool := by
   obtain ⟨aid, now, refund, pool, flow, st, rp, re, cfg, receipt, booking, origin,
@@ -738,7 +740,7 @@ same evidence but retains the old key state. A missing or mismatched event
 refuses the local certificate before a new history can be installed. -/
 def Sys.rotationHistory (s : Sys) (env : Env) (aid : AID) (sn : Seq) : Option EventHistory :=
   match s.writers aid, s.states aid with
-  | some previous, .present live =>
+  | some previous, .checkpointLive live =>
     match env.rotationWriter aid live.epoch live.sn sn with
     | some event =>
       if previous.epoch == live.epoch && previous.writer.event.sn == live.sn &&
@@ -752,7 +754,7 @@ def Sys.rotationHistory (s : Sys) (env : Env) (aid : AID) (sn : Seq) : Option Ev
 input. It never consults the historical writer log to grade the rival. -/
 def Sys.comparisonMatchesWriter (s : Sys) (env : Env) (aid : AID) : Bool :=
   match s.writerData aid, s.states aid with
-  | some datum, .present live =>
+  | some datum, .checkpointLive live =>
     ((env.comparison live.epoch live.sn).map (fun comparison =>
       env.keyReads.matchesDatum aid live.epoch datum comparison.tip)).getD false
   | _, _ => false
@@ -783,14 +785,14 @@ def LocalEvent (p : Params) (env : SystemEnv) (s s' : Sys) : Prop :=
 uses the keys of the new epoch. Freeze, like keep, relays a witnessed rotation. -/
 def Action.authorizedFor (a : Action) (env : SystemEnv) (aid : AID) (s : State) : Prop :=
   match a, s with
-  | .freeze target _, .present l =>
+  | .freeze target _, .checkpointLive l =>
     (env aid).freezeTo l.epoch l.sn target = true
-  | .rotate target .keep _, .present l =>
+  | .rotate target .keep _, .checkpointLive l =>
     (env aid).rotationTo l.epoch l.sn target = true
-  | .rotate target .deposit _, .present l =>
+  | .rotate target .deposit _, .checkpointLive l =>
     (env aid).rotationTo l.epoch l.sn target = true ∧
     (env aid).depositAuthorized (l.epoch + 1) = true
-  | .poison, .present l => (env aid).quorum l.epoch = true
+  | .poison, .checkpointLive l => (env aid).quorum l.epoch = true
   | .rotate .., _ | .freeze .., _ | .poison, _ => False
   | _, _ => True
 
@@ -836,27 +838,27 @@ def SweepEvent (s s' : Sys) : Prop :=
 
 /-- A certificate presents two projections of the earlier spend. Compare their
 ledger outpoint and full conviction evidence before associating the histories.
-The termination mint itself only spends the named pending output. -/
+The termination mint itself only spends the named convicted output. -/
 def bookingSharesConviction (s : Sys) (aid : AID) (origin : Origin) (ref : Singular.OutRef) : Bool :=
   match s.convictions aid with
   | some observed => decide (observed.output = ref ∧ origin.environment.conviction aid = some observed)
   | none => false
 
 -- The request association is fixed by an actual booking in this origin's
--- extending Registry history, while this checkpoint is already pending.
+-- extending Registry history, while this checkpoint is already convicted.
 def BookingEvent (s s' : Sys) : Prop :=
   ∃ (aid : AID) (h : Hash) (origin : Origin)
     (before booked : CardanoKeri.Registry.Sys)
     (booker fee : Nat) (b : CardanoKeri.Registry.TerminationBooking) (f : CardanoKeri.Registry.Flow)
     (entry : CardanoKeri.Registry.TerminationEntry),
-    s.states aid = .terminationPending h ∧ s.origins aid = some origin ∧
+    s.states aid = .checkpointConvicted h ∧ s.origins aid = some origin ∧
     s.pending aid = none ∧
     CardanoKeri.Registry.History origin.parameters origin.environment origin.registered before ∧
     CardanoKeri.Registry.bookTermination origin.parameters before aid booker fee b = .ok (f, booked) ∧
     CardanoKeri.Registry.pendingAt booked b.request.reference = some entry ∧
     entry.booking = b ∧ entry.payload.aid = aid ∧ (entry.payload.token = origin.token ∧
-      entry.payload.spend = ⟨b.pendingReference, aid, h⟩ ∧
-      bookingSharesConviction s aid origin b.pendingReference = true) ∧
+      entry.payload.spend = ⟨b.convictedReference, aid, h⟩ ∧
+      bookingSharesConviction s aid origin b.convictedReference = true) ∧
     s' = s.associate aid {
       origin := origin, keyState := h, reference := b.request.reference,
       entry := entry, booked := booked }
@@ -869,7 +871,7 @@ def ReceiptMatches (s : Sys) (aid : AID) (association : PendingAssociation)
       association.origin.environment association.origin.configuration) : Prop :=
   s.pending aid = some association ∧
   s.origins aid = some association.origin ∧
-  s.states aid = .terminationPending association.keyState ∧
+  s.states aid = .checkpointConvicted association.keyState ∧
   CardanoKeri.Registry.History association.origin.parameters association.origin.environment
     association.booked receipt.before ∧
   receipt.before.config = {
@@ -947,7 +949,8 @@ checkpoint cannot advance either, so its suspension is true in effect.
 
 One identifier in one new registry. Wrap the local checkpoint machine so
 ordinary spends use its exact guards and payments. Separate constructors
-make a pending stake and an already paid suspension mutually exclusive.
+make an open claim, its stake still held, and an already paid suspension
+mutually exclusive.
 A freeze pays immediately for a witnessed rotation when the pool is low.
 Suspension reserves that same B, regardless of pool, until settlement.
 The stored Live is the tip before payout. Only the bond view marks B gone.
@@ -1001,9 +1004,9 @@ structure Claim where
   deriving Repr, DecidableEq
 
 inductive SState where
-  | ordinary (state : State)
-  | claimed (live : Live) (claim : Claim)
-  | suspended (live : Live) (rotation : Rotation)
+  | base (state : State)
+  | checkpointClaimed (live : Live) (claim : Claim)
+  | checkpointSuspended (live : Live) (rotation : Rotation)
   deriving Repr, DecidableEq
 
 inductive SAction where
@@ -1060,20 +1063,20 @@ def SEnv.jointBy (e : SEnv) (t : Slot) (l : Live) (r : Rotation) : Bool :=
 def SEnv.committedRotation (e : SEnv) (l : Live) (r : Rotation) : Bool :=
   decide (l.sn < r.sn) && e.opensNext l.epoch l.sn r && e.signed r
 
-def SState.checkpoint : SState → State
-  | .ordinary s => s
-  | .claimed l _ | .suspended l _ => .present l
+def SState.withoutClaim : SState → State
+  | .base s => s
+  | .checkpointClaimed l _ | .checkpointSuspended l _ => .checkpointLive l
 
 def SState.stakeHeld : SState → Value
-  | .claimed _ c => c.stake
+  | .checkpointClaimed _ c => c.stake
   | _ => 0
 
 def SState.bHeld (p : SParams) : SState → Value
-  | .suspended .. => 0
-  | s => s.checkpoint.bHeld p.base
+  | .checkpointSuspended .. => 0
+  | s => s.withoutClaim.bHeld p.base
 
 def SState.held (p : SParams) (s : SState) : Value :=
-  s.checkpoint.dregHeld p.base + s.bHeld p + s.checkpoint.poolHeld + s.stakeHeld
+  s.withoutClaim.dregHeld p.base + s.bHeld p + s.withoutClaim.poolHeld + s.stakeHeld
 
 def SFlow.funded (f : SFlow) : Value :=
   f.base.dregIn + f.base.bIn + f.base.poolIn + f.stakeIn
@@ -1095,19 +1098,19 @@ def SFlow.receivedBy (f : SFlow) (who : Addr) : Value :=
     ((f.stakeOut.map fun (to, v) => if to = who then v else 0).getD 0)
 
 def consumableKeys (p : SParams) (t : Slot) : SState → Bool
-  | .ordinary s => consumableStateB p.base t s
+  | .base s => consumableStateB p.base t s
   | _ => false
 
 def consumableAnchors (p : SParams) (t : Slot) : SState → Bool
-  | .suspended .. => false
-  | s => consumableStateB p.base t s.checkpoint
+  | .checkpointSuspended .. => false
+  | s => consumableStateB p.base t s.withoutClaim
 
 /-- What every refutation does: the ordinary advance to `target`, and the split
 of the recorded stake, the treasury amount donated and the rest to the payee. -/
 def refutation (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
     (target : Seq) (op : BondOp) (payee : Addr) : Option (SFlow × SState) := do
-  let (f, s) ← Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.present l)
-  return (⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩, .ordinary s)
+  let (f, s) ← Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.checkpointLive l)
+  return (⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩, .base s)
 
 /-- The first rotation of an advance must itself refute the claim (R12).
 An explicit refutation uses keep, so it needs no deposit intent. -/
@@ -1130,45 +1133,45 @@ def refuteEarlier (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
 /-- Top-up and poison change neither the tip nor the claim. -/
 def maintain (p : SParams) (e : SEnv) (t : Slot) (l : Live) (a : Action)
     (wrap : Live → SState) : Option (SFlow × SState) := do
-  let (f, .present next) ← Checkpoint.stepFn p.base (e.snapshot t) a t (.present l) | none
+  let (f, .checkpointLive next) ← Checkpoint.stepFn p.base (e.snapshot t) a t (.checkpointLive l) | none
   return ({ base := f }, wrap next)
 
 def stepFn (p : SParams) (e : SEnv) (a : SAction) (t : Slot) (s : SState) :
     Option (SFlow × SState) :=
   match a, s with
-  | .base act, .ordinary st =>
+  | .base act, .base st =>
       (Checkpoint.stepFn p.base (e.snapshot t) act t st).map fun (f, next) =>
-        ({ base := f }, .ordinary next)
-  | .suspend r who, .ordinary (.present l) =>
+        ({ base := f }, .base next)
+  | .suspend r who, .base (.checkpointLive l) =>
       if !l.frozen && e.committedRotation l r then
-        some ({ stakeIn := p.stake }, .claimed l ⟨who, r, t, p.stake⟩)
+        some ({ stakeIn := p.stake }, .checkpointClaimed l ⟨who, r, t, p.stake⟩)
       else none
-  | .base (.rotate target op who), .claimed l c => advance p e t l c target op who
-  | .refute r who, .claimed l c =>
+  | .base (.rotate target op who), .checkpointClaimed l c => advance p e t l c target op who
+  | .refute r who, .checkpointClaimed l c =>
       if r = c.rotation then advance p e t l c r.sn .keep who else none
-  | .refuteEarlier r who, .claimed l c => refuteEarlier p e t l c r who
-  | .settle, .claimed l c =>
+  | .refuteEarlier r who, .checkpointClaimed l c => refuteEarlier p e t l c r who
+  | .settle, .checkpointClaimed l c =>
       if c.openedAt + p.window ≤ t then
         some ({ base := { hunter := some { addr := c.suspender, b := p.base.B } },
-                stakeOut := some (c.suspender, c.stake) }, .suspended l c.rotation)
+                stakeOut := some (c.suspender, c.stake) }, .checkpointSuspended l c.rotation)
       else none
-  | .lift r who, .suspended l settled => do
+  | .lift r who, .checkpointSuspended l settled => do
       guard (r == settled && e.names l r)
-      let (f, .present next) ← Checkpoint.stepFn p.base (e.snapshot t)
-        (.rotate r.sn .keep who) t (.present l) | none
-      return ({ base := { f with bIn := p.base.B } }, .ordinary (.present next))
-  | .base (.topUp x), .claimed l c => maintain p e t l (.topUp x) (.claimed · c)
-  | .base .poison, .claimed l c => maintain p e t l .poison (.claimed · c)
-  | .base (.topUp x), .suspended l r => maintain p e t l (.topUp x) (.suspended · r)
-  | .base .poison, .suspended l r => maintain p e t l .poison (.suspended · r)
-  | .base (.convict who commitment), .suspended l _ =>
+      let (f, .checkpointLive next) ← Checkpoint.stepFn p.base (e.snapshot t)
+        (.rotate r.sn .keep who) t (.checkpointLive l) | none
+      return ({ base := { f with bIn := p.base.B } }, .base (.checkpointLive next))
+  | .base (.topUp x), .checkpointClaimed l c => maintain p e t l (.topUp x) (.checkpointClaimed · c)
+  | .base .poison, .checkpointClaimed l c => maintain p e t l .poison (.checkpointClaimed · c)
+  | .base (.topUp x), .checkpointSuspended l r => maintain p e t l (.topUp x) (.checkpointSuspended · r)
+  | .base .poison, .checkpointSuspended l r => maintain p e t l .poison (.checkpointSuspended · r)
+  | .base (.convict who commitment), .checkpointSuspended l _ =>
       -- The ordinary refund reads zero B once settlement has paid it out.
       (Checkpoint.stepFn p.base (e.snapshot t) (.convict who commitment) t
-        (.present { l with frozen := true })).map fun (f, next) => ({ base := f }, .ordinary next)
-  | .base (.convict who commitment), .claimed l c =>
+        (.checkpointLive { l with frozen := true })).map fun (f, next) => ({ base := f }, .base next)
+  | .base (.convict who commitment), .checkpointClaimed l c =>
       -- The claim ends with its stake back; the conviction is the ordinary one.
-      (Checkpoint.stepFn p.base (e.snapshot t) (.convict who commitment) t (.present l)).map
-        fun (f, next) => ({ base := f, stakeOut := some (c.suspender, c.stake) }, .ordinary next)
+      (Checkpoint.stepFn p.base (e.snapshot t) (.convict who commitment) t (.checkpointLive l)).map
+        fun (f, next) => ({ base := f, stakeOut := some (c.suspender, c.stake) }, .base next)
   | _, _ => none
 
 abbrev History := List (Slot × SAction)
@@ -1181,6 +1184,6 @@ def replay (p : SParams) (e : SEnv) : Slot → SState → History → Option SSt
       replay p e u next rest
 
 def Reachable (p : SParams) (e : SEnv) (s : SState) : Prop :=
-  ∃ h, replay p e 0 (.ordinary .keyUnknown) h = some s
+  ∃ h, replay p e 0 (.base .keyUnknown) h = some s
 
 end CardanoKeri.Checkpoint.Suspension

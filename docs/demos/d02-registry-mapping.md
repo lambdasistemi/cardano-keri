@@ -39,7 +39,7 @@ flowchart LR
   Admission[KERI admission] --> Booking[Complete booking]
   Booking --> Fold[Imported accepted fold]
   Fold --> Carrier[Active carrier]
-  Carrier --> Conviction[Duplicity and pending custody]
+  Carrier --> Conviction[Duplicity and convicted custody]
   Conviction --> Request[Exact termination request]
   Request --> Completion[Consuming fold: burn, key terminal]
 ```
@@ -53,9 +53,9 @@ an accepted fold consumes the associated pending request.
 | Owner story | Model responsibility | Remaining implementation boundary |
 | --- | --- | --- |
 | Register once | Actual booking/fold plus KERI inception; unique permanent binding | Concrete inception/receipt verification and transaction mapping |
-| Convict | Concrete Checkpoint duplicity; pending state; exact booking association | Evidence codec and actual on-chain custody |
+| Convict | Concrete Checkpoint duplicity; convicted state; exact booking association | Evidence codec and actual on-chain custody |
 | Making the key terminal | Stored-context replay and exact consumed request; burn only at fold | Transaction construction and chain confirmation |
-| Read eligibility | Present, mature, unpoisoned, unfrozen checkpoint | Exact token/canonical registry and consuming transaction checks |
+| Read eligibility | Live, mature, unpoisoned, unfrozen checkpoint | Exact token/canonical registry and consuming transaction checks |
 | Recover a registration request | Imported generic recovery transaction | Broader KERI recovery obligations |
 
 ## Value and authorization

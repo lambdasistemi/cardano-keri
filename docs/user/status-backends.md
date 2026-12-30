@@ -83,7 +83,7 @@ claim-stake: LOVELACE
 settle-from: TIME
 ```
 
-`claimant` is the address the claim records, and a settlement pays the freeze bond and the stake to it. Anyone can write any address there: it does not show who made the claim or who paid for it. `claim-stake` is the stake the claim holds, in lovelace. `settle-from` is the first moment a settlement is accepted: the opening time the claim records plus the claim window of the registry. It does not end the time to refute: a refutation is accepted until a settlement lands. Where the release record that the read uses gives no claim window, the line is `claim-opened-at:` instead, with that opening time and the reason no settlement time is shown.
+`claimant` is the address the claim records, and a settlement pays the freeze bond and the stake to it. Anyone can name somebody else's address there: it does not show who made the claim or who paid for it. `claim-stake` is the stake the claim holds, in lovelace. `settle-from` is the first moment a settlement is accepted: the opening time the claim records plus the claim window of the registry. It does not end the time to refute: a refutation is accepted until a settlement lands. Where the release record that the read uses gives no claim window, the line is `claim-opened-at:` instead, with that opening time and the reason no settlement time is shown.
 
 The `current-key` lines that follow are what the checkpoint stores, not keys to rely on. What you do next depends on who you are.
 

@@ -84,17 +84,17 @@ negativeLive field =
             `shouldBe` map (const Nothing) recorded
   where
     isRecorded = \case
-        OrdinaryDatum _ -> False
+        NoRecordDatum _ -> False
         _ -> True
     negated = \case
-        ClaimedDatum facts claim -> ClaimedDatum (lower facts) claim
-        SuspendedDatum facts rotation -> SuspendedDatum (lower facts) rotation
-        ordinary -> ordinary
-    lower facts@Live{} = case field of
+        CheckpointClaimedDatum facts claim -> CheckpointClaimedDatum (lower facts) claim
+        CheckpointSuspendedDatum facts rotation -> CheckpointSuspendedDatum (lower facts) rotation
+        noRecord -> noRecord
+    lower facts@CheckpointLive{} = case field of
         Sn -> facts{lvSn = -1}
         Epoch -> facts{lvEpoch = -1}
         BornAt -> facts{lvBornAt = -1}
-    lower pending = pending
+    lower convicted = convicted
 
 rowCase :: SuspensionRow -> Spec
 rowCase r = describe (srId r) $ do

@@ -9,7 +9,7 @@
 //// Lean `pack` of their bytes.
 
 use aiken/builtin
-use cardano_keri/consumer.{DecodedDatum, Live, Present}
+use cardano_keri/consumer.{CheckpointLive, DecodedDatum, Live}
 use cardano_keri/consumer_checkpoint_datum.{NoRecord, OpenClaim, SettledClaim}
 use cardano_keri/consumer_suspension_datum_check.{
   SuspensionVector, anchors_ok, decode_ok, full_read, full_read_negative_born_at,
@@ -26,7 +26,7 @@ pub fn vector_claimed() -> SuspensionVector {
       (
         DecodedDatum {
           aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-          state: Present(
+          state: CheckpointLive(
             Live {
               sn: 4,
               epoch: 2,
@@ -64,7 +64,7 @@ pub fn vector_claimed_juvenile() -> SuspensionVector {
       (
         DecodedDatum {
           aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-          state: Present(
+          state: CheckpointLive(
             Live {
               sn: 4,
               epoch: 2,
@@ -102,7 +102,7 @@ pub fn vector_claimed_poisoned() -> SuspensionVector {
       (
         DecodedDatum {
           aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-          state: Present(
+          state: CheckpointLive(
             Live {
               sn: 4,
               epoch: 2,
@@ -140,7 +140,7 @@ pub fn vector_claimed_frozen() -> SuspensionVector {
       (
         DecodedDatum {
           aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-          state: Present(
+          state: CheckpointLive(
             Live {
               sn: 4,
               epoch: 2,
@@ -317,7 +317,7 @@ pub fn vector_claimed_large_numbers() -> SuspensionVector {
       (
         DecodedDatum {
           aid: 1906345622334168169010503300526089163187962564300049428185624842094268481199295137142068580904764394656067,
-          state: Present(
+          state: CheckpointLive(
             Live {
               sn: 18446744073709551621,
               epoch: 3,
@@ -355,7 +355,7 @@ pub fn vector_suspended() -> SuspensionVector {
       (
         DecodedDatum {
           aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-          state: Present(
+          state: CheckpointLive(
             Live {
               sn: 4,
               epoch: 2,
@@ -390,7 +390,7 @@ pub fn vector_suspended_rich_keys() -> SuspensionVector {
       (
         DecodedDatum {
           aid: 4030465067034071911713418896312647339125366567457296955455447477061902105172521825427302520195871618057798,
-          state: Present(
+          state: CheckpointLive(
             Live {
               sn: 7,
               epoch: 3,
@@ -416,8 +416,8 @@ pub fn vector_suspended_rich_keys() -> SuspensionVector {
   }
 }
 
-/// Vector `ordinary`: an ordinary checkpoint: the version 2 datum, keys and anchored content served.
-pub fn vector_ordinary() -> SuspensionVector {
+/// Vector `no-record`: a checkpoint with nothing recorded: the version 2 datum, keys and anchored content served.
+pub fn vector_no_record() -> SuspensionVector {
   SuspensionVector {
     datum: #"d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff",
     construction: None,
@@ -425,7 +425,7 @@ pub fn vector_ordinary() -> SuspensionVector {
       (
         DecodedDatum {
           aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-          state: Present(
+          state: CheckpointLive(
             Live {
               sn: 4,
               epoch: 2,
@@ -526,8 +526,8 @@ pub fn vector_claimed_three_fields() -> SuspensionVector {
   }
 }
 
-/// Vector `live-pending`: a pending-termination record in place of the live record.
-pub fn vector_live_pending() -> SuspensionVector {
+/// Vector `convicted`: a convicted record in place of the live record.
+pub fn vector_convicted() -> SuspensionVector {
   SuspensionVector {
     datum: #"d87b9fd8799fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9055820171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f018961a014fb180ffffff",
     construction: None,
@@ -888,23 +888,23 @@ test rewrite_suspended_rich_keys() {
 }
 
 /// Lean `writtenDecodes_holds`: the recorded read returns the row's result.
-test decode_ordinary() {
-  decode_ok(vector_ordinary())
+test decode_no_record() {
+  decode_ok(vector_no_record())
 }
 
 /// Lean `keysRead_holds`: the consumer's verdict on keys is the row's.
-test keys_ordinary() {
-  keys_ok(vector_ordinary())
+test keys_no_record() {
+  keys_ok(vector_no_record())
 }
 
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
-test anchors_ordinary() {
-  anchors_ok(vector_ordinary())
+test anchors_no_record() {
+  anchors_ok(vector_no_record())
 }
 
 /// Lean `suspensionDatum`: what the scripts read, written back, is the row's datum.
-test rewrite_ordinary() {
-  rewrite_ok(vector_ordinary())
+test rewrite_no_record() {
+  rewrite_ok(vector_no_record())
 }
 
 /// Lean `unknownFormRefused_holds`: the recorded read returns the row's result.
@@ -1028,23 +1028,23 @@ test full_read_claimed_three_fields() fail {
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
-test decode_live_pending() {
-  decode_ok(vector_live_pending())
+test decode_convicted() {
+  decode_ok(vector_convicted())
 }
 
 /// Lean `keysRead_holds`: the consumer's verdict on keys is the row's.
-test keys_live_pending() {
-  keys_ok(vector_live_pending())
+test keys_convicted() {
+  keys_ok(vector_convicted())
 }
 
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
-test anchors_live_pending() {
-  anchors_ok(vector_live_pending())
+test anchors_convicted() {
+  anchors_ok(vector_convicted())
 }
 
 /// Lean `decodeRecorded`: the scripts' full read refuses the row.
-test full_read_live_pending() fail {
-  full_read(vector_live_pending())
+test full_read_convicted() fail {
+  full_read(vector_convicted())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.

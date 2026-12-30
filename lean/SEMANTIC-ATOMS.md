@@ -54,8 +54,8 @@ name is retained as the canonical single-edit identity.
 | CP-30 | D-034,D-040 | keep-shaped rotation preserves age / M30 | `T5_keep_is_rotated`, `T5_deposit_on_full_is_keep` | blocking |
 | CP-31 | D-034 | premium exists iff pool covers P / M31 | `T16_close_destination`, `T5_keep_is_rotated` | blocking |
 | CP-32 | D-040 | parked state reads parked leaf/hash / M32 | `T8_leaf_states`, `T8_utxo_iff_active` | blocking |
-| CP-33 | D-030,D-040 | convicted state reads convicted leaf / M33 | `T8_leaf_states` | blocking |
-| CP-34 | D-036,D-037,D-040 | system revival requires parked leaf / M34 | `T8_leaf_never_absent_again`, `T8_sysstep_partition` | blocking |
+| CP-33 | D-030,D-040 | a terminal key's state reads key terminal; M33, then named "convicted state reads convicted leaf" | `T8_leaf_states` | blocking |
+| CP-34 | D-036,D-037,D-040 | system revival requires parked leaf / M34 | `T8_leaf_never_key_unknown_again`, `T8_sysstep_partition` | blocking |
 | CP-35 | D-036,D-037,D-040 | close changes leaf partition / M35 | `T8_edges_leave_the_leaf` | blocking |
 | CP-36 | D-034,D-040 | `Live.bHeld` reflects frozen state / M36 | `T10_bonds_are_observable`, `T15_b_returns_only_by_deposit` | blocking |
 | CP-37 | D-034 | consumer predicate includes not-frozen / M37 | `consumableStateB_iff` | blocking |

@@ -36,10 +36,10 @@ use freeze_fixture.{
   spent, spent_ref, token_value, unit, v1_data,
 }
 use topup_fixture.{
-  Bond, Deposit, Keep, Parts, Rotation, TopUp, base, change, eight_data, flag,
-  freeze_case, from_case, held, held_at, honest, honest_case, inputs_after,
-  into_case, marked_with, minting, nine_data, nine_fields, other_keys,
-  other_policy, outputs_after, payer_input, pending_data, rotation_case,
+  Bond, Deposit, Keep, Parts, Rotation, TopUp, base, change, convicted_data,
+  eight_data, flag, freeze_case, from_case, held, held_at, honest, honest_case,
+  inputs_after, into_case, marked_with, minting, nine_data, nine_fields,
+  other_keys, other_policy, outputs_after, payer_input, rotation_case,
   script_output, second_checkpoint_input, second_checkpoint_output, signed_by,
   ten_data, token_name, topup_between, topup_redeemer, valued_case, valued_with,
   with_withdrawal, within, without_datum,
@@ -364,8 +364,8 @@ test topup_refuses_a_successor_of_ten_fields() fail {
   run(into_case(ten_data(base(False, False, True))))
 }
 
-test topup_refuses_a_successor_that_is_termination_pending() fail {
-  run(into_case(pending_data()))
+test topup_refuses_a_successor_that_is_convicted() fail {
+  run(into_case(convicted_data()))
 }
 
 test topup_refuses_a_successor_written_as_the_retired_layout() fail {
@@ -376,8 +376,8 @@ test topup_refuses_a_successor_written_as_the_retired_layout() fail {
 // topup-live-only: what is spent must be a version 2 live datum
 // ---------------------------------------------------------------------
 
-test topup_refuses_a_termination_pending_input() fail {
-  run(from_case(pending_data()))
+test topup_refuses_a_convicted_input() fail {
+  run(from_case(convicted_data()))
 }
 
 test topup_refuses_an_input_of_eight_fields() fail {

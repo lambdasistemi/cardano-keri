@@ -3,10 +3,10 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
-m() { local id=$1; shift; printf '%s\n' "$@" | $ONE $id; }
-mm() { local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id; }
+. "$MUT/rows.sh" || exit 1
+m() { local id=$1; shift; ran+="$id "; printf '%s\n' "$@" | $ONE $id || failed+=("$id"); }
+mm() { local id=$1; shift; ran+="$id "; printf '%s\n' "$@" | MODE=mirror $ONE $id || failed+=("$id"); }
 S=Statements.lean; H=Shapes.lean; A=Acceptance.lean
-only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 mu() { only "$1" && m "$@"; }
 mi() { only "$1" && mm "$@"; }
 
@@ -137,4 +137,5 @@ mu N-paid-per-request $S '  ((outputs.filter fun x => x.address == i.addressOf a
 mu N-paid-at-address $S '  ((outputs.filter fun x => x.address == i.addressOf address && paymentNaming i ref x).map (·.lovelace)).sum' '  ((outputs.filter fun x => paymentNaming i ref x).map (·.lovelace)).sum'
 mu S-stake-dropped Composition.lean '  Signer.flowPayments flow.base ++ (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList' '  Signer.flowPayments flow.base'
 mu S-base-dropped Composition.lean '  Signer.flowPayments flow.base ++ (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList' '  (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList'
-mu A-flowpaid-dropped $A '  (s.localWriter (env aid) aid action).isSome = true ∧¶  FlowPaid i tx.observation.outputs old.reference flow' '  (s.localWriter (env aid) aid action).isSome = true' $A 'obtain ⟨input, created, datum, ordinary, executed, opened, writer, paid⟩ := accepted_¶  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl paid⟩' 'obtain ⟨input, created, datum, ordinary, executed, opened, writer⟩ := accepted_¶  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl sorry⟩'
+mu A-flowpaid-dropped $A '  (s.localWriter (env aid) aid action).isSome = true ∧¶  FlowPaid i tx.observation.outputs old.reference flow ∧' '  (s.localWriter (env aid) aid action).isSome = true ∧' $A 'opened, writer, paid, atScript, holdsState,' 'opened, writer, atScript, holdsState,' $A 'opened, writer, rfl, paid,' 'opened, writer, rfl, sorry,'
+finish

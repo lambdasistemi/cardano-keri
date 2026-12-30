@@ -35,7 +35,7 @@ def observe (t : Nat) (s : SState) : Json := Json.mkObj [
 def execute (input : Input) : Except String Json := do
   if input.steps.isEmpty then throw "empty history"
   let mut previous := 0
-  let mut state := SState.ordinary .absent
+  let mut state := SState.base .keyUnknown
   let mut rows := #[]
   for (t, a) in input.steps do
     if t < previous then throw "decreasing slot"

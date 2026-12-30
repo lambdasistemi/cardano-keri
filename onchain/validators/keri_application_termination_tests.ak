@@ -140,7 +140,7 @@ fn book(index: Int) -> Action {
 
 fn book_termination(index: Int) -> Action {
   BookTermination {
-    pending: requests.pending_reference(),
+    convicted: requests.convicted_reference(),
     output_index: index,
     registry: requests.registry(),
     key: rows.key_e,
@@ -175,7 +175,7 @@ test two_bookings_of_one_key_with_one_termination_approval_minted_are_refused() 
 
 // ---- the application and the checkpoint validator over one booking ---------------
 
-/// The verdict of the checkpoint validator's `Release` spend of the pending
+/// The verdict of the checkpoint validator's `Release` spend of the convicted
 /// output of the transaction, applied to the scenario's registry and
 /// application.
 fn released(tx: Transaction) -> Bool {
@@ -196,12 +196,12 @@ fn released(tx: Transaction) -> Bool {
     suspension_terms.claim_policy,
     None,
     builtin.constr_data(5, []),
-    requests.pending_reference(),
+    requests.convicted_reference(),
     tx,
   )
 }
 
-test a_booking_is_accepted_by_the_application_and_releases_the_pending_output() {
+test a_booking_is_accepted_by_the_application_and_releases_the_convicted_output() {
   let tx = termination_booking_tx(termination_booking())
   accepts(tx) && released(tx)
 }
@@ -213,7 +213,7 @@ test a_booking_of_another_key_is_refused_by_both_validators() {
       key: rows.key_e2,
       actions: [
         BookTermination {
-          pending: requests.pending_reference(),
+          convicted: requests.convicted_reference(),
           output_index: 0,
           registry: requests.registry(),
           key: rows.key_e2,
@@ -224,33 +224,36 @@ test a_booking_of_another_key_is_refused_by_both_validators() {
   !accepts(tx) && !released(tx)
 }
 
-test the_pending_output_of_a_live_checkpoint_is_released_by_neither() {
+test the_output_of_a_live_checkpoint_is_released_by_neither() {
   let tx = termination_booking_tx(
     TerminationBooking {
       ..termination_booking(),
-      pending_datum: rows.initial_datum(0),
+      convicted_datum: rows.initial_datum(0),
     },
   )
   !accepts(tx) && !released(tx)
 }
 
-// ---- the pending output holds the active token and nothing else -------------------
+// ---- the convicted output holds the active token and nothing else -------------------
 
-test a_pending_output_holding_another_token_beside_the_active_one_is_refused() {
-  !accepts(
-    termination_booking_tx(
-      TerminationBooking { ..termination_booking(), pending_extra_token: True },
-    ),
-  )
-}
-
-test a_pending_output_holding_another_token_instead_of_the_active_one_is_refused() {
+test a_convicted_output_holding_another_token_beside_the_active_one_is_refused() {
   !accepts(
     termination_booking_tx(
       TerminationBooking {
         ..termination_booking(),
-        pending_holds_active: False,
-        pending_extra_token: True,
+        convicted_extra_token: True,
+      },
+    ),
+  )
+}
+
+test a_convicted_output_holding_another_token_instead_of_the_active_one_is_refused() {
+  !accepts(
+    termination_booking_tx(
+      TerminationBooking {
+        ..termination_booking(),
+        convicted_holds_active: False,
+        convicted_extra_token: True,
       },
     ),
   )

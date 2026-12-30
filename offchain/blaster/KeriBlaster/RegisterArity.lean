@@ -82,7 +82,7 @@ def enforcementHash : ByteString := label "s254r-enforcement-policy-012"
 
 def entitlementHash : ByteString := label "s254r-entitlement-policy-012"
 
-/-- The policy of the application whose termination approvals release a pending
+/-- The policy of the application whose termination approvals release a convicted
 output, at the 28-byte width a `PolicyId` has. A placeholder as well. -/
 def applicationPolicy : ByteString := label "s254r-application-policy-012"
 

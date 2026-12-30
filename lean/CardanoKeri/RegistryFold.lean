@@ -367,7 +367,7 @@ theorem legacy_registration_mem (cfg : Singular.Config) (members : List Singular
     | termination b => contradiction
 
 /-- A successful fold preserves the full alias/registered-leaf domain in both
-directions, including aliases of permanently retired keys. -/
+directions, including aliases of terminal keys. -/
 theorem fold_binding_domain (p : Params) {s s' : Sys} (hw : WellFormed p s)
     {gen plugin : Nat} {u : Singular.EconomicUtxo} {tx : Singular.EconomicTransaction}
     {f : Flow} (hs : fold p s gen plugin u tx = .ok (f, s')) (aid : Nat) :

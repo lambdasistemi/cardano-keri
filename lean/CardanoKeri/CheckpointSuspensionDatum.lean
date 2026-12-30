@@ -2,7 +2,7 @@ import CardanoKeri.CheckpointDatum
 
 /-! The checkpoint inline datum of the suspended machine.
 
-An ordinary checkpoint keeps the version 2 datum, byte for byte. A claimed or
+A checkpoint with nothing recorded keeps the version 2 datum, byte for byte. A claimed or
 suspended checkpoint carries a new version constructor, so every reader of
 version 2 refuses it.
 
@@ -34,9 +34,9 @@ open CardanoKeri.CheckpointDatum
 
 /-- The state a datum carries: the pool is an amount held in the value. -/
 def datumFacts : SState → SState
-  | .ordinary s => .ordinary s.datumFacts
-  | .claimed l c => .claimed { l with pool := 0 } c
-  | .suspended l r => .suspended { l with pool := 0 } r
+  | .base s => .base s.datumFacts
+  | .checkpointClaimed l c => .checkpointClaimed { l with pool := 0 } c
+  | .checkpointSuspended l r => .checkpointSuspended { l with pool := 0 } r
 
 /-- The version 2 `Live` record of a live checkpoint. -/
 def liveData (aid : AID) (k : KeyMaterial) (l : Live) : Data :=
@@ -54,14 +54,14 @@ def rotationData (r : Rotation) : Data :=
 /-- The datum of a checkpoint state of the suspended machine that has an
 output, for the AID it carries and its key material. -/
 def suspensionDatum (aid : AID) (k : KeyMaterial) : SState → Option Data
-  | .ordinary s => datum aid k s
-  | .claimed l c => some (.constr 2 [.constr 0 [liveData aid k l, claimData c]])
-  | .suspended l r => some (.constr 2 [.constr 1 [liveData aid k l, rotationData r]])
+  | .base s => datum aid k s
+  | .checkpointClaimed l c => some (.constr 2 [.constr 0 [liveData aid k l, claimData c]])
+  | .checkpointSuspended l r => some (.constr 2 [.constr 1 [liveData aid k l, rotationData r]])
 
 /-- The live record, read with exactly the checks of the version 2 decoder. -/
 def live? (d : Data) : Option (AID × Live) :=
   match decodeData (.constr 1 [d]) with
-  | some ⟨aid, .present l⟩ => some (aid, l)
+  | some ⟨aid, .checkpointLive l⟩ => some (aid, l)
   | _ => none
 
 def claim? : Data → Option Claim
@@ -86,19 +86,19 @@ def decodeRecorded : Data → Option (AID × SState)
   | .constr 2 [.constr 0 [live, claim]] => do
     let (aid, l) ← live? live
     let c ← claim? claim
-    pure (aid, .claimed l c)
+    pure (aid, .checkpointClaimed l c)
   | .constr 2 [.constr 1 [live, rotation]] => do
     let (aid, l) ← live? live
     let r ← rotation? rotation
-    pure (aid, .suspended l r)
-  | d => (decodeData d).map fun x => (x.aid, .ordinary x.state)
+    pure (aid, .checkpointSuspended l r)
+  | d => (decodeData d).map fun x => (x.aid, .base x.state)
 
-/-- The consumer's read of anchored content: ordinary and claimed checkpoints,
+/-- The consumer's read of anchored content: checkpoints with nothing recorded and claimed ones,
 never a suspended one. Its read of keys is `decodeData`, version 2 only. -/
 def decodeAnchorData (d : Data) : Option DecodedDatum :=
   match decodeRecorded d with
-  | some (_, .suspended ..) => none
-  | some (aid, s) => some ⟨aid, s.checkpoint⟩
+  | some (_, .checkpointSuspended ..) => none
+  | some (aid, s) => some ⟨aid, s.withoutClaim⟩
   | none => none
 
 end CardanoKeri.CheckpointSuspensionDatum

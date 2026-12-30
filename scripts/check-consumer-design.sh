@@ -8,6 +8,8 @@ node simulator/checkpoint-simulator-build.mjs --check
 consumer_mutation_receipts=$(mktemp -d)
 trap 'rm -rf -- "$consumer_mutation_receipts"' EXIT
 node simulator/consumer-js-mutants.mjs "$consumer_mutation_receipts"
+# The same conditions changed in the model's own definitions, each refused.
+node simulator/consumer-model-mutants.mjs "$consumer_mutation_receipts/model"
 # The protected replay and advance rows come directly from the accepted Lean predicates.
 (
   cd lean
@@ -20,6 +22,9 @@ node simulator/consumer-js-mutants.mjs "$consumer_mutation_receipts"
     }'
 )
 node simulator/checkpoint-system-checks.mjs
+# The checkpoint page's own script shows the model's states under the model's words; the old words,
+# planted back, turn it red.
+node simulator/checkpoint-page-state-checks.mjs
 # Concrete consumer identity bytes (#489): the committed vectors are the Lean's
 # output, every committed row and field is checked against the consumer
 # predicate, and Singular's independent preimage table at the pinned revision

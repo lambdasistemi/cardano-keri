@@ -19,7 +19,7 @@ validator, not an oracle.
       the registry's representative asset for the AID (in version 1, asset id `(checkpoint_policy_id, aid_asset_name)`), fixed by the consumer together with the network, release and checkpoint credential, current weighted keys/threshold in the
       inline `CheckpointDatum`, read as a **CIP-31 reference input**, discovered by a **generic
       exact-asset `(policy_id, asset_name)` lookup** (candidate outref for liveness only,
-      re-validated against the ledger), which must be an eligible holding (present, unfrozen, unpoisoned, at least `W` old) — and verifies a **witness set meeting THAT acting AID's
+      re-validated against the ledger), which must be an eligible holding (live, unfrozen, unpoisoned, at least `W` old) — and verifies a **witness set meeting THAT acting AID's
       current weighted threshold** over the fully bound transition + current sequence. It does
       **not** verify the officer's signature against the **counterparty LE AID's** checkpoint.
     - **Eligibility (may this signer bind this entity).** **Separately**, the historical
@@ -116,7 +116,7 @@ aid_asset_name)`, current weighted keys/threshold in the inline
 exact-asset `(policy_id, asset_name)` lookup; #92) over the fully bound
 transition + current sequence; and (2), separately, that an **unrevoked OOR/ECR
 credential chain** links that acting AID to the **fixed counterparty LE** and an
-eligible role (L2 TEL proofs). Both checks apply only to an eligible holding of that acting AID's checkpoint (present, unfrozen, unpoisoned, at least `W` old): a holding that carries a valid weighted signature set but is poisoned, frozen or younger than `W` confers no authority. Because a `delta = 0` rotation consumes the
+eligible role (L2 TEL proofs). Both checks apply only to an eligible holding of that acting AID's checkpoint (live, unfrozen, unpoisoned, at least `W` old): a holding that carries a valid weighted signature set but is poisoned, frozen or younger than `W` confers no authority. Because a `delta = 0` rotation consumes the
 acting AID's checkpoint, its authority is re-resolved fresh — a witness set
 meeting the current weighted threshold at the current sequence — at every
 transition; a *revoked* OOR instead forces re-designation to a different acting
@@ -126,7 +126,7 @@ An escrow template, as a state machine — every arrow is a transaction whose
 validator verifies the named party's **acting-AID witness set against its
 sovereign checkpoint** (a set meeting its current weighted threshold over the
 transition + current sequence) **plus** a **separate OOR/ECR + TEL eligibility**
-check linking that acting AID to the fixed counterparty LE, and only while that checkpoint is an eligible holding (present, unfrozen, unpoisoned, at least `W` old), before allowing the
+check linking that acting AID to the fixed counterparty LE, and only while that checkpoint is an eligible holding (live, unfrozen, unpoisoned, at least `W` old), before allowing the
 transition:
 
 ```mermaid
@@ -183,7 +183,7 @@ On top of L1–L4:
       per-AID checkpoint** as a CIP-31 reference input at every spend — a
       witness set meeting its current weighted keys/threshold, with exactly one
       current eligible checkpoint (in version 1, at the **ACTIVE** role address) — plus OOR
-      non-revocation (L2 TEL) linking it to the fixed LE. Frozen, poisoned, juvenile, pending-termination, convicted, missing, duplicated, and stale candidates reject (in version 1, ARMED and FROZEN). The honest
+      non-revocation (L2 TEL) linking it to the fixed LE. Frozen, poisoned, juvenile, convicted, missing, duplicated, and stale candidates reject (in version 1, ARMED and FROZEN), and so does an identity whose key is terminal. The honest
       default for institutional risk:
       each transition is a fresh attestation; a `delta = 0` rotation of the
       acting AID stales any authorization bound to a prior sequence (⇒ re-sign),

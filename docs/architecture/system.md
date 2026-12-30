@@ -153,9 +153,9 @@ flowchart LR
     P -->|"freeze attestation, pool < P, clean and unfrozen"| FRZ
 ```
 
-Two of the six checkpoint actions cross the boundary of the present state.
-Registration creates a present checkpoint and conviction moves it to pending
-termination. The associated registry fold completes retirement. A freeze
+Two of the six checkpoint actions cross the boundary of the live checkpoint.
+Registration creates a live checkpoint and conviction leaves it
+convicted. The associated registry fold makes the key terminal. A freeze
 starts no response clock. A booked registration has a processing deadline,
 and a conviction commitment can be revealed only within its slot window.
 
@@ -172,7 +172,7 @@ The application must:
 3. apply the consumer predicate. The version 1 design requires the bare ACTIVE
    role address. The accepted design checks the authenticated context, the
    output credential, the representative asset quantity of one and the
-   decoded AID and lifecycle. The checkpoint must be present, unfrozen and
+   decoded AID and lifecycle. The checkpoint must be live, unfrozen and
    unpoisoned, and its age must be at least the juvenility window (the age a checkpoint
    must reach before a consumer trusts it);
 4. verify its operation-specific controller authorization; and

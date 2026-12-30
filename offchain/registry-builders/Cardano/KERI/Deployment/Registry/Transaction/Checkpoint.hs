@@ -246,17 +246,17 @@ checkpointMove end parameters deployment references payer move kind budgets = do
         -- what the spent output holds beside its floor and its pool: the bond a settlement paid out is not held, and the
         -- stake of an open claim is
         (bondHeld, stakeHeld) = case recorded of
-            OrdinaryDatum _ -> (freezeBond, 0)
-            ClaimedDatum _ claim -> (freezeBond, scStake claim)
-            SuspendedDatum _ _ -> (0, 0)
+            NoRecordDatum _ -> (freezeBond, 0)
+            CheckpointClaimedDatum _ claim -> (freezeBond, scStake claim)
+            CheckpointSuspendedDatum _ _ -> (0, 0)
         floorOf frozen bond = registryMinimumAda terms + termsDeposit checkpointTerms + (if frozen then 0 else bond)
         pool = coinOf spentOut - floorOf frozenBefore bondHeld - stakeHeld
         premium = termsPremium checkpointTerms
         paid = pool >= premium
         -- a refuted stake: the treasury amount is donated and the rest goes to the payee with the premium
         refuted = case (recorded, kind) of
-            (ClaimedDatum _ claim, MoveAdvance _) -> Just claim
-            (ClaimedDatum _ claim, MoveRefuteEarlier _) -> Just claim
+            (CheckpointClaimedDatum _ claim, MoveAdvance _) -> Just claim
+            (CheckpointClaimedDatum _ claim, MoveRefuteEarlier _) -> Just claim
             _ -> Nothing
         share = maybe 0 (\claim -> scStake claim - claimRefutedTreasuryAmount claimTerms) refuted
         donation = claimRefutedTreasuryAmount claimTerms <$ refuted
@@ -323,7 +323,7 @@ checkpointMove end parameters deployment references payer move kind budgets = do
     checkpointTerms = registryCheckpointTerms terms
     spentReference = let OutputReference txid index = outputReferenceOf spentIn in (txid, index)
 
-{- | Open a claim that a rotation lacks its outgoing quorum: the ordinary checkpoint spent, the claimed successor at
+{- | Open a claim that a rotation lacks its outgoing quorum: the checkpoint with nothing recorded spent, the claimed successor at
 the first output holding the stake beyond what the spent output held, the claim attested under the claim policy and
 the signed rotation under the fact policy, both by reference. The move carries the claimed datum as its successor and
 the rotation's evidence as its payload; the rotated live datum, the datum an advance to that rotation would write,
@@ -347,7 +347,7 @@ suspendAttested parameters deployment references payer move rotated (from, lastS
     claimOut <- maybe (Left (CheckpointMoveRefused "the claim policy's published output is not given")) Right (attestedClaimScript references)
     spentDatum <- maybe (Left (CheckpointMoveRefused "the spent output holds no inline datum")) Right (inlineDatumOf spentOut)
     stake <- case recordedDatumFromData (moveSuccessor move) of
-        Just (ClaimedDatum _ claim) -> Right (scStake claim)
+        Just (CheckpointClaimedDatum _ claim) -> Right (scStake claim)
         _ -> Left (CheckpointMoveRefused "the successor is no claimed checkpoint datum")
     material <- maybe (Left (CheckpointMoveRefused "the evidence and the rotated datum do not carry a claimable rotation")) Right (claimMaterial rotated (movePayload move))
     fact <- maybe (Left (CheckpointMoveRefused "the claimed rotation does not carry the signed fact of the claim")) Right (signedFactForClaim spentDatum material)
@@ -401,7 +401,7 @@ settleAttested ::
 settleAttested parameters deployment references payer move from end budgets = do
     spentDatum <- maybe (Left (CheckpointMoveRefused "the spent output holds no inline datum")) Right (inlineDatumOf spentOut)
     claim <- case recordedDatumFromData spentDatum of
-        Just (ClaimedDatum _ claim) -> Right claim
+        Just (CheckpointClaimedDatum _ claim) -> Right claim
         _ -> Left (CheckpointMoveRefused "the spent output holds no claimed checkpoint datum")
     claimant <- maybe (Left (CheckpointMoveRefused "the claim records no address")) Right (decodeAddr (scSuspender claim))
     let payment = termsFreezeBond checkpointTerms + scStake claim
@@ -469,9 +469,9 @@ topUpCheckpoint parameters deployment references payer spent@(spentIn, spentOut)
   where
     checkpointTerms = registryCheckpointTerms (deploymentTerms deployment)
     markedRecorded = \case
-        OrdinaryDatum facts -> OrdinaryDatum <$> markedLive facts
-        ClaimedDatum facts claim -> (`ClaimedDatum` claim) <$> markedLive facts
-        SuspendedDatum facts rotation -> (`SuspendedDatum` rotation) <$> markedLive facts
+        NoRecordDatum facts -> NoRecordDatum <$> markedLive facts
+        CheckpointClaimedDatum facts claim -> (`CheckpointClaimedDatum` claim) <$> markedLive facts
+        CheckpointSuspendedDatum facts rotation -> (`CheckpointSuspendedDatum` rotation) <$> markedLive facts
 
 {- | The transaction of one spend of a checkpoint: the spent output, the outputs it pays, what it mints, the donation
 it makes to the treasury, and the redeemers of its scripts, whose spending index depends on the inputs the payer's

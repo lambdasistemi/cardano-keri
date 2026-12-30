@@ -344,7 +344,7 @@ data Claimed = Claimed
     , claimedUpperSlot :: !SlotNo
     }
 
--- | The claim of a rotation (as signed) on an ordinary checkpoint, by the owner.
+-- | The claim of a rotation (as signed) on a checkpoint with nothing recorded, by the owner.
 claimRotation :: Scene -> (KeyStateView -> IO ()) -> (TxIn, TxOut ConwayEra) -> KeyStateView -> RotationExport -> String -> IO Claimed
 claimRotation sc check spent view rx label = do
     let env = sceneEnv sc
@@ -353,7 +353,7 @@ claimRotation sc check spent view rx label = do
     (plan, _) <- tipValidityPlanned checkpointValiditySlots Nothing env label
     recorded <- recordedAt (snd spent)
     facts <- case recorded of
-        OrdinaryDatum f -> pure f
+        NoRecordDatum f -> pure f
         _ -> fail (label <> ": the checkpoint is not an ordinary one")
     rotatedFacts <- requireJust (label <> ": the rotation cannot be applied to the facts") (rotatedLive facts (rotationDatum rx))
     check (rotationDatum rx)
@@ -369,7 +369,7 @@ claimRotation sc check spent view rx label = do
         move =
             Tx.CheckpointMove
                 { Tx.moveSpent = spent
-                , Tx.moveSuccessor = recordedDatumToData (ClaimedDatum facts record)
+                , Tx.moveSuccessor = recordedDatumToData (CheckpointClaimedDatum facts record)
                 , Tx.movePayload = advanceEvidenceData evidence
                 , Tx.movePayee = claimant
                 , Tx.moveOutgoingReceipts = []
@@ -379,7 +379,7 @@ claimRotation sc check spent view rx label = do
             Tx.suspendAttested params (sceneDeployment sc) (sceneReferences sc) payer move (asPlcData (V2 rotatedFacts)) (lowerSlot plan, upperSlot plan) budgets
     out <- successorOf sc submission view label
     written <- recordedAt (snd out)
-    expect (written == ClaimedDatum facts record) (label <> ": the checkpoint does not record the claim it was given")
+    expect (written == CheckpointClaimedDatum facts record) (label <> ": the checkpoint does not record the claim it was given")
     expect (lovelaceOf (snd out) == lovelaceOf (snd spent) + stake) (label <> ": the claimed checkpoint does not hold the stake")
     pure Claimed{claimedOutput = out, claimedRecord = record, claimedUpperSlot = upperSlot plan}
 
@@ -398,10 +398,10 @@ settleClaim sc claimed view label = do
     let env = sceneEnv sc
     recorded <- recordedAt (snd (claimedOutput claimed))
     facts <- case recorded of
-        ClaimedDatum f _ -> pure f
+        CheckpointClaimedDatum f _ -> pure f
         _ -> fail (label <> ": the checkpoint holds no claim")
     let record = claimedRecord claimed
-        suspended = SuspendedDatum facts (RecordedRotation (scSn record) (scDigest record))
+        suspended = CheckpointSuspendedDatum facts (RecordedRotation (scSn record) (scDigest record))
         move =
             Tx.CheckpointMove
                 { Tx.moveSpent = claimedOutput claimed
@@ -470,9 +470,9 @@ expectRotated before after view label = do
     old <- recordedAt (snd before)
     new <- recordedAt (snd after)
     expected <- requireJust (label <> ": the rotation cannot be applied") (rotatedLive (recordedLive old) view)
-    expect (new == OrdinaryDatum expected) (label <> ": the successor is not the rotated facts as an ordinary checkpoint")
+    expect (new == NoRecordDatum expected) (label <> ": the successor is not the rotated facts as a checkpoint with nothing recorded")
 
-{- | A refutation of a claim written as the lift of a suspension is: the successor is the ordinary checkpoint the refutation writes (what an
+{- | A refutation of a claim written as the lift of a suspension is: the successor is the checkpoint with nothing recorded the refutation writes (what an
 ordinary lift holds, the stake not being part of the pool), nothing is donated to the treasury, and the refuter is paid no share of the stake.
 -}
 asLift :: ConwayTx -> ConwayTx
@@ -601,23 +601,23 @@ claimRefutedJourney sc = do
     tip2 <- successorOf sc refuted2 (rotationDatum planned2) "late refutation of the claim by its own rotation"
     expectRotated (claimedOutput claimed2) tip2 (rotationDatum planned2) "late refutation of the claim by its own rotation"
     expectServed sc "the second claim is refuted" tip2 ServedWhole
-    -- the settlement presents the refuted claim's record to the ordinary checkpoint that replaced it: the checkpoint's script refuses
+    -- the settlement presents the refuted claim's record to the checkpoint with nothing recorded that replaced it: the checkpoint's script refuses
     let record2 = claimedRecord claimed2
         (tipIn, tipOut) = tip2
     tipFacts <- recordedLive <$> recordedAt tipOut
     let asClaimed =
             tipOut
-                & datumTxOutL .~ mkInlineDatum (recordedDatumToData (ClaimedDatum tipFacts record2))
+                & datumTxOutL .~ mkInlineDatum (recordedDatumToData (CheckpointClaimedDatum tipFacts record2))
                 & coinTxOutL .~ Coin (lovelaceOf tipOut + scStake record2)
         settleMove =
             Tx.CheckpointMove
                 { Tx.moveSpent = (tipIn, asClaimed)
-                , Tx.moveSuccessor = recordedDatumToData (SuspendedDatum tipFacts (RecordedRotation (scSn record2) (scDigest record2)))
+                , Tx.moveSuccessor = recordedDatumToData (CheckpointSuspendedDatum tipFacts (RecordedRotation (scSn record2) (scDigest record2)))
                 , Tx.movePayload = PLC.List []
                 , Tx.movePayee = envOwner (sceneEnv sc)
                 , Tx.moveOutgoingReceipts = []
                 }
-    refuseSpend sc "a settlement of the ordinary checkpoint a refutation wrote" tip2 $
+    refuseSpend sc "a settlement of the checkpoint with nothing recorded a refutation wrote" tip2 $
         \params payer budgets -> Tx.settleAttested params (sceneDeployment sc) (sceneReferences sc) payer settleMove (windowPassedAt claimed2) (Just end) budgets
     freezeOfClaimedWithEmptyPool sc
     dbg "J1: both claims refuted by the rotation they claim, one before and one after the window; a freeze of a claimed checkpoint with an empty pool refused"
@@ -770,9 +770,9 @@ topUp sc spent view label = do
     after <- recordedAt (snd out)
     marked <- requireJust (label <> ": the checkpoint cannot be marked") (markedLive (recordedLive before))
     let expected = case before of
-            ClaimedDatum _ claim -> ClaimedDatum marked claim
-            SuspendedDatum _ rotation -> SuspendedDatum marked rotation
-            OrdinaryDatum _ -> OrdinaryDatum marked
+            CheckpointClaimedDatum _ claim -> CheckpointClaimedDatum marked claim
+            CheckpointSuspendedDatum _ rotation -> CheckpointSuspendedDatum marked rotation
+            NoRecordDatum _ -> NoRecordDatum marked
     expect (after == expected) (label <> ": the top-up does not keep the record and set the mark alone")
     expect (lovelaceOf (snd out) == lovelaceOf (snd spent) + addedPool) (label <> ": the pool did not grow by the premium")
     pure out
@@ -812,13 +812,13 @@ unfollowableSettlesJourney sc = do
     awaitTipPast (sceneEnv sc) "just before the window" early
     recorded <- recordedAt (snd (claimedOutput claimed))
     facts <- case recorded of
-        ClaimedDatum f _ -> pure f
+        CheckpointClaimedDatum f _ -> pure f
         _ -> fail "the checkpoint holds no claim"
     let record = claimedRecord claimed
         move =
             Tx.CheckpointMove
                 { Tx.moveSpent = claimedOutput claimed
-                , Tx.moveSuccessor = recordedDatumToData (SuspendedDatum facts (RecordedRotation (scSn record) (scDigest record)))
+                , Tx.moveSuccessor = recordedDatumToData (CheckpointSuspendedDatum facts (RecordedRotation (scSn record) (scDigest record)))
                 , Tx.movePayload = PLC.List []
                 , Tx.movePayee = envOwner (sceneEnv sc)
                 , Tx.moveOutgoingReceipts = []
@@ -830,7 +830,7 @@ unfollowableSettlesJourney sc = do
     expectServed sc "J2: the claim is settled" suspended ServedNothing
     after <- recordedAt (snd suspended)
     expect (recordedLive after == recordedLive before) "the settlement changed a field of the checkpoint"
-    expect (after == SuspendedDatum (recordedLive before) (RecordedRotation (scSn record) (scDigest record))) "the suspended checkpoint does not record the claimed rotation"
+    expect (after == CheckpointSuspendedDatum (recordedLive before) (RecordedRotation (scSn record) (scDigest record))) "the suspended checkpoint does not record the claimed rotation"
     dbg "J2: the claim of an unfollowable rotation was refused to settle early, settled after its window and paid the claimant"
 
 -- ---------------------------------------------------------------------
@@ -865,7 +865,7 @@ lateReceiptsJourney sc = do
     expectServed sc "A: the topped-up claim is open" toppedA ServedAnchorsOnly
     recordedA <- recordedAt (snd toppedA)
     case recordedA of
-        ClaimedDatum _ claim -> expect (claim == claimedRecord claimedA) "A: the top-up changed the claim"
+        CheckpointClaimedDatum _ claim -> expect (claim == claimedRecord claimedA) "A: the top-up changed the claim"
         _ -> fail "A: the topped-up checkpoint holds no claim"
     awaitWindow sc claimedA "A: window"
     suspendedA <- settleClaim sc claimedA{claimedOutput = toppedA} viewA "A: settlement"
@@ -896,7 +896,7 @@ lateReceiptsJourney sc = do
     expectServed sc "B: the topped-up suspension" toppedB ServedNothing
     recordedB <- recordedAt (snd toppedB)
     case recordedB of
-        SuspendedDatum _ rotation -> expect (rotation == RecordedRotation (scSn (claimedRecord claimedB)) (scDigest (claimedRecord claimedB))) "B: the top-up changed the recorded rotation"
+        CheckpointSuspendedDatum _ rotation -> expect (rotation == RecordedRotation (scSn (claimedRecord claimedB)) (scDigest (claimedRecord claimedB))) "B: the top-up changed the recorded rotation"
         _ -> fail "B: the topped-up checkpoint is not suspended"
     -- the first rotation, with its receipts, is not the rotation the checkpoint was settled on
     (moveFirst, _) <- planAfter (KelFixtures.stream [icpB, r1B, lateB]) [icpBytesB] (envOwner env) toppedB
@@ -960,7 +960,7 @@ reusedKeysJourney sc = do
     expectServed sc "J5: the second claim is settled" suspended ServedNothing
     after <- recordedAt (snd suspended)
     case after of
-        SuspendedDatum _ rotation -> expect (rotation == RecordedRotation 2 (blake2b_256 (aeEventBytes (rotationEvidence rx2)))) "the suspended checkpoint does not record the second rotation"
+        CheckpointSuspendedDatum _ rotation -> expect (rotation == RecordedRotation 2 (blake2b_256 (aeEventBytes (rotationEvidence rx2)))) "the suspended checkpoint does not record the second rotation"
         _ -> fail "the settled checkpoint is not suspended"
     dbg ("J5: the earlier rotation refuted the claim, the claim of the reused keys settled; payee " <> show (envOwner env))
 

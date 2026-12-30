@@ -202,7 +202,7 @@ def inconsistentTerminationCells (s : Sys) : Except String (List Json) := do
   let variants : List (String × Singular.Trie) := [
     ("termination-key-unknown", []),
     ("termination-key-absent", [(11, .known .absent)]),
-    ("termination-key-retired", [(11, .known .terminal)]) ]
+    ("termination-key-terminal", [(11, .known .terminal)]) ]
   let missing := { s with terminations := s.terminations.map (fun e =>
     { e with booking.custodyInputs := [] }) }
   let folded := variants.map fun (name, trie) =>

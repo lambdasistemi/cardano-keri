@@ -1,0 +1,160 @@
+# Every control the self-test of checkpoint-simulator-scenario-gate.mjs runs, by name.
+# The self-test is red when its own list and this one differ, and the parts are red when
+# together they did not run exactly these. The 59 negative controls are the ones the gate
+# had before it was cut into parts.
+# suite controls
+inversion mappings missing or substituted are refused
+an inversion comparator that agrees with everything is caught
+vacuity pass over the checker rows
+the production suite is green
+# negative controls
+duplicate theorem and Step constructor identities both applied
+duplicate theorem identity: T1_sn_monotone occurs twice
+duplicate Step constructor identity: Step.register occurs twice
+dotted discovery: T1_sn_monotone becomes T1.sn_monotone
+same-count observable substitution: T1_sn_monotone → T1_sn_monotonex
+inversion substitution: Step.register_iff → Step.registerx_iff
+inversion removal: Step.register_iff is no longer a theorem
+invalid proof-only entry: T1_sn_monotone renamed Step.fake_iff
+class boundary: Step.register constructor renamed, join breaks
+scenario with a flipped expectation
+core guard flipped: a rotation at a sequence not later than the checkpoint’s lands
+core effect changed: a paid rotation pays the premium to the refund address, not to the payee
+core guard flipped: a checkpoint is convicted without a proof against its key state
+core guard flipped: a convicted checkpoint takes a local step
+core effect changed: a deposit restarts juvenility (D-040 says it does not)
+core effect changed: a rotation moves the refund address to its payee (T6_refund_fixed)
+core guard weakened: a deposit lands without the new keys’ signature (T6_deposit_requires_new_keys)
+a theorem row deleted from the core (T1_rotate_strict has no checker)
+a theorem row renamed in the core (T1_rotate_strict → T1_rotate_strictly)
+a declaration dropped from its lamp (the auditor’s delete_mapping)
+story 15’s first atom deleted (the pair shares a phrase; identity is the id)
+story 15’s second atom deleted
+story 15’s first atom duplicated in place of the second
+theorem property seeded to lie: T6 conservation on the pool
+a checker made vacuous: T1_sn_monotone’s predicate replaced by true (the auditor’s survivor)
+a fabricated violation dropped from the table (T14_pool_decreases_only_by_premium has no falsifier)
+structural row m-consumableB: the consumer’s Bool mirror drops the freeze bit (consumableStateB_iff must red)
+convicted consumer observation admits custody
+convicted custody observation drops its representative
+structural row m-held-dreg: held() returns no conviction bond for a live checkpoint (T10_bonds_are_observable must red)
+structural row m-held-key-terminal: held() returns a pool for a key-terminal state (key_terminal_holds_no_bonds_or_pool must red)
+the stored template drifts from the page (page.css with one rule changed)
+page with its tree removed
+page with its scene removed
+page with the story picker removed
+core that rounds at 2^53 (isNat relaxed, sum unguarded)
+step skips the state and evidence validation (the helper stays; the real boundary is open)
+replay skips its own boundary (a corrupted origin with no steps passes)
+consumable reads a non-state (verdict on a 2^53 bornAt)
+the state boundary accepts two constructors at once and strangers beside one
+the trace verifier validates inputs only, so a Lean-side result beyond the bound is a parity difference
+the trace verifier replays a corrupted corpus cell without refusing it by name
+wrong transition: top-up adds one more (T7 must red against the Lean cell)
+the local session cache drops another AID leaf
+transition that reads W (differs at W = 2; T9 must red)
+a story clause dropped from the reconciliation table
+the auditor's survivor: the inception clause re-anchored to Action.actor, an existing but unrelated declaration
+a reason row re-anchored to another constructor that carries the same text (hpool → rotateKeepUnpaid/hnopay)
+a text that exists in the file but outside the named hypothesis
+the auditor's survivor: story 3's payment claim re-tied to the post-state text inside the same Step.freeze
+a payment claim whose text is in the flow but does not start at a paying field
+an untouched-except claim naming the wrong field (story 3: the freeze updates frozen, the claim says pool)
+a guard claim moved out of its hypothesis into the flow
+a refusal claim whose story never refuses for that reason
+a payment claim tied by a refusal name instead of a step
+a step tie whose scenario step goes through another constructor
+a clause the story does not contain
+a Step guard hypothesis renamed in the Lean (scratch copy: hpool → hpoolx) that no refusal name claims
+a distinctive scenario step dropped (conviction from a poisoned state)
+# count controls
+checkpoint scenarios: no files found
+checkpoint scenarios: story loop suppressed
+checkpoint scenarios: fabricated violation loop suppressed
+checkpoint vacuity: no checker rows
+checkpoint vacuity: row loop suppressed
+checkpoint scenarios: no other leaf compared
+checkpoint scenarios: the core steps no scenario
+checkpoint scenarios: no guard hypothesis examined
+checkpoint scenarios: no key-terminal state attempted
+checkpoint self-test: wrong inversion mappings skipped
+checkpoint self-test: control list emptied
+checkpoint self-test: control loop suppressed
+checkpoint-simulator-scenario-gate.mjs: loop «advance observations the step must refuse» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «values that are not natural numbers» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «parameters a bad value is put in» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «actions a bad value is put in» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «live datum fields corrupted» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «convicted datum fields corrupted» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «evidence kinds corrupted» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «entries of an evidence row corrupted» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «values that are not a state» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «values that are not an evidence table» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «decimal strings parsed» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «seeded session runs» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «transitions of a seeded run» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «leaves compared with their states» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «identities counted for duplicates» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «commitment theorems required by name» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «system theorems required by name» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «inversion identities required» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «declarations tested for the inversion name» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «inversions required in the mapping» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «mapped names looked up» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «inversion statements compared» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «grid cells compared with an inversion statement» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «refusal reasons looked up in the guard table» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «guard table entries looked up in the core» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «guard splits claimed» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «declarations searched for guard hypotheses» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «theorems that need a checker row» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «checker rows that need a theorem» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «theorems that need one lamp» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «lamp entries that need a theorem» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «sample records inspected» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «rows of a sample record» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «Lean files the clauses are read from» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «story clauses anchored» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «stories whose bullets are covered» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «bullets of a story covered» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «clauses looked for in their story» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «atom identities» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «stories whose atoms are compared» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «atoms a story declares» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «atoms the table gives a story» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «distinctive clauses played» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «player controls present» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «declarations that need a falsifier» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «structural rows looked up» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «played stories that need a scenario» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «retired stories that must have none» handed nothing
+checkpoint-system-checks.mjs: loop «system traces replayed» handed nothing
+checkpoint-system-checks.mjs: loop «malformed system commands» handed nothing
+checkpoint-system-checks.mjs: loop «system traces judged by the properties» handed nothing
+checkpoint-system-checks.mjs: loop «system cells judged» handed nothing
+checkpoint-system-checks.mjs: loop «system property rows» handed nothing
+checkpoint-system-checks.mjs: loop «leaf properties falsified» handed nothing
+checkpoint-system-checks.mjs: loop «properties judged before eligibility» handed nothing
+checkpoint-system-checks.mjs: loop «booked facts altered» handed nothing
+checkpoint-system-checks.mjs: loop «foreign authorizations refused» handed nothing
+checkpoint-system-checks.mjs: loop «changed last rotations refused» handed nothing
+checkpoint-system-checks.mjs: loop «joint-witness inceptions replayed» handed nothing
+checkpoint-system-checks.mjs: loop «joint-witness rotations replayed» handed nothing
+checkpoint-system-checks.mjs: loop «command line traces replayed» handed nothing
+checkpoint self-test: no name judged against an agreeable comparator
+checkpoint-simulator-scenario-gate.mjs: loop «theorems of the boundary-refused conviction» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «lamps of the boundary-refused conviction» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «theorems of the recorded conviction» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «lamps of a session transition» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «registered AIDs looked for among the leaves» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «live fields compared across a claimed step» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «moves offered when convicted» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «story numbers held in order» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «theorems of an attempt from Key terminal» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «refusal reasons looked for among the asserted» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «asserted reasons looked for in the core» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «refusal reasons explained» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «theorem groups read for a statement and Lean names» handed nothing
+checkpoint-system-checks.mjs: loop «records before the closing step» handed nothing
+checkpoint-system-checks.mjs: loop «records before a changed writer» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «problems of the vacuous core sorted» handed nothing

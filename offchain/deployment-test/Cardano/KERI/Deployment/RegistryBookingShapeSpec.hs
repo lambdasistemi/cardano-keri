@@ -343,7 +343,7 @@ spec = describe "#559 the booking transaction of interface v3" $ do
                 [(0, initial, _)] -> do
                     contains expectedNext initial `shouldBe` True
                     case checkpointDatumFromData initial of
-                        Just (V2 Live{lvKeys}) ->
+                        Just (V2 CheckpointLive{lvKeys}) ->
                             kmNextThreshold lvKeys `shouldBe` Weighted [[Weight 1 2, GroupWeight (1, 2) [(1, 2), (1, 2)]]]
                         other -> fail ("the initial datum is not a live checkpoint: " <> show other)
                 other -> fail ("one claim at output 0 was expected: " <> show (length other))

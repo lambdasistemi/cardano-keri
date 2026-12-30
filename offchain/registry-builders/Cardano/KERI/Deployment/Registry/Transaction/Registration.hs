@@ -96,8 +96,8 @@ registrationRecord deployment refund deposit export validity =
     deadline = upperPosixMs validity + processTime (parametersOf deployment)
     facts = registeredFacts refund export validity
     key = case facts of
-        Live{lvAid} -> lvAid
-        TerminationPending{} -> error "registrationRecord: an inception is live"
+        CheckpointLive{lvAid} -> lvAid
+        CheckpointConvicted{} -> error "registrationRecord: an inception is live"
     controller = case plutusAddressOf refund of
         PlutusAddress (KeyCredential hash) _ -> hash
         _ -> error "registrationRecord: the refund address is held by a key"

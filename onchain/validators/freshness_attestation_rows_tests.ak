@@ -1225,8 +1225,8 @@ test row_auth_no_inline_datum_through_the_handler() {
   check_handler(freshness_mint_vectors.row_auth_no_inline_datum())
 }
 
-test row_auth_termination_pending_through_the_handler() {
-  check_handler(freshness_mint_vectors.row_auth_termination_pending())
+test row_auth_checkpoint_convicted_through_the_handler() {
+  check_handler(freshness_mint_vectors.row_auth_checkpoint_convicted())
 }
 
 test row_auth_datum_of_another_identifier_through_the_handler() {

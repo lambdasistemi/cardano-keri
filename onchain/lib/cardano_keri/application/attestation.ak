@@ -37,7 +37,7 @@ use cardano/transaction.{InlineDatum, Transaction}
 use cardano_keri/application/configuration.{joint_policy}
 use cardano_keri/application/held.{HeldDatum, Registration, address_of}
 use cardano_keri/checkpoint/datum.{
-  DatumValid, KeyStateView, Live, datum_v2_inception_well_formed,
+  CheckpointLive, DatumValid, KeyStateView, datum_v2_inception_well_formed,
 }
 use cardano_keri/checkpoint/message.{aid_digest}
 use cardano_keri/checkpoint/observer.{checkpoint_min_ada}
@@ -128,7 +128,7 @@ fn inception_proof(
 ) -> ByteArray {
   let registered = datum.read(datum_data)
   expect datum_v2_inception_well_formed(registered) == DatumValid
-  expect Live { aid, keys, .. } = registered
+  expect CheckpointLive { aid, keys, .. } = registered
   expect
     !require_witnessed || keys.toad >= 1 && keys.toad <= list.length(
       keys.witnesses,

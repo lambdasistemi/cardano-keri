@@ -49,7 +49,7 @@ refundTo = BS.cons 0x61 (BS.replicate 28 0x53)
 -- | A live checkpoint, every field distinct, with the top-up mark given.
 live :: Bool -> CheckpointDatumV2
 live toppedUp =
-    Live
+    CheckpointLive
         { lvAid = aidText
         , lvSn = 4
         , lvEpoch = 2
@@ -72,7 +72,7 @@ live toppedUp =
 liveText :: String -> Bool -> [String]
 liveText name toppedUp =
     [ "pub const " <> name <> ": CheckpointDatumV2 ="
-    , "  Live {"
+    , "  CheckpointLive {"
     , "    aid: " <> hex aidText <> ","
     , "    sn: 4,"
     , "    epoch: 2,"
@@ -102,7 +102,7 @@ output =
         , "//// datum with the top-up mark clear and set, beside the typed inputs they"
         , "//// were built from."
         , ""
-        , "use cardano_keri/checkpoint/datum.{CheckpointDatumV2, KeyMaterial, Live}"
+        , "use cardano_keri/checkpoint/datum.{CheckpointDatumV2, KeyMaterial, CheckpointLive}"
         , "use cardano_keri/checkpoint/threshold.{Unweighted}"
         , ""
         , "pub const amount: Int = " <> show amount

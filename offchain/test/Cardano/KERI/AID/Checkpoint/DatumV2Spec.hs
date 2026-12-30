@@ -89,7 +89,7 @@ live sn epoch frozen = liveOf aidText sn epoch frozen 100 keys
 liveOf ::
     ByteString -> Integer -> Integer -> Bool -> Integer -> KeyMaterial -> CheckpointDatumV2
 liveOf aid sn epoch frozen bornAt material =
-    Live
+    CheckpointLive
         { lvAid = aid
         , lvSn = sn
         , lvEpoch = epoch
@@ -106,7 +106,7 @@ three witnesses.
 -}
 toppedUp :: CheckpointDatumV2
 toppedUp =
-    Live
+    CheckpointLive
         { lvAid = "EEBjyTcVHGUZHrR1x3wuxOxbrzH0_cGfAYJJQHME3Pwo"
         , lvSn = 7
         , lvEpoch = 3
@@ -137,9 +137,9 @@ toppedUp =
                 }
         }
 
-pending :: CheckpointDatumV2
-pending =
-    TerminationPending{tpAid = aidText, tpSn = 4, tpEpoch = 2}
+convicted :: CheckpointDatumV2
+convicted =
+    CheckpointConvicted{tpAid = aidText, tpSn = 4, tpEpoch = 2}
 
 -- | (Lean vector id, value, the datum bytes the Lean declares)
 rows :: [(String, CheckpointDatumV2, ByteString)]
@@ -147,7 +147,7 @@ rows =
     [ ("registered-funded", live 0 0 False, fromHex "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500000d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff")
     , ("frozen", live 4 2 True, fromHex "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d87980d87a80186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff")
     , ("topped-up", toppedUp, fromHex "d87a9fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87a80d8799f9f58205d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f3658207c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e5558209ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d74ffd87a9f9f9fd8799f0102ffd8799f0102ffff9fd8799f0101ffffffff9f5820bac1c8cfd6dde4ebf2f900070e151c232a31383f464d545b626970777e858c935820d9e0e7eef5fc030a11181f262d343b424950575e656c737a81888f969da4abb2ffd8799f02ff9f5820f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad15820171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f05820363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080fff02ffffff")
-    , ("pending-termination", pending, fromHex "d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffff")
+    , ("checkpoint-convicted", convicted, fromHex "d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffff")
     ]
 
 spec :: Spec
@@ -214,9 +214,9 @@ spec = describe "version 2 checkpoint datum" $ do
                 `shouldBe` Just 4
         it "reads the epoch as the checkpoint counter" $
             fmap cdSeq (datumKeyState (V2 (qualifiedDatum (live 4 2 False)))) `shouldBe` Just 2
-        it "has no key state for a pending termination: it is no active checkpoint" $
-            datumKeyState (V2 pending) `shouldBe` Nothing
-        it "refuses the earlier four-field pending layout (Lean pending-with-keys)" $
+        it "has no key state for a convicted checkpoint: it is no live checkpoint" $
+            datumKeyState (V2 convicted) `shouldBe` Nothing
+        it "refuses the earlier four-field convicted layout (Lean convicted-with-keys)" $
             case checkpointDatumToData (V2 (live 4 2 False)) of
                 Constr 1 [Constr 0 fields]
                     | Just withKeys <- lastMay fields ->
@@ -227,8 +227,8 @@ spec = describe "version 2 checkpoint datum" $ do
                             )
                             `shouldBe` Nothing
                 other -> expectationFailure ("not a live version 2 datum: " <> show other)
-        it "writes a pending termination within the Lean size bound" $
-            BS.length (canonicalCbor (V2 pending)) `shouldSatisfy` (<= 72)
+        it "writes a convicted datum within the Lean size bound" $
+            BS.length (canonicalCbor (V2 convicted)) `shouldSatisfy` (<= 72)
         it "refuses a malformed identifier" $
             datumKeyState (V2 (liveOf (BC.pack "not an aid") 0 0 False 100 keys))
                 `shouldBe` Nothing
@@ -238,5 +238,5 @@ vector is judged with each current key qualified.
 -}
 qualifiedDatum :: CheckpointDatumV2 -> CheckpointDatumV2
 qualifiedDatum d = case d of
-    Live{lvKeys} -> d{lvKeys = lvKeys{kmCurKeys = map (qualify codeD) (kmCurKeys lvKeys)}}
-    TerminationPending{} -> d
+    CheckpointLive{lvKeys} -> d{lvKeys = lvKeys{kmCurKeys = map (qualify codeD) (kmCurKeys lvKeys)}}
+    CheckpointConvicted{} -> d

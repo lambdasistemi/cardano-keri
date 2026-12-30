@@ -18,7 +18,7 @@ use cardano_keri/application/action.{Action, SpendAction}
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{RegistrationData}
 use cardano_keri/application/row_vectors as rows
-use cardano_keri/checkpoint/datum.{Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive}
 use cardano_keri/checkpoint/message.{qb64_aid}
 use cardano_keri/testing/booking_attestation_fixture.{
   attestation_redeemer, booking_for, booking_of, booking_of_request, first,
@@ -147,7 +147,7 @@ fn state_of(
   topped_up: Bool,
 ) -> Data {
   datum.write(
-    Live {
+    CheckpointLive {
       aid,
       sn,
       epoch,

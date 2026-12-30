@@ -17,8 +17,8 @@ use cardano/transaction.{
   DatumHash, InlineDatum, NoDatum, Output, OutputReference,
 }
 use cardano_keri/consumer.{
-  Absent, Context, Convicted, DecodedDatum, Environment, Hash, Live, Params,
-  Present, PublishedRelease, State, TerminationPending, Token,
+  CheckpointConvicted, CheckpointLive, Context, DecodedDatum, Environment, Hash,
+  KeyTerminal, KeyUnknown, Live, Params, PublishedRelease, State, Token,
   authenticated_context, consumable_holding, consumable_state, registry_asset,
   representative_asset,
 }
@@ -95,7 +95,7 @@ fn value_of(t: Token, n: Int) -> Value {
 }
 
 fn live(born_at: Int) -> State {
-  Present(
+  CheckpointLive(
     Live {
       sn: 0,
       epoch: 0,
@@ -110,7 +110,7 @@ fn live(born_at: Int) -> State {
 }
 
 fn live_with(poisoned: Bool, frozen: Bool, born_at: Int) -> State {
-  Present(
+  CheckpointLive(
     Live {
       sn: 0,
       epoch: 0,
@@ -225,9 +225,9 @@ test ci01_ci02_acceptance_is_exactly_the_conjunction() {
 /// stated by hand: present, unfrozen, unpoisoned and bornAt + 5 <= 6.
 fn lifecycle_states() -> List<(State, Bool)> {
   [
-    (Absent, False),
-    (Convicted, False),
-    (TerminationPending(Hash { epoch: 1, sn: 3 }), False),
+    (KeyUnknown, False),
+    (KeyTerminal, False),
+    (CheckpointConvicted(Hash { epoch: 1, sn: 3 }), False),
     (live_with(False, False, 1), True),
     (live_with(False, False, 0), True),
     (live_with(False, False, 2), False),
@@ -246,8 +246,8 @@ test ci03_realized_holding_agrees_with_the_lifecycle_predicate() {
     fn(entry) {
       let (s, eligible) = entry
       let held = when s is {
-        Absent -> False
-        Convicted -> False
+        KeyUnknown -> False
+        KeyTerminal -> False
         _ -> True
       }
       // the realizing output holds the token exactly when the state has one
@@ -500,8 +500,8 @@ test ci11_ineligible_state_refused() {
   let q = base()
   verdict(q) && refuses_all(
     [
-      with_state(q, Absent),
-      with_state(q, Convicted),
+      with_state(q, KeyUnknown),
+      with_state(q, KeyTerminal),
       with_state(q, live_with(False, True, 1)),
       with_state(q, live_with(True, False, 1)),
       with_state(q, live_with(True, True, 1)),
@@ -519,7 +519,7 @@ test ci11_ineligible_state_refused() {
 }
 
 // ---------------------------------------------------------------------
-// CI12: pending termination, at any time
+// CI12: checkpoint convicted, at any time
 // ---------------------------------------------------------------------
 
 test ci12_retained_custody_refused() {
@@ -528,8 +528,8 @@ test ci12_retained_custody_refused() {
   verdict(q) && list.all(
     [0, 1, 7, 100, 1000000],
     fn(now) {
-      let pending = with_now(with_state(q, TerminationPending(h)), now)
-      !verdict(pending) && !eligible(pending, Params { ..q.params, w: 0 })
+      let convicted = with_now(with_state(q, CheckpointConvicted(h)), now)
+      !verdict(convicted) && !eligible(convicted, Params { ..q.params, w: 0 })
     },
   )
 }

@@ -258,7 +258,7 @@ def withNeverBooked : Interpretation :=
 def neverBookedApproval := registrationAsset withNeverBooked.hash withNeverBooked.code release neverBookedData
 
 def returnBesideNeverBooked : Observation :=
-  observation
+  observation (redeemers := 5)
     [request, { request with
       reference := ⟨95, 3⟩, datum := .application 702, lovelace := 19, assets := [(neverBookedApproval, 1)] }]
     [{ refundAt 0 (some 78) 16 with assets := [(active, 1)] }, cash 104 1 42 18]

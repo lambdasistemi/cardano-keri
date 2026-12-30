@@ -22,6 +22,7 @@ module Cardano.KERI.Deployment.KelFixtures (
     rotationBig,
     rotationCurrentOnly,
     rotationSealing,
+    alsoReceiptedBy,
     interaction,
     stream,
     commitment,
@@ -252,6 +253,18 @@ rotationIn big currentOnly seals spec =
         controllers = [(i, if s `elem` currentOnly then Nothing else elemIndex (commitment s) (rotPriorNext spec), s) | (i, s) <- zip [0 ..] (rotKeys spec), s `elem` rotSigners spec]
         receipts = zip [0 ..] (rotWitnesses spec)
      in Made (rotAid spec) said (map commitment (rotNext spec)) raw (raw <> attach big raw controllers receipts)
+
+{- | The message with non-transferable receipt couples added behind its attachments: each witness named receipts the
+event as one that leaves the set does, naming its key, since it has no position in the new set.
+-}
+alsoReceiptedBy :: [Word8] -> Made -> Made
+alsoReceiptedBy [] made = made
+alsoReceiptedBy seeds made = made{madeMessage = raw <> counter "-V" (BS.length body `div` 4) <> body}
+  where
+    raw = madeEvent made
+    couple seed = keyText codeB seed <> "0B" <> BS.drop 2 (convertToBase Base64URLUnpadded (BS.pack [0, 0] <> signed raw seed))
+    -- what follows the group counter of the attachments, then the couples' own group
+    body = BS.drop (BS.length raw + 4) (madeMessage made) <> counter "-C" (length seeds) <> BS.concat (map couple seeds)
 
 interaction :: Interaction -> Made
 interaction spec =

@@ -82,30 +82,46 @@ data Turn = Turn
     , turnRule :: Rule
     , turnSigners :: [Word8]
     , turnReceipts :: Int
-    -- ^ how many of the witnesses, from the first, receipt the rotation
+    -- ^ how many of the witnesses after the rotation, from the first, receipt it
     , turnSeals :: Int
     -- ^ how many seals the rotation anchors
     }
 
 turned :: Born -> Made -> Turn -> Made
-turned b identifier t =
-    rotationSealing
-        (turnSeals t)
-        Rotation
-            { rotAid = madeAid identifier
-            , rotSn = 1
-            , rotPrior = madeDigest identifier
-            , rotPriorNext = madeNext identifier
-            , rotKeys = turnKeys t
-            , rotThreshold = turnRule t
-            , rotNext = map (+ 0x10) (bornNext b)
-            , rotNextThreshold = bornNextRule b
-            , rotCuts = []
-            , rotAdds = []
-            , rotToad = bornToad b
-            , rotSigners = turnSigners t
-            , rotWitnesses = take (turnReceipts t) (bornWitnesses b)
-            }
+turned b = turnedChanging (Change [] [] [] (bornToad b)) b
+
+-- | What a rotation does to the witnesses: whom it cuts and adds, who of the cut still receipts, and the new threshold.
+data Change = Change
+    { changeCuts :: [Word8]
+    , changeAdds :: [Word8]
+    , changeLeaving :: [Word8]
+    , changeToad :: Int
+    }
+
+-- | The witnesses after a change: those that stay, in their order, then those that come.
+changed :: [Word8] -> Change -> [Word8]
+changed old change = filter (`notElem` changeCuts change) old <> changeAdds change
+
+turnedChanging :: Change -> Born -> Made -> Turn -> Made
+turnedChanging change b identifier t =
+    alsoReceiptedBy (changeLeaving change) $
+        rotationSealing
+            (turnSeals t)
+            Rotation
+                { rotAid = madeAid identifier
+                , rotSn = 1
+                , rotPrior = madeDigest identifier
+                , rotPriorNext = madeNext identifier
+                , rotKeys = turnKeys t
+                , rotThreshold = turnRule t
+                , rotNext = map (+ 0x10) (bornNext b)
+                , rotNextThreshold = bornNextRule b
+                , rotCuts = changeCuts change
+                , rotAdds = changeAdds change
+                , rotToad = changeToad change
+                , rotSigners = turnSigners t
+                , rotWitnesses = take (turnReceipts t) (changed (bornWitnesses b) change)
+                }
 
 -- | What the planner makes of the rotation over the live checkpoint its inception left, under a fault bound.
 planned :: World -> Maybe Natural -> Made -> Made -> IO (Either AdvanceRefusal (CheckpointMove, RotationExport))
@@ -234,6 +250,9 @@ data Case = Case
     , caseRule :: ByteString
     , caseSigners :: [Word8]
     , caseWitnesses :: [Word8]
+    , caseCuts :: [Word8]
+    , caseAdds :: [Word8]
+    , caseLeaving :: [Word8]
     , caseToad :: Int
     , caseReceipts :: Int
     , caseBound :: Maybe Natural
@@ -251,19 +270,25 @@ genCase = do
     rule' <- genRule (length keys)
     signers <- QC.frequency [(2, pure keys), (1, QC.sublistOf keys `QC.suchThat` (not . null))]
     witnesses <- QC.choose (0, 5) >>= \n -> pure (take n [0x70 ..])
-    toad <- if null witnesses then pure 0 else QC.choose (1, length witnesses)
-    receipts <- QC.frequency [(3, pure (length witnesses)), (1, QC.choose (0, length witnesses))]
+    cuts <- QC.frequency [(2, pure []), (1, QC.sublistOf witnesses)]
+    adds <- QC.frequency [(2, pure []), (1, pure [0x90]), (1, pure [0x90, 0x91])]
+    leaving <- QC.frequency [(2, pure cuts), (1, QC.sublistOf cuts)]
+    let incoming = filter (`notElem` cuts) witnesses <> adds
+    toad <- if null incoming then pure 0 else QC.choose (1, length incoming)
+    receipts <- QC.frequency [(3, pure (length incoming)), (1, QC.choose (0, length incoming))]
     bound <- if null witnesses then pure Nothing else QC.elements [Nothing, Just 0, Just 1]
-    pure (Case next nextRule keys rule' signers witnesses toad receipts bound)
+    pure (Case next nextRule keys rule' signers witnesses cuts adds leaving toad receipts bound)
 
 {- | Whether what the planner keeps meets all that is asked with nothing to spare, and whether it plans exactly the
 rotations whose whole export meets it. The positions and the thresholds are this module's own reading.
 -}
 keepsEnough :: World -> Case -> QC.Property
 keepsEnough world c = QC.ioProperty $ do
-    let b = Born [0x10] (Count 1) (caseNext c) (Raw (caseNextRule c)) (caseWitnesses c) (caseToad c)
+    let b = Born [0x10] (Count 1) (caseNext c) (Raw (caseNextRule c)) (caseWitnesses c) (min 1 (length (caseWitnesses c)))
         identifier = born b
-        rotated = turned b identifier (Turn (caseRevealed c) (Raw (caseRule c)) (caseSigners c) (caseReceipts c) 0)
+        change = Change (caseCuts c) (caseAdds c) (caseLeaving c) (caseToad c)
+        incoming = changed (caseWitnesses c) change
+        rotated = turnedChanging change b identifier (Turn (caseRevealed c) (Raw (caseRule c)) (caseSigners c) (caseReceipts c) 0)
     own <- thresholdRead (caseRule c)
     committed <- thresholdRead (caseNextRule c)
     event <- either fail (pure . last) (streamEvents (stream [identifier, rotated]))
@@ -274,14 +299,25 @@ keepsEnough world c = QC.ioProperty $ do
             satisfied own (length (caseRevealed c)) (IntSet.fromList positions)
                 && satisfied committed (length (caseNext c)) (IntSet.fromList [at | i <- positions, (at, seed) <- zip [0 ..] (caseNext c), seed == caseRevealed c !! i])
         offered = nub [i | pair@(i, _) <- streamSignatures event, verifiedAt (caseRevealed c) pair]
-        receipted = nub [i | pair@(i, _) <- streamReceipts event, verifiedAt (caseWitnesses c) pair]
+        -- the receipts of the witnesses after the rotation, by their positions among them
+        receipted = nub [i | pair@(i, _) <- streamReceipts event, verifiedAt incoming pair]
+        -- the witnesses before the rotation that receipted it, by their positions among those: the ones that stay and the
+        -- ones that leave
+        rosterBefore = map publicRaw (caseWitnesses c)
+        predecessors =
+            nub $
+                [at | i <- receipted, (at, seed) <- zip [0 :: Int ..] (caseWitnesses c), seed == incoming !! i]
+                    <> [at | (key, signature) <- streamReceiptCouples event, verifyEd25519 key message signature, (at, other) <- zip [0 ..] rosterBefore, other == key]
         minimumOutgoing = fmap (\bound -> (length (caseWitnesses c) + fromIntegral bound) `div` 2 + 1) (caseBound c)
-        enough = asked offered && length receipted >= caseToad c && maybe True (length receipted >=) minimumOutgoing
+        enough = asked offered && length receipted >= caseToad c && maybe True (length predecessors >=) minimumOutgoing
     result <- planned world (caseBound c) identifier rotated
     case result of
-        Left refusal -> pure (QC.counterexample ("refused: " <> show refusal) (not enough) `covering` (False, False))
+        Left refusal -> pure (QC.counterexample ("refused: " <> show refusal) (not enough) `covering` (False, False, False))
         Right move -> do
             (signatures, receipts, outgoing) <- attached move
+            let witnessed = aeWitReceipts (rotationEvidence (snd move))
+                paid = moveOutgoingReceipts (fst move)
+                ofALeaver = any (\at -> caseWitnesses c !! at `elem` caseLeaving c) outgoing
             let dropped = length signatures < length offered
             pure $
                 QC.counterexample
@@ -291,16 +327,19 @@ keepsEnough world c = QC.ioProperty $ do
                         , QC.counterexample "a signature is kept twice or does not verify" (nub signatures == signatures && all (`elem` offered) signatures)
                         , QC.counterexample "what is kept does not meet the two signing rules" (asked signatures)
                         , QC.counterexample "a signature can be dropped" (all (\i -> not (asked (delete i signatures))) signatures)
-                        , QC.counterexample "the receipts are not the witness threshold" (length receipts == caseToad c && all (`elem` receipted) receipts && nub receipts == receipts)
-                        , QC.counterexample "the outgoing receipts are not the registry's minimum" (length outgoing == fromMaybe 0 minimumOutgoing && nub outgoing == outgoing && all (`elem` receipted) outgoing)
+                        , QC.counterexample "the receipts are not the witness threshold" (length receipts == caseToad c && nub receipts == receipts)
+                        , QC.counterexample "a receipt is not of the witness at its position after the rotation" (all (verifiedAt incoming) witnessed)
+                        , QC.counterexample "the outgoing receipts are not the registry's minimum" (length outgoing == fromMaybe 0 minimumOutgoing && nub outgoing == outgoing)
+                        , QC.counterexample "an outgoing receipt is not of the witness at its position before the rotation" (all (verifiedAt (caseWitnesses c)) paid)
                         ]
                     )
-                    `covering` (True, dropped)
+                    `covering` (True, dropped, ofALeaver)
   where
-    covering property (plan, dropped) =
+    covering property (plan, dropped, ofALeaver) =
         QC.cover 20 plan "planned" $
             QC.cover 15 (not plan) "refused" $
-                QC.cover 10 dropped "a signature dropped" property
+                QC.cover 10 dropped "a signature dropped" $
+                    QC.cover 2 ofALeaver "an outgoing receipt of a witness that leaves" property
     thresholdRead :: ByteString -> IO Threshold
     thresholdRead spelling = either fail pure (thresholdFromSpelling (if "[" `BS.isPrefixOf` spelling then spelling else B8.filter (/= '"') spelling))
 
@@ -317,6 +356,12 @@ spec = describe "#1000 an advance attaches only as many signatures and receipts 
             (signatures, receipts, outgoing) <- attached planned'
             fits <- fitting world move
             (length signatures, length receipts, length outgoing, fits) `shouldBe` (3, 4, 3, True)
+        it "attaches one outgoing receipt more for the Root's shape under a fault bound of 1, within the limit" $ do
+            world <- newJointWorld 1 1_000
+            planned'@(move, _) <- moved world (Just 1) rootShape rootTurn
+            (signatures, receipts, outgoing) <- attached planned'
+            fits <- fitting world move
+            (length signatures, length receipts, length outgoing, fits) `shouldBe` (3, 4, 4, True)
         it "attaches twenty of the thirty receipts of one key with thirty witnesses, within the limit" $ do
             world <- newJointWorld 0 1_000
             planned'@(move, _) <- moved world (Just 0) thirtyWitnesses thirtyTurn
@@ -353,12 +398,31 @@ spec = describe "#1000 an advance attaches only as many signatures and receipts 
             zipWith verifies [0x70, 0x71, 0x72] (streamReceipts event) `shouldBe` [False, True, True]
             (signatures, receipts, _) <- planned world Nothing identifier spoilt >>= either (fail . show) pure >>= attached
             (signatures, sort receipts) `shouldBe` ([1, 2], [1, 2])
+    describe "a rotation that changes its witnesses" $
+        it "takes its receipts from the witnesses after it, and the outgoing ones from those before it" $ do
+            world <- newJointWorld 0 1_000
+            let b = Born [0x10] (Count 1) [0x20] (Count 1) [0x70, 0x71, 0x72] 2
+                identifier = born b
+                -- 0x70 leaves, 0x71 and 0x72 move up a place, 0x90 comes; all four receipt
+                rotated = turnedChanging (Change [0x70] [0x90] [0x70] 2) b identifier (Turn [0x20] (Count 1) [0x20] 3 0)
+            planned'@(move, export) <- planned world (Just 0) identifier rotated >>= either (fail . show) pure
+            (_, receipts, outgoing) <- attached planned'
+            (receipts, outgoing) `shouldBe` ([0, 1], [0, 1])
+            let verifiesAt seeds (i, signature) = verifyEd25519 (publicRaw (seeds !! i)) (madeEvent rotated) signature
+            aeWitReceipts (rotationEvidence export) `shouldSatisfy` all (verifiesAt [0x71, 0x72, 0x90])
+            moveOutgoingReceipts move `shouldSatisfy` all (verifiesAt [0x70, 0x71, 0x72])
     describe "an export with too few is refused as before" $ do
         let b = Born [0x10] (Count 1) [0x20 .. 0x22] (Count 2) [0x70 .. 0x72] 2
             cases =
                 [ ("signatures of the event's own threshold", Turn [0x20, 0x21, 0x55] (Count 3) [0x20, 0x21] 3 0, Nothing, CurrentQuorumUnsatisfied)
                 , ("signatures of the committed threshold", Turn [0x20, 0x55] (Count 1) [0x20, 0x55] 3 0, Nothing, PriorQuorumUnsatisfied)
                 , ("receipts of the witness threshold", Turn [0x20, 0x21] (Count 2) [0x20, 0x21] 1 0, Nothing, ReceiptQuorumUnsatisfied)
+                ,
+                    ( "outgoing receipts for the registry's fault bound"
+                    , Turn [0x20, 0x21] (Count 2) [0x20, 0x21] 2 0
+                    , Just 1
+                    , JointWitnessRefused "rotation 1 requires 3 distinct predecessor receipts; verified 2"
+                    )
                 ]
         forM_ cases $ \(name, turn, bound, refusal) ->
             it ("too few " <> name) $ do

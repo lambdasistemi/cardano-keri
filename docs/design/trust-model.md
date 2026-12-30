@@ -477,11 +477,11 @@ As the owner of an identifier, I want nobody to be able to end it with a key I
 have already rotated in and use every day, so that a theft costs me a rotation
 and not the identifier.
 
-The keys that sign a rival rotation are the ones the previous event promised.
-When an owner promises a key and then uses that same key for daily signing, a
-thief who takes it can sign a second version of the rotation that dismisses
-every old witness and asks for no receipt. If that were enough, the thief could
-end the identifier for good, and be paid for it.
+The keys that sign a rival rotation are the ones the previous event promised. In
+an ordinary rotation of an identifier with one signing key, the promised key
+becomes the one that signs every day, so a thief who takes the key in daily use can sign a second version of the rotation
+that dismisses every old witness and asks for no receipt. If that were enough,
+the thief could end the identifier for good, and be paid for it.
 
 So a registry created with a
 [witness fault bound](joint-witness-confirmation.md) judges a rival as it judges

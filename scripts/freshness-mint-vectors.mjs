@@ -23,7 +23,7 @@
 //   next key n, digest d       the next-key digest (raw) and the digest text `E` + ... of the same 32 bytes
 //   threshold                  unweighted 1 for the current and the next keys; the model's threshold is `bt`/`toad`
 //   time t                     2026-01-01T00:00:00Z + t seconds, microsecond text
-//   checkpoint                 version 2 Live datum, `sn` = the checkpoint position, key material of the
+//   checkpoint                 version 2 CheckpointLive datum, `sn` = the checkpoint position, key material of the
 //                              establishment event; held by one reference input beside a decoy
 //   reply                      keripy `rpy` body of the reply's facts, signed by the witness; a reply the party does not
 //                              hold carries a signature with one flipped byte
@@ -105,7 +105,7 @@ const saidOf = (label) => qualify('E', blake2b(Buffer.from(label), 32));
 const bool = (b) => C(b ? 1 : 0, []);
 const keyMaterial = (d) => C(0, [L(d.curKeys.map((k) => B(ascii(k)))), d.curThreshold ?? UNW1, L(d.nextKeys.map((k) => B(hex(k)))), d.nextThreshold ?? UNW1, L(d.witnesses.map((k) => B(hex(k)))), I(d.toad)]);
 const liveDatum = (d) => C(1, [C(0, [B(ascii(d.aid ?? AID)), I(d.sn), I(0), bool(false), bool(false), I(0), B('00'.repeat(29)), bool(false), keyMaterial(d)])]);
-const pendingDatum = (sn) => C(1, [C(1, [B(ascii(AID)), I(sn), I(0)])]);
+const convictedDatum = (sn) => C(1, [C(1, [B(ascii(AID)), I(sn), I(0)])]);
 // the approval of a termination of AID: the name the Singular preimage of the application gives (Constr 4 [registry, key])
 const TERMINATION_APPROVAL = hex(blake2b(ser(C(4, [C(0, [B(hex(STATE_POLICY)), B(REGISTRY)]), B(ascii(AID))])), 32));
 const checkpointInput = (datum) => ({ asset: REPRESENTATIVE, quantity: 1, datum: hex(ser(datum)) });
@@ -162,7 +162,7 @@ const oracleRows = (corpus) => {
     const act = cell.action.mint;
     const ks = M.checkpointState(before);
     const sn = before.checkpoint;
-    // no key state: a termination-pending checkpoint; only the clauses checked before the key state can refuse such a cell
+    // no key state: a convicted checkpoint; only the clauses checked before the key state can refuse such a cell
     if (!ks && lean !== 'noReplies' && lean !== 'expiredValidity') throw new Error(`a mint cell refused ${lean} without a checkpoint state: the projection does not cover it`);
     const first = act.replies[0];
     const carried = first ? carriedOfFacts(first.facts) : carriedOfFacts({ s: 0, d: 0, ee: sn, k: ks ? ks.key : 0, n: ks ? ks.next : 0, b: ks ? ks.witnesses : [], bt: ks ? ks.threshold : 0 });
@@ -190,7 +190,7 @@ const oracleRows = (corpus) => {
     }
     const row = {
       lean, chain: lean === 'ok' ? 'minted' : verdict, note, redeemer: { seed: SEED, aid: AID, carried, replies: sorted },
-      inputs: [{ asset: null, quantity: 0, datum: null }, checkpointInput(ks ? liveDatum(datumOfState(ks, sn)) : pendingDatum(sn))],
+      inputs: [{ asset: null, quantity: 0, datum: null }, checkpointInput(ks ? liveDatum(datumOfState(ks, sn)) : convictedDatum(sn))],
       inclusive: true, upper: lean === 'expiredValidity' ? null : timeMs(act.upper), bodies,
       listed: (ks ? ks.witnesses : []).map((w) => hex(witness(w).raw)),
       codec: codecOf(act.replies, listed),
@@ -356,8 +356,8 @@ const handRows = () => {
     no('auth_no_input_holds_the_asset', 'notCheckpointState', 'no reference input holds the representative asset', { inputs: [{ asset: null, quantity: 0, datum: null }], replies: [{ w: 1, dt: at(5) }] }),
     no('auth_asset_of_another_identifier', 'notCheckpointState', 'the held asset is the representative asset of another identifier', { inputs: [{ asset: hex(blake2b(Buffer.from('another identifier'), 32)), quantity: 1, datum: hex(ser(liveDatum({ sn: 3, curKeys: [qualify('D', be32(10))], nextKeys: [be32(11)], witnesses: [1, 2, 3].map((w) => witness(w).raw), toad: 2 }))) }], replies: [{ w: 1, dt: at(5) }] }),
     no('auth_quantity_two', 'notCheckpointState', 'the output holds two units of the asset', { inputs: [{ ...checkpointInput(liveDatum({ sn: 3, curKeys: [qualify('D', be32(10))], nextKeys: [be32(11)], witnesses: [1, 2, 3].map((w) => witness(w).raw), toad: 2 })), quantity: 2 }], replies: [{ w: 1, dt: at(5) }] }),
-    no('auth_no_inline_datum', 'notCheckpointState', 'the output holds the asset and no inline datum', { inputs: [{ ...checkpointInput(pendingDatum(3)), datum: null }], replies: [{ w: 1, dt: at(5) }] }),
-    no('auth_termination_pending', 'notCheckpointState', 'the datum is a termination-pending checkpoint', { inputs: [checkpointInput(pendingDatum(3))], replies: [{ w: 1, dt: at(5) }] }),
+    no('auth_no_inline_datum', 'notCheckpointState', 'the output holds the asset and no inline datum', { inputs: [{ ...checkpointInput(convictedDatum(3)), datum: null }], replies: [{ w: 1, dt: at(5) }] }),
+    no('auth_checkpoint_convicted', 'notCheckpointState', 'the datum is a convicted checkpoint', { inputs: [checkpointInput(convictedDatum(3))], replies: [{ w: 1, dt: at(5) }] }),
     no('auth_datum_of_another_identifier', 'notCheckpointState', 'the datum names another identifier', { inputs: [checkpointInput(liveDatum({ aid: 'E' + 'B'.repeat(43), sn: 3, curKeys: [qualify('D', be32(10))], nextKeys: [be32(11)], witnesses: [1, 2, 3].map((w) => witness(w).raw), toad: 2 }))], replies: [{ w: 1, dt: at(5) }] }),
     no('auth_weighted_threshold', 'notCheckpointState', 'the datum holds a weighted threshold, which is not rendered', { inputs: [checkpointInput(liveDatum({ sn: 3, curKeys: [qualify('D', be32(10))], curThreshold: C(1, [L([L([C(0, [I(1), I(1)])])])]), nextKeys: [be32(11)], witnesses: [1, 2, 3].map((w) => witness(w).raw), toad: 2 }))], replies: [{ w: 1, dt: at(5) }] }),
     // between a termination booking and its fold the application holds the unit at its own address with no datum

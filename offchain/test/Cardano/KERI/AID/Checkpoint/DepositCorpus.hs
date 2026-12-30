@@ -8,7 +8,7 @@ simulator/checkpoint-simulator-corpus.json. DO NOT EDIT.
 
 The same 150 cells the Aiken module
 @checkpoint_register_deposit_corpus_tests@ runs: parameters @P = 2@,
-@B = 5@, @D = 1000@, every live state, the pending state, a requested
+@B = 5@, @D = 1000@, every live state, the convicted state, a requested
 sequence number earlier than, equal to and later than the state's, under an
 oracle that evidences the rotation and authorizes the deposit and one that does
 neither. Pools are in Lean units; the expected verdict is the Lean's.
@@ -21,8 +21,8 @@ module Cardano.KERI.AID.Checkpoint.DepositCorpus (
 -- | One deposit-rotation cell.
 data DepositCell = DepositCell
     { dcName :: String
-    , dcPending :: Bool
-    -- ^ the state is a termination pending
+    , dcConvicted :: Bool
+    -- ^ the state is a convicted checkpoint
     , dcPoisoned :: Bool
     , dcFrozen :: Bool
     , dcToppedUp :: Bool
@@ -40,8 +40,8 @@ data DepositCell = DepositCell
 depositCells :: [DepositCell]
 depositCells =
     [ DepositCell
-        { dcName = "cell_pending_s1_sn0_e0"
-        , dcPending = True
+        { dcName = "cell_checkpoint_convicted_s1_sn0_e0"
+        , dcConvicted = True
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -52,8 +52,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_pending_s1_sn0_e1"
-        , dcPending = True
+        { dcName = "cell_checkpoint_convicted_s1_sn0_e1"
+        , dcConvicted = True
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -64,8 +64,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_pending_s1_sn1_e0"
-        , dcPending = True
+        { dcName = "cell_checkpoint_convicted_s1_sn1_e0"
+        , dcConvicted = True
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -76,8 +76,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_pending_s1_sn1_e1"
-        , dcPending = True
+        { dcName = "cell_checkpoint_convicted_s1_sn1_e1"
+        , dcConvicted = True
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -88,8 +88,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_pending_s1_sn2_e0"
-        , dcPending = True
+        { dcName = "cell_checkpoint_convicted_s1_sn2_e0"
+        , dcConvicted = True
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -100,8 +100,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_pending_s1_sn2_e1"
-        , dcPending = True
+        { dcName = "cell_checkpoint_convicted_s1_sn2_e1"
+        , dcConvicted = True
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -112,8 +112,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s3_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s3_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -124,8 +124,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s3_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s3_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -136,8 +136,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s3_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s3_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -148,8 +148,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s3_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s3_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = False
@@ -160,441 +160,9 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s3_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s3_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s3_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s4_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s4_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s4_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s4_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s4_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s4_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s5_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s5_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s5_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s5_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s5_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s5_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s6_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s6_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s6_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s6_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s6_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s6_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s7_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s7_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s7_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s7_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s7_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s7_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 2
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s8_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s8_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s8_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s8_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s8_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s8_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = False
-        , dcPool = 3
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s9_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = True
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s9_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = True
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s9_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = True
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s9_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = True
-        , dcFrozen = False
-        , dcToppedUp = False
-        , dcPool = 1
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s9_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
         , dcPool = 1
@@ -604,8 +172,440 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s9_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s3_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s4_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s4_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s4_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s4_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s4_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s4_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s5_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s5_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s5_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s5_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s5_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s5_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s6_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s6_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s6_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s6_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s6_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s6_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s7_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s7_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s7_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s7_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s7_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s7_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 2
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s8_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s8_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s8_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s8_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s8_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s8_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = False
+        , dcPool = 3
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s9_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s9_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s9_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s9_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s9_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = False
+        , dcPool = 1
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s9_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -616,8 +616,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s10_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s10_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -628,8 +628,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s10_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s10_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -640,8 +640,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s10_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s10_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -652,8 +652,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s10_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s10_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -664,8 +664,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s10_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s10_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -676,8 +676,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s10_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s10_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -688,8 +688,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s11_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s11_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -700,8 +700,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s11_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s11_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -712,8 +712,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s11_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s11_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -724,8 +724,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s11_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s11_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -736,8 +736,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s11_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s11_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -748,8 +748,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s11_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s11_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = False
@@ -760,8 +760,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s12_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s12_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -772,8 +772,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s12_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s12_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -784,8 +784,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s12_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s12_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -796,8 +796,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s12_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s12_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -808,8 +808,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s12_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s12_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -820,8 +820,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s12_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s12_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -832,8 +832,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s13_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s13_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -844,8 +844,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s13_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s13_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -856,8 +856,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s13_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s13_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -868,8 +868,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s13_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s13_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -880,8 +880,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s13_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s13_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -892,8 +892,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s13_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s13_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -904,8 +904,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s14_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s14_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -916,8 +916,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s14_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s14_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -928,8 +928,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s14_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s14_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -940,8 +940,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s14_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s14_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -952,8 +952,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s14_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s14_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -964,8 +964,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s14_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s14_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = False
@@ -976,8 +976,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s15_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s15_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = True
@@ -988,8 +988,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s15_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s15_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = True
@@ -1000,8 +1000,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s15_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s15_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = True
@@ -1012,8 +1012,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s15_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s15_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = False
         , dcFrozen = False
         , dcToppedUp = True
@@ -1024,441 +1024,9 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s15_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s15_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s15_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s16_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s16_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s16_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s16_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s16_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s16_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s17_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s17_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s17_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s17_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s17_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s17_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s18_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s18_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s18_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s18_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s18_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s18_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s19_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s19_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s19_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s19_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s19_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s19_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 2
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s20_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s20_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s20_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s20_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s20_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = 1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = True
-        }
-    , DepositCell
-        { dcName = "cell_present_s20_sn2_e1"
-        , dcPending = False
-        , dcPoisoned = False
-        , dcFrozen = True
-        , dcToppedUp = True
-        , dcPool = 3
-        , dcSnRelation = 1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s21_sn0_e0"
-        , dcPending = False
-        , dcPoisoned = True
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = -1
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s21_sn0_e1"
-        , dcPending = False
-        , dcPoisoned = True
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = -1
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s21_sn1_e0"
-        , dcPending = False
-        , dcPoisoned = True
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = 0
-        , dcRotationEvidenced = True
-        , dcDepositAuthorized = True
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s21_sn1_e1"
-        , dcPending = False
-        , dcPoisoned = True
-        , dcFrozen = False
-        , dcToppedUp = True
-        , dcPool = 1
-        , dcSnRelation = 0
-        , dcRotationEvidenced = False
-        , dcDepositAuthorized = False
-        , dcAccepted = False
-        }
-    , DepositCell
-        { dcName = "cell_present_s21_sn2_e0"
-        , dcPending = False
-        , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
         , dcPool = 1
@@ -1468,8 +1036,440 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s21_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s15_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s16_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s16_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s16_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s16_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s16_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s16_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s17_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s17_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s17_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s17_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s17_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s17_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s18_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s18_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s18_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s18_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s18_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s18_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s19_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s19_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s19_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s19_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s19_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s19_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 2
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s20_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s20_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s20_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s20_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s20_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s20_sn2_e1"
+        , dcConvicted = False
+        , dcPoisoned = False
+        , dcFrozen = True
+        , dcToppedUp = True
+        , dcPool = 3
+        , dcSnRelation = 1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s21_sn0_e0"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = -1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s21_sn0_e1"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = -1
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s21_sn1_e0"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = 0
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s21_sn1_e1"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = 0
+        , dcRotationEvidenced = False
+        , dcDepositAuthorized = False
+        , dcAccepted = False
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s21_sn2_e0"
+        , dcConvicted = False
+        , dcPoisoned = True
+        , dcFrozen = False
+        , dcToppedUp = True
+        , dcPool = 1
+        , dcSnRelation = 1
+        , dcRotationEvidenced = True
+        , dcDepositAuthorized = True
+        , dcAccepted = True
+        }
+    , DepositCell
+        { dcName = "cell_checkpoint_live_s21_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1480,8 +1480,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s22_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s22_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1492,8 +1492,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s22_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s22_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1504,8 +1504,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s22_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s22_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1516,8 +1516,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s22_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s22_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1528,8 +1528,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s22_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s22_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1540,8 +1540,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s22_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s22_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1552,8 +1552,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s23_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s23_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1564,8 +1564,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s23_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s23_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1576,8 +1576,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s23_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s23_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1588,8 +1588,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s23_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s23_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1600,8 +1600,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s23_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s23_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1612,8 +1612,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s23_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s23_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = False
         , dcToppedUp = True
@@ -1624,8 +1624,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s24_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s24_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1636,8 +1636,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s24_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s24_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1648,8 +1648,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s24_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s24_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1660,8 +1660,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s24_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s24_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1672,8 +1672,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s24_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s24_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1684,8 +1684,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s24_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s24_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1696,8 +1696,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s25_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s25_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1708,8 +1708,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s25_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s25_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1720,8 +1720,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s25_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s25_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1732,8 +1732,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s25_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s25_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1744,8 +1744,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s25_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s25_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1756,8 +1756,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s25_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s25_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1768,8 +1768,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s26_sn0_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s26_sn0_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1780,8 +1780,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s26_sn0_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s26_sn0_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1792,8 +1792,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s26_sn1_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s26_sn1_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1804,8 +1804,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s26_sn1_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s26_sn1_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1816,8 +1816,8 @@ depositCells =
         , dcAccepted = False
         }
     , DepositCell
-        { dcName = "cell_present_s26_sn2_e0"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s26_sn2_e0"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True
@@ -1828,8 +1828,8 @@ depositCells =
         , dcAccepted = True
         }
     , DepositCell
-        { dcName = "cell_present_s26_sn2_e1"
-        , dcPending = False
+        { dcName = "cell_checkpoint_live_s26_sn2_e1"
+        , dcConvicted = False
         , dcPoisoned = True
         , dcFrozen = True
         , dcToppedUp = True

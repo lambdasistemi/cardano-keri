@@ -7,14 +7,14 @@ open Checkpoint Checkpoint.Suspension
 open Checkpoint.Suspension.Scenarios (p first second tip moved)
 
 def checks : List (String × Bool) := [
-  ("chainCheck", replay p reuse 0 (.ordinary .keyUnknown) attack == some (.claimed tip bet)),
-  ("reusedRefuted", stepFn p reuse (.refuteEarlier first 2) 3 (.claimed tip bet) ==
-    some (refutedFlow 2, .ordinary (.present moved))),
+  ("chainCheck", replay p reuse 0 (.base .keyUnknown) attack == some (.checkpointClaimed tip bet)),
+  ("reusedRefuted", stepFn p reuse (.refuteEarlier first 2) 3 (.checkpointClaimed tip bet) ==
+    some (refutedFlow 2, .base (.checkpointLive moved))),
   ("upperBound",
     stepFn p (evidence 21 2 1 true true) (.refuteEarlier sibling 2) 3
-      (.claimed tip honestClaim) == none &&
+      (.checkpointClaimed tip honestClaim) == none &&
     stepFn p (evidence 40 4 1 true true) (.refuteEarlier second 2) 3
-      (.claimed tip honestClaim) == none),
+      (.checkpointClaimed tip honestClaim) == none),
   ("control", (present (evidence 10 1 1 true true) forked 3).isSome),
   ("commitment", present (evidence 10 1 1 false true) forked 3 == none),
   ("signature", present (evidence 10 1 1 true false) forked 3 == none),
@@ -22,9 +22,9 @@ def checks : List (String × Bool) := [
   ("receiptTime", present (evidence 10 1 9 true true) forked 8 == none &&
     (present (evidence 10 1 9 true true) forked 9).isSome),
   ("payment", present (evidence 10 1 1 true true) forked 3 ==
-    some (refutedFlow 2, .ordinary (.present { moved with sn := 1 }))),
+    some (refutedFlow 2, .base (.checkpointLive { moved with sn := 1 }))),
   ("suspendedRefused",
-    stepFn p reuse (.refuteEarlier first 2) 9 (.suspended tip second) == none)]
+    stepFn p reuse (.refuteEarlier first 2) 9 (.checkpointSuspended tip second) == none)]
 
 #eval checks.forM fun (name, value) => IO.println s!"PROBE {name} {value}"
 

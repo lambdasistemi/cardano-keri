@@ -1,9 +1,10 @@
 # The M1 identity model
 
-As an identity owner, keep a checkpoint alive — bonds, rotations, freeze and
+As an identity owner, keep a checkpoint live — bonds, rotations, freeze and
 unfreeze — until it is convicted; there is no owner exit, no parking and no
-revival. As a relying party, see a checkpoint that is either alive or
-convicted, and refuse pending outputs. Conviction starts pending termination;
+revival. As a relying party of the base machine, which records no claim,
+see a checkpoint that is not convicted or convicted, and refuse convicted
+outputs; a claimed or suspended checkpoint belongs to the suspension machine. A conviction leaves the checkpoint convicted;
 an associated consuming fold makes the key terminal. Registration can lock the
 deposit and checkpoint bonds indefinitely. A basic non-transferable identifier
 cannot rotate. An abandoning rotation leaves no commitments for another

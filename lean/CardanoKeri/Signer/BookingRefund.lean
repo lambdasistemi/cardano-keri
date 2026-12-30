@@ -98,7 +98,7 @@ theorem signed_booking_commits_the_signers_refund_bytes (i : Interpretation) (en
     ∃ output data bytes committed, o.outputs[index]? = some output ∧
       decoded i.decode output = some (.registration data) ∧ i.ledgerBytes payer = some bytes ∧
       i.decodeCheckpoint data.initialDatum = some committed ∧ i.keyOf committed.aid = data.key ∧
-      committed.state = .present ⟨0, 0, false, false, data.bookedAt, bytes, 0, false⟩ := by
+      committed.state = .checkpointLive ⟨0, 0, false, false, data.bookedAt, bytes, 0, false⟩ := by
   obtain ⟨output, here, ok⟩ := booked_output_of_accepted accepts.1.1 books
   obtain ⟨data, _, reads, _, _, _, _, _, _, _, _, _, _, initial⟩ :=
     booking_inversion i env rp cp release o ok

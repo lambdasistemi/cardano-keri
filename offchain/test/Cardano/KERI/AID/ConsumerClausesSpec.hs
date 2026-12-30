@@ -36,12 +36,12 @@ import Cardano.KERI.AID.ConsumerVectorsSpec (
     IdentityRow (..),
     checkpointCredential,
     contextOf,
+    convictedDatumOf,
     environmentOf,
     holdingOf,
     identityOf,
     liveDatumOf,
     maturityWindow,
-    pendingDatumOf,
     unhex,
  )
 import Data.ByteString (ByteString)
@@ -251,8 +251,8 @@ spec = describe "Consumer predicate clauses" $ do
                 `shouldBe` [DatumNotDecodedForAid, CheckpointFrozen]
             with (Just (liveDatum other True False (accepting - maturityWindow + 1)))
                 `shouldBe` [DatumNotDecodedForAid, CheckpointPoisoned, CheckpointJuvenile]
-            with (Just (pendingDatumOf (BC.pack other)))
-                `shouldBe` [DatumNotDecodedForAid, CheckpointTerminationPending]
+            with (Just (convictedDatumOf (BC.pack other)))
+                `shouldBe` [DatumNotDecodedForAid, CheckpointConvicted]
     describe "the state is consumable" $ do
         let with d = refusalsOf accepting (environmentOf cx) cx genuine{ooDatum = DatumInline d}
         it "refuses a frozen checkpoint" $

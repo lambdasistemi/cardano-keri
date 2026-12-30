@@ -203,7 +203,7 @@ def Authorization.env (a : Authorization) : Env :=
     quorum := fun _ => false, convictionContext := fun _ _ => none, convictionRival := fun _ _ => none }
 
 def Authorization.step (a : Authorization) : Option (Flow × State) :=
-  stepFn params a.env (.rotate a.base.newSn .deposit 0) 200 (.present a.base.state)
+  stepFn params a.env (.rotate a.base.newSn .deposit 0) 200 (.checkpointLive a.base.state)
 
 /-! ## Rendering -/
 
@@ -222,7 +222,7 @@ def intentJson (i : DepositIntent) : Json := Json.mkObj [
   ("deposit", natJson i.deposit)]
 
 def inputJson (c : IntentCase) : Json := Json.mkObj [
-  ("spent", stateJson (.present c.state)), ("observed", observedJson c.observed), ("newSn", natJson c.newSn)]
+  ("spent", stateJson (.checkpointLive c.state)), ("observed", observedJson c.observed), ("newSn", natJson c.newSn)]
 
 def intentRow (c : IntentCase) : Json := Json.mkObj [
   ("id", toJson c.id), ("note", toJson c.note), ("input", inputJson c),

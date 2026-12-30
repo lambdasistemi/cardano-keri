@@ -7,7 +7,7 @@
 //       the scenario's constants and requests, and the names the Lean fixes
 //   onchain/validators/keri_application_rows_tests.ak
 //       one test per Lean row (bookings, folds, returns, the delivered
-//       checkpoint, the pending termination) and per approval row, against the
+//       checkpoint, the convicted checkpoint) and per approval row, against the
 //       real validator
 //
 //   node scripts/application-vectors.mjs            # write both modules
@@ -122,7 +122,7 @@ const generate = () => {
   if (!cpj || cpj.Mc !== Number(shortNote[1])) throw new Error('the checkpoint parameters changed shape');
   // The registry deposit is the checkpoint deposit plus the freeze bond (the vectors satisfy it; the Lean does not require it).
   if (cpj.D + cpj.B !== Number(shortNote[2])) throw new Error('the registry deposit is not the checkpoint deposit plus the freeze bond');
-  // The registry's minimum ADA (the pending output of a conviction holds exactly it) and the carrier of a
+  // The registry's minimum ADA (the convicted output of a conviction holds exactly it) and the carrier of a
   // termination request (Mr): applied parameters of the validator, as the Lean's model parameters. The booking
   // rows are read against them below.
   const checkpointMinimumAda = cpj.Mc;
@@ -182,7 +182,7 @@ const generate = () => {
     if (t.approval.policy !== a0.approval.policy || t.registryName !== a0.registryName) throw new Error(`termination approval ${t.id}: another policy or registry`);
     return t;
   });
-  // The release verdicts: the datum is the checkpoint datum the pending output carries, the mint is
+  // The release verdicts: the datum is the checkpoint datum the convicted output carries, the mint is
   // read as (policy, name, quantity); the approval named is the first termination approval.
   const releases = data.releases.map((r) => {
     if (r.verdict !== 'released' && r.verdict !== 'kept') throw new Error(`release ${r.id}: verdict ${r.verdict}`);
@@ -250,7 +250,7 @@ const generate = () => {
   bookVariant('booking-topped-up', 9015);
   bookVariant('booking-born-later', 9016);
   bookVariant('booking-other-refund', 9017);
-  bookVariant('booking-pending-termination', 9018);
+  bookVariant('booking-convicted-checkpoint', 9018);
   bookVariant('booking-other-aid', 9019);
   add('booking-pool-below-premium', 'booking', `${B}data: rows.request_data(9007), lovelace: 17 }`, bookShape(17));
   add('booking-unrecorded-refund', 'booking', `${B}data: rows.request_data(9008) }`, bookShape(18));
@@ -308,15 +308,15 @@ const generate = () => {
   add('termination-return', 'termination', `${T}redeemer: ReturnRegistration, donation: 0 }`, termShape({ donation: 0 }));
   const TB = 'TerminationBooking { ..requests.termination_booking(), ';
   const bookTermination = (index, registry = 'requests.registry()', key = 'rows.key_e') =>
-    `BookTermination { pending: requests.pending_reference(), output_index: ${index}, registry: ${registry}, key: ${key} }`;
+    `BookTermination { convicted: requests.convicted_reference(), output_index: ${index}, registry: ${registry}, key: ${key} }`;
   const tbShape = (extra = {}) => ({ validity: [12, 15], referenced: 1, donation: 0, inputs: [[4, 'checkpoint']], outputs: [[3, 'app'], [1, 'spender']], ...extra });
   add('termination-booking', 'termination-booking', 'requests.termination_booking()', tbShape());
-  add('termination-booking-live-checkpoint', 'termination-booking', `${TB}pending_datum: rows.initial_datum(0) }`, tbShape());
-  add('termination-booking-other-aid', 'termination-booking', `${TB}pending_datum: requests.pending_datum_of(rows.key_e2) }`, tbShape());
+  add('termination-booking-live-checkpoint', 'termination-booking', `${TB}convicted_datum: rows.initial_datum(0) }`, tbShape());
+  add('termination-booking-other-aid', 'termination-booking', `${TB}convicted_datum: requests.convicted_datum_of(rows.key_e2) }`, tbShape());
   add('termination-booking-other-key', 'termination-booking', `${TB}key: rows.key_e2, actions: [${bookTermination(0, 'requests.registry()', 'rows.key_e2')}] }`, tbShape());
-  add('termination-booking-at-other-address', 'termination-booking', `${TB}pending_address: rows.other_address }`, tbShape({ inputs: [[4, 'other']] }));
-  add('termination-booking-pending-one-more', 'termination-booking', `${TB}pending_lovelace: 5 }`, tbShape({ inputs: [[5, 'checkpoint']] }));
-  add('termination-booking-without-active-token', 'termination-booking', `${TB}pending_holds_active: False }`, tbShape());
+  add('termination-booking-at-other-address', 'termination-booking', `${TB}convicted_address: rows.other_address }`, tbShape({ inputs: [[4, 'other']] }));
+  add('termination-booking-convicted-one-more', 'termination-booking', `${TB}convicted_lovelace: 5 }`, tbShape({ inputs: [[5, 'checkpoint']] }));
+  add('termination-booking-without-active-token', 'termination-booking', `${TB}convicted_holds_active: False }`, tbShape());
   add('termination-booking-request-one-more', 'termination-booking', `${TB}request_lovelace: 4 }`, tbShape({ outputs: [[4, 'app'], [1, 'spender']] }));
   add('termination-booking-request-one-less', 'termination-booking', `${TB}request_lovelace: 2 }`, tbShape({ outputs: [[2, 'app'], [1, 'spender']] }));
   add('termination-booking-request-datum', 'termination-booking', `${TB}request_datum: InlineDatum(rows.initial_datum(0)) }`, tbShape());
@@ -409,7 +409,7 @@ use aiken/primitive/bytearray
 use cardano/address.{Address, Pointer, Script, VerificationKey}
 use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{RegistrationData}
-use cardano_keri/checkpoint/datum.{KeyMaterial, Live, TerminationPending}
+use cardano_keri/checkpoint/datum.{KeyMaterial, CheckpointConvicted, CheckpointLive}
 use singular_state/preimage.{RegistryIdentity}
 
 /// The booking attestation policy of Application.Vectors.env.
@@ -430,7 +430,7 @@ pub const pointer_refund_address: Address =
     stake_credential: Some(Pointer { slot_number: 1, transaction_index: 2, certificate_index: 3 }),
   }
 
-/// The registry's minimum ADA (Lean \`Mc\`): a convicted checkpoint's pending output
+/// The registry's minimum ADA (Lean \`Mc\`): a convicted checkpoint's output
 /// holds exactly it.
 pub const checkpoint_minimum_ada: Int = ${checkpointMinimumAda}
 
@@ -480,18 +480,18 @@ fn live_of(
   topped_up: Bool,
   keys: KeyMaterial,
 ) -> Data {
-  expect Live { aid, .. } = datum.read(initial_datum(0))
+  expect CheckpointLive { aid, .. } = datum.read(initial_datum(0))
   datum.write(
-    Live { aid, sn, epoch, poisoned, frozen, born_at, refund_to, topped_up, keys },
+    CheckpointLive { aid, sn, epoch, poisoned, frozen, born_at, refund_to, topped_up, keys },
   )
 }
 
 /// The checkpoint datum of \`aidE\` in another state than the initial one, one
 /// field at a time: 1 sequence number 7, 2 epoch 3, 3 poisoned, 4 frozen,
 /// 5 topped up, 6 born one slot after the booking bound, 7 refunding to the other
-/// address, 8 a pending termination, 9 the initial state with other key material.
+/// address, 8 a convicted datum, 9 the initial state with other key material.
 pub fn variant(which: Int) -> Data {
-  expect Live { aid, sn, epoch, poisoned, frozen, born_at, refund_to, topped_up, keys } =
+  expect CheckpointLive { aid, sn, epoch, poisoned, frozen, born_at, refund_to, topped_up, keys } =
     datum.read(initial_datum(0))
   when which is {
     1 -> live_of(7, epoch, poisoned, frozen, born_at, refund_to, topped_up, keys)
@@ -511,7 +511,7 @@ pub fn variant(which: Int) -> Data {
         topped_up,
         keys,
       )
-    8 -> datum.write(TerminationPending { aid, sn: 0, epoch: 0 })
+    8 -> datum.write(CheckpointConvicted { aid, sn: 0, epoch: 0 })
     9 ->
       live_of(
         sn,
@@ -615,7 +615,7 @@ ${termApprovals.map((t) => `    LeanTerminationApproval {
 /// The state policy the Lean names the registry of its release rows by.
 pub const lean_state_policy: ByteArray = #"${a0.input.statePolicy}"
 
-/// A pending output's datum offered to the checkpoint validator, with the
+/// A convicted output's datum offered to the checkpoint validator, with the
 /// mint of the transaction as (policy, name, quantity), and the Lean verdict.
 pub type LeanRelease {
   datum: ByteArray,
@@ -746,7 +746,7 @@ test ${t.id.replace(/-/g, '_')}_has_the_lean_preimage_and_name() {
 `);
   const releaseTestsText = `//// Generated by scripts/application-vectors.mjs from lean/application-vectors.json. Do not edit.
 ////
-//// The five release verdicts of the Lean: a pending output offered to the checkpoint
+//// The five release verdicts of the Lean: a convicted output offered to the checkpoint
 //// validator's \`Release\` spend, with the mint of the transaction, run against the real
 //// validator applied to the Lean's own registry and application policy. The redeemer is
 //// constructor 5 with no fields.
@@ -781,7 +781,7 @@ fn minted(items: List<(ByteArray, ByteArray, Int)>) -> Value {
 fn released(k: Int) -> Bool {
   expect Some(lean) = list.at(rows.lean_releases, k)
   expect Some(datum) = cbor.deserialise(lean.datum)
-  let pending =
+  let convicted =
     Output {
       address: from_script(policy),
       value: from_lovelace(4),
@@ -791,7 +791,7 @@ fn released(k: Int) -> Bool {
   let tx =
     Transaction {
       ..placeholder,
-      inputs: [Input { output_reference: spent_ref(), output: pending }],
+      inputs: [Input { output_reference: spent_ref(), output: convicted }],
       mint: minted(lean.mint),
     }
   checkpoint_register.checkpoint_register.spend(
@@ -826,7 +826,7 @@ test release_${r.id.replace(/-/g, '_').replace(/^release_/, '')}() {
 ////
 //// Every Lean row of KERI's application beyond the configuration record, run
 //// against the real validator: bookings, folds, returns, the delivered
-//// checkpoint's own spend, the pending termination, and the three approval
+//// checkpoint's own spend, the convicted checkpoint's termination, and the three approval
 //// rows. The scenario is built by \`keri_application_requests\` from the constants of
 //// \`application/row_vectors\`; the verdict of each test is the row's.
 ////

@@ -1263,7 +1263,7 @@
                     "kind": "active",
                     "output": 111
                   },
-                  "pendingSpend": null,
+                  "convictedSpend": null,
                   "token": 0
                 }
               ],
@@ -1359,7 +1359,7 @@
                     "kind": "active",
                     "output": 111
                   },
-                  "pendingSpend": {
+                  "convictedSpend": {
                     "aid": 11,
                     "position": {
                       "epoch": 1,
@@ -1470,7 +1470,7 @@
                 "policy": 9
               }
             ],
-            "pendingReference": {
+            "convictedReference": {
               "index": 0,
               "tx": 105
             },

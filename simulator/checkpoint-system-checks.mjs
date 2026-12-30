@@ -99,7 +99,7 @@ assert.equal(bondResult.error, 'checkpoint-registration-facts-mismatch');
 assert.equal(systemProperties({...first, params: differentBonds})[bookedFacts].holds, false);
 for (const field of each('booked facts altered', ['bornAt', 'refundTo', 'pool'])) {
   const changed = structuredClone(first.result);
-  changed.ok.state.aids[0].state.present.l[field]++;
+  changed.ok.state.aids[0].state.checkpointLive.l[field]++;
   assert.equal(systemProperties(first, changed)[bookedFacts].holds, false, field);
 }
 const scopeTrace = corpus.traces.find(trace => trace.name === 'identity-bound-authorizations');
@@ -121,7 +121,7 @@ assert.equal(writerControl(w => w.rotations = [], firstRotation).error, 'checkpo
 assert.equal(writerControl(w => w.rotations[0].signed.signatures = [], firstRotation).error, 'checkpoint-rotation-writer-mismatch');
 const observed = writerControl(() => {}, firstRotation).ok.state.aids[0];
 assert.deepEqual(observed.writer.rotation.previous, observed.origin.inception);
-assert.equal(observed.writer.rotation.event.event.sn, observed.state.present.l.sn);
+assert.equal(observed.writer.rotation.event.event.sn, observed.state.checkpointLive.l.sn);
 // Each change describes an accepted last rotation. The conviction must still
 // match that writer, including the witnesses accumulated along its history.
 const journey = corpus.traces.find(trace => trace.name === 'retained-associated-completion');
@@ -185,5 +185,5 @@ for (const [name, bound, accepted] of each('command line traces replayed', [['se
   const result = JSON.parse(execFileSync(process.execPath, [cli, '--trace', name, '--max-equivocators', bound]));
   assert.equal(String(result.state.maxEquivocators), bound);
   assert.equal(Boolean(result.records[1].result.ok), accepted);
-  if (accepted) assert.equal(result.state.aids[0].state.present.l.sn, 2);
+  if (accepted) assert.equal(result.state.aids[0].state.checkpointLive.l.sn, 2);
 }

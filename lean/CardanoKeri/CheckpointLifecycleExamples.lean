@@ -45,8 +45,8 @@ def live : Live := ⟨0, 0, false, false, 1, 42, 5, false⟩
 def rotatedLive : Live := ⟨1, 1, false, false, 1, 42, 4, false⟩
 /-- The deployment these examples run in. -/
 def deployment : Deployment := 21
-def registered : Sys := (Sys.init deployment).installOrigin 11 (.present live) origin
-def rotated : Sys := registered.set 11 (.present rotatedLive)
+def registered : Sys := (Sys.init deployment).installOrigin 11 (.checkpointLive live) origin
+def rotated : Sys := registered.set 11 (.checkpointLive rotatedLive)
   (some (.rotation origin.inception (Duplicity.writerFixture 11 1 .rotation)))
 /-- Cora's commitment: it names AID 11, this deployment, the key state after the
 rotation and the evidence
@@ -58,16 +58,16 @@ def commitment : Commitment := {
   payee := 7, openedAt := 4, eligibleAfter := 5, expiresAt := 20, marker := 1 }
 def committed : Sys :=
   { rotated with commitments := fun k => if k = commitment.marker then some commitment else rotated.commitments k }
-def pending : Sys := (committed.set 11 (.terminationPending rotatedLive.hash) none ((env 11).convictionSpend 1 1)).retire commitment.marker
+def checkpointConvicted : Sys := (committed.set 11 (.checkpointConvicted rotatedLive.hash) none ((env 11).convictionSpend 1 1)).retire commitment.marker
 
-def registryPending : CardanoKeri.Registry.Sys := CardanoKeri.Registry.Examples.pending
+def registryCheckpointConvicted : CardanoKeri.Registry.Sys := CardanoKeri.Registry.Examples.checkpointConvicted
 def registryEntry : CardanoKeri.Registry.TerminationEntry := CardanoKeri.Registry.Examples.terminationEntry
 def registryBooked : CardanoKeri.Registry.Sys := CardanoKeri.Registry.Examples.terminationBooked
 
 def association : PendingAssociation := {
   origin := origin, keyState := rotatedLive.hash, reference := ⟨200, 0⟩,
   entry := registryEntry, booked := registryBooked }
-def booked : Sys := pending.associate 11 association
+def booked : Sys := checkpointConvicted.associate 11 association
 def completed : Sys := booked.finish 11
 
 /-- Given the complete parameters and hypotheses:
@@ -97,7 +97,7 @@ SysStep p env (Sys.init deployment) registered
 -/
 theorem registered_step : SysStep p env (Sys.init deployment) registered := by
   apply SysStep.register
-  exact ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .present live,
+  exact ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .checkpointLive live,
     CardanoKeri.Registry.Examples.p, CardanoKeri.Registry.Examples.env, CardanoKeri.Registry.Examples.cfg, registrationReceipt, CardanoKeri.Registry.Examples.registration, origin,
     rfl, rfl, Step.register 1 42 5 (by decide), delivered_origin, ⟨by decide, by decide⟩, rfl⟩
 
@@ -113,7 +113,7 @@ SysStep p env registered rotated
 theorem rotated_step : SysStep p env registered rotated := by
   apply SysStep.local
   refine ⟨11, .rotate 1 .keep 6, 3, { hunter := some { addr := 6, pool := 1 } },
-    .present rotatedLive, ?_, ?_, ?_, rfl⟩
+    .checkpointLive rotatedLive, ?_, ?_, ?_, rfl⟩
   · intro refund pool equal; cases equal
   · exact Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)
   · exact ⟨rfl, by decide⟩
@@ -132,12 +132,12 @@ theorem committed_step : SysStep p env rotated committed := by
   exact ⟨commitment, rfl, by decide, rfl⟩
 
 /-- Given the registered and rotated checkpoint, when its payee convicts at
-slot five, the checked transition consumes the open marker and produces pending. -/
-private theorem conviction_at_five : (ClosingEvent.convict 11 7 5).Occurs p env committed pending commitment := by
+slot five, the checked transition consumes the open marker and leaves the checkpoint convicted. -/
+private theorem conviction_at_five : (ClosingEvent.convict 11 7 5).Occurs p env committed checkpointConvicted commitment := by
   refine ⟨
     { refund := some { addr := 42, b := 2, pool := 4 },
       convictor := some { addr := 7, dreg := 3 } },
-    .terminationPending rotatedLive.hash, ?_, ?_, ?_, rfl⟩
+    .checkpointConvicted rotatedLive.hash, ?_, ?_, ?_, rfl⟩
   · intro refund pool equal; cases equal
   · exact Step.convict 5 7 commitment (by decide) (by decide)
   · exact ⟨by unfold Sys.revealOpen; decide, rfl⟩
@@ -162,7 +162,7 @@ example : commitment.eligibleAfter ≤ 10 ∧ 10 ≤ commitment.expiresAt := by
 
 -- The headline itself rules out a conviction at slot 4 for this reachable
 -- opening, even though the same successor can be produced at slot 5.
-example : ¬ (ClosingEvent.convict 11 7 4).Occurs p env committed pending commitment := by
+example : ¬ (ClosingEvent.convict 11 7 4).Occurs p env committed checkpointConvicted commitment := by
   intro early
   have reachable : SysReach p env committed :=
     .step (.step (.step (.init deployment) registered_step) rotated_step) committed_step
@@ -198,7 +198,7 @@ example (c : Commitment) (event : ClosingEvent) :
 -- Slot 21 satisfies the old conclusion for this exact commitment. The actual
 -- conviction at slot five cannot instead be certified with the expired slot.
 example : commitment.expiresAt < 21 ∧
-    ¬ (ClosingEvent.convict 11 7 21).Occurs p env committed pending commitment := by
+    ¬ (ClosingEvent.convict 11 7 21).Occurs p env committed checkpointConvicted commitment := by
   refine ⟨by decide, fun actual => ?_⟩
   exact (by decide : ¬ 21 ≤ commitment.expiresAt) (ClosingEvent.timing actual).2
 
@@ -228,9 +228,9 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-SysStep p env committed pending
+SysStep p env committed checkpointConvicted
 -/
-theorem pending_step : SysStep p env committed pending :=
+theorem checkpoint_convicted_step : SysStep p env committed checkpointConvicted :=
   ClosingEvent.system_step (event := .convict 11 7 5) conviction_at_five
 
 
@@ -241,10 +241,10 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-CardanoKeri.Registry.convictCkpt CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered 11 = .ok ({}, registryPending)
+CardanoKeri.Registry.convictCkpt CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered 11 = .ok ({}, registryCheckpointConvicted)
 -/
 theorem registry_convicted :
-    CardanoKeri.Registry.convictCkpt CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered 11 = .ok ({}, registryPending) := by rfl
+    CardanoKeri.Registry.convictCkpt CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered 11 = .ok ({}, registryCheckpointConvicted) := by rfl
 
 /-- Given the complete parameters and hypotheses:
 
@@ -253,11 +253,11 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryPending 11 7 1 CardanoKeri.Registry.Examples.termination =
+CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryCheckpointConvicted 11 7 1 CardanoKeri.Registry.Examples.termination =
       .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, registryBooked)
 -/
 theorem registry_booked :
-    CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryPending 11 7 1 CardanoKeri.Registry.Examples.termination =
+    CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryCheckpointConvicted 11 7 1 CardanoKeri.Registry.Examples.termination =
       .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, registryBooked) :=
   CardanoKeri.Registry.Examples.termination_booked
 
@@ -283,9 +283,9 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-CardanoKeri.Registry.History CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered registryPending
+CardanoKeri.Registry.History CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered registryCheckpointConvicted
 -/
-theorem origin_history : CardanoKeri.Registry.History CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered registryPending :=
+theorem origin_history : CardanoKeri.Registry.History CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered registryCheckpointConvicted :=
   CardanoKeri.Registry.History.step (CardanoKeri.Registry.History.refl CardanoKeri.Registry.Examples.registered)
     (action := .convictCkpt 11) registry_convicted
 
@@ -296,9 +296,9 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-CardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryPending
+CardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryCheckpointConvicted
 -/
-theorem registry_pending_reachable : CardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryPending :=
+theorem registry_checkpoint_convicted_reachable : CardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryCheckpointConvicted :=
   CardanoKeri.Registry.Reach.next CardanoKeri.Registry.Examples.registered_reachable
     (action := .convictCkpt 11) registry_convicted
 
@@ -312,7 +312,7 @@ Then the complete conclusion is:
 CardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryBooked
 -/
 theorem registry_booked_reachable : CardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryBooked :=
-  CardanoKeri.Registry.Reach.next registry_pending_reachable
+  CardanoKeri.Registry.Reach.next registry_checkpoint_convicted_reachable
     (action := .bookTermination 11 7 1 CardanoKeri.Registry.Examples.termination) registry_booked
 
 def completionReceipt : CardanoKeri.Registry.FoldReceipt CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg := {
@@ -321,8 +321,8 @@ def completionReceipt : CardanoKeri.Registry.FoldReceipt CardanoKeri.Registry.Ex
   flow := {}, reachable := registry_booked_reachable, executed := registry_folded }
 
 /-- The observed booking associates the request with the prior checkpoint spend. -/
-theorem booked_event : BookingEvent pending booked := by
-  exact ⟨11, rotatedLive.hash, origin, registryPending, registryBooked, 7, 1,
+theorem booked_event : BookingEvent checkpointConvicted booked := by
+  exact ⟨11, rotatedLive.hash, origin, registryCheckpointConvicted, registryBooked, 7, 1,
     CardanoKeri.Registry.Examples.termination, { premium := some (7, 1), intoRequest := 3, bookingFee := 1 },
     registryEntry, rfl, rfl, rfl, origin_history, registry_booked, rfl, rfl, rfl, ⟨rfl, rfl, by decide⟩, rfl⟩
 
@@ -333,9 +333,9 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-SysStep p env pending booked
+SysStep p env checkpointConvicted booked
 -/
-theorem booked_step : SysStep p env pending booked := .book booked_event
+theorem booked_step : SysStep p env checkpointConvicted booked := .book booked_event
 
 /-- Given the complete parameters and hypotheses:
 
@@ -384,14 +384,14 @@ theorem connected_completion :
         (SysReach.step
           (SysReach.step (SysReach.step (SysReach.init deployment) registered_step) rotated_step)
             committed_step)
-        pending_step) booked_step) completed_step
+        checkpoint_convicted_step) booked_step) completed_step
 
 
 -- A second actual history at the same context/AID/alias, with a different request.
 def otherTermination : CardanoKeri.Registry.TerminationBooking := {
   CardanoKeri.Registry.Examples.termination with request := { CardanoKeri.Registry.Examples.termination.request with reference := ⟨201, 0⟩ } }
 def otherEntry : CardanoKeri.Registry.TerminationEntry := { registryEntry with booking := otherTermination }
-def otherBooked : CardanoKeri.Registry.Sys := { registryPending with carriers := [], terminations := [otherEntry] }
+def otherBooked : CardanoKeri.Registry.Sys := { registryCheckpointConvicted with carriers := [], terminations := [otherEntry] }
 def otherUnspent : Singular.EconomicUtxo := Singular.terminationWitnessUnspent otherBooked.toWorld 1
 def otherTransaction : Singular.EconomicTransaction :=
   Singular.terminationWitnessTransaction otherBooked.toWorld otherTermination 20 1 1
@@ -403,14 +403,14 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryPending 11 7 1 otherTermination =
+CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryCheckpointConvicted 11 7 1 otherTermination =
       .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, otherBooked)
 -/
 theorem other_booked :
-    CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryPending 11 7 1 otherTermination =
+    CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryCheckpointConvicted 11 7 1 otherTermination =
       .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, otherBooked) := by
-  have read : Registry.Examples.env.pendingSpend 11 = some otherTermination.spend := by decide
-  simp [Registry.Carrier.convicted, Registry.Carrier.st, read, otherTermination, otherEntry, otherBooked, registryPending, registryEntry, CardanoKeri.Registry.Examples.pending, CardanoKeri.Registry.bookTermination, CardanoKeri.Registry.carrierAt, CardanoKeri.Registry.Examples.registered, CardanoKeri.Registry.Examples.liveCarrier,
+  have read : Registry.Examples.env.convictedSpend 11 = some otherTermination.spend := by decide
+  simp [Registry.Carrier.convicted, Registry.Carrier.st, read, otherTermination, otherEntry, otherBooked, registryCheckpointConvicted, registryEntry, CardanoKeri.Registry.Examples.checkpointConvicted, CardanoKeri.Registry.bookTermination, CardanoKeri.Registry.carrierAt, CardanoKeri.Registry.Examples.registered, CardanoKeri.Registry.Examples.unconvictedCarrier,
     CardanoKeri.Registry.Examples.termination, CardanoKeri.Registry.Examples.terminationRequest, CardanoKeri.Registry.Examples.terminationEntry, CardanoKeri.Registry.Examples.p, CardanoKeri.Registry.Examples.cfg,
     Singular.bookTermination, Singular.terminationBookingRefusal, Singular.terminationContentsShape,
     Singular.terminationDeclaredLovelace, Singular.terminationCustody, CardanoKeri.Registry.Sys.toWorld, CardanoKeri.Registry.Sys.init,
@@ -432,7 +432,7 @@ CardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p otherBooked 1 CardanoK
 theorem other_folded :
     CardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p otherBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy otherUnspent otherTransaction =
       .ok ({}, CardanoKeri.Registry.Examples.keyTerminal) := by
-  simp +decide [otherTermination, otherEntry, otherBooked, otherUnspent, otherTransaction, registryPending, registryEntry,
+  simp +decide [otherTermination, otherEntry, otherBooked, otherUnspent, otherTransaction, registryCheckpointConvicted, registryEntry,
     Singular.foldMemberRefusal,
     Singular.foldPrerequisite,
     Singular.foldEffect,
@@ -473,7 +473,7 @@ theorem other_folded :
     CardanoKeri.Registry.Examples.termination,
     CardanoKeri.Registry.Examples.terminationRequest,
     CardanoKeri.Registry.Examples.keyTerminal,
-    CardanoKeri.Registry.Examples.pending,
+    CardanoKeri.Registry.Examples.checkpointConvicted,
     CardanoKeri.Registry.pendingAt,
     Singular.terminationWitnessTransaction,
     Singular.terminationWitnessUnspent,
@@ -483,7 +483,7 @@ theorem other_folded :
     Singular.terminationWitnessResult,
     Singular.terminationWitnessOutput,
     CardanoKeri.Registry.Examples.registered,
-    CardanoKeri.Registry.Examples.liveCarrier,
+    CardanoKeri.Registry.Examples.unconvictedCarrier,
     CardanoKeri.Registry.Examples.cfg,
     CardanoKeri.Registry.Examples.p,
     CardanoKeri.Registry.Sys.init,
@@ -508,7 +508,7 @@ theorem other_folded :
 def otherReceipt : CardanoKeri.Registry.FoldReceipt CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg := {
   before := otherBooked, after := CardanoKeri.Registry.Examples.keyTerminal, unspent := otherUnspent,
   transaction := otherTransaction, flow := {},
-  reachable := CardanoKeri.Registry.Reach.next registry_pending_reachable
+  reachable := CardanoKeri.Registry.Reach.next registry_checkpoint_convicted_reachable
     (action := .bookTermination 11 7 1 otherTermination) other_booked,
   executed := other_folded }
 
@@ -521,7 +521,7 @@ theorem other_request_receipt_refused : ¬ ReceiptMatches booked 11 association 
   change none = some association.entry at missing
   cases missing
 
-/-- Given the genuine receipt and pending checkpoint, changing the recorded
+/-- Given the genuine receipt and convicted checkpoint, changing the recorded
 pending key cannot satisfy the stored association check. -/
 theorem changed_pending_key_refused :
     ¬ ReceiptMatches booked 11 { association with keyState := ⟨2, 3⟩ } completionReceipt := by
@@ -540,16 +540,16 @@ theorem stored_context_conviction_refused :
 
 /-- Given the reachable rotated checkpoint and its open commitment, when the
 convictor supplies the same observed rival with no separate two-event history
-lookup, then the local spend enters pending at the rotated position. -/
+lookup, then the local spend leads to the convicted checkpoint at the rotated position. -/
 theorem rotated_spend_uses_one_rival :
     let localEnv := { env 11 with convictionContext := fun _ _ => none, convictionRival := fun _ _ => none }
-    stepFn p localEnv (.convict 7 commitment) 5 (.present rotatedLive) =
+    stepFn p localEnv (.convict 7 commitment) 5 (.checkpointLive rotatedLive) =
       some ({ refund := some { addr := 42, b := 2, pool := 4 }, convictor := some { addr := 7, dreg := 3 } },
-        .terminationPending rotatedLive.hash) := by decide
+        .checkpointConvicted rotatedLive.hash) := by decide
 
 -- Keep the original commitment and two-event reader while changing the
 -- output selected in the conviction transaction.
-/-- The pending output selects its producing spend. A production recorded only
+/-- The convicted output selects its producing spend. A production recorded only
 at 105#1 fails the read for 105#0 with the same spent-tip comparison. -/
 theorem conviction_mint_bound_to_output :
     let exactClaim : Registry.Conviction :=
@@ -561,7 +561,7 @@ theorem conviction_mint_bound_to_output :
       (atUse other).acceptsRival 1 1 = false := by decide
 
 example : stepFn p { env 11 with convictionReads := { (env 11).convictionReads with producingSpend := fun _ => none } } (.convict 7 commitment) 5
-    (.present rotatedLive) = none := by decide
+    (.checkpointLive rotatedLive) = none := by decide
 
 namespace NestedWriter
 
@@ -582,18 +582,18 @@ private def environment (aid : Nat) : Env :=
     rotationWriter := fun subject _ _ sn => some (writer subject sn)
     presentedSpend := fun _ _ => some ⟨⟨105, 0⟩, comparison⟩ }
 
-private def state := registered.set 11 (.present rotatedLive) (some history)
+private def state := registered.set 11 (.checkpointLive rotatedLive) (some history)
 
 private theorem reachable : SysReach p environment state := by
   have reg : SysStep p environment (Sys.init deployment) registered := by
     apply SysStep.register
-    exact ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .present live,
+    exact ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .checkpointLive live,
       Registry.Examples.p, Registry.Examples.env, Registry.Examples.cfg, registrationReceipt,
       Registry.Examples.registration, origin, rfl, rfl, Step.register 1 42 5 (by decide),
       delivered_origin, ⟨by decide, by decide⟩, rfl⟩
   refine .step (.step (.init deployment) reg) (.local ?_)
   refine ⟨11, .rotate 1 .keep 6, 3, { hunter := some { addr := 6, pool := 1 } },
-    .present rotatedLive, ?_, ?_, ?_, rfl⟩
+    .checkpointLive rotatedLive, ?_, ?_, ?_, rfl⟩
   · intro refund pool equal
     cases equal
   · exact Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)

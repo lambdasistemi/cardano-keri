@@ -63,7 +63,7 @@ def bookCertificate (current : CertifiedSys) (p : Params) (env : SystemEnv)
     (aid booker fee : Nat) (history : List CardanoKeri.Registry.Action)
     (booking : CardanoKeri.Registry.TerminationBooking) : Except String (CertificateResult current p env) := do
   match state : current.state.states aid with
-  | .terminationPending key =>
+  | .checkpointConvicted key =>
     match stored : current.state.origins aid with
     | none => throw "checkpoint-origin-missing"
     | some origin =>
@@ -78,8 +78,8 @@ def bookCertificate (current : CertifiedSys) (p : Params) (env : SystemEnv)
             | none => throw "checkpoint-booking-entry-missing"
             | some entry =>
               if fields : entry.booking = booking ∧ entry.payload.aid = aid ∧ (entry.payload.token = origin.token ∧
-                  entry.payload.spend = ⟨booking.pendingReference, aid, key⟩ ∧
-                  bookingSharesConviction current.state aid origin booking.pendingReference = true) then
+                  entry.payload.spend = ⟨booking.convictedReference, aid, key⟩ ∧
+                  bookingSharesConviction current.state aid origin booking.convictedReference = true) then
                 let association : PendingAssociation := {
                   origin, keyState := key, reference := booking.request.reference, entry, booked }
                 let event : SysStep p env current.state (current.state.associate aid association) :=
@@ -89,7 +89,7 @@ def bookCertificate (current : CertifiedSys) (p : Params) (env : SystemEnv)
                 pure { next := current.advance event, event, registryFlow := some flow }
               else throw "checkpoint-booking-binding"
       else throw "checkpoint-already-associated"
-  | _ => throw "checkpoint-not-pending"
+  | _ => throw "checkpoint-not-convicted"
 
 def isRegistration : Action → Bool
   | .register _ _ => true

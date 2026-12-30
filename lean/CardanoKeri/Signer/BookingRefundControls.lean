@@ -44,7 +44,7 @@ def requests (first second : Nat) : Nat → Option ApplicationDatum
 
 /-- The initial state of `aid`, recording the refund address `raw`. -/
 def committed (aid raw : Nat) : CardanoKeri.ConsumerIdentity.DecodedDatum :=
-  ⟨aid, .present ⟨0, 0, false, false, 1, raw, 0, false⟩⟩
+  ⟨aid, .checkpointLive ⟨0, 0, false, false, 1, raw, 0, false⟩⟩
 
 theorem requests_are_two (first second raw : Nat) (h : requests first second raw ≠ none) :
     raw = 700 ∨ raw = 702 := by

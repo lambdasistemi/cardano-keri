@@ -256,7 +256,7 @@ requestOf scripts Inception{inceptionView = view, inceptionIdentifier = identifi
         checkpointDatumToData
             ( V2
                 ( case liveOfKeyState (BS.cons 0x60 (BS.replicate 28 0x02)) 10 view of
-                    live@Live{lvKeys} -> live{lvAid = identifier, lvKeys = lvKeys{kmCurKeys = keys}}
+                    live@CheckpointLive{lvKeys} -> live{lvAid = identifier, lvKeys = lvKeys{kmCurKeys = keys}}
                     other -> other
                 )
             )

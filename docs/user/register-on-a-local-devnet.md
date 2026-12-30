@@ -41,10 +41,10 @@ folds. That the registry holds each key once is the rule of the public
 commit `e5562680587c098f6d3f82acfdde9f7078c5e05e`.
 
 **The key of a convicted checkpoint is terminated.** A conviction leaves the identity's
-pending output at the checkpoint validator's address, holding the registry's
+convicted output at the checkpoint validator's address, holding the registry's
 minimum ADA and the identity's active token. Carol, who is neither the identity's
 owner nor the convictor, books its termination with her own fee and no signature
-of theirs: the pending output is released into a termination request at the
+of theirs: the convicted output is released into a termination request at the
 application address, which holds the registry's termination carrier and the
 tip, the active token and a termination approval. Dave, a fourth party who is
 none of the identity's owner, the convictor and Carol, folds the request. The
@@ -56,11 +56,11 @@ output holds the active token or the approval, and Dave's wallet gained exactly
 the tip less the fee.
 
 **Each clause of a termination is refused by the scripts that judge it.** A
-release of the pending output with no approval minted is refused by the
+release of the convicted output with no approval minted is refused by the
 checkpoint validator alone. A booking that mints the approval of another key is
 refused by the checkpoint validator and by the application, both. A burn of the
 approval that spends the request without the terminating fold is refused by the
-application's spend of the request alone. A second booking of the same pending
+application's spend of the request alone. A second booking of the same convicted
 output, built before the first landed, is refused by the ledger because the
 output is consumed, and by nothing else; built afterwards, the builder refuses
 it by name. Each refusal leaves the registry's root and what sits at the
@@ -73,7 +73,7 @@ it; the registry's own rule is the one that holds the key terminal for good, at
 the public [Singular registry](https://github.com/lambdasistemi/singular/issues/743).
 The request is returned after its deadline to its refund address, everything
 but the tip. A second termination booking of the key is refused by the builder:
-no pending output holds its token.
+no convicted output holds its token.
 
 ## The three steps
 
@@ -91,7 +91,7 @@ flowchart LR
 | Book | Identity controller | Supplies the signed inception. The booking mint verifies the evidence and commits the initial checkpoint in the approved request. The configuration sets the booking interval and deadline. |
 | Fold | Independent folder | Reads the approved public request and registry state. The transaction inserts the identifier, delivers the committed checkpoint with its active token, burns the approval and pays the registration cost. |
 | Return | any party | after the deadline, spends the request, burns its approval and pays the refund address everything but the tip, in an output naming the request |
-| Book termination | any party | spends the convicted checkpoint's pending output, which the checkpoint validator releases only because exactly one termination approval of its registry and key is minted in the same transaction; the application mints that approval and places the request, reading the configuration record; no signature but the fee payer's |
+| Book termination | any party | spends the convicted checkpoint's output, which the checkpoint validator releases only because exactly one termination approval of its registry and key is minted in the same transaction; the application mints that approval and places the request, reading the configuration record; no signature but the fee payer's |
 | Fold termination | any party | spends the request and the registry state; the state script marks the key terminal and the active token is burned with the approval; the treasury is given the request less the tip; there is no deadline |
 
 The checkpoint validator recognises a checkpoint by the registry's active

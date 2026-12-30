@@ -69,7 +69,7 @@ that is a proof-interface exclusion, not a semantic refusal or mutation kill. -/
 theorem completion_uses_recorded_pending_key (s s' : Sys) (h : CompletionEvent s s') :
     ∃ aid association, s.pending aid = some association ∧
       s.origins aid = some association.origin ∧
-      s.states aid = .terminationPending association.keyState ∧
+      s.states aid = .checkpointConvicted association.keyState ∧
       s'.states aid = .keyTerminal ∧ s'.pending aid = none ∧
       s'.origins = s.origins := by
   obtain ⟨aid, association, receipt, matching, rfl⟩ := h

@@ -30,13 +30,13 @@ fn lean_registry() -> RegistryIdentity {
   }
 }
 
-fn pending_datum() -> Data {
+fn convicted_datum() -> Data {
   expect Some(lean) = list_at_zero()
   expect Some(datum) = cbor.deserialise(lean)
   datum
 }
 
-/// The datum of the Lean's first release row: a pending termination of the
+/// The datum of the Lean's first release row: the convicted datum of the
 /// first Lean termination approval's key.
 fn list_at_zero() -> Option<ByteArray> {
   when rows.lean_releases is {
@@ -57,15 +57,15 @@ fn approval_of(registry: RegistryIdentity) -> ByteArray {
 }
 
 fn released(minted: Value, applied_policy: ByteArray) -> Bool {
-  let pending = Output {
+  let convicted = Output {
     address: from_script(policy),
     value: from_lovelace(4),
-    datum: InlineDatum(pending_datum()),
+    datum: InlineDatum(convicted_datum()),
     reference_script: None,
   }
   let tx = Transaction {
     ..placeholder,
-    inputs: [Input { output_reference: spent_ref(), output: pending }],
+    inputs: [Input { output_reference: spent_ref(), output: convicted }],
     mint: minted,
   }
   checkpoint_register.checkpoint_register.spend(
@@ -98,7 +98,7 @@ fn approval_minted(
   from_asset(policy_id, approval_of(registry), quantity)
 }
 
-test the_pending_output_is_released_into_the_approval_of_its_own_registry() {
+test the_convicted_output_is_released_into_the_approval_of_its_own_registry() {
   released(
     approval_minted(rows.lean_application_policy, lean_registry(), 1),
     rows.lean_application_policy,
@@ -155,16 +155,16 @@ test the_approval_beside_another_token_is_released() {
   )
 }
 
-test a_datum_that_is_not_a_constructor_is_no_pending_termination() {
+test a_datum_that_is_not_a_constructor_is_no_convicted_datum() {
   and {
-    datum.pending_aid(builtin.i_data(5)) == None,
-    datum.pending_aid(builtin.b_data(#"01")) == None,
-    datum.pending_aid(builtin.list_data([])) == None,
-    datum.pending_aid(builtin.constr_data(1, [builtin.i_data(0)])) == None,
-    datum.pending_aid(builtin.constr_data(0, [])) == None,
+    datum.convicted_aid(builtin.i_data(5)) == None,
+    datum.convicted_aid(builtin.b_data(#"01")) == None,
+    datum.convicted_aid(builtin.list_data([])) == None,
+    datum.convicted_aid(builtin.constr_data(1, [builtin.i_data(0)])) == None,
+    datum.convicted_aid(builtin.constr_data(0, [])) == None,
   }
 }
 
-test a_pending_termination_names_its_aid() {
-  datum.pending_aid(pending_datum()) == Some(key())
+test a_convicted_datum_names_its_aid() {
+  datum.convicted_aid(convicted_datum()) == Some(key())
 }

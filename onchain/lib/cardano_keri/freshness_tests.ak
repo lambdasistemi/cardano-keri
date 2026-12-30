@@ -10,7 +10,7 @@ use aiken/primitive/bytearray
 use cardano/address.{Address, VerificationKey}
 use cardano/assets
 use cardano/transaction.{InlineDatum, NoDatum, Output}
-use cardano_keri/checkpoint/datum.{KeyMaterial, Live, write}
+use cardano_keri/checkpoint/datum.{CheckpointLive, KeyMaterial, write}
 use cardano_keri/checkpoint/threshold.{Unweighted}
 use cardano_keri/freshness.{
   Accepted, Attestation, Comparison, Establishment, Keys, LatestEvent,
@@ -50,7 +50,7 @@ fn keys(n: Int) -> Keys {
 /// The version 2 Live datum of a checkpoint at `sn`, holding `cur` and `next`.
 fn checkpoint(sn: Int, cur: Int, next: Int) -> Data {
   write(
-    Live {
+    CheckpointLive {
       aid,
       sn,
       epoch: 0,
@@ -207,7 +207,7 @@ fn realise(c: Clauses) -> Verdict {
   let cp = if c.decodes {
     checkpoint(sn, 11, 12)
   } else {
-    write_pending()
+    write_convicted()
   }
   let p = facts(3)
   let held = if c.minted {
@@ -254,9 +254,9 @@ fn realise(c: Clauses) -> Verdict {
   )
 }
 
-/// A termination-pending datum: a checkpoint that decodes as no Live checkpoint (Lean `checkpointState = none`).
-fn write_pending() -> Data {
-  datum.write(datum.TerminationPending { aid, sn: 3, epoch: 0 })
+/// A convicted datum: a checkpoint that decodes as no Live checkpoint (Lean `checkpointState = none`).
+fn write_convicted() -> Data {
+  datum.write(datum.CheckpointConvicted { aid, sn: 3, epoch: 0 })
 }
 
 /// Lean `fresh_ok_iff`: the right-hand side of the equivalence, as stated.
@@ -334,7 +334,7 @@ test no_requirement_accepts_with_nothing() {
     LatestEvent { view: 9, said: None },
     999_999_999,
     Some(facts(0)),
-    write_pending(),
+    write_convicted(),
     [],
   ) == Accepted
 }
@@ -623,7 +623,7 @@ test checkpoint_that_does_not_decode_is_not_checkpoint_state() {
     builtin.constr_data(1, [live, live]),
     bad_live,
     retired_layout,
-    write_pending(),
+    write_convicted(),
   ]
   list.all(
     garbage,
@@ -647,11 +647,11 @@ test checkpoint_that_does_not_decode_is_not_checkpoint_state() {
   ) == Accepted
 }
 
-// Given a termination-pending checkpoint at the attestation's own position and facts that name empty key sets, as a
+// Given a convicted checkpoint at the attestation's own position and facts that name empty key sets, as a
 // reader that invented key material for it would produce; when judged with the token held; then refused as not naming
-// the checkpoint state: a pending checkpoint is no checkpoint state whatever the facts say, whatever form the
+// the checkpoint state: a convicted checkpoint is no checkpoint state whatever the facts say, whatever form the
 // empty key sets take.
-test a_pending_checkpoint_names_no_facts() {
+test a_convicted_checkpoint_names_no_facts() {
   let p = facts(3)
   let thresholds = [
     builtin.i_data(0),
@@ -674,7 +674,7 @@ test a_pending_checkpoint_names_no_facts() {
         Establishment,
         1_000_000,
         Some(degenerate),
-        write_pending(),
+        write_convicted(),
         [held_token(degenerate, 0, False)],
       ) == Refused(NotCheckpointState)
     },

@@ -111,12 +111,12 @@ def outcomeJson : Option (Flow × State) → Json
   | none => Json.mkObj [("accepted", toJson false)]
   | some (f, s) => Json.mkObj [("accepted", toJson true),
       ("convictor", paymentJson f.convictor), ("refund", paymentJson f.refund),
-      ("pending", match s with
-        | .terminationPending h => toJson [h.epoch, h.sn]
+      ("convicted", match s with
+        | .checkpointConvicted h => toJson [h.epoch, h.sn]
         | _ => Json.null)]
 
 def Case.run (c : Case) : Option (Flow × State) :=
-  stepFn params (envFor c.rivalIsAccepted) (.convict c.payee c.commitment) c.now (.present c.output)
+  stepFn params (envFor c.rivalIsAccepted) (.convict c.payee c.commitment) c.now (.checkpointLive c.output)
 
 def Case.row (c : Case) : Json :=
   Json.mkObj [
@@ -146,7 +146,7 @@ def runCells (start : Machine) (commands : List (String × Command)) : List Json
       (cells ++ [Json.mkObj [("name", toJson name), ("outcome", toJson "accepted"),
         ("open", toJson ([1, 2].filter fun m => (state.commitments m).isSome)),
         ("checkpoint", match state.states 11 with
-          | .present _ => toJson "live" | .terminationPending _ => toJson "pending"
+          | .checkpointLive _ => toJson "checkpointLive" | .checkpointConvicted _ => toJson "checkpointConvicted"
           | .keyUnknown => toJson "key-unknown" | .keyTerminal => toJson "key-terminal")]], next))
     ([], start)).1
 

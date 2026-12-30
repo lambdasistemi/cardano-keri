@@ -863,8 +863,8 @@ data Stage
       Frozen
     | -- | a frozen checkpoint a deposit rotation restored
       Restored
-    | -- | the output a conviction left: termination pending, no key material
-      Pending
+    | -- | the output a conviction left: checkpoint convicted, no key material
+      Convicted
     | -- | after the terminating fold: the registry holds no checkpoint of the key
       Terminated
     deriving stock (Show, Eq)
@@ -1020,7 +1020,7 @@ freezeThenDepositJourney env observe = do
 -- | Neither frozen nor poisoned: what a deposit decides of a live checkpoint.
 notFrozenNorPoisoned :: CheckpointDatumV2 -> Bool
 notFrozenNorPoisoned = \case
-    Live{lvFrozen = False, lvPoisoned = False} -> True
+    CheckpointLive{lvFrozen = False, lvPoisoned = False} -> True
     _ -> False
 
 -- | The transaction id and output index of the spent output, as bytes and an integer.
@@ -1094,7 +1094,7 @@ settledDeposit env row before created utxo = do
             (row <> ": the frozen checkpoint was not live")
             (rotatedLive (checkpointFacts before) created)
     let expected = case rotated of
-            live@Live{} -> live{lvFrozen = False}
+            live@CheckpointLive{} -> live{lvFrozen = False}
             other -> other
     unless
         (snd utxo ^. addrTxOutL == roleAddress env Active)
@@ -1358,8 +1358,8 @@ foldRegistration env party booking = retryExpired "registration fold" $ do
 checkpointKey :: CheckpointEnv -> InceptionExport -> ByteString
 checkpointKey env fixture =
     case registeredFacts env fixture (ValidityPlan (SlotNo 0) (SlotNo 0) 0 0) of
-        Live{lvAid} -> lvAid
-        TerminationPending{} -> error "checkpointKey: a fixture is live"
+        CheckpointLive{lvAid} -> lvAid
+        CheckpointConvicted{} -> error "checkpointKey: a fixture is live"
 
 -- | Book a registration, mint its proof, and fold it with the other party.
 productionRegisterScenarioUsingReferences ::

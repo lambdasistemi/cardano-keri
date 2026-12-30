@@ -79,7 +79,7 @@ def completionCommand (booked : Registry.Sys) (history : List Registry.Action :=
 structure Fixture where
   registration : Command
   registered : Machine
-  pending : Machine
+  checkpointConvicted : Machine
   booking : Command
   booked : Machine
   completion : Command
@@ -92,13 +92,13 @@ def fixture : Except String Fixture := do
   let registered ← advance (Machine.initAbandoned deployment) registration
   let rotated ← advance registered rotatedCommand
   let rotatedAgain ← advance rotated rotatedAgainCommand
-  unless decide (rotatedAgain.certified.state.states 11 = .present rotatedAgainLive) do
+  unless decide (rotatedAgain.certified.state.states 11 = .checkpointLive rotatedAgainLive) do
     throw "fixture-rotated-output-differs"
   let committed ← advance rotatedAgain openCommand
-  let pending ← advance committed convictedCommand
+  let checkpointConvicted ← advance committed convictedCommand
   let some origin := registered.certified.state.origins 11 | throw "fixture-origin-missing"
   let booking ← bookingCommand origin.registered
-  let booked ← advance pending booking
+  let booked ← advance checkpointConvicted booking
   let some association := booked.certified.state.pending 11 | throw "fixture-association-missing"
   let completion ← completionCommand association.booked
   let b := Registry.Scenarios.registration association.booked 12 101
@@ -112,7 +112,7 @@ def fixture : Except String Fixture := do
   let otherCompletion ← completionCommand association.booked otherHistory [⟨201, 0⟩]
   let mixedCompletion ← completionCommand association.booked otherHistory [⟨200, 0⟩, ⟨201, 0⟩]
   pure {
-    registration, registered, pending, booking, booked, completion,
+    registration, registered, checkpointConvicted, booking, booked, completion,
     otherHistory, otherCompletion, mixedCompletion }
 
 def trace (name : String) (commands : List (String × Command)) (d : Deployment := deployment) (table : EvidenceTable := byIdentifier) : Json :=
@@ -168,7 +168,7 @@ def traces : Except String (List Json) := do
     convictions := [otherOutput]
     convictionTransactions := [⟨otherOutput.output, Attestation.Fixtures.convictionSpend ⟨103, 0⟩⟩]}}
   let .book subject booker fee history booking := f.booking | throw "termination booking required"
-  let otherBooking := Command.book subject booker fee history {booking with pendingReference := otherOutput.output}
+  let otherBooking := Command.book subject booker fee history {booking with convictedReference := otherOutput.output}
   let sharedPrefix := [("rotate", rotatedCommand), ("rotate-again", rotatedAgainCommand),
     ("open-commitment", openCommand), ("convict", convictedCommand)]
   let .register aid now refund pool ctx cert b index := f.registration | throw "registration fixture required"
@@ -176,7 +176,7 @@ def traces : Except String (List Json) := do
   let authorizations ← authorizationTrace
   pure [
     trace "retained-associated-completion" (journey ++ [
-      ("pending-refuses-local-rotation", .local 11 6 (.rotate 3 .keep 7)), ("complete", f.completion),
+      ("convicted-refuses-local-rotation", .local 11 6 (.rotate 3 .keep 7)), ("complete", f.completion),
       ("repeat-completion-refused", f.completion), ("key-terminal-registration-refused", f.registration)]),
     trace "booking-compares-the-earlier-rival" ([("register", rivalOrigin)] ++ sharedPrefix ++
       [("different-economic-rival-refused", f.booking)]),

@@ -75,15 +75,15 @@
       "module": "CardanoKeri.Registry"
     },
     {
+      "declaration": "CardanoKeri.Registry.Carrier.convictedSpend",
+      "module": "CardanoKeri.Registry"
+    },
+    {
       "declaration": "CardanoKeri.Registry.Carrier.minAda",
       "module": "CardanoKeri.Registry"
     },
     {
       "declaration": "CardanoKeri.Registry.Carrier.original",
-      "module": "CardanoKeri.Registry"
-    },
-    {
-      "declaration": "CardanoKeri.Registry.Carrier.pendingSpend",
       "module": "CardanoKeri.Registry"
     },
     {
@@ -147,6 +147,10 @@
       "module": "CardanoKeri.Registry"
     },
     {
+      "declaration": "CardanoKeri.Registry.Env.convictedSpend",
+      "module": "CardanoKeri.Registry"
+    },
+    {
       "declaration": "CardanoKeri.Registry.Env.conviction",
       "module": "CardanoKeri.Registry"
     },
@@ -164,10 +168,6 @@
     },
     {
       "declaration": "CardanoKeri.Registry.Env.inception.match_1",
-      "module": "CardanoKeri.Registry"
-    },
-    {
-      "declaration": "CardanoKeri.Registry.Env.pendingSpend",
       "module": "CardanoKeri.Registry"
     },
     {
@@ -319,7 +319,7 @@
       "module": "CardanoKeri.Registry"
     },
     {
-      "declaration": "CardanoKeri.Registry.TerminationBooking.pendingReference",
+      "declaration": "CardanoKeri.Registry.TerminationBooking.convictedReference",
       "module": "CardanoKeri.Registry"
     },
     {
@@ -2611,12 +2611,12 @@
     {
       "module": "CardanoKeri.Attestation",
       "path": "lean/CardanoKeri/Attestation.lean",
-      "sha256": "15771b6b9c34ddd0daddb399233a0654b992215964a971c07a96893006feff85"
+      "sha256": "cc268dfbd8e98e7c8932eefc36dd032a04073ae5280bd97e6523fed2e68e2954"
     },
     {
       "module": "CardanoKeri.Registry",
       "path": "lean/CardanoKeri/Registry.lean",
-      "sha256": "10b86ac8f1fe64e89394b8dd67a8d22a3e789a416ebfb2de08f6a49a963854ea"
+      "sha256": "edcde34c6ba0b642991e759073faf5b2e4037648300acef9692b3bb9be4f0280"
     },
     {
       "module": "Singular.Economics.Booking",
@@ -2770,32 +2770,32 @@
       "source": "def Env.conviction (env : Env) (aid : Nat) : Option Conviction :=\n  (env.presentedConviction aid).filter env.attestationMinted"
     },
     {
-      "declaration": "CardanoKeri.Registry.Env.pendingSpend",
+      "declaration": "CardanoKeri.Registry.Env.convictedSpend",
       "module": "CardanoKeri.Registry",
       "line": 50,
-      "sha256": "e67283c92065e0ad01c469d0db83c2a6af0e9e9bfbc1b087fc03683ad262df4d",
-      "source": "def Env.pendingSpend (env : Env) (aid : Nat) : Option Application.PendingSpend := do\n  let observed ← env.conviction aid\n  let tip := observed.comparison.tip\n  if tip.aid = aid ∧ CheckpointConviction.accepts tip observed.comparison.rival = true then\n    some ⟨observed.output, aid, ⟨tip.epoch, tip.sn⟩⟩\n  else none"
+      "sha256": "c76f6abf521072691c7a0f6000522c2cc7013598f6582172ad0e3306e8bcf70d",
+      "source": "def Env.convictedSpend (env : Env) (aid : Nat) : Option Application.ConvictedSpend := do\n  let observed ← env.conviction aid\n  let tip := observed.comparison.tip\n  if tip.aid = aid ∧ CheckpointConviction.accepts tip observed.comparison.rival = true then\n    some ⟨observed.output, aid, ⟨tip.epoch, tip.sn⟩⟩\n  else none"
     },
     {
       "declaration": "CardanoKeri.Registry.Carrier.st",
       "module": "CardanoKeri.Registry",
       "line": 88,
-      "sha256": "7204903f7a51a57fcad7ed3dd59f1a70239b691795fa24c40fd6c90e75efa0a5",
-      "source": "def Carrier.st (c : Carrier) : CkState :=\n  if c.pendingSpend.isSome then .terminationPending else .live"
+      "sha256": "394796c2fadf411c9fd8ffe32253138c1b404b22c37f492cc153168342aba5b4",
+      "source": "def Carrier.st (c : Carrier) : CkState :=\n  if c.convictedSpend.isSome then .checkpointConvicted else .checkpointNotConvicted"
     },
     {
       "declaration": "CardanoKeri.Registry.Carrier.convicted",
       "module": "CardanoKeri.Registry",
       "line": 91,
-      "sha256": "e46ae08cd4b200107854bf6f5b184f301ecd65db5f016cb0c15f8ab32b7bb3e8",
-      "source": "def Carrier.convicted (c : Carrier) (env : Env) (aid : Nat) : Carrier :=\n  {c with pendingSpend := env.pendingSpend aid}"
+      "sha256": "9d0377262d5e48d5d0f1bc71ca33df56910ac5429bca5dce47adf0b413cd251d",
+      "source": "def Carrier.convicted (c : Carrier) (env : Env) (aid : Nat) : Carrier :=\n  {c with convictedSpend := env.convictedSpend aid}"
     },
     {
       "declaration": "CardanoKeri.Registry.TerminationBooking.spend",
       "module": "CardanoKeri.Registry",
       "line": 103,
-      "sha256": "4a1fdc7e614ca273f35749454c14850a18293d3c3c7444da0da1e90018cf7dbf",
-      "source": "def TerminationBooking.spend (b : TerminationBooking) : Application.PendingSpend :=\n  ⟨b.pendingReference, b.request.key, b.position⟩"
+      "sha256": "c4184eb00489fcc18d58f475a4a781bbd8c899b7d640d363932e749b50c11cea",
+      "source": "def TerminationBooking.spend (b : TerminationBooking) : Application.ConvictedSpend :=\n  ⟨b.convictedReference, b.request.key, b.position⟩"
     },
     {
       "declaration": "CardanoKeri.Registry.Sys.toWorld",
@@ -2836,29 +2836,29 @@
       "declaration": "CardanoKeri.Registry.bookRegistration",
       "module": "CardanoKeri.Registry",
       "line": 181,
-      "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd",
-      "source": "def bookRegistration (p : Params) (env : Env) (s : Sys)\n    (b : Singular.RegistrationBooking) : Except String Result := do\n  if ¬ registrationShape p s.config b then throw \"keri-registration-value-mismatch\"\n  if !env.inception s.config.applicationPolicy b then throw \"keri-inception-refused\"\n  let world ← Singular.book s.toWorld b\n  let after := { s with registrations := b :: s.registrations }\n  if after.toWorld ≠ world then throw \"keri-registration-reconstruction-mismatch\"\n  pure ({ deposited := b.request.contents.lovelace }, after)\n\n-- Rename the old tomb stage to explicit pending: it is an extant convicted\n-- carrier awaiting booking, not a terminal registry key. This retains the\n-- two-stage transport boundary and does not invent atomic CP equivalence."
+      "sha256": "75ffb35262b589777f537c211682d21201544df415f419fac23c4017aa5fc3ef",
+      "source": "def bookRegistration (p : Params) (env : Env) (s : Sys)\n    (b : Singular.RegistrationBooking) : Except String Result := do\n  if ¬ registrationShape p s.config b then throw \"keri-registration-value-mismatch\"\n  if !env.inception s.config.applicationPolicy b then throw \"keri-inception-refused\"\n  let world ← Singular.book s.toWorld b\n  let after := { s with registrations := b :: s.registrations }\n  if after.toWorld ≠ world then throw \"keri-registration-reconstruction-mismatch\"\n  pure ({ deposited := b.request.contents.lovelace }, after)\n\n-- Rename the old tomb stage to checkpoint convicted: it is an extant convicted\n-- carrier awaiting booking, not a terminal registry key. This retains the\n-- two-stage transport boundary and does not invent atomic CP equivalence."
     },
     {
       "declaration": "CardanoKeri.Registry.convictCkpt",
       "module": "CardanoKeri.Registry",
       "line": 193,
-      "sha256": "e2b0e4339bbf46104d6de482ba0e14fbeefc36d0964a823c18727f40920c098d",
-      "source": "def convictCkpt (env : Env) (s : Sys) (aid : Nat) : Except String Result := do\n  let some c := carrierAt s aid | throw \"keri-carrier-missing\"\n  if c.st == .terminationPending || !(env.pendingSpend aid).isSome then\n    throw \"keri-conviction-refused\"\n  let carriers := s.carriers.map (fun old =>\n    if old.aid == aid then (old.convicted env aid) else old)\n  pure ({}, { s with carriers := carriers })"
+      "sha256": "6e4823dde17e52f6569cb2e9116a98b060aee529e64149be4b655965cf3d3d1b",
+      "source": "def convictCkpt (env : Env) (s : Sys) (aid : Nat) : Except String Result := do\n  let some c := carrierAt s aid | throw \"keri-carrier-missing\"\n  if c.st == .checkpointConvicted || !(env.convictedSpend aid).isSome then\n    throw \"keri-conviction-refused\"\n  let carriers := s.carriers.map (fun old =>\n    if old.aid == aid then (old.convicted env aid) else old)\n  pure ({}, { s with carriers := carriers })"
     },
     {
       "declaration": "CardanoKeri.Registry.bookTermination",
       "module": "CardanoKeri.Registry",
       "line": 201,
-      "sha256": "f45269df9b4c5ba96d795d46057a220340ae38a12d392d4bf7ebe4a64eebc74e",
-      "source": "def bookTermination (p : Params) (s : Sys)\n    (aid booker fee : Nat) (b : TerminationBooking) : Except String Result := do\n  let some c := carrierAt s aid | throw \"keri-carrier-missing\"\n  if ¬(c.st = .terminationPending ∧ c.pendingSpend = some b.spend) then throw \"keri-conviction-required\"\n  if ¬ (b.request.key = aid ∧ b.request.destination = c.original.output ∧\n      b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧\n      b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧\n      b.request.contents.lovelace = p.Mr + s.config.minimumTip) then\n    throw \"keri-termination-binding-mismatch\"\n  let world ← Singular.bookTermination s.toWorld b\n  let e : TerminationEntry := { booking := b, payload := {\n    spend := b.spend, aid := aid, token := c.token, original := c.original,\n    booker := booker, bookingFee := fee } }\n  let after := { s with\n    carriers := s.carriers.filter (fun old => old.aid != aid),\n    terminations := e :: s.terminations }\n  if after.toWorld ≠ world then throw \"keri-termination-reconstruction-mismatch\"\n  pure ({\n    premium := some (booker, p.Mc - p.Mr - s.config.minimumTip),\n    bookingFee := fee, intoRequest := p.Mr + s.config.minimumTip }, after)"
+      "sha256": "ecd1e0c41288a20674d4046abd0ab16135fa2bbfb93ca55b6f88c82d003dee07",
+      "source": "def bookTermination (p : Params) (s : Sys)\n    (aid booker fee : Nat) (b : TerminationBooking) : Except String Result := do\n  let some c := carrierAt s aid | throw \"keri-carrier-missing\"\n  if ¬(c.st = .checkpointConvicted ∧ c.convictedSpend = some b.spend) then throw \"keri-conviction-required\"\n  if ¬ (b.request.key = aid ∧ b.request.destination = c.original.output ∧\n      b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧\n      b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧\n      b.request.contents.lovelace = p.Mr + s.config.minimumTip) then\n    throw \"keri-termination-binding-mismatch\"\n  let world ← Singular.bookTermination s.toWorld b\n  let e : TerminationEntry := { booking := b, payload := {\n    spend := b.spend, aid := aid, token := c.token, original := c.original,\n    booker := booker, bookingFee := fee } }\n  let after := { s with\n    carriers := s.carriers.filter (fun old => old.aid != aid),\n    terminations := e :: s.terminations }\n  if after.toWorld ≠ world then throw \"keri-termination-reconstruction-mismatch\"\n  pure ({\n    premium := some (booker, p.Mc - p.Mr - s.config.minimumTip),\n    bookingFee := fee, intoRequest := p.Mr + s.config.minimumTip }, after)"
     },
     {
       "declaration": "CardanoKeri.Registry.installMember",
       "module": "CardanoKeri.Registry",
       "line": 222,
-      "sha256": "dadb061039eea965dce1d423b482b934756ee181336b28a983708b178c558723",
-      "source": "def installMember (p : Params) (before : Sys) (acc : Sys)\n    (member : Singular.FoldMember) : Except String Sys := do\n  letI : BEq Singular.RegistrationBooking := instBEqOfDecidableEq\n  match member with\n  | .termination b => do\n    let some e := pendingAt before b.request.reference\n      | throw \"keri-termination-metadata-missing\"\n    if e.booking ≠ b then throw \"keri-termination-metadata-mismatch\"\n    pure acc\n  | .registration b => do\n    if b ∉ before.registrations then throw \"keri-registration-metadata-missing\"\n    let c : Carrier := {\n      aid := b.request.key, token := acc.nextToken,\n      original := { key := b.request.key, kind := .active,\n                    output := b.request.destination, datum := b.request.datum },\n      pendingSpend := none, minAda := p.Mc }\n    pure { acc with\n      carriers := c :: acc.carriers,\n      bindings := (c.aid, c.token) :: acc.bindings, nextToken := acc.nextToken + 1 }"
+      "sha256": "19713aad2b8e37548eb56893fc31651b7e8f66024734dc01d3d110ffb1f041a4",
+      "source": "def installMember (p : Params) (before : Sys) (acc : Sys)\n    (member : Singular.FoldMember) : Except String Sys := do\n  letI : BEq Singular.RegistrationBooking := instBEqOfDecidableEq\n  match member with\n  | .termination b => do\n    let some e := pendingAt before b.request.reference\n      | throw \"keri-termination-metadata-missing\"\n    if e.booking ≠ b then throw \"keri-termination-metadata-mismatch\"\n    pure acc\n  | .registration b => do\n    if b ∉ before.registrations then throw \"keri-registration-metadata-missing\"\n    let c : Carrier := {\n      aid := b.request.key, token := acc.nextToken,\n      original := { key := b.request.key, kind := .active,\n                    output := b.request.destination, datum := b.request.datum },\n      convictedSpend := none, minAda := p.Mc }\n    pure { acc with\n      carriers := c :: acc.carriers,\n      bindings := (c.aid, c.token) :: acc.bindings, nextToken := acc.nextToken + 1 }"
     },
     {
       "declaration": "CardanoKeri.Registry.foldResult",

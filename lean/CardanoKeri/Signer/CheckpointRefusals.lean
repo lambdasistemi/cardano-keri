@@ -44,7 +44,7 @@ theorem registrationEvent (p : Checkpoint.Params) (env : SystemEnv)
       some origin.inception)
     (facts : BookedFacts p CardanoKeri.Registry.Examples.p registration 1 42 5) :
     RegistrationEvent p env (Sys.init deployment) registered :=
-  ⟨11, 1, 42, 5, { dregIn := p.D, bIn := p.B, poolIn := 5 }, .present live,
+  ⟨11, 1, 42, 5, { dregIn := p.D, bIn := p.B, poolIn := 5 }, .checkpointLive live,
     CardanoKeri.Registry.Examples.p, CardanoKeri.Registry.Examples.env,
     CardanoKeri.Registry.Examples.cfg, registrationReceipt, registration, origin,
     rfl, rfl, Step.register 1 42 5 paid, delivered_origin, ⟨facts, history⟩, rfl⟩
@@ -69,7 +69,7 @@ theorem drainedPath (env : SystemEnv)
     (history : (Sys.init deployment).initialHistory (env 11) 11 registration.request.datum =
       some origin.inception)
     (read : (env 11).rotationTo 0 0 1 = true)
-    (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.present live) carrier drainObs
+    (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.checkpointLive live) carrier drainObs
       drained.reference.index)
     (writer : registered.localWriter (env 11) 11 (.rotate 1 .keep 6) =
       some (some (.rotation origin.inception (Duplicity.writerFixture 11 1 .rotation)))) :
@@ -77,7 +77,7 @@ theorem drainedPath (env : SystemEnv)
       (after foldWorld drainObs) drained := by
   refine .spend (registeredPath _ _ (registrationEvent _ _ (by decide) history (by decide)))
     ⟨103, drainObs, 0, drainLedger⟩ (action := .rotate 1 .keep 6) (now := 3) (flow := drainFlow)
-    (state := .present { live with sn := 1, epoch := 1, pool := 0 })
+    (state := .checkpointLive { live with sn := 1, epoch := 1, pool := 0 })
     ⟨rfl, ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩, (fun _ _ h => by cases h),
       Step.rotateKeepPaid 3 1 6 read (by decide) (by decide), rfl, by rw [writer]; rfl, ?_,
       flowPaid_of_payments (by signer_decide), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
@@ -90,14 +90,14 @@ theorem rotatedPath (env : SystemEnv)
     (history : (Sys.init deployment).initialHistory (env 11) 11 registration.request.datum =
       some origin.inception)
     (read : (env 11).rotationTo 0 0 1 = true)
-    (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.present live) carrier advanceObs
+    (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.checkpointLive live) carrier advanceObs
       advanced.reference.index)
     (writer : registered.localWriter (env 11) 11 (.rotate 1 .keep 6) =
       some (some (.rotation origin.inception (Duplicity.writerFixture 11 1 .rotation)))) :
     CarrierHistory Checkpoint.Examples.p env (releaseTerms i rp Checkpoint.Examples.p) active 11
       rotationEdges rotated advancedWorld advanced := by
   refine .spend (keepPath env history) ⟨103, advanceObs, 0, advanceLedger⟩
-    (action := .rotate 1 .keep 6) (now := 3) (flow := rotatedFlow) (state := .present rotatedLive)
+    (action := .rotate 1 .keep 6) (now := 3) (flow := rotatedFlow) (state := .checkpointLive rotatedLive)
     ⟨rfl, ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩, (fun _ _ h => by cases h),
       Step.rotateKeepPaid 3 1 6 read (by decide) (by decide), rfl, by rw [writer]; rfl, ?_,
       flowPaid_of_payments (by signer_decide), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
@@ -121,7 +121,7 @@ theorem keepSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (tx : identity = 103)
     (input : namedInput obs carrier.reference = some carrier)
     (created : obs.outputs[0]? = some advanced)
-    (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.present live) carrier obs
+    (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.checkpointLive live) carrier obs
       advanced.reference.index)
     (read : (env 11).rotationTo 0 0 1 = true)
     (writer : (registered.localWriter (env 11) 11 (.rotate 1 .keep 6)).isSome = true)
@@ -129,7 +129,7 @@ theorem keepSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (paid : FlowPaid i obs.outputs carrier.reference rotatedFlow) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) registered
-      carrier advanced (.rotate 1 .keep 6) 3 rotatedFlow (.present rotatedLive) := by
+      carrier advanced (.rotate 1 .keep 6) 3 rotatedFlow (.checkpointLive rotatedLive) := by
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.rotateKeepPaid 3 1 6 read (by decide) (by decide),
@@ -142,7 +142,7 @@ theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (tx : identity = 103)
     (input : namedInput obs carrier.reference = some carrier)
     (created : obs.outputs[0]? = some advanced)
-    (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .deposit 6) (.present live) carrier obs
+    (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .deposit 6) (.checkpointLive live) carrier obs
       advanced.reference.index)
     (read : (env 11).rotationTo 0 0 1 = true)
     (authorized : (env 11).depositAuthorized 1 = true)
@@ -151,7 +151,7 @@ theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (paid : FlowPaid i obs.outputs carrier.reference depositFlow) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) registered
-      carrier advanced (.rotate 1 .deposit 6) 3 depositFlow (.present rotatedLive) := by
+      carrier advanced (.rotate 1 .deposit 6) 3 depositFlow (.checkpointLive rotatedLive) := by
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h),
@@ -170,7 +170,7 @@ theorem topUpSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (paid : FlowPaid i obs.outputs carrier.reference { poolIn := 2 }) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) registered
-      carrier toppedUp (.topUp 2) 3 { poolIn := 2 } (.present toppedUpLive) := by
+      carrier toppedUp (.topUp 2) 3 { poolIn := 2 } (.checkpointLive toppedUpLive) := by
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, trivial, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.topUp 3 2 rfl (by decide), rfl, rfl, paid,
@@ -191,7 +191,7 @@ theorem freezeSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (noMint : SingularApplicationHeld.Assets.mintQty obs.assets active = 0)
     (paid : FlowPaid i obs.outputs drained.reference freezeFlow) :
     SpendAccepted i rp p5 env active 11 (⟨identity, obs, 0, ledger⟩ : Transaction _ _) drainedSys
-      drained frozen (.freeze 2 6) 4 freezeFlow (.present frozenLive) := by
+      drained frozen (.freeze 2 6) 4 freezeFlow (.checkpointLive frozenLive) := by
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.freeze 4 2 6 read (by decide) (by decide) rfl rfl, rfl, writer, paid,
@@ -215,7 +215,7 @@ theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) committed
       advanced convicted (.convict 7 commitment) 5 convictFlow
-      (.terminationPending rotatedLive.hash) := by
+      (.checkpointConvicted rotatedLive.hash) := by
   subst tx
   refine ⟨input, ⟨⟨created, rfl⟩, trivial, fun key h => ?_⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.convict 5 7 commitment rival entitled, by unfold Sys.revealOpen; decide, writer, paid,

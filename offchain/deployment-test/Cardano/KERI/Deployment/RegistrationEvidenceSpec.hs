@@ -85,7 +85,7 @@ spec = describe "offset-free registration evidence" $ do
                 export <- exportOf (pick (T.pack name) refs)
                 exportKey export `shouldBe` TE.encodeUtf8 expectedAid
                 case liveOfInception "refund" 7 (inceptionDatum export) (inceptionQualified export) of
-                    Live{lvAid, lvKeys} -> do
+                    CheckpointLive{lvAid, lvKeys} -> do
                         lvAid `shouldBe` TE.encodeUtf8 expectedAid
                         kmCurKeys lvKeys `shouldBe` map TE.encodeUtf8 expectedKeys
                     _ -> fail "a live datum was expected"
@@ -197,7 +197,7 @@ spec = describe "offset-free registration evidence" $ do
         it "keeps that Data through the live datum's round trip" $ do
             export <- futureCaseExport nestedLabel
             case liveOfInception "refund" 7 (inceptionDatum export) (inceptionQualified export) of
-                live@Live{lvKeys} -> do
+                live@CheckpointLive{lvKeys} -> do
                     kmNextThreshold lvKeys `shouldBe` cdNextThreshold (inceptionDatum export)
                     let encoded = checkpointDatumToData (V2 live)
                     contains expectedNext encoded `shouldBe` True

@@ -242,7 +242,7 @@ openedAt = (1_700_000_000 + 100) * 1_000
 windowPassedFrom :: Scene -> SlotNo
 windowPassedFrom s = SlotNo (fromInteger (1_100 + claimWindowMilliseconds (claimTermsOf s) `div` 1_000 + 1))
 
--- | The ordinary checkpoint of an identifier: its token, its live datum and a pool of three million lovelace beyond its floor.
+-- | The checkpoint with nothing recorded of an identifier: its token, its live datum and a pool of three million lovelace beyond its floor.
 planted :: Scene -> CheckpointDatumV2 -> TxIn -> (TxIn, TxOut ConwayEra)
 planted s live ref =
     ( ref
@@ -300,7 +300,7 @@ openClaim s spent facts rx = do
         move =
             CheckpointMove
                 { moveSpent = spent
-                , moveSuccessor = recordedDatumToData (ClaimedDatum facts claim)
+                , moveSuccessor = recordedDatumToData (CheckpointClaimedDatum facts claim)
                 , movePayload = advanceEvidenceData evidence
                 , movePayee = payerAddress (scenePayer s)
                 , moveOutgoingReceipts = []
@@ -432,7 +432,7 @@ spec = describe "the refutation of an open claim, on the protected scripts, eval
         offered <- refuteEarlier s unconfirmed{moveOutgoingReceipts = []}
         refusedByChangePolicyAlone s offered (answersOf s known offered) (fst claimedOut) `shouldBe` True
         -- the settlement before the window has passed is refused by the checkpoint, and after it accepted, paying the claimant the bond and the stake
-        let suspendedDatum = recordedDatumToData (SuspendedDatum facts (RecordedRotation (scSn claim) (scDigest claim)))
+        let suspendedDatum = recordedDatumToData (CheckpointSuspendedDatum facts (RecordedRotation (scSn claim) (scDigest claim)))
             settleMove =
                 CheckpointMove
                     { moveSpent = claimedOut

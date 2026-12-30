@@ -8,9 +8,9 @@
     This page analyses a third party's July 2026 proposal against the earlier
     oracle-mediated identity model, as its warning below says. It describes
     neither the accepted design nor the version 1 programs. In the accepted
-    design an identity is **active** until its checkpoint is convicted: there is no owner
-    exit, no parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, enters pending custody;
-    its associated Registry fold makes its key **terminal**. Play the
+    design an identity's key is **active** until the Registry fold that consumes its booked
+    termination: there is no owner exit, no parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, leaves the checkpoint convicted;
+    the fold that consumes the booked termination makes its key **terminal**. Play the
     [checkpoint simulation](../simulator/index.html).
 
 

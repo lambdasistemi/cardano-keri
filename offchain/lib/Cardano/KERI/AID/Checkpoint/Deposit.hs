@@ -141,7 +141,7 @@ datum that is not live.
 requiredIntent ::
     Integer -> DepositFacts -> CheckpointDatumV2 -> Integer -> Maybe DepositIntent
 requiredIntent bond DepositFacts{..} spent newSn = case spent of
-    Live{lvAid, lvEpoch, lvFrozen} ->
+    CheckpointLive{lvAid, lvEpoch, lvFrozen} ->
         Just
             DepositIntent
                 { diDomain = depositDomain
@@ -154,7 +154,7 @@ requiredIntent bond DepositFacts{..} spent newSn = case spent of
                 , diNewEpoch = lvEpoch + 1
                 , diDeposit = if lvFrozen then bond else 0
                 }
-    TerminationPending{} -> Nothing
+    CheckpointConvicted{} -> Nothing
 
 {- | The keys at the threshold signed the message: the distinct verified
 positions satisfy the threshold.
@@ -225,23 +225,23 @@ data DepositRefusal
 depositVerdict :: DepositParams -> DepositInput -> Either DepositRefusal ()
 depositVerdict DepositParams{..} DepositInput{..} = do
     (aid, born, refund) <- case dnSpentDatum of
-        Live{lvAid, lvBornAt, lvRefundTo} -> Right (lvAid, lvBornAt, lvRefundTo)
-        TerminationPending{} -> Left DepositNotLive
+        CheckpointLive{lvAid, lvBornAt, lvRefundTo} -> Right (lvAid, lvBornAt, lvRefundTo)
+        CheckpointConvicted{} -> Left DepositNotLive
     pool <-
         maybe
             (Left DepositBelowFloor)
             Right
             (withValue dpMinAda dpDeposit dpBond dnSpentDatum dnSpentLovelace)
     (sn', epoch', keys') <- case dnSuccessorDatum of
-        Live{lvPoisoned = True} -> Left DepositSuccessorPoisoned
-        Live{lvToppedUp = True} -> Left DepositSuccessorKeepsMark
-        Live{lvAid, lvSn, lvEpoch, lvBornAt, lvRefundTo, lvKeys}
+        CheckpointLive{lvPoisoned = True} -> Left DepositSuccessorPoisoned
+        CheckpointLive{lvToppedUp = True} -> Left DepositSuccessorKeepsMark
+        CheckpointLive{lvAid, lvSn, lvEpoch, lvBornAt, lvRefundTo, lvKeys}
             | lvAid == aid && lvBornAt == born && lvRefundTo == refund ->
                 Right (lvSn, lvEpoch, lvKeys)
         _ -> Left DepositSuccessorFrameChanged
     when dnMinted $ Left DepositMinted
     case dnSuccessorDatum of
-        Live{lvFrozen = True} -> Left DepositSuccessorStillFrozen
+        CheckpointLive{lvFrozen = True} -> Left DepositSuccessorStillFrozen
         _ -> Right ()
     -- The intent is the one the Lean requires for this spent state and
     -- output; the sequence number and the epoch are the successor's, which the

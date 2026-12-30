@@ -17,13 +17,14 @@
 //// `decodeData_complete` and `decode_written` (valid values decode),
 //// `decode_accepts_only_written`, `version_one_refused`,
 //// `wrong_version_refused`, `version_arity_refused`, `unknown_form_refused`,
-//// `live_arity_refused`, `pending_arity_refused`, `live_fields_typed`,
-//// `pending_fields_typed` (the near-miss tables), `decode_release_independent`.
+//// `live_arity_refused`, `checkpoint_convicted_arity_refused`, `live_fields_typed`,
+//// `checkpoint_convicted_fields_typed` (the near-miss tables), `decode_release_independent`.
 
 use aiken/builtin.{b_data, constr_data, i_data, list_data, map_data}
 use aiken/collection/list
 use cardano_keri/consumer.{
-  DecodedDatum, Hash, Live, Present, PublishedRelease, TerminationPending,
+  CheckpointConvicted, CheckpointLive, DecodedDatum, Hash, Live,
+  PublishedRelease,
 }
 use cardano_keri/consumer_checkpoint_datum_check.{context_for, decode_data}
 use cardano_keri/consumer_identity_bytes.{pack}
@@ -134,11 +135,11 @@ fn live(fields: List<Data>) -> Data {
   constr_data(1, [constr_data(0, fields)])
 }
 
-fn good_pending() -> List<Data> {
+fn good_convicted() -> List<Data> {
   [b_data(aid_bytes()), i_data(4), i_data(2)]
 }
 
-fn pending(fields: List<Data>) -> Data {
+fn convicted(fields: List<Data>) -> Data {
   constr_data(1, [constr_data(1, fields)])
 }
 
@@ -186,7 +187,7 @@ fn arbitrary_data() -> List<Data> {
     constr_data(0, [constr_data(0, good_live())]),
     constr_data(1, [constr_data(0, [constr_data(1, [constr_data(1, [])])])]),
     constr_data(1, [constr_data(1, good_live())]),
-    constr_data(1, [constr_data(0, good_pending())]),
+    constr_data(1, [constr_data(0, good_convicted())]),
   ]
 }
 
@@ -236,7 +237,7 @@ test unknown_forms_are_refused() {
 }
 
 // ---------------------------------------------------------------------
-// Arity (live_arity_refused, pending_arity_refused)
+// Arity (live_arity_refused, checkpoint_convicted_arity_refused)
 // ---------------------------------------------------------------------
 
 /// Lean `live_arity_refused`.
@@ -250,23 +251,24 @@ test live_arity_is_checked() {
   )
 }
 
-/// Lean `pending_arity_refused`.
-test pending_arity_is_checked() {
+/// Lean `checkpoint_convicted_arity_refused`.
+test convicted_arity_is_checked() {
   list.all(
     [0, 1, 2, 4, 5, 6],
     fn(n) {
-      let fields = list.concat(good_pending(), good_pending()) |> list.take(n)
-      decoded(pending(fields)) == None
+      let fields = list.concat(good_convicted(), good_convicted())
+        |> list.take(n)
+      decoded(convicted(fields)) == None
     },
   )
 }
 
-/// Lean `pending_arity_refused`, vector `pending-with-keys`: the earlier
+/// Lean `checkpoint_convicted_arity_refused`, vector `convicted-with-keys`: the earlier
 /// four-field layout, with the key material, is refused.
-test pending_with_keys_is_refused() {
+test convicted_with_keys_is_refused() {
   list.all(
     valid_key_materials(),
-    fn(k) { decoded(pending(list.concat(good_pending(), [k]))) == None },
+    fn(k) { decoded(convicted(list.concat(good_convicted(), [k]))) == None },
   )
 }
 
@@ -329,21 +331,21 @@ test live_sn_epoch_born_at_decode_for_every_number() {
       ) == Some(
         DecodedDatum {
           aid: pack(aid_bytes()),
-          state: Present(live_state(n, 0, False, False, 0, #"")),
+          state: CheckpointLive(live_state(n, 0, False, False, 0, #"")),
         },
       ) && decoded(
         live(live_fields_of(aid_bytes(), 0, n, False, False, 0, #"", keys())),
       ) == Some(
         DecodedDatum {
           aid: pack(aid_bytes()),
-          state: Present(live_state(0, n, False, False, 0, #"")),
+          state: CheckpointLive(live_state(0, n, False, False, 0, #"")),
         },
       ) && decoded(
         live(live_fields_of(aid_bytes(), 0, 0, False, False, n, #"", keys())),
       ) == Some(
         DecodedDatum {
           aid: pack(aid_bytes()),
-          state: Present(live_state(0, 0, False, False, n, #"")),
+          state: CheckpointLive(live_state(0, 0, False, False, n, #"")),
         },
       )
     },
@@ -359,7 +361,7 @@ test live_booleans_decode_in_every_combination() {
       decoded(live(live_fields_of(aid_bytes(), 1, 2, p, f, 3, #"", keys()))) == Some(
         DecodedDatum {
           aid: pack(aid_bytes()),
-          state: Present(live_state(1, 2, p, f, 3, #"")),
+          state: CheckpointLive(live_state(1, 2, p, f, 3, #"")),
         },
       )
     },
@@ -374,7 +376,7 @@ test live_aid_and_refund_decode_for_every_byte_string() {
       decoded(live(live_fields_of(bs, 1, 2, False, False, 3, bs, keys()))) == Some(
         DecodedDatum {
           aid: pack(bs),
-          state: Present(live_state(1, 2, False, False, 3, bs)),
+          state: CheckpointLive(live_state(1, 2, False, False, 3, bs)),
         },
       )
     },
@@ -382,17 +384,17 @@ test live_aid_and_refund_decode_for_every_byte_string() {
 }
 
 /// Lean `decodeData_complete`, `decode_written`, `decodeData_datum`.
-test pending_fields_decode_for_every_value() {
+test convicted_fields_decode_for_every_value() {
   list.all(
     numbers(),
     fn(n) {
       list.all(
         byte_strings(),
         fn(bs) {
-          decoded(pending([b_data(bs), i_data(n), i_data(n + 1)])) == Some(
+          decoded(convicted([b_data(bs), i_data(n), i_data(n + 1)])) == Some(
             DecodedDatum {
               aid: pack(bs),
-              state: TerminationPending(Hash { epoch: n + 1, sn: n }),
+              state: CheckpointConvicted(Hash { epoch: n + 1, sn: n }),
             },
           )
         },
@@ -447,12 +449,12 @@ test valid_key_materials_decode() {
       decoded(live(live_fields_of(aid_bytes(), 3, 1, False, True, 9, #"", k))) == Some(
         DecodedDatum {
           aid: pack(aid_bytes()),
-          state: Present(live_state(3, 1, False, True, 9, #"")),
+          state: CheckpointLive(live_state(3, 1, False, True, 9, #"")),
         },
-      ) && decoded(pending([b_data(aid_bytes()), i_data(4), i_data(2)])) == Some(
+      ) && decoded(convicted([b_data(aid_bytes()), i_data(4), i_data(2)])) == Some(
         DecodedDatum {
           aid: pack(aid_bytes()),
-          state: TerminationPending(Hash { epoch: 2, sn: 4 }),
+          state: CheckpointConvicted(Hash { epoch: 2, sn: 4 }),
         },
       )
     },
@@ -460,7 +462,7 @@ test valid_key_materials_decode() {
 }
 
 // ---------------------------------------------------------------------
-// Each field, refused: live_fields_typed, pending_fields_typed
+// Each field, refused: live_fields_typed, checkpoint_convicted_fields_typed
 // ---------------------------------------------------------------------
 
 /// Nodes that are not a byte string.
@@ -533,7 +535,7 @@ fn live_replacements(i: Int) -> List<Data> {
   }
 }
 
-fn pending_replacements(i: Int) -> List<Data> {
+fn convicted_replacements(i: Int) -> List<Data> {
   when i is {
     0 -> not_bytes()
     _ -> not_nat()
@@ -553,14 +555,14 @@ test live_fields_are_typed() {
   )
 }
 
-/// Lean `pending_fields_typed`.
-test pending_fields_are_typed() {
+/// Lean `checkpoint_convicted_fields_typed`.
+test convicted_fields_are_typed() {
   list.all(
     indices(3),
     fn(i) {
       list.all(
-        pending_replacements(i),
-        fn(r) { decoded(pending(set_at(good_pending(), i, r))) == None },
+        convicted_replacements(i),
+        fn(r) { decoded(convicted(set_at(good_convicted(), i, r))) == None },
       )
     },
   )
@@ -665,7 +667,11 @@ test the_release_does_not_select_the_layout() {
     state_policy: #"02",
   }
   list.all(
-    [live(good_live()), pending(good_pending()), constr_data(0, good_live())],
+    [
+      live(good_live()),
+      convicted(good_convicted()),
+      constr_data(0, good_live()),
+    ],
     fn(d) { decode_data(release(), d) == decode_data(other, d) },
   )
 }
@@ -677,7 +683,7 @@ test the_top_up_mark_is_decoded_at_index_seven() {
   decoded(live(marked)) == Some(
     DecodedDatum {
       aid: pack(aid_bytes()),
-      state: Present(
+      state: CheckpointLive(
         Live {
           ..live_state(3, 1, False, True, 9, refund_bytes()),
           topped_up: True,

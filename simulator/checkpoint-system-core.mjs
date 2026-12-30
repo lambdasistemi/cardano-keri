@@ -49,7 +49,7 @@ export function validateCommand(command) {
 }
 // The status the lifecycle state of an identifier warrants (ReaderStatus.lifecycleStatus):
 // what a reader answers on complete evidence that realizes the system.
-export const statusOf=state=>({keyUnknown:'never-registered',present:'active',terminationPending:'pending-termination',keyTerminal:'terminal'})[C.stateKind(state)];
+export const statusOf=state=>({keyUnknown:'never-registered',checkpointLive:'checkpoint-live',checkpointConvicted:'checkpoint-convicted',keyTerminal:'key-terminal'})[C.stateKind(state)];
 const contextOf=origin=>({parameters:origin.parameters,environment:origin.environment,configuration:origin.configuration});
 function registryStep(context,state,action) {
   const r=R.stepFn(context.parameters,context.environment,action,state);
@@ -236,7 +236,7 @@ function rotationWriter(writers, row, action, maxEquivocators) {
   const kind = C.actionKind(action);
   if (kind !== 'rotate' && kind !== 'freeze') return row.writer;
   const target = action[kind]["sn'"];
-  const live = row.state.present.l;
+  const live = row.state.checkpointLive.l;
   const last = row.writerDatum.writer;
   const next = writers.rotations.find(r => E.equal(r.aid, row.aid) && r.epoch === live.epoch &&
     r.sn === live.sn && r.signed.event.sn === target);
@@ -281,34 +281,34 @@ function transition(p,table,state,command) {
     let conviction = null;
     // a conviction also reveals its commitment: open, for this AID and this deployment, then burnt
     if(C.actionKind(a.action)==='convict') {
-      const {epoch, sn} = row.state.present.l;
+      const {epoch, sn} = row.state.checkpointLive.l;
       conviction = C.observedSpend(env, a.aid, epoch, sn);
       require(conviction && matchesWriter(a.aid, epoch, row.writerDatum, conviction.comparison.tip), 'checkpoint-rotation-writer-mismatch');
       const c=a.action.convict.commitment;
       require(E.equal(openAt(state,c.marker),c)&&E.equal(c.aid,a.aid)&&c.deployment===state.deployment,'checkpoint-commitment-not-open');
       state=retire(state,c.marker);
     }
-    const writerDatum = !local.state.present ? null : writer === row.writer ? row.writerDatum :
+    const writerDatum = !local.state.checkpointLive ? null : writer === row.writer ? row.writerDatum :
       advanceDatum(row.writerDatum, writer.rotation.event.event);
     next={...row,writer,writerDatum,conviction,state:local.state,leaf:C.leafOf(local.state)};checkpointFlow=local.flow;
   } else if(kind==='book') {
-    require(C.stateKind(row.state)==='terminationPending','checkpoint-not-pending');
+    require(C.stateKind(row.state)==='checkpointConvicted','checkpoint-not-convicted');
     require(row.origin!==null,'checkpoint-origin-missing');require(row.pending===null,'checkpoint-already-associated');
     const context=contextOf(row.origin),before=registryReplay(context,row.origin.registered,a.history);
     const result=registryStep(context,before,{bookTermination:{aid:a.aid,booker:a.booker,fee:a.fee,booking:a.booking}});
     const entry=pendingAt(result.state,a.booking.request.reference);require(entry!==null,'checkpoint-booking-entry-missing');
-    const {pendingReference, position, ...publicBooking} = a.booking;
-    const expectedSpend = {reference: pendingReference, aid: a.aid, position: row.state.terminationPending.h};
+    const {convictedReference, position, ...publicBooking} = a.booking;
+    const expectedSpend = {reference: convictedReference, aid: a.aid, position: row.state.checkpointConvicted.h};
     const economicConviction = context.environment.convictions.find(c => E.equal(c.comparison.tip.aid, a.aid));
-    require(row.conviction && E.equal(row.conviction.output, pendingReference) &&
+    require(row.conviction && E.equal(row.conviction.output, convictedReference) &&
       E.equal(row.conviction, economicConviction), 'checkpoint-booking-binding');
     require(E.equal(entry.booking,publicBooking)&&E.equal(entry.payload.aid,a.aid)&&E.equal(entry.payload.token,row.origin.token)&&E.equal(entry.payload.spend,expectedSpend),'checkpoint-booking-binding');
-    next={...row,pending:{origin:row.origin,keyState:row.state.terminationPending.h,reference:a.booking.request.reference,entry,booked:result.state}};registryFlow=result.flow;
+    next={...row,pending:{origin:row.origin,keyState:row.state.checkpointConvicted.h,reference:a.booking.request.reference,entry,booked:result.state}};registryFlow=result.flow;
   } else {
     const association=row.pending;require(association!==null,'checkpoint-association-missing');
     const receipt=replayFold(contextOf(association.origin),association.booked,a.certificate);
     const entry=pendingAt(receipt.before,association.reference);
-    require(E.equal(row.state,{terminationPending:{h:association.keyState}})&&E.equal(receipt.before.config,{...association.origin.registered.config,root:receipt.before.config.root})&&E.equal(entry,association.entry)&&entry!==null&&E.equal(entry.payload.aid,a.aid)&&E.equal(entry.payload.token,association.origin.token)&&contains(receipt.transaction.transaction.inputs,association.reference),'checkpoint-receipt-mismatch');
+    require(E.equal(row.state,{checkpointConvicted:{h:association.keyState}})&&E.equal(receipt.before.config,{...association.origin.registered.config,root:receipt.before.config.root})&&E.equal(entry,association.entry)&&entry!==null&&E.equal(entry.payload.aid,a.aid)&&E.equal(entry.payload.token,association.origin.token)&&contains(receipt.transaction.transaction.inputs,association.reference),'checkpoint-receipt-mismatch');
     next={...row,leaf:'keyTerminal',state:'keyTerminal',conviction:null,pending:null};registryFlow=receipt.flow;
   }
   next={...next,status:statusOf(next.state)};

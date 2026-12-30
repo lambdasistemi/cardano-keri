@@ -14,7 +14,7 @@ use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
 use cardano_keri/checkpoint/advance.{
   AdvanceEventValid, AdvanceEvidence, event_binding,
 }
-use cardano_keri/checkpoint/datum.{ClaimRecorded, KeyStateView, Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive, ClaimRecorded, KeyStateView}
 use cardano_keri/checkpoint/message.{aid_digest}
 use cardano_keri/checkpoint/qualified
 use cardano_keri/checkpoint/registration.{QualifiedSpelling}
@@ -63,7 +63,9 @@ pub fn claim_ok(
     input.output.address.payment_credential == Script(request.checkpoint_policy)
   expect InlineDatum(old_data) = input.output.datum
   // `read` refuses a checkpoint that is already claimed or suspended
-  expect Live { aid, sn: old_sn, keys: old_keys, .. } = datum.read(old_data)
+  expect CheckpointLive { aid, sn: old_sn, keys: old_keys, .. } = datum.read(
+    old_data,
+  )
   expect Some(output) = list.at(tx.outputs, request.successor_index)
   expect output.address == from_script(request.checkpoint_policy)
   expect InlineDatum(new_data) = output.datum

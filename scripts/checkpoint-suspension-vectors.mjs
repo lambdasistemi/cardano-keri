@@ -81,13 +81,13 @@ fn receipts_over_another_event() -> List<(Int, ByteArray)> {
 
 // The forms of a Lean state.
 const formOf = (state) => {
-  if (state.ordinary) {
-    const inner = state.ordinary.state;
-    if (inner.present) return { form: 'ordinary', l: inner.present.l };
+  if (state.base) {
+    const inner = state.base.state;
+    if (inner.checkpointLive) return { form: 'base', l: inner.checkpointLive.l };
     throw new Error(`a row starts from a state this module cannot spend: ${JSON.stringify(state)}`);
   }
-  if (state.claimed) return { form: 'claimed', l: state.claimed.live, claim: state.claimed.claim };
-  if (state.suspended) return { form: 'suspended', l: state.suspended.live, rotation: state.suspended.rotation };
+  if (state.checkpointClaimed) return { form: 'claimed', l: state.checkpointClaimed.live, claim: state.checkpointClaimed.claim };
+  if (state.checkpointSuspended) return { form: 'suspended', l: state.checkpointSuspended.live, rotation: state.checkpointSuspended.rotation };
   throw new Error(`unknown state: ${JSON.stringify(state)}`);
 };
 
@@ -105,7 +105,7 @@ const claimExpr = (c, role) => {
   return `claim(${c.suspender}, ${role ? 'signed_sn()' : c.rotation.sn}, ${c.rotation.digest}, ${c.openedAt})`;
 };
 const dataExpr = (s, role) => {
-  if (s.form === 'ordinary') return `ordinary(${liveExpr(s.l, role)})`;
+  if (s.form === 'base') return `no_record(${liveExpr(s.l, role)})`;
   if (s.form === 'claimed') return `claimed(${liveExpr(s.l, role)}, ${claimExpr(s.claim, role)})`;
   return `suspended(${liveExpr(s.l, role)}, ${s.rotation.sn}, ${s.rotation.digest})`;
 };
@@ -146,11 +146,11 @@ const rotatedLive = (l, sn, deposit) => {
 const decidedHere = (s, a, slot, evidence) => {
   switch (a.name) {
     case 'suspend':
-      return s.form === 'ordinary' && !s.l.frozen;
+      return s.form === 'base' && !s.l.frozen;
     case 'rotate':
       if (a.op === 'deposit' && !evidence.deposit) return false; // the signature of the new keys the validator verifies is absent
       if (s.form === 'claimed') return a["sn'"] === s.claim.rotation.sn;
-      return s.form === 'ordinary';
+      return s.form === 'base';
     case 'refute':
       return s.form === 'claimed' && a.rotation.sn === s.claim.rotation.sn;
     case 'refuteEarlier':
@@ -162,7 +162,7 @@ const decidedHere = (s, a, slot, evidence) => {
     case 'topUp':
       return !s.l.toppedUp && a.x >= P;
     case 'freeze':
-      return s.form === 'ordinary' && s.l.pool < P && !s.l.frozen && !s.l.poisoned;
+      return s.form === 'base' && s.l.pool < P && !s.l.frozen && !s.l.poisoned;
     default:
       throw new Error(`unknown action ${a.name}`);
   }
@@ -222,7 +222,7 @@ const transaction = (row, s, a) => {
         units = row.result.held;
         payments = flowPayments(row.result.flow);
       } else {
-        form = { form: 'ordinary', l: rotated.live };
+        form = { form: 'base', l: rotated.live };
         // A suspended checkpoint is left only by posting the bond: a plain rotation or a refutation posts none.
         const posts = s.form === 'suspended' && a.name !== 'lift' ? 0 : (rotated.live.frozen ? 0 : B);
         units = D + posts + rotated.live.pool;
@@ -260,7 +260,7 @@ const transaction = (row, s, a) => {
     }
     case 'freeze': {
       assert(!accepted, 'no row accepts a freeze here');
-      const form = { form: 'ordinary', l: { ...s.l, frozen: true } };
+      const form = { form: 'base', l: { ...s.l, frozen: true } };
       return {
         redeemer: 'freeze()',
         attestation: 'freeze_attested()',
@@ -274,7 +274,7 @@ const transaction = (row, s, a) => {
 
 // Every row kind and check name must be one this generator runs: a row added to the Lean fails here until it is mapped.
 const mapped = {
-  step: ['advanceClock', 'advanceRefutes', 'balance', 'convictedWhileClaimed', 'convictionInstance', 'duplicity', 'earlierRefused', 'earlierRefutation', 'earlierSelfRefutation', 'emptyPool', 'followingUnread', 'forgedSuspensionNeverSettles', 'lateLift', 'lateRefutation', 'maintenance', 'maturity', 'noReopen', 'oldPosition', 'open', 'ordinary', 'refuteClock', 'reserved', 'selfRefutation', 'topUpAmount', 'uncommitted', 'unsigned', 'wrongAdvance', 'wrongLift', 'wrongPhase', 'wrongRefutation'],
+  step: ['advanceClock', 'advanceRefutes', 'balance', 'convictedWhileClaimed', 'convictionInstance', 'duplicity', 'earlierRefused', 'earlierRefutation', 'earlierSelfRefutation', 'emptyPool', 'followingUnread', 'forgedSuspensionNeverSettles', 'lateLift', 'lateRefutation', 'maintenance', 'maturity', 'noReopen', 'oldPosition', 'open', 'base', 'refuteClock', 'reserved', 'selfRefutation', 'topUpAmount', 'uncommitted', 'unsigned', 'wrongAdvance', 'wrongLift', 'wrongPhase', 'wrongRefutation'],
   read: ['advanceRefutes', 'convictedWhileClaimed', 'earlierRefutation', 'forgedSuspensionNeverSettles', 'keys', 'lateLift', 'lateRefutation', 'settledValue', 'stake'],
   joint: ['advanceClock', 'confirmed', 'refuteClock'],
   replay: ['ordered'],
@@ -307,7 +307,7 @@ const refusedTest = (name, call) => `test ${name}() fail {\n  ${call}\n}`;
 const heldTest = (name, call) => `test ${name}() {\n  ${call}\n}`;
 
 // A refusal of the protected change policy over a rotation in one form of the checkpoint (0 claimed, 1 suspended,
-// 2 ordinary): the receipts of the outgoing quorum, the event they are over, the recorded digest and the mint decide it.
+// 2 base): the receipts of the outgoing quorum, the event they are over, the recorded digest and the mint decide it.
 const joint = (row, line, a, s, name) => {
   const e = row.evidence;
   assert(e.signature && e.commitment && e.following && !e.permissive, `row ${line}: a policy row whose rotation is not signed, committed, following`);
@@ -320,7 +320,7 @@ const joint = (row, line, a, s, name) => {
   const matches = recorded === null || presented === recorded;
   assert(!(receipted && sameEvent && matches && e.mint), `row ${line}: nothing in the joint confirmation refuses it`);
   const receipts = !receipted ? '[]' : (sameEvent ? 'handover_receipts()' : 'receipts_over_another_event()');
-  const form = { claimed: 0, suspended: 1, ordinary: 2 }[s.form];
+  const form = { claimed: 0, suspended: 1, base: 2 }[s.form];
   policyTest(line, 'joint', refusedTest(`${name}_joint_refused`, `joint_run(${form}, ${receipts}, ${bool(matches)}, ${bool(e.mint)})`));
   return form;
 };
@@ -381,8 +381,8 @@ rows.forEach((row, index) => {
 // A read row: what the two consumer decoders serve of the state at that slot. A slot is one waiting time, so the
 // checkpoint born at slot 0 is served from slot 1.
 const readExpr = (state) => {
-  const pending = state.ordinary?.state.terminationPending;
-  if (pending) return `ordinary(terminated(${pending.h.sn}, ${pending.h.epoch}))`;
+  const convicted = state.base?.state.checkpointConvicted;
+  if (convicted) return `no_record(terminated(${convicted.h.sn}, ${convicted.h.epoch}))`;
   return dataExpr(formOf(state));
 };
 const reads = rows.map((row, index) => ({ row, line: index + 1 })).filter(({ row }) => row.kind === 'read');
@@ -548,7 +548,7 @@ use checkpoint_register
 use suspension_fixture.{
   advance, change_policy, checkpoint_output, claim, claim_attested, claim_policy,
   claimed, d_reg, donating, freeze, freeze_attested, freeze_bond, from_slot,
-  live, mc, network_id, nothing, opening, ordinary, paid, premium, refute_earlier,
+  live, mc, network_id, nothing, no_record, opening, paid, premium, refute_earlier,
   rotation_attested, settle, signed_deposit, signed_new, signed_old, signed_sn,
   spending, spent_ref, stake, start, suspend, suspended, terminated, top_up,
   treasury_amount, unit, unsigned_deposit, window,
@@ -557,7 +557,7 @@ use suspension_fixture.{
 const helpers = `/// Whether the two consumer decoders serve of this datum, at slot \`at\`, what the row says.
 fn reads(raw: Data, at: Int, keys: Bool, anchors: Bool) -> Bool {
   expect Some((registered, _)) =
-    decode_recorded(ordinary(live(0, 0, False, False, False)))
+    decode_recorded(no_record(live(0, 0, False, False, False)))
   let row = SuspensionVector {
     datum: cbor.serialise(raw),
     construction: Some(raw),

@@ -25,7 +25,7 @@ use cardano_keri/checkpoint/attest_support.{
   change_name, event_policy, freeze_fact, with_fact,
 }
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, KeyMaterial, TerminationPending,
+  CheckpointConvicted, CheckpointDatumV2, KeyMaterial,
 }
 use cardano_keri/checkpoint/freeze_vectors as vec
 use cardano_keri/checkpoint/message.{qb64_aid}
@@ -44,12 +44,12 @@ use checkpoint_observer
 use checkpoint_register
 use event_attestation
 use freeze_fixture.{
-  Freeze, Parts, advance_hash, advance_redeemer, advance_tag, d_reg,
-  enforcement_hash, entitlement_hash, envelope, envelope_with, floor_frozen,
-  floor_unfrozen, forged, freeze_bond, freeze_redeemer, freeze_tag, freeze_tx,
-  from_parts, honest_case, honest_envelope, honest_tx, hunter_pkh, into_case,
-  live, mc, migration_hash, network_id, observing_case, other_hunter_pkh, paid,
-  parts, paying_case, pending_data, policy, premium, rotated, rotation,
+  Freeze, Parts, advance_hash, advance_redeemer, advance_tag, convicted_data,
+  d_reg, enforcement_hash, entitlement_hash, envelope, envelope_with,
+  floor_frozen, floor_unfrozen, forged, freeze_bond, freeze_redeemer, freeze_tag,
+  freeze_tx, from_parts, honest_case, honest_envelope, honest_tx, hunter_pkh,
+  into_case, live, mc, migration_hash, network_id, observing_case,
+  other_hunter_pkh, paid, parts, paying_case, policy, premium, rotated, rotation,
   spending_case, spent, spent_keys, spent_ref, token_value, under_receipted,
   under_signed, unevidenced, unit, v1_data, v2_data,
 }
@@ -420,16 +420,16 @@ test freeze_spend_refuses_a_poisoned_frozen_checkpoint_alone() fail {
   )
 }
 
-test freeze_refuses_a_termination_pending_input() fail {
-  freeze_observing_pending()
+test freeze_refuses_a_convicted_input() fail {
+  freeze_observing_convicted()
 }
 
-fn freeze_observing_pending() -> Bool {
+fn freeze_observing_convicted() -> Bool {
   run_freeze(
     1,
     honest_envelope(),
     freeze_tx(
-      pending_data(),
+      convicted_data(),
       v2_data(live(False, True)),
       mc,
       floor_frozen,
@@ -697,9 +697,9 @@ test freeze_refuses_a_poisoned_successor() fail {
   )
 }
 
-test freeze_refuses_a_termination_pending_successor() fail {
+test freeze_refuses_a_convicted_successor() fail {
   freeze_into(
-    TerminationPending {
+    CheckpointConvicted {
       aid: frozen_successor().aid,
       sn: frozen_successor().sn,
       epoch: frozen_successor().epoch,

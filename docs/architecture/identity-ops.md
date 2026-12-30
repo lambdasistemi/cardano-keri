@@ -54,7 +54,7 @@ funds — are value, not fields. The version 2 datum is written by the validator
 | Close | Current controllers burn the token and take the refund | **Gone.** There is no owner exit: a checkpoint is alive until it is convicted |
 | Freeze | Moves a lagging checkpoint to ARMED for the response window | With a short pool, a successful freeze pays `B` to the address named in the action. The datum sets only its frozen bit to true and keeps the old keys. |
 | ClaimFreeze / thaw | Pays the recorded hunter after the deadline; thaw re-posts `B` | **Gone.** No deadline, no claim, no timeout economy |
-| Convict | Burns the token on a witnessed irreconcilable fork | Conviction creates pending termination custody and pays `D_reg` to the eligible commitment’s payee. After termination booking, the consuming registry fold burns the token and makes the AID's key terminal. |
+| Convict | Burns the token on a witnessed irreconcilable fork | A conviction leaves the checkpoint convicted and pays `D_reg` to the eligible commitment’s payee. After termination booking, the consuming registry fold burns the token and makes the AID's key terminal. |
 | Poison | — | In the model only: the current quorum declares the epoch compromised. No validator of 0.7.0 implements it |
 | Top-up | — | New: anyone adds at least one premium to the pool, once between two rotations. No signature. The only datum change is the top-up mark |
 
@@ -305,7 +305,7 @@ address limits where the money goes but not whether the identity dies.
 
 There is no close. The owner keeps her checkpoint alive — bonds, rotations,
 unfreezing — until it is convicted; a relying party sees a checkpoint that
-is alive, a pending termination that consumers refuse, or gone, its key terminal, once the terminating fold has run. The current-key thief loses the close entirely:
+is alive, convicted, which consumers refuse, or gone, its key terminal, once the terminating fold has run. The current-key thief loses the close entirely:
 in the model the only Cardano power the current keys retain is the poison,
 which 0.7.0 does not implement, and a rotation clears that.
 
@@ -350,7 +350,7 @@ The current key quorum authorizes it at `cur_threshold`; the model does not yet 
 witnessed, because it is a Cardano-side declaration and not a projected KERI
 event.
 
-Its effect is one bit. The checkpoint becomes unconsumable. From a poisoned present checkpoint the machine still allows a rotation with its evidence, a top-up while its mark is clear, and a conviction with an eligible commitment; there is no close. A second poison and a freeze are refused — those two require the epoch still clean.
+Its effect is one bit. The checkpoint becomes unconsumable. From a poisoned live checkpoint the machine still allows a rotation with its evidence, a top-up while its mark is clear, and a conviction with an eligible commitment; there is no close. A second poison and a freeze are refused — those two require the epoch still clean.
 Consumer authorization fails because the checkpoint is unconsumable. A
 rotation clears the poison.
 
@@ -378,7 +378,7 @@ exposes no command for it.
 
 ### In 0.7.0
 
-The transaction producing the conviction output must mint both the enforcement and entitlement attestations for the spent checkpoint. The conviction reveals a commitment opened beforehand, within its window and naming this identifier, deployment and key state, together with a rival rotation, which the validator of 0.7.0 compares with the spent checkpoint (the same identifier and position, the revealed keys, a quorum under the checkpoint's signing rule, receipts under its witness rule and a different next commitment; the model's rule, a rival valid under its own rules against the previous commitments, is in the on-chain library and no validator calls it yet); the commitment's payee takes `D_reg` in full, and the freeze bond still held (none when frozen) and the pool go to the refund address. The checkpoint becomes a pending termination: the output and the token stay, consumers refuse it, and there is **no local transition out** — no rotate, no poison, no freeze, no top-up. A termination booking then moves the pending output into the termination request, and only the fold that consumes that request burns the token and makes the key terminal.
+The transaction producing the conviction output must mint both the enforcement and entitlement attestations for the spent checkpoint. The conviction reveals a commitment opened beforehand, within its window and naming this identifier, deployment and key state, together with a rival rotation, which the validator of 0.7.0 compares with the spent checkpoint (the same identifier and position, the revealed keys, a quorum under the checkpoint's signing rule, receipts under its witness rule and a different next commitment; the model's rule, a rival valid under its own rules against the previous commitments, is in the on-chain library and no validator calls it yet); the commitment's payee takes `D_reg` in full, and the freeze bond still held (none when frozen) and the pool go to the refund address. The checkpoint is then convicted: the output and the token stay, consumers refuse it, and there is **no local transition out** — no rotate, no poison, no freeze, no top-up. A termination booking then moves the convicted checkpoint's output into the termination request, and only the fold that consumes that request burns the token and makes the key terminal.
 
 Terminality is not severity. KERI has no event that un-duplicates an
 identifier: superseding recovery is a rotation over an interaction, by rule and

@@ -44,7 +44,7 @@ const mutations=[
  ['poisoned','consumableStateB','l.poisoned == false','true','poisoned','checkpoint'],
  ['juvenility','consumableStateB','decide (l.bornAt + p.W ≤ now)','true','maturity-minus-one','checkpoint'],
  ['maturity-boundary','consumableStateB','decide (l.bornAt + p.W ≤ now)','decide (l.bornAt + p.W < now)','positive-anchor','checkpoint'],
- ['pending','consumableStateB','| .terminationPending _ => false','| .terminationPending _ => true','termination-pending','checkpoint'],
+ ['convicted','consumableStateB','| .checkpointConvicted _ => false','| .checkpointConvicted _ => true','checkpoint-convicted','checkpoint'],
  ['terminal','consumableStateB','| .keyUnknown | .keyTerminal => false','| .keyUnknown | .keyTerminal => true','key-terminal-datum','checkpoint'],
  ['key','representativeAsset','(i.keyOf c.aid)','(i.keyOf (c.aid + 1))','positive-anchor'],
  ['registry','representativeAsset','(registryAsset i c)','{ policy := c.release.statePolicy, name := 0 }','positive-anchor'],

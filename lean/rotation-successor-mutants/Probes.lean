@@ -20,19 +20,19 @@ def checks : List (String × Bool) := [
   ("offScript", decide (¬ SuccessorAtScript (spent probeToken) (offScript probeToken))),
   ("staked", decide (¬ SuccessorAtScript (spent probeToken) (staked probeToken))),
   ("hollow", decide (¬ SuccessorHoldsItsState Checkpoint.Examples.p registryTerms probeToken
-    (.present rotatedLive) (hollow probeToken))),
+    (.checkpointLive rotatedLive) (hollow probeToken))),
   ("padded", decide (¬ SuccessorHoldsItsState Checkpoint.Examples.p registryTerms probeToken
-    (.present rotatedLive) (padded probeToken otherToken))),
+    (.checkpointLive rotatedLive) (padded probeToken otherToken))),
   ("honest", decide (SuccessorAtScript (spent probeToken) (honest probeToken) ∧
-    SuccessorHoldsItsState Checkpoint.Examples.p registryTerms probeToken (.present rotatedLive)
+    SuccessorHoldsItsState Checkpoint.Examples.p registryTerms probeToken (.checkpointLive rotatedLive)
       (honest probeToken))),
   ("spentOverfunded", decide (¬ SpentHoldsItsState Suspension.Scenarios.p registryTerms
-    (.ordinary (.present live))
-    (spentHolding (registryTerms.Mc + (Suspension.SState.ordinary (.present live)).held
+    (.base (.checkpointLive live))
+    (spentHolding (registryTerms.Mc + (Suspension.SState.base (.checkpointLive live)).held
       Suspension.Scenarios.p + 1)))),
   ("spentHolds", decide (SpentHoldsItsState Suspension.Scenarios.p registryTerms
-    (.ordinary (.present live))
-    (spentHolding (registryTerms.Mc + (Suspension.SState.ordinary (.present live)).held
+    (.base (.checkpointLive live))
+    (spentHolding (registryTerms.Mc + (Suspension.SState.base (.checkpointLive live)).held
       Suspension.Scenarios.p))))]
 
 #eval checks.forM fun (name, value) => IO.println s!"PROBE {name} {value}"

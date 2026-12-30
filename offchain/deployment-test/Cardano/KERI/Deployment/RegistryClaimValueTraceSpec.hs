@@ -7,7 +7,7 @@
 Module      : Cardano.KERI.Deployment.RegistryClaimValueTraceSpec
 Description : the lovelace of a checkpoint is conserved at every step of a generated history of claims, through the builders
 
-A history starts at an ordinary checkpoint with a pool of any size, from nothing to several premiums, and takes steps the
+A history starts at a checkpoint with nothing recorded with a pool of any size, from nothing to several premiums, and takes steps the
 checkpoint's phase allows: a claim is opened, an ordinary rotation advances, a claim is refuted by its own rotation or by an
 earlier one, a claim is settled, a suspension is lifted, a checkpoint is topped up. Every step is written by the builder of
 that move, and the checkpoint the next step spends is the successor the builder wrote, so what one step leaves is what the
@@ -95,7 +95,7 @@ import Test.QuickCheck (
 import Test.QuickCheck.Random (mkQCGen)
 
 -- | The phase of the checkpoint: an ordinary one, one that records a claim, one that records a settled claim.
-data Phase = Ordinary | Claimed | Suspended
+data Phase = Base | Claimed | Suspended
     deriving stock (Eq, Show)
 
 {- | A step of a history. A claim is opened on the rotation itself or on a later one, which a rotation at a lower sequence
@@ -160,20 +160,20 @@ recordedOf out =
 -- | The phase the datum records.
 phaseOf :: RecordedDatum -> Phase
 phaseOf = \case
-    OrdinaryDatum _ -> Ordinary
-    ClaimedDatum _ _ -> Claimed
-    SuspendedDatum _ _ -> Suspended
+    NoRecordDatum _ -> Base
+    CheckpointClaimedDatum _ _ -> Claimed
+    CheckpointSuspendedDatum _ _ -> Suspended
 
 -- | The steps the checkpoint allows, read from its datum: a top-up only while the top-up mark is not set, a refutation by the claimed rotation itself only for a claim on it, one by an earlier rotation only for a claim on a later one.
 allowed :: World -> TxOut ConwayEra -> [Kind]
 allowed w out = case recorded of
-    OrdinaryDatum facts -> [Open, OpenLater, Rotate] <> topUp facts
-    ClaimedDatum facts claim ->
+    NoRecordDatum facts -> [Open, OpenLater, Rotate] <> topUp facts
+    CheckpointClaimedDatum facts claim ->
         [Settle]
             <> [RefuteOwn | scSn claim == rotatedSn]
             <> [RefuteEarlier | scSn claim > rotatedSn]
             <> topUp facts
-    SuspendedDatum facts _ -> Lift : topUp facts
+    CheckpointSuspendedDatum facts _ -> Lift : topUp facts
   where
     recorded = recordedOf out
     rotatedSn = lvSn (live' (vectorNew (worldVector w)))
@@ -182,7 +182,7 @@ allowed w out = case recorded of
 -- | The facts the vector's datum carries.
 live' :: PLC.Data -> CheckpointDatumV2
 live' datum = case recordedDatumFromData datum of
-    Just (OrdinaryDatum facts) -> facts
+    Just (NoRecordDatum facts) -> facts
     other -> error ("the vector's datum is not an ordinary live checkpoint: " <> show other)
 
 {- | The step, written by its builder over the checkpoint it spends, and what its transaction holds. The successor the
@@ -198,11 +198,11 @@ step w kind spent@(_, spentOut) = do
         stakeHeld = if phase == Claimed then stake else 0
         pool = held - floorOf (phase == Suspended) - stakeHeld
         claim = case recorded of
-            ClaimedDatum _ c -> c
+            CheckpointClaimedDatum _ c -> c
             _ -> claimOf w
         opened later =
             recordedDatumToData
-                (ClaimedDatum facts (if later then (claimOf w){scSn = scSn (claimOf w) + 3} else claimOf w))
+                (CheckpointClaimedDatum facts (if later then (claimOf w){scSn = scSn (claimOf w) + 3} else claimOf w))
     tx <- case kind of
         Open -> buildSuspend w move{moveSuccessor = opened False}
         OpenLater -> buildSuspend w move{moveSuccessor = opened True}
@@ -212,7 +212,7 @@ step w kind spent@(_, spentOut) = do
         Settle ->
             buildSettle
                 w
-                move{moveSuccessor = recordedDatumToData (SuspendedDatum facts (RecordedRotation (scSn claim) (scDigest claim)))}
+                move{moveSuccessor = recordedDatumToData (CheckpointSuspendedDatum facts (RecordedRotation (scSn claim) (scDigest claim)))}
                 settleSlot
         Lift -> buildAdvanceOn w move Keep
         TopUp -> buildTopUp w move
@@ -253,7 +253,7 @@ lawful Observed{observedKind, observedPool, observedHeld, observedRetained, obse
         observedDonated == treasuryAmount
             && observedPaid == stake - treasuryAmount + premiumPaid
 
--- | Run a history from an ordinary checkpoint with the pool, and say what each step observed, in order.
+-- | Run a history from a checkpoint with nothing recorded with the pool, and say what each step observed, in order.
 run :: World -> Integer -> [Int] -> IO [Observed]
 run w pool0 choices = do
     let start = checkpointOutput w (txIn 0x80) False pool0 (vectorOld (worldVector w))

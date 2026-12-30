@@ -176,14 +176,14 @@ topUpSpendRedeemerData :: Integer -> Data
 topUpSpendRedeemerData amount =
     Constr 4 [I amount]
 
-{- | The Release spend: the pending output of a convicted checkpoint is spent in
+{- | The Release spend: the output of a convicted checkpoint is spent in
 the transaction that books its termination. Constructor five, after TopUp, so
 nothing renumbers; it carries no field.
 -}
 releaseSpendRedeemerData :: Data
 releaseSpendRedeemerData = Constr 5 []
 
-{- | The Suspend spend: a claim of a missing outgoing quorum on an ordinary checkpoint. Constructor six, after
+{- | The Suspend spend: a claim of a missing outgoing quorum on a checkpoint with nothing recorded. Constructor six, after
 Release; it carries the index of the output that is the claimed successor, which the claim attestation names too.
 -}
 suspendSpendRedeemerData :: Integer -> Data

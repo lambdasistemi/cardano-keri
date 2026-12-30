@@ -13,7 +13,7 @@ def State.heldAmounts (p : Params) (s : State) : Value :=
 amount held in the output's value, not a datum fact, so it is set to zero; the
 value clause of `ConsumerIdentity.realizesState` reads the amounts from the value. -/
 def State.datumFacts : State → State
-  | .present l => .present { l with pool := 0 }
+  | .checkpointLive l => .checkpointLive { l with pool := 0 }
   | s => s
 
 /-- What one payment carries, all three components together. -/
@@ -31,15 +31,15 @@ def Flow.paidOut (f : Flow) : Value :=
 /-- Given any parameters and a live checkpoint.
 When its held amounts are computed.
 Then it holds the deposit, the freeze bond unless frozen, and its pool. -/
-theorem present_held_amounts (p : Params) (l : Live) :
-    (State.present l).heldAmounts p = p.D + (if l.frozen then 0 else p.B) + l.pool := rfl
+theorem checkpoint_live_held_amounts (p : Params) (l : Live) :
+    (State.checkpointLive l).heldAmounts p = p.D + (if l.frozen then 0 else p.B) + l.pool := rfl
 
 /-- Given any parameters and key state.
-When the held amounts of a pending termination, of the state in which the key is
+When the held amounts of a convicted checkpoint, of the state in which the key is
 unknown and of the one in which it is terminal are computed.
 Then all three hold none of the deposit, the freeze bond or the pool. -/
 theorem no_amounts_without_live_checkpoint (p : Params) (h : Hash) :
-    (State.terminationPending h).heldAmounts p = 0 ∧
+    (State.checkpointConvicted h).heldAmounts p = 0 ∧
     State.keyUnknown.heldAmounts p = 0 ∧ State.keyTerminal.heldAmounts p = 0 := ⟨rfl, rfl, rfl⟩
 
 /-- Given every successful step over arbitrary parameters, environment, action,
@@ -54,18 +54,18 @@ theorem held_amounts_conserved (p : Params) (env : Env) {a : Action} {t : Slot}
   simp only [State.heldAmounts, Flow.takenIn, Flow.paidOut, Payment?.total]
   omega'
 
-/-- Given a live checkpoint convicted to its pending termination.
+/-- Given a live checkpoint convicted.
 When the step's payments are compared with what the live checkpoint held.
 Then the convictor receives exactly the deposit, the refund address exactly the
-freeze bond held and the pool, and the pending output keeps none of them. -/
+freeze bond held and the pool, and the convicted output keeps none of them. -/
 theorem conviction_pays_out_every_amount (p : Params) (env : Env) {t : Slot} {l : Live}
     {payee : Addr} {c : Commitment} {f : Flow} {s' : State}
-    (h : Step p env (.convict payee c) t (.present l) f s') :
+    (h : Step p env (.convict payee c) t (.checkpointLive l) f s') :
     Payment?.total f.convictor = p.D ∧
     Payment?.total f.refund = l.bHeld p + l.pool ∧
     Payment?.total f.hunter = 0 ∧
     s'.heldAmounts p = 0 ∧
-    f.paidOut = (State.present l).heldAmounts p := by
+    f.paidOut = (State.checkpointLive l).heldAmounts p := by
   cases h
   simp [Payment?.total, Payment?.dreg, Payment?.b, Payment?.pool, State.heldAmounts,
     State.dregHeld, State.bHeld, State.poolHeld, Flow.paidOut]
@@ -84,38 +84,38 @@ def State.heldValue (p : Params) (rp : CardanoKeri.Registry.Params) (s : State) 
 /-- The amount below which a holding with these datum facts cannot hold the
 deposit and freeze bond its state says it holds. -/
 def State.valueFloor (p : Params) (rp : CardanoKeri.Registry.Params) : State → Value
-  | .present l => rp.Mc + p.D + l.bHeld p
-  | .terminationPending _ => rp.Mc
+  | .checkpointLive l => rp.Mc + p.D + l.bHeld p
+  | .checkpointConvicted _ => rp.Mc
   | .keyUnknown | .keyTerminal => 0
 
 /-- The state a holding's datum facts and its lovelace determine: a live
-checkpoint's pool is what the value holds above its floor; a pending
-termination holds exactly the minimum ADA. -/
+checkpoint's pool is what the value holds above its floor; a convicted
+checkpoint holds exactly the minimum ADA. -/
 def State.withValue (p : Params) (rp : CardanoKeri.Registry.Params) (s : State)
     (lovelace : Value) : Option State :=
   match s with
-  | .present l =>
+  | .checkpointLive l =>
       if s.valueFloor p rp ≤ lovelace then
-        some (.present { l with pool := lovelace - s.valueFloor p rp })
+        some (.checkpointLive { l with pool := lovelace - s.valueFloor p rp })
       else none
-  | .terminationPending _ => if lovelace = rp.Mc then some s else none
+  | .checkpointConvicted _ => if lovelace = rp.Mc then some s else none
   | .keyUnknown | .keyTerminal => none
 
 /-- Given any parameters and a live checkpoint.
 When the lovelace its output holds is computed.
 Then it is the minimum ADA, the deposit, the freeze bond unless frozen, and the pool. -/
-theorem present_held_value (p : Params) (rp : CardanoKeri.Registry.Params) (l : Live) :
-    (State.present l).heldValue p rp = rp.Mc + p.D + (if l.frozen then 0 else p.B) + l.pool := by
-  simp only [State.heldValue, State.hasOutput, if_true, present_held_amounts]
+theorem checkpoint_live_held_value (p : Params) (rp : CardanoKeri.Registry.Params) (l : Live) :
+    (State.checkpointLive l).heldValue p rp = rp.Mc + p.D + (if l.frozen then 0 else p.B) + l.pool := by
+  simp only [State.heldValue, State.hasOutput, if_true, checkpoint_live_held_amounts]
   omega'
 
 /-- Given any parameters and key state.
-When the lovelace of a pending termination output is computed.
+When the lovelace of a convicted output is computed.
 Then it is exactly the registry's minimum ADA, the amount the termination booking
-requires of the pending carrier; keyUnknown and keyTerminal checkpoints have no output
+requires of the convicted carrier; keyUnknown and keyTerminal checkpoints have no output
 and hold nothing. -/
-theorem pending_holds_minimum_ada (p : Params) (rp : CardanoKeri.Registry.Params) (h : Hash) :
-    (State.terminationPending h).heldValue p rp = rp.Mc ∧
+theorem checkpoint_convicted_holds_minimum_ada (p : Params) (rp : CardanoKeri.Registry.Params) (h : Hash) :
+    (State.checkpointConvicted h).heldValue p rp = rp.Mc ∧
     State.keyUnknown.heldValue p rp = 0 ∧ State.keyTerminal.heldValue p rp = 0 := by
   simp [State.heldValue, State.hasOutput, State.heldAmounts, State.dregHeld, State.bHeld,
     State.poolHeld]
@@ -155,10 +155,10 @@ theorem withValue_heldValue (p : Params) (rp : CardanoKeri.Registry.Params) (s :
     s.datumFacts.withValue p rp (s.heldValue p rp) = some s := by
   cases s with
   | keyUnknown | keyTerminal => simp [State.hasOutput] at output
-  | terminationPending h => simp [State.datumFacts, State.withValue, State.heldValue, State.hasOutput,
+  | checkpointConvicted h => simp [State.datumFacts, State.withValue, State.heldValue, State.hasOutput,
       State.heldAmounts, State.dregHeld, State.bHeld, State.poolHeld]
-  | present l =>
-    have floor : (State.present l).heldValue p rp = (State.present { l with pool := 0 }).valueFloor p rp + l.pool := by
+  | checkpointLive l =>
+    have floor : (State.checkpointLive l).heldValue p rp = (State.checkpointLive { l with pool := 0 }).valueFloor p rp + l.pool := by
       simp only [State.heldValue, State.hasOutput, if_true, State.heldAmounts, State.dregHeld,
         State.bHeld, State.poolHeld, State.valueFloor, Live.bHeld]
       omega'
@@ -176,18 +176,18 @@ theorem withValue_iff (p : Params) (rp : CardanoKeri.Registry.Params) (s : State
   · intro h
     cases s with
     | keyUnknown | keyTerminal => simp [State.hasOutput] at output
-    | terminationPending k =>
+    | checkpointConvicted k =>
       simp only [State.datumFacts, State.withValue] at h
       split at h
       · rename_i hv; simp [hv, State.heldValue, State.hasOutput, State.heldAmounts,
           State.dregHeld, State.bHeld, State.poolHeld]
       · simp at h
-    | present l =>
+    | checkpointLive l =>
       simp only [State.datumFacts, State.withValue] at h
       split at h
       · rename_i hv
-        simp only [Option.some.injEq, State.present.injEq] at h
-        have pool : v - (State.present { l with pool := 0 }).valueFloor p rp = l.pool := by
+        simp only [Option.some.injEq, State.checkpointLive.injEq] at h
+        have pool : v - (State.checkpointLive { l with pool := 0 }).valueFloor p rp = l.pool := by
           rw [← h]
         simp only [State.valueFloor, Live.bHeld] at hv pool
         simp only [State.heldValue, State.hasOutput, if_true, State.heldAmounts, State.dregHeld,
@@ -220,9 +220,9 @@ exactly the premium. -/
 theorem paid_rotation_premium_output_is_legal (p : Params) (env : Env) {Mp : Value}
     (hdep : p.premiumFundsOutput Mp) {sn' : Seq} {op : BondOp} {payee : Addr} {t : Slot}
     {l : Live} {f : Flow} {s' : State}
-    (h : Step p env (.rotate sn' op payee) t (.present l) f s') (hpay : p.P ≤ l.pool) :
+    (h : Step p env (.rotate sn' op payee) t (.checkpointLive l) f s') (hpay : p.P ≤ l.pool) :
     f.hunter = some { addr := payee, pool := p.P } ∧ 0 < Payment?.pool f.hunter ∧
-    Mp ≤ Payment?.pool f.hunter ∧ f.poolIn = 0 ∧ ∃ l', s' = .present l' ∧ l'.pool + p.P = l.pool := by
+    Mp ≤ Payment?.pool f.hunter ∧ f.poolIn = 0 ∧ ∃ l', s' = .checkpointLive l' ∧ l'.pool + p.P = l.pool := by
   obtain ⟨hzero, hmin⟩ := hdep
   cases h with
   | rotateKeepPaid => simp [Payment?.pool]; omega'

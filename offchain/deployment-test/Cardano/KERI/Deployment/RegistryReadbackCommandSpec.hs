@@ -730,7 +730,7 @@ sequence number of the event, a line for each witness in stored order, their thr
 -}
 stateLinesOf :: Maybe Natural -> TxOut ConwayEra -> [String]
 stateLinesOf bound out = case inlineDatumOf out >>= checkpointDatumFromData of
-    Just (V2 Live{lvSn, lvKeys = KeyMaterial{kmWitnesses, kmToad}}) ->
+    Just (V2 CheckpointLive{lvSn, lvKeys = KeyMaterial{kmWitnesses, kmToad}}) ->
         ["sequence-number: " <> show lvSn]
             <> ["witness: " <> B8.unpack (qb64WitnessVerkey key) | key <- kmWitnesses]
             <> ["witness-threshold: " <> show kmToad, faultBoundLine bound]

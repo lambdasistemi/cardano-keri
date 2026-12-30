@@ -226,7 +226,7 @@ data Action
       BookRegistration !Integer
     | {- | Book the termination of the key in the registry: the output at the
       index is the termination request, and the reference is the convicted
-      checkpoint's pending output it spends.
+      checkpoint's output it spends.
       -}
       BookTermination !OutputReference !Integer !RegistryIdentity !ByteString
     deriving stock (Eq, Show)
@@ -246,8 +246,8 @@ actionData = \case
     CreateConfiguration seed index ->
         Constr 0 [outputReferenceData seed, I index]
     BookRegistration index -> Constr 1 [I index]
-    BookTermination pending index registry key ->
-        Constr 2 [outputReferenceData pending, I index, registryIdentityData registry, B key]
+    BookTermination convicted index registry key ->
+        Constr 2 [outputReferenceData convicted, I index, registryIdentityData registry, B key]
 
 spendActionData :: SpendAction -> Data
 spendActionData = \case

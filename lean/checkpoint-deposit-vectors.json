@@ -11,7 +11,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -56,7 +56,7 @@
      "pool": 5000000,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -101,7 +101,7 @@
      "pool": 0,
      "poisoned": true,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -146,7 +146,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -191,7 +191,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -235,7 +235,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -280,7 +280,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -325,7 +325,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -370,7 +370,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -415,7 +415,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -460,7 +460,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -505,7 +505,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -550,7 +550,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -596,7 +596,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -642,7 +642,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -687,7 +687,7 @@
      "pool": 5000000,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -764,7 +764,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -806,7 +806,7 @@
      "pool": 5000000,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -849,7 +849,7 @@
      "pool": 0,
      "poisoned": true,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -891,7 +891,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -934,7 +934,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": "1180591620717411303424",
      "bornAt": 100},
     "observed":
@@ -963,7 +963,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 3,
      "bornAt": 100},
     "bIn": 2000000},
@@ -984,7 +984,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1012,7 +1012,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 3,
      "bornAt": 100},
     "bIn": 2000000},
@@ -1033,7 +1033,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1067,7 +1067,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1102,7 +1102,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1137,7 +1137,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1173,7 +1173,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1208,7 +1208,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1244,7 +1244,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1279,7 +1279,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1315,7 +1315,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1343,7 +1343,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 3,
      "bornAt": 100},
     "bIn": 2000000},
@@ -1365,7 +1365,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1398,7 +1398,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 3,
      "bornAt": 100},
     "bIn": 2000000},
@@ -1419,7 +1419,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1458,7 +1458,7 @@
      "pool": 0,
      "poisoned": false,
      "frozen": true,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1486,7 +1486,7 @@
      "pool": 4000000,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 3,
      "bornAt": 100},
     "bIn": 0},
@@ -1507,7 +1507,7 @@
      "pool": 5000000,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":
@@ -1543,7 +1543,7 @@
      "pool": 5000000,
      "poisoned": false,
      "frozen": false,
-     "form": "live",
+     "form": "checkpointLive",
      "epoch": 2,
      "bornAt": 100},
     "observed":

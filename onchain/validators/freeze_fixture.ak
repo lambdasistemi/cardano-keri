@@ -26,7 +26,8 @@ use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/advance_vectors as advance_vec
 use cardano_keri/checkpoint/attest_support.{change_mint}
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, KeyMaterial, KeyStateView, Live, TerminationPending,
+  CheckpointConvicted, CheckpointDatumV2, CheckpointLive, KeyMaterial,
+  KeyStateView,
 }
 use cardano_keri/checkpoint/message.{SpentCheckpoint, qb64_aid}
 use cardano_keri/checkpoint/observer.{
@@ -162,7 +163,7 @@ pub fn live_marked(
   frozen: Bool,
   topped_up: Bool,
 ) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: qb64_aid(spent.cesr_aid),
     sn: spent.native_sn,
     epoch: spent.seq,
@@ -191,7 +192,7 @@ pub type Parts {
 
 pub fn parts(d: CheckpointDatumV2) -> Parts {
   expect  
-      Live {
+      CheckpointLive {
         aid,
         sn,
         epoch,
@@ -217,7 +218,7 @@ pub fn parts(d: CheckpointDatumV2) -> Parts {
 }
 
 pub fn from_parts(p: Parts) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: p.aid,
     sn: p.sn,
     epoch: p.epoch,
@@ -251,9 +252,9 @@ pub fn v1_data() -> Data {
   )
 }
 
-pub fn pending_data() -> Data {
+pub fn convicted_data() -> Data {
   v2_data(
-    TerminationPending {
+    CheckpointConvicted {
       aid: qb64_aid(spent.cesr_aid),
       sn: spent.native_sn,
       epoch: spent.seq,
@@ -509,7 +510,7 @@ pub fn spending_case(
 // The Lean corpus, in these amounts
 // ---------------------------------------------------------------------
 
-/// One cell of the Lean corpus's boundary grid: the freeze of a present state
+/// One cell of the Lean corpus's boundary grid: the freeze of a live checkpoint
 /// whose flags, pool and sequence-number relation are given.
 ///
 /// - `topped_up`: the state's top-up mark; a freeze keeps it
@@ -565,8 +566,8 @@ pub fn corpus_freeze(
   }
 }
 
-/// The corpus's termination-pending cell: nothing live to freeze.
-pub fn corpus_freeze_pending(rotation_evidenced: Bool) -> Freeze {
+/// The corpus's convicted cell: nothing live to freeze.
+pub fn corpus_freeze_convicted(rotation_evidenced: Bool) -> Freeze {
   let evidence = if rotation_evidenced {
     rotation
   } else {
@@ -577,7 +578,7 @@ pub fn corpus_freeze_pending(rotation_evidenced: Bool) -> Freeze {
     hunter_output_index: 1,
     observed,
     tx: freeze_tx(
-      pending_data(),
+      convicted_data(),
       v2_data(live(False, True)),
       mc,
       floor_frozen,

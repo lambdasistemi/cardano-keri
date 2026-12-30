@@ -43,14 +43,14 @@ def code : Preimage → List Nat
 
 def data : RegistrationData := ⟨rid, 11, 42, 42, ⟨111, none⟩, 777, 14, 1, 6, 6⟩
 
-/-- Datum 778 is the rotated state, 779 the pending termination, 780 the topped-up state and
+/-- Datum 778 is the rotated state, 779 the convicted datum, 780 the topped-up state and
 782 the frozen state. -/
 def checkpointDatums : Nat → Option CardanoKeri.ConsumerIdentity.DecodedDatum
-  | 777 => some ⟨11, (State.present live).datumFacts⟩
-  | 778 => some ⟨11, (State.present rotatedLive).datumFacts⟩
-  | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
-  | 780 => some ⟨11, .present ⟨0, 0, false, false, 1, 42, 0, true⟩⟩
-  | 782 => some ⟨11, .present ⟨1, 1, false, true, 1, 42, 0, false⟩⟩
+  | 777 => some ⟨11, (State.checkpointLive live).datumFacts⟩
+  | 778 => some ⟨11, (State.checkpointLive rotatedLive).datumFacts⟩
+  | 779 => some ⟨11, .checkpointConvicted rotatedLive.hash⟩
+  | 780 => some ⟨11, .checkpointLive ⟨0, 0, false, false, 1, 42, 0, true⟩⟩
+  | 782 => some ⟨11, .checkpointLive ⟨1, 1, false, true, 1, 42, 0, false⟩⟩
   | _ => none
 
 def i : Interpretation where

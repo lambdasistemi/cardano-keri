@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-`ckeri status` and `ckeri checkpoint` say the status of an identifier: `checkpoint-live`, `checkpoint-claimed`, `checkpoint-suspended`, `checkpoint-convicted`, `key-terminal`, `never-registered` or `read-unavailable`. For an identifier that no output holds, the answer comes from replaying the registry's history and prints the proof.
+`ckeri status` and `ckeri checkpoint` say the status of an identifier: `checkpoint-live`, `checkpoint-claimed`, `checkpoint-suspended`, `checkpoint-convicted`, `key-terminal`, `never-registered` or `read-unavailable`. For an identifier that no output holds, the answer comes from replaying the registry's history; `key-terminal` and `never-registered` print the proof.
 
 **Before you upgrade, check anything that reads the exit status or the lines of `ckeri status` or `ckeri checkpoint`.**
 
@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `holder:` lines for a convicted checkpoint and for a booked termination, and `proof:` lines for `key-terminal` and `never-registered`.
-- `claimant:`, `claim-stake:` and `settle-from:` lines for a claimed checkpoint: the address that made the claim, what it posted in lovelace, and the first moment a settlement is accepted.
+- `claimant:`, `claim-stake:` and `settle-from:` lines for a claimed checkpoint: the address the claim records, which a settlement pays; the stake the claim holds, in lovelace; and the first moment a settlement is accepted. Anyone can write any address in a claim, so it does not show who made the claim or who paid for it.
 
 ## 0.15.0
 

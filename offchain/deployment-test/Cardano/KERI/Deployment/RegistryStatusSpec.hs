@@ -237,7 +237,7 @@ activeWithoutHolder = "the registry's history holds this identifier active, and 
 newYear :: Integer
 newYear = 1_798_761_600_000
 
--- | A claim made from the wallet's address against rotation 1, with five ada posted, opened at the time given.
+-- | A claim that records the wallet's address, against rotation 1, holding a stake of five ada, opened at the time given.
 claimOpenedAt :: Integer -> SuspensionClaim
 claimOpenedAt opened = SuspensionClaim (serialiseAddr walletAddress) 1 (BS.replicate 32 0x22) opened 5_000_000
 

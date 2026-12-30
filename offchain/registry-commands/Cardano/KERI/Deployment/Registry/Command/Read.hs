@@ -367,8 +367,9 @@ renderStatus faultBound claimWindow url aid = \case
             <> ", root "
             <> hex proofRoot
 
-{- | What a checkpoint records beside its live state: that its keys are not to be relied on, and of an open claim who made it,
-what they posted, and the first moment a settlement is accepted. That moment is the claim's opening time plus the claim window
+{- | What a checkpoint records beside its live state: that its keys are not to be relied on, and of an open claim the address
+it records, the stake it holds, and the first moment a settlement is accepted. A settlement pays that address; nothing on the
+chain ties it to who made or funded the claim. That moment is the claim's opening time plus the claim window
 of the registry (the Lean @c.openedAt + p.window ≤ t@); where the window is not recorded it is not stated.
 -}
 renderRecord :: Maybe Integer -> CheckpointRecord -> [String]

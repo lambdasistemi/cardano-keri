@@ -48,7 +48,7 @@ flowchart LR
 
 | status line | what was found | what else is printed |
 |---|---|---|
-| `status: checkpoint-live` | its live checkpoint: no claim on it and not convicted, holds its token | the keys, sequence number, witnesses, fault bound, output and links |
+| `status: checkpoint-live` | its live checkpoint, with no claim on it and not convicted, holds its token | the keys, sequence number, witnesses, fault bound, output and links |
 | `status: checkpoint-claimed` | the identifier's checkpoint holds its token, with a claim open | `keys:`, `claimant:`, `claim-stake:` and `settle-from:`, then what `checkpoint-live` prints |
 | `status: checkpoint-suspended` | the identifier's checkpoint holds its token, with its claim settled | `keys:`, then what `checkpoint-live` prints |
 | `status: checkpoint-convicted` | its convicted checkpoint, or the request that books its termination, holds its token | `holder:`, naming that output; for the convicted checkpoint also `sequence-number` |
@@ -83,7 +83,7 @@ claim-stake: LOVELACE
 settle-from: TIME
 ```
 
-`claimant` is the address that made the claim, and `claim-stake` what it posted with it, in lovelace. `settle-from` is the first moment a settlement is accepted: the opening time the claim records plus the claim window of the registry. It does not end the time to refute: a refutation is accepted until a settlement lands. Where the release record that the read uses gives no claim window, the line is `claim-opened-at:` instead, with that opening time and the reason no settlement time is shown.
+`claimant` is the address the claim records, and a settlement pays the freeze bond and the stake to it. Anyone can write any address there: it does not show who made the claim or who paid for it. `claim-stake` is the stake the claim holds, in lovelace. `settle-from` is the first moment a settlement is accepted: the opening time the claim records plus the claim window of the registry. It does not end the time to refute: a refutation is accepted until a settlement lands. Where the release record that the read uses gives no claim window, the line is `claim-opened-at:` instead, with that opening time and the reason no settlement time is shown.
 
 The `current-key` lines that follow are what the checkpoint stores, not keys to rely on. What you do next depends on who you are.
 
@@ -100,7 +100,7 @@ While a claim is open, content the checkpoint anchors is judged as for the ordin
 
 Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) say how a claim ends and what each ending pays; a registry sets its own window and amounts, and [these are the release's](../design/checkpoint-freshness.md#the-suspension-claim-at-release-values).
 
-While the checkpoint is claimed, refute the claim at once: from the time on the `settle-from:` line a settlement can land. A settlement pays the freeze bond to the claimant, and a refutation is accepted until a settlement lands. The claimed rotation refutes the claim when it is shown jointly confirmed, with the receipts of the outgoing witnesses and of the incoming ones. An earlier rotation can do it under the conditions in the [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it), and `ckeri` has no command for that. A different rotation at the claimed number refutes nothing: two rotations at one number are a question of duplicity, which the conviction path judges.
+While the checkpoint is claimed, refute the claim at once: from the time on the `settle-from:` line a settlement can land. A settlement pays the freeze bond and the stake to the address on the `claimant:` line, and a refutation is accepted until a settlement lands. The claimed rotation refutes the claim when it is shown jointly confirmed, with the receipts of the outgoing witnesses and of the incoming ones. An earlier rotation can do it under the conditions in the [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it), and `ckeri` has no command for that. A different rotation at the claimed number refutes nothing: two rotations at one number are a question of duplicity, which the conviction path judges.
 
 `ckeri` has one command that acts here, [`ckeri registry advance`](registry-journey.md#rotate-and-read-again) with your export as `--rotation-export`. It takes the first rotation after the checkpoint in the export, which decides what it can do:
 

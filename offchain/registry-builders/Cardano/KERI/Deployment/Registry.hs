@@ -75,7 +75,7 @@ terms feed the registration observer, the checkpoint validator and the
 application; the request parameters feed the application and its
 configuration record. The checkpoint validator holds the minimum ADA of
 a checkpoint output as a constant ('checkpointMinAda'); the application carries
-it as an applied number, because it checks that a convicted checkpoint's pending
+it as an applied number, because it checks that a convicted checkpoint's
 output holds exactly that, and the terms must say the same value. The
 termination carrier is what a termination request holds besides the tip.
 -}

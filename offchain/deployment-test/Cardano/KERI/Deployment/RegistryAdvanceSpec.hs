@@ -203,7 +203,7 @@ liveOfStream :: ByteString -> IO CheckpointDatumV2
 liveOfStream bytes = do
     inception' <- either fail pure (parseInceptionExport bytes)
     pure $ case liveOfInception (BS.replicate 29 0x11) 0 (inceptionDatum inception') (inceptionQualified inception') of
-        live@Live{} -> live
+        live@CheckpointLive{} -> live
         terminated -> terminated
 
 -- | The output of a live checkpoint: the active token of its identifier and the datum.
@@ -237,7 +237,7 @@ planOver world live writer export = planAdvance export writer walletAddress (spe
 -- | The live datum the move's successor is.
 successorOf :: CheckpointMove -> IO CheckpointDatumV2
 successorOf move = case checkpointDatumFromData (moveSuccessor move) of
-    Just (V2 live@Live{}) -> pure live
+    Just (V2 live@CheckpointLive{}) -> pure live
     other -> fail ("the successor is no live datum: " <> show other)
 
 -- | The refusal of a planning, or nothing.
@@ -463,7 +463,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                         , scOpenedAt = 1
                         , scStake = 22_000_000
                         }
-                claimedOutput = outputWith world live & datumTxOutL .~ mkInlineDatum (recordedDatumToData (ClaimedDatum live claim))
+                claimedOutput = outputWith world live & datumTxOutL .~ mkInlineDatum (recordedDatumToData (CheckpointClaimedDatum live claim))
                 plannedOver export = planAdvance export (writtenBy [base]) walletAddress (spentRef, claimedOutput)
             refusalOf (plannedOver (stream [base, rotates base 0 [0x20, 0x21] [0x20, 0x21] [0x30 .. 0x34]])) `shouldBe` Just (NoLaterRotation 0)
             refusalOf (plannedOver (stream [base])) `shouldBe` Just (NoLaterRotation 0)
@@ -775,7 +775,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                 sigs <- signaturesOf c
                 incepted <- either fail pure (inceptionFromEvent inceptionRaw [] [])
                 let live = case liveOfInception (BS.replicate 29 0x11) 0 (inceptionDatum incepted) (inceptionQualified incepted) of
-                        l@Live{} -> l
+                        l@CheckpointLive{} -> l
                         other -> error ("not live: " <> show other)
                 world <- attestedWorld
                 pure (refusalOf (planOver world live [inceptionRaw] (inceptionRaw <> counterOf "-V" 0 <> signedMessage rotationRaw sigs)))

@@ -22,18 +22,18 @@ The terms are the ones the devnet journey creates its registry with: the
 release's amounts for the deposit, the freeze bond, the premium and
 the network, a short processing window so that a journey can pass a request's
 deadline, and the two numbers of a termination: the minimum ADA a checkpoint
-output holds, which a convicted checkpoint's pending output holds exactly, and
+output holds, which a convicted checkpoint's output holds exactly, and
 the carrier a termination request holds beside the tip. The first four and the
 last two enter the scripts; the four between are the registry's request
 parameters, which the configuration record holds. Both booking paths read the
 minimum tip from that record. Before submitting genesis, the registry creator
-checks that the termination carrier plus the configured tip fits in the pending
+checks that the termination carrier plus the configured tip fits in the convicted
 checkpoint. A later booker can check those public amounts independently. The
 configuration mint receives neither carrier amount and enforces no funding bound.
 
 The checkpoint validator is
 also applied to the application's policy, which is how it knows the termination
-approvals that release a pending output.
+approvals that release a convicted checkpoint's output.
 
 The application and the state script are the same for every seed (the state script
 is the one parameterless script of the pinned Singular release, applied to nothing), and the
@@ -71,7 +71,7 @@ version: only registries created by this deployment are.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `1b70bea79e64502a5eba4db554ece7c30df04a1d` |
+| Lean model revision | `53710f4d538589f39c89c6bf82a8258a773f25d4` |
 | Public Singular commit | `e5562680587c098f6d3f82acfdde9f7078c5e05e` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |

@@ -8,7 +8,7 @@ pin both. The words are the Lean's: 'MintRefusal' names the refusals of @Action.
 
 Technical choices (declared on the design page, "The minting policy"):
 
-* D10 The checkpoint is the inline datum, read as a version 2 Live datum for the identifier, of the reference input holding
+* D10 The checkpoint is the inline datum, read as a version 2 live-checkpoint datum for the identifier, of the reference input holding
   exactly one unit of the identifier's representative asset (state policy; name from the registry seed and the identifier's
   text). Anything else is the Lean's @checkpointState = none@.
 * D11 The replies of a transaction share their facts ('Carried'); each is rebuilt from them and its own parts and its

@@ -91,12 +91,14 @@ proved in `lean/CardanoKeri/Checkpoint.lean`. None of them is shipped on
   to convince. It covers the two cases KERI itself cannot signal: the window
   between noticing a theft and rotating, and the loss of the next keys, where
   no rotation will ever come.
-- **Proven duplicity is permanent.** Two witnessed rotations at one sequence
-  are a KERI verdict, not an opinion, so the chain makes it terminal: the
-  identity is `convicted`, the terminal state, has no way out, and its
-  conviction bond — the stake posted against exactly this proof — goes to
-  whoever proved it. KERI has no event that un-duplicates an identifier, so
-  the chain invents no recovery.
+- **Proven duplicity is permanent.** Two different valid witnessed rotations of
+  one identifier at one sequence number, against the same earlier commitments,
+  are a KERI verdict, not an opinion, so the chain makes it final. An accepted
+  conviction leaves the checkpoint convicted with no way back and pays the
+  conviction bond — the stake posted against exactly this proof — to the payee
+  of the entitled commitment; the consuming fold that follows makes the
+  identity's key terminal. KERI has no event that un-duplicates an identifier,
+  so the chain invents no recovery.
 - **One incarnation, ever.** The registry holds one leaf per AID and a
   registration must prove absence before it inserts. There is no second
   candidate checkpoint for a consumer to disambiguate, and no stale-key holder

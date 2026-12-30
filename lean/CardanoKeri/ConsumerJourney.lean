@@ -36,7 +36,7 @@ def requestHolding (reference : Singular.OutRef) (lovelace : Nat) : AH.ObservedO
 raw datum numbers are fresh fixture labels, not derived ledger artifacts.
 Once the termination is booked the holding is the termination request, at the
 reference the system records for the booking: the booking spends the
-checkpoint. No holding is created for absent or terminal states. -/
+checkpoint. No holding is created for keyUnknown or keyTerminal states. -/
 def observe (initial : AH.ObservedOutput) (st : State) (pending : Option PendingAssociation)
     (serial : Nat) : Option AH.ObservedOutput :=
   if serial == 0 then some initial
@@ -64,7 +64,7 @@ def snapshot (name : String) (initial : AH.ObservedOutput) (machine : Machine)
 
 /-- What a reader answers from the holders alone at one frame. -/
 def readerAnswer (holders : List AH.ObservedOutput) : ReaderStatus.Status :=
-  ReaderStatus.classify (ReaderStatus.RecordedInterpretation.ordinaryOnly interpretation) context
+  ReaderStatus.classify (ReaderStatus.RecordedInterpretation.baseOnly interpretation) context
     { point := 0,
       environment := ⟨context.network, some context.release, some context.checkpointCredential⟩,
       holding := some { point := 0, asset := representativeAsset interpretation context, holders },
@@ -97,7 +97,7 @@ structure Journey where
   registration : Registered
   registered : Machine
   live : Machine
-  pending : Machine
+  checkpointConvicted : Machine
   booked : Machine
   terminal : Machine
   booking : CardanoKeri.Registry.TerminationBooking
@@ -141,45 +141,45 @@ def journey : Except String Journey := do
   -- The convictor opens a commitment naming the AID, the deployment, the key state
   -- of the mature output and the evidence at
   -- it, then convicts once it is eligible.
-  let .present output := live.certified.state.states context.aid | throw "mature-output-missing"
+  let .checkpointLive output := live.certified.state.states context.aid | throw "mature-output-missing"
   let some shown := (evidence.toEnv context.aid).evidenceAt context.aid output.epoch output.sn | throw "conviction-evidence-missing"
   let commitment : CardanoKeri.Checkpoint.Commitment := {
     aid := context.aid, deployment, keyState := output.hash, evidence := shown, payee := 7,
     openedAt := 35, eligibleAfter := 36, expiresAt := 50, marker := 1 }
   let committed ← advance live (.openCommitment commitment)
-  let pending ← advance committed (.local context.aid 36 (.convict 7 commitment))
+  let checkpointConvicted ← advance committed (.local context.aid 36 (.convict 7 commitment))
   let history : List CardanoKeri.Registry.Action := [.convictCkpt 11]
   let before ← CardanoKeri.Registry.replay q.registryParams q.registryEnv r.after history
   let booking ← CardanoKeri.Registry.Scenarios.termination before context.aid 200
-  let booked ← advance pending (.book context.aid 7 1 history booking)
+  let booked ← advance checkpointConvicted (.book context.aid 7 1 history booking)
   let some association := booked.certified.state.pending context.aid | throw "association-missing"
   -- The booked frame shows the request the booking placed, and a reader answers
-  -- pending termination from it and names it.
+  -- checkpoint convicted from it and names it.
   let some shownBooked := observe r.holding (booked.certified.state.states context.aid)
     (some association) (serial + 2) | throw "booked-holding-missing"
   unless shownBooked.reference == association.reference do throw "booked-holding-is-not-the-booked-request"
-  unless decide (ReaderStatus.custodyOf (ReaderStatus.RecordedInterpretation.ordinaryOnly interpretation)
-      context shownBooked = .request) do
+  unless decide (ReaderStatus.custodyOf (ReaderStatus.RecordedInterpretation.baseOnly interpretation)
+      context shownBooked = .terminationRequest) do
     throw "booked-holding-is-not-a-termination-request"
-  unless decide (readerAnswer [shownBooked] = .pendingTermination) do
-    throw "booked-holding-is-not-answered-pending-termination"
+  unless decide (readerAnswer [shownBooked] = .checkpointConvicted) do
+    throw "booked-holding-is-not-answered-checkpoint-convicted"
   let (u, tx) ← S.foldTransaction association.booked [booking.request.reference] 40 1 1
   let (u, tx) ← connectStateReference q.fullFold.after.state.reference u tx
   let completion : FoldCertificate := ⟨[], u, tx⟩
   let terminal ← advance booked (.complete context.aid completion)
-  unless decide (terminal.certified.state.states context.aid = .convicted) &&
-      decide (terminal.certified.state.leaves context.aid = .retired) do throw "completion-not-terminal"
-  let frames := frames ++ [snapshot "termination-pending" r.holding pending (serial + 1) 36,
+  unless decide (terminal.certified.state.states context.aid = .keyTerminal) &&
+      decide (terminal.certified.state.leaves context.aid = .keyTerminal) do throw "completion-not-terminal"
+  let frames := frames ++ [snapshot "checkpoint-convicted" r.holding checkpointConvicted (serial + 1) 36,
     snapshot "termination-booked" r.holding booked (serial + 2) 37,
-    snapshot "retired-after-matching-fold" r.holding terminal (serial + 3) 40]
+    snapshot "key-terminal-after-matching-fold" r.holding terminal (serial + 3) 40]
   let events := events ++ [
     (SystemWire.cell "open-commitment" cp [(context.aid, evidence)] live (.openCommitment commitment)).1,
     (SystemWire.cell "convict" cp [(context.aid, evidence)] committed (.local context.aid 36 (.convict 7 commitment))).1,
-    (SystemWire.cell "book" cp [(context.aid, evidence)] pending (.book context.aid 7 1 history booking)).1,
-    (SystemWire.cell "pending-rotation-refused" cp [(context.aid, evidence)] booked (.local context.aid 38 (.rotate 11 .keep 7))).1,
+    (SystemWire.cell "book" cp [(context.aid, evidence)] checkpointConvicted (.book context.aid 7 1 history booking)).1,
+    (SystemWire.cell "convicted-rotation-refused" cp [(context.aid, evidence)] booked (.local context.aid 38 (.rotate 11 .keep 7))).1,
     (SystemWire.cell "complete" cp [(context.aid, evidence)] booked (.complete context.aid completion)).1,
-    (SystemWire.cell "retired-registration-refused" cp [(context.aid, evidence)] terminal (registrationCommand q)).1,
-    (SystemWire.cell "retired-rotation-refused" cp [(context.aid, evidence)] terminal (.local context.aid 42 (.rotate 11 .keep 7))).1]
-  pure ⟨q, r, registered, live, pending, booked, terminal, booking, completion, frames, events⟩
+    (SystemWire.cell "key-terminal-registration-refused" cp [(context.aid, evidence)] terminal (registrationCommand q)).1,
+    (SystemWire.cell "key-terminal-rotation-refused" cp [(context.aid, evidence)] terminal (.local context.aid 42 (.rotate 11 .keep 7))).1]
+  pure ⟨q, r, registered, live, checkpointConvicted, booked, terminal, booking, completion, frames, events⟩
 
 end CardanoKeri.ConsumerIdentity.Witness

@@ -21,8 +21,8 @@
 ////   identifier                the 44 characters of "E" followed by 43 "A"
 ////   Key n                     one key digest, n as 32 bytes big-endian, threshold Unweighted 1
 ////   Digest d                  n as 32 bytes big-endian
-////   checkpoint                version 2 Live datum at the checkpoint position with the key material of its
-////                             establishment event; with none, a termination-pending datum (no Live checkpoint)
+////   checkpoint                version 2 CheckpointLive datum at the checkpoint position with the key material of its
+////                             establishment event; with none, a convicted datum (no live checkpoint)
 ////   token                     one output holding one unit of the asset (policy, name of its attestation)
 
 use aiken/builtin

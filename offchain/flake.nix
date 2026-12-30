@@ -588,8 +588,8 @@
 
           # The two statements of the signer (nothing but payments, only the deployment's scripts) as rules, over the devnet transactions of the necessity study as
           # they were built and as altered. The script fails when an altered transaction is not reported by each rule, when a transaction as built is (except the two that pay a payee, whose altered body must report outputs the report as built lacks), and
-          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay). A second script does the same for the rule on what a
-          # transaction carries outside its inputs and outputs.
+          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay). Five more scripts do the same for how the payment rule reads a refund address, for the rule on the refund address of a booking, for the rule on the scripts
+          # that run, for the rule on the tokens of the registry and for the rule on what a transaction carries outside its inputs and outputs.
           signer-rules-runner = pkgs.writeShellApplication {
             name = "signer-rules";
             runtimeInputs = [
@@ -597,6 +597,7 @@
               pkgs.bash
               pkgs.coreutils
               pkgs.diffutils
+              pkgs.findutils
               pkgs.gawk
               pkgs.gnugrep
               pkgs.gnused
@@ -606,6 +607,13 @@
             ];
             text = ''
               bash ${../scripts/check-signer-rules.sh} ${../rules}
+              bash ${../scripts/check-refund-address-rule.sh} ${../rules} ${../scripts/rule-addresses.sh}
+              bash ${../scripts/check-booking-refund-rule.sh} ${../rules} ${../scripts/rule-addresses.sh}
+              bash ${../scripts/check-only-the-deployments-scripts-rule.sh} ${../rules}
+              bash ${../scripts/check-only-registry-tokens-rule.sh} ${../rules}
+              bash ${
+                ../scripts/check-openings-refused.sh
+              } ${../rules} ${../rules-packages}
               bash ${../scripts/check-outside-the-outputs-rule.sh} ${../rules}
               bash ${../scripts/check-fee-and-collateral-warnings.sh} ${../rules}
             '';
@@ -1528,6 +1536,18 @@
                 ];
                 protocol11 = wideWindowGenesis;
               };
+              registry-stake-refund = {
+                # A return to a refund address with a stake part, accepted by the chain, judged with the shipped rules by the wallet of who returns it.
+                matches = [ "#769 a return to a refund address with a stake part" ];
+                protocol11 = externalWindowGenesis;
+              };
+              registry-plain-refund = {
+                # The control of registry-stake-refund, on a registry of its own: most of each journey is waiting for a request's deadline on the chain, and the two one after the other took 1,469 s of the 1,800
+                # an example may take.
+                matches =
+                  [ "#769 a return to a refund address without a stake part" ];
+                protocol11 = externalWindowGenesis;
+              };
               suspension = {
                 # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
                 matches =
@@ -1611,6 +1631,8 @@
               "registry-external-advance"
               "registry-attestation"
               "registry-vault-fold"
+              "registry-stake-refund"
+              "registry-plain-refund"
               "registry-signed-exports"
               "suspension"
               "double-satisfaction-return"
@@ -1674,7 +1696,8 @@
                 };
               };
             };
-            # A check, run by its own hosted job, that every example of the suite's own listing is in exactly one shard or in the exclusion list, with the controls that make it red.
+            # A check, run by its own hosted job, that every shard has a hosted job of its own, and that every example of the suite's own listing is in exactly one shard or in the exclusion list, with the
+            # controls that make it red.
             shardCoverage = pkgs.runCommand "e2e-shard-coverage" {
               nativeBuildInputs = [
                 pkgs.bash
@@ -1684,8 +1707,15 @@
                 pkgs.gawk
                 pkgs.diffutils
                 pkgs.findutils
+                pkgs.perl
+                pkgs.jq
+                pkgs.yq-go
               ];
             } ''
+              bash ${
+                ../scripts/check-e2e-shards-hosted.sh
+              } ${../.github/workflows/ci.yml} \
+                ${builtins.concatStringsSep " " (builtins.attrNames shardChecks)}
               bash ${../scripts/check-e2e-shard-coverage.sh} \
                 --suite ${e2eExe}/bin/e2e-tests \
                 --exclusions ${shardExclusions} \

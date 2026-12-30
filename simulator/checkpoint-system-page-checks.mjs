@@ -16,7 +16,7 @@ export function checkSystemPage(html) {
       const got=w.CKS.snapshot();assert(equal(got.last.result,cell.result),`${trace.name}/${cell.name} full result`);
       assert(equal(got.state,cell.result.ok?.state??cell.input),'displayed complete state');
       assert(!/\[object Object\]|undefined/.test($('system-state').textContent),'unrendered state');
-      if(cell.result.ok?.state.aids.some(r=>r.state.terminationPending))assert(/Pending custody/.test($('system-state').textContent));
+      if(cell.result.ok?.state.aids.some(r=>r.state.checkpointConvicted))assert(/Convicted/.test($('system-state').textContent));
       cells++;
     }
     assert($('system-next').disabled);$('system-prev').click();assert.equal(w.CKS.snapshot().cursor,trace.cells.length-1);
@@ -25,7 +25,7 @@ export function checkSystemPage(html) {
   const firstProtected = w.CKS.corpus.traces.length;
   pick(firstProtected);
   for (let i=0; i<3; i++) $('system-next').click();
-  assert.equal(w.CKS.snapshot().state.aids[0].state.present.l.sn, 2, 'protected handover and second rotation');
+  assert.equal(w.CKS.snapshot().state.aids[0].state.checkpointLive.l.sn, 2, 'protected handover and second rotation');
   $('system-bound').value = '9007199254740992';
   $('system-bound').dispatchEvent(new w.Event('change'));
   assert.equal(w.CKS.snapshot().state.maxEquivocators, '9007199254740992');

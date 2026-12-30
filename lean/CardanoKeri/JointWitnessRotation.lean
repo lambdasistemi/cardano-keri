@@ -97,7 +97,7 @@ sequence, the system's rotation writer and live profile advance agree. -/
 theorem rotation_iff_advance (r : Registry) (s : Sys) (env : Env) (aid : AID)
     (tip : Tip r) (live : Live) (e : SignedEvent)
     (policy : s.witnessProfile = .joint r.policy)
-    (writer : s.writers aid = some tip.history) (state : s.states aid = .present live)
+    (writer : s.writers aid = some tip.history) (state : s.states aid = .checkpointLive live)
     (epoch : tip.history.epoch = live.epoch) (sn : tip.history.writer.event.sn = live.sn)
     (opened : env.rotationWriter aid live.epoch live.sn e.event.sn = some e) :
     s.rotationHistory env aid e.event.sn = some (.rotation tip.history e) ↔

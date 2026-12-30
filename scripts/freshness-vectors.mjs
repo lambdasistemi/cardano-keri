@@ -23,9 +23,9 @@
 //   identifier (aid)               the 44 characters "EAAAA..." of the oracle
 //   Key n (k, n, the state's keys) one key digest, n as 32 bytes big-endian, threshold Unweighted 1
 //   Digest d                       n as 32 bytes big-endian
-//   checkpoint                     version 2 Live datum, `sn` = the checkpoint position, the key material of its
-//                                  establishment event; no establishment event: a termination-pending datum
-//                                  (which decodes as no Live checkpoint: `checkpointState = none`)
+//   checkpoint                     version 2 CheckpointLive datum, `sn` = the checkpoint position, the key material of its
+//                                  establishment event; no establishment event: a convicted datum
+//                                  (which decodes as no live checkpoint: `checkpointState = none`)
 //   token                          one output holding one unit of the asset (policy, name of the token's
 //                                  attestation); the holder picks the address and the row index the datum
 import { execFileSync } from 'node:child_process';
@@ -55,10 +55,10 @@ const factsOf = (a) => ({ registry: REGISTRY, aid: AID, s: a.s, d: be32(a.d), ee
 const bool = (b) => C(b ? 1 : 0, []);
 const keyMaterialData = (cur, next, witnesses, toad) => C(0, [L([B(be32(cur))]), UNWEIGHTED_1, L([B(be32(next))]), UNWEIGHTED_1, L(witnesses.map((w) => B(be32(w)))), I(toad)]);
 const liveDatum = (sn, ks) => C(1, [C(0, [B(AID), I(sn), I(0), bool(false), bool(false), I(0), B('00'.repeat(29)), bool(false), keyMaterialData(ks.key, ks.next, ks.witnesses, ks.threshold)])]);
-const pendingDatum = (sn) => C(1, [C(1, [B(AID), I(sn), I(0)])]);
+const convictedDatum = (sn) => C(1, [C(1, [B(AID), I(sn), I(0)])]);
 const datumOf = (s) => {
   const ks = M.checkpointState(s);
-  return ks ? liveDatum(s.checkpoint, ks) : pendingDatum(s.checkpoint);
+  return ks ? liveDatum(s.checkpoint, ks) : convictedDatum(s.checkpoint);
 };
 
 const SIX = ['noAttestation', 'notMinted', 'notCheckpointState', 'notLatestEvent', 'tooFewWitnesses', 'tooOld'];
@@ -209,8 +209,8 @@ ${tally}
 ////   identifier                the 44 characters of "E" followed by 43 "A"
 ////   Key n                     one key digest, n as 32 bytes big-endian, threshold Unweighted 1
 ////   Digest d                  n as 32 bytes big-endian
-////   checkpoint                version 2 Live datum at the checkpoint position with the key material of its
-////                             establishment event; with none, a termination-pending datum (no Live checkpoint)
+////   checkpoint                version 2 CheckpointLive datum at the checkpoint position with the key material of its
+////                             establishment event; with none, a convicted datum (no live checkpoint)
 ////   token                     one output holding one unit of the asset (policy, name of its attestation)
 
 use aiken/builtin

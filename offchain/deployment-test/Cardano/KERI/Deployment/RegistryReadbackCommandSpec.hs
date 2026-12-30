@@ -181,8 +181,8 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 forM_ ["checkpoint", "status"] $ \command -> do
                     (codeS, outS, _) <- probeWith stripped command (advancedSuccessor final) bytes
                     codeS `shouldBe` ExitFailure 18
-                    lines outS `shouldSatisfy` elem "status: unavailable"
-                    lines outS `shouldSatisfy` elem "qualified-prefix: not verified: the status of this identifier is unavailable"
+                    lines outS `shouldSatisfy` elem "status: read-unavailable"
+                    lines outS `shouldSatisfy` elem "qualified-prefix: not verified: the status of this identifier is read-unavailable"
                     outS `shouldSatisfy` (not . ("qualified-prefix: verified" `isInfixOf`))
                 -- the verifier alone, handed the readback of the genuine output, rereads the live output and checks its value
                 genuineSession <- sessionAt (advancedSuccessor final)
@@ -382,7 +382,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 snd (wActive w) `shouldSatisfy` (\name -> Just name `notElem` map (Just . AssetName . SBS.toShort . B8.pack) (maybe [] pure other))
                 (outcome, out, _) <- withFiles w $ \(resolver, arguments) -> runWith (stub session) resolver (["checkpoint", "--aid", aid] <> arguments)
                 outcome `shouldBe` ExitFailure 18
-                lines out `shouldSatisfy` elem "status: unavailable"
+                lines out `shouldSatisfy` elem "status: read-unavailable"
                 lines out `shouldSatisfy` (not . any (\l -> any (`isPrefixOf` l) ["checkpoint-token", "checkpoint-output: ", "links: "]))
         forM_ [("the booking transaction", \w -> shownBy w [wFold w] [], "booking-transaction"), ("the fold transaction", \w -> shownBy w [] [wBooking w], "fold-transaction")] $ \(what, shown, link) ->
             it ("prints the fold's chain point as not linked, naming the missing link, when the provider does not serve " <> what <> ", beside the failed-link detail, and never omits the field") $ do
@@ -561,7 +561,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     `shouldBe` [ "source: http://provider.invalid/api/v1"
                                , "identifier: " <> aid
                                , "checkpoint: none (no output holds the active token of this identifier)"
-                               , "status: unavailable"
+                               , "status: read-unavailable"
                                , "reason: the provider shows no output with the registry's state token"
                                , "pending-requests: the provider shows none for this identifier"
                                ]
@@ -729,7 +729,7 @@ sequence number of the event, a line for each witness in stored order, their thr
 -}
 stateLinesOf :: Maybe Natural -> TxOut ConwayEra -> [String]
 stateLinesOf bound out = case inlineDatumOf out >>= checkpointDatumFromData of
-    Just (V2 Live{lvSn, lvKeys = KeyMaterial{kmWitnesses, kmToad}}) ->
+    Just (V2 CheckpointLive{lvSn, lvKeys = KeyMaterial{kmWitnesses, kmToad}}) ->
         ["sequence-number: " <> show lvSn]
             <> ["witness: " <> B8.unpack (qb64WitnessVerkey key) | key <- kmWitnesses]
             <> ["witness-threshold: " <> show kmToad, faultBoundLine bound]

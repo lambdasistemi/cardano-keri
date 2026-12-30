@@ -146,7 +146,7 @@ holdingOf world key =
 
 liveFactsOf :: TxOut ConwayEra -> IO CheckpointDatumV2
 liveFactsOf out = case inlineDatumOf out >>= checkpointDatumFromData of
-    Just (V2 facts@Live{}) -> pure facts
+    Just (V2 facts@CheckpointLive{}) -> pure facts
     other -> fail ("not a live checkpoint: " <> show other)
 
 -- | A view with one output replaced.
@@ -204,13 +204,13 @@ proofLine folds genesis output root =
 contradiction :: ByteString -> String -> (ExitCode, [String], String) -> IO ()
 contradiction key said (code, printed, _) = do
     code `shouldBe` ExitFailure 18
-    fst (apart printed) `shouldBe` headerOf key <> ["status: unavailable", "checkpoint: not determined (" <> said <> ")", "reason: " <> said]
+    fst (apart printed) `shouldBe` headerOf key <> ["status: read-unavailable", "checkpoint: not determined (" <> said <> ")", "reason: " <> said]
 
 -- | An answer of @unavailable@ because the history was not had whole: status 17, the absent checkpoint said as before.
 notWhole :: ByteString -> String -> (ExitCode, [String], String) -> IO ()
 notWhole key said (code, printed, _) = do
     code `shouldBe` ExitFailure 17
-    fst (apart printed) `shouldBe` headerOf key <> [noneLine, "status: unavailable", "reason: " <> said]
+    fst (apart printed) `shouldBe` headerOf key <> [noneLine, "status: read-unavailable", "reason: " <> said]
 
 stopNamed :: String -> String
 stopNamed name = "the registry's history is not had whole (" <> name <> ")"
@@ -223,8 +223,8 @@ activeWithoutHolder = "the registry's history holds this identifier active, and 
 -- | The two recorded forms whose status is not decided yet, over the facts of a live checkpoint.
 undecided :: [(String, CheckpointDatumV2 -> RecordedDatum)]
 undecided =
-    [ ("under a claim", (`ClaimedDatum` SuspensionClaim (BS.replicate 28 0x11) 1 (BS.replicate 32 0x22) 0 5_000_000))
-    , ("suspended", \facts -> SuspendedDatum facts (RecordedRotation 1 (BS.replicate 32 0x22)))
+    [ ("under a claim", (`CheckpointClaimedDatum` SuspensionClaim (BS.replicate 28 0x11) 1 (BS.replicate 32 0x22) 0 5_000_000))
+    , ("suspended", \facts -> CheckpointSuspendedDatum facts (RecordedRotation 1 (BS.replicate 32 0x22)))
     ]
 
 -- | What a read that fails ends a command with.
@@ -258,10 +258,10 @@ ends failure ending (code, printed, _) = case ending of
     NotReached -> (failure, code, printed) `shouldBe` (failure, ExitFailure 12, [])
     NotHad -> do
         (failure, code) `shouldBe` (failure, ExitFailure 17)
-        printed `shouldSatisfy` elem "status: unavailable"
+        printed `shouldSatisfy` elem "status: read-unavailable"
     Contradicts -> do
         (failure, code) `shouldBe` (failure, ExitFailure 18)
-        printed `shouldSatisfy` elem "status: unavailable"
+        printed `shouldSatisfy` elem "status: read-unavailable"
         printed `shouldSatisfy` any (\line -> "reason: " `isPrefixOf` line && failure `isInfixOf` line)
 
 -- * The outputs and transactions the cases build
@@ -276,7 +276,7 @@ convictedOutput :: ByteString -> TxOut ConwayEra -> IO (TxOut ConwayEra, Integer
 convictedOutput key out = do
     facts <- liveFactsOf out
     case facts of
-        Live{lvSn, lvEpoch} -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (TerminationPending key lvSn lvEpoch))), lvSn)
+        CheckpointLive{lvSn, lvEpoch} -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (CheckpointConvicted key lvSn lvEpoch))), lvSn)
         other -> fail ("not a live checkpoint: " <> show other)
 
 -- | The holding as the booked termination holds it, with the approval the given registry names.
@@ -361,8 +361,8 @@ unqualified j view key word expected = do
 
 spec :: Spec
 spec = describe "#239 one status for an identifier" $ do
-    describe "active" $ do
-        it "says active third and keeps every other line of a live checkpoint" $ do
+    describe "checkpoint-live" $ do
+        it "says checkpoint-live third and keeps every other line of a live checkpoint" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             view <- viewOf world
             session <- sessionFor world view
@@ -372,7 +372,7 @@ spec = describe "#239 one status for an identifier" $ do
                 today = renderReadback (riMaxEquivocators (deployedIdentity (worldDeployed world))) address (TE.decodeUtf8 key) readback
             (code, printed, _) <- asked world session key
             code `shouldBe` ExitSuccess
-            fst (apart printed) `shouldBe` take 2 today <> ["status: active"] <> drop 2 today
+            fst (apart printed) `shouldBe` take 2 today <> ["status: checkpoint-live"] <> drop 2 today
         it "reads for a live checkpoint what the lookup of the checkpoint and of the waiting requests read, and nothing more" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             session <- viewOf world >>= sessionFor world
@@ -403,7 +403,7 @@ spec = describe "#239 one status for an identifier" $ do
                 beside <- sessionFor world crowded >>= \session -> asked world session identifier
                 beside `shouldBe` alone
 
-        it "is still active when its checkpoint holds another token of the registry beside its own, with the token line not linked" $ do
+        it "is still checkpoint-live when its checkpoint holds another token of the registry beside its own, with the token line not linked" $ do
             Scene{scWorld = world, scFolded = key, scWaiting = waiting} <- scene
             view <- viewOf world
             (ref, out) <- holdingOf world key
@@ -413,10 +413,10 @@ spec = describe "#239 one status for an identifier" $ do
                 both = out & valueTxOutL .~ MaryValue coin (MultiAsset (Map.insertWith Map.union policy second held))
             (code, printed, _) <- sessionFor world (replacing ref both view) >>= \session -> asked world session key
             code `shouldBe` ExitSuccess
-            printed `shouldSatisfy` elem "status: active"
+            printed `shouldSatisfy` elem "status: checkpoint-live"
             printed `shouldSatisfy` any ("checkpoint-token: not linked (" `isPrefixOf`)
 
-    describe "pending termination" $ do
+    describe "checkpoint-convicted" $ do
         it "names the convicted checkpoint and its sequence number" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             view <- viewOf world
@@ -427,7 +427,7 @@ spec = describe "#239 one status for an identifier" $ do
             code `shouldBe` ExitSuccess
             fst (apart printed)
                 `shouldBe` headerOf key
-                    <> [ "status: pending-termination"
+                    <> [ "status: checkpoint-convicted"
                        , "checkpoint-output: " <> renderTxIn ref
                        , "holder: convicted checkpoint " <> renderTxIn ref
                        , "sequence-number: " <> show sn
@@ -444,19 +444,19 @@ spec = describe "#239 one status for an identifier" $ do
             fst (apart printed)
                 `shouldBe` headerOf key
                     <> [ "checkpoint: none (the booked termination holds its token)"
-                       , "status: pending-termination"
+                       , "status: checkpoint-convicted"
                        , "holder: termination request " <> renderTxIn requestRef
                        ]
 
     describe "no holder: the registry's history answers" $ do
-        it "says terminal, with the proof, for a key the history terminates" $ do
+        it "says key-terminal, with the proof, for a key the history terminates" $ do
             Scene{scWorld = world, scFolded = key, scFoldedRequest = request} <- scene
             (view, endingState, root) <- viewOf world >>= ended world key request
             session <- sessionFor world view
             (code, printed, _) <- asked world session key
             code `shouldBe` ExitSuccess
             fst (apart printed)
-                `shouldBe` headerOf key <> [noneLine, "status: terminal", proofLine "2 folds" (genesisOf world view) endingState root]
+                `shouldBe` headerOf key <> [noneLine, "status: key-terminal", proofLine "2 folds" (genesisOf world view) endingState root]
         it "says never-registered, with the proof, for a key no fold names, and lists its booking that waits" $ do
             Scene{scWorld = world, scFolded = key, scWaiting = waiting} <- scene
             view <- viewOf world
@@ -477,7 +477,7 @@ spec = describe "#239 one status for an identifier" $ do
             code `shouldBe` ExitSuccess
             fst (apart printed) `shouldBe` headerOf (keyOf other) <> [noneLine, "status: never-registered", proofLine "0 folds" (genesisOf world view) stateRef (registryRootOf [] [])]
 
-    describe "unavailable: the history is not had whole" $ do
+    describe "read-unavailable: the history is not had whole" $ do
         it "does not say never-registered of a registered key when the provider hides its output and the fold that registered it" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             view <- viewOf world
@@ -525,9 +525,9 @@ spec = describe "#239 one status for an identifier" $ do
                 said = "the provider refused the read of the identifier's token: " <> show refusal
             (code, printed, _) <- asked world (failing refusal) key
             code `shouldBe` ExitFailure 17
-            fst (apart printed) `shouldBe` headerOf key <> ["status: unavailable", "checkpoint: not determined (" <> said <> ")", "reason: " <> said]
+            fst (apart printed) `shouldBe` headerOf key <> ["status: read-unavailable", "checkpoint: not determined (" <> said <> ")", "reason: " <> said]
 
-    describe "unavailable: what was read contradicts itself" $ do
+    describe "read-unavailable: what was read contradicts itself" $ do
         it "does not say never-registered of a key the whole history holds active, when the provider shows no holder" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             view <- viewOf world
@@ -555,12 +555,12 @@ spec = describe "#239 one status for an identifier" $ do
             asked world session key >>= contradiction key twoHolders
         let strange =
                 [ ("a datum of nothing this reader knows", \_ _ out -> pure (out & datumTxOutL .~ mkInlineDatum (PLC.I 5)))
-                , ("the pending termination of another identifier", \_ _ out -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (TerminationPending "another" 0 0)))))
+                , ("the pending termination of another identifier", \_ _ out -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (CheckpointConvicted "another" 0 0)))))
                 ,
                     ( "the live datum of another identifier"
                     , \_ _ out ->
                         liveFactsOf out >>= \case
-                            facts@Live{} -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 facts{lvAid = "another"})))
+                            facts@CheckpointLive{} -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 facts{lvAid = "another"})))
                             other -> fail ("not a live checkpoint: " <> show other)
                     )
                 , ("its datum at a wallet's address", \_ _ out -> pure (out & addrTxOutL .~ walletAddress))
@@ -591,7 +591,7 @@ spec = describe "#239 one status for an identifier" $ do
                             }
                 asked world answering key >>= contradiction key notAHolder
 
-    describe "unavailable: the provider was not reached" $
+    describe "read-unavailable: the provider was not reached" $
         it "prints nothing and ends with 12 when the history of a missing identifier cannot be reached" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             session <- viewOf world >>= sessionFor world
@@ -652,19 +652,19 @@ spec = describe "#239 one status for an identifier" $ do
                 (code, err) `shouldBe` (ExitFailure 1, "nothing was submitted; nothing was spent\n")
                 filter ("qualified-prefix" `isPrefixOf`) printed `shouldBe` ["qualified-prefix: not verified: the checkpoint is under a claim or suspended"]
                 printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
-                printed `shouldSatisfy` (not . any ("active" `isInfixOf`))
+                printed `shouldSatisfy` (not . any ("checkpoint-live" `isInfixOf`))
         it "does not verify an identifier whose termination is pending" $ do
             j@Joint{jointWorld = world, jointKey = key} <- joint
             view <- viewOf world
             (ref@(TxIn made _), out) <- holdingOf world key
             (convicted, _) <- convictedOutput key out
-            unqualified j (replacing ref convicted view) key "pending-termination" (ExitFailure 1)
+            unqualified j (replacing ref convicted view) key "checkpoint-convicted" (ExitFailure 1)
             request <- terminationRequestOutput world (registryOf world) key out
-            unqualified j view{viewOutputs = Map.insert (TxIn made (TxIx 7)) request (Map.delete ref (viewOutputs view))} key "pending-termination" (ExitFailure 1)
+            unqualified j view{viewOutputs = Map.insert (TxIn made (TxIx 7)) request (Map.delete ref (viewOutputs view))} key "checkpoint-convicted" (ExitFailure 1)
         it "does not verify an identifier that was terminated" $ do
             j@Joint{jointWorld = world, jointKey = key, jointRequest = request} <- joint
             (view, _, _) <- viewOf world >>= ended world key request
-            unqualified j view key "terminal" (ExitFailure 1)
+            unqualified j view key "key-terminal" (ExitFailure 1)
         it "does not verify an identifier that was never registered" $ do
             j@Joint{jointWorld = world} <- joint
             other <- loadExport "kli-export-single.cesr"
@@ -674,7 +674,7 @@ spec = describe "#239 one status for an identifier" $ do
             j@Joint{jointWorld = world, jointKey = key} <- joint
             view <- viewOf world
             (TxIn made _, out) <- holdingOf world key
-            unqualified j (replacing (TxIn made (TxIx 7)) out view) key "unavailable" (ExitFailure 18)
+            unqualified j (replacing (TxIn made (TxIx 7)) out view) key "read-unavailable" (ExitFailure 18)
 
     describe "a checkpoint whose status is not decided yet" $ do
         forM_ undecided $ \(what, recorded) ->
@@ -692,4 +692,4 @@ spec = describe "#239 one status for an identifier" $ do
                 (code, err) `shouldBe` (ExitSuccess, "")
                 fst (apart printed) `shouldBe` today
                 printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
-                printed `shouldSatisfy` (not . any ("active" `isInfixOf`))
+                printed `shouldSatisfy` (not . any ("checkpoint-live" `isInfixOf`))

@@ -5,7 +5,7 @@ import CardanoKeri.PendingSpend
 import CardanoKeri.CheckpointConviction
 
 /-! The registry observes a conviction at the checkpoint spend and retains its
-pending output for booking. Generic booking and fold economics execute the
+convicted output for booking. Generic booking and fold economics execute the
 pinned Singular model. -/
 namespace CardanoKeri.Registry
 /-- The release fixes the combined checkpoint bonds and the
@@ -17,7 +17,7 @@ structure Params where
   hD : 0 < D
   deriving DecidableEq
 /-- The economic projection of the checkpoint spend. The ledger identifies
-the pending output by transaction and index. Its datum retains the spent
+the convicted output by transaction and index. Its datum retains the spent
 position. The conviction mint checks the one rival against the preceding commitments. -/
 structure Conviction where
   output : Singular.OutRef
@@ -47,7 +47,7 @@ def Env.attestationMinted (env : Env) (observed : Conviction) : Bool :=
 def Env.conviction (env : Env) (aid : Nat) : Option Conviction :=
   (env.presentedConviction aid).filter env.attestationMinted
 
-def Env.pendingSpend (env : Env) (aid : Nat) : Option Application.PendingSpend := do
+def Env.convictedSpend (env : Env) (aid : Nat) : Option Application.ConvictedSpend := do
   let observed ← env.conviction aid
   let tip := observed.comparison.tip
   if tip.aid = aid ∧ CheckpointConviction.accepts tip observed.comparison.rival = true then
@@ -55,56 +55,56 @@ def Env.pendingSpend (env : Env) (aid : Nat) : Option Application.PendingSpend :
   else none
 
 /-- Given an economic observation, when the checkpoint spend produces a
-pending receipt, then the observed output reference and the accepted tip
+conviction receipt, then the observed output reference and the accepted tip
 determine every field of that receipt. -/
-theorem Env.pendingSpend_iff (env : Env) (aid : Nat) (spend : Application.PendingSpend) :
-    env.pendingSpend aid = some spend ↔
+theorem Env.convictedSpend_iff (env : Env) (aid : Nat) (spend : Application.ConvictedSpend) :
+    env.convictedSpend aid = some spend ↔
       ∃ observed, env.conviction aid = some observed ∧ observed.comparison.tip.aid = aid ∧
         CheckpointConviction.accepts observed.comparison.tip observed.comparison.rival = true ∧
         spend = ⟨observed.output, aid, ⟨observed.comparison.tip.epoch, observed.comparison.tip.sn⟩⟩ := by
   cases found : env.conviction aid with
-  | none => simp [Env.pendingSpend, found]
+  | none => simp [Env.convictedSpend, found]
   | some observed =>
     by_cases accepted : observed.comparison.tip.aid = aid ∧
       CheckpointConviction.accepts observed.comparison.tip observed.comparison.rival = true
-    · simp [Env.pendingSpend, found, accepted.1, accepted.2]
+    · simp [Env.convictedSpend, found, accepted.1, accepted.2]
       exact eq_comm
-    · simp [Env.pendingSpend, found, accepted]
+    · simp [Env.convictedSpend, found, accepted]
       exact fun named judged _ => accepted ⟨named, judged⟩
 
 inductive CkState where
-  | live
-  | terminationPending
+  | checkpointNotConvicted
+  | checkpointConvicted
   deriving DecidableEq, BEq
 
 structure Carrier where
   aid : Nat
   token : Nat
   original : Singular.Holding
-  pendingSpend : Option Application.PendingSpend
+  convictedSpend : Option Application.ConvictedSpend
   minAda : Nat
   deriving DecidableEq
 
 def Carrier.st (c : Carrier) : CkState :=
-  if c.pendingSpend.isSome then .terminationPending else .live
+  if c.convictedSpend.isSome then .checkpointConvicted else .checkpointNotConvicted
 
 def Carrier.convicted (c : Carrier) (env : Env) (aid : Nat) : Carrier :=
-  {c with pendingSpend := env.pendingSpend aid}
+  {c with convictedSpend := env.convictedSpend aid}
 
-/-- The booker observes one pending input in the same transaction that creates
+/-- The booker observes one convicted input in the same transaction that creates
 the Singular request. The public fold consumes the generic booking. -/
 structure TerminationBooking extends Singular.TerminationBooking where
-  pendingReference : Singular.OutRef
+  convictedReference : Singular.OutRef
   position : Checkpoint.KeyState
   deriving Repr, DecidableEq, Lean.ToJson, Lean.FromJson
 
 instance : Coe TerminationBooking Singular.TerminationBooking := ⟨TerminationBooking.toTerminationBooking⟩
 
-def TerminationBooking.spend (b : TerminationBooking) : Application.PendingSpend :=
-  ⟨b.pendingReference, b.request.key, b.position⟩
+def TerminationBooking.spend (b : TerminationBooking) : Application.ConvictedSpend :=
+  ⟨b.convictedReference, b.request.key, b.position⟩
 
 structure TerminationPayload where
-  spend : Application.PendingSpend
+  spend : Application.ConvictedSpend
   aid : Nat
   token : Nat
   original : Singular.Holding
@@ -187,12 +187,12 @@ def bookRegistration (p : Params) (env : Env) (s : Sys)
   if after.toWorld ≠ world then throw "keri-registration-reconstruction-mismatch"
   pure ({ deposited := b.request.contents.lovelace }, after)
 
--- Rename the old tomb stage to explicit pending: it is an extant convicted
--- carrier awaiting booking, not a retired registry key. This retains the
+-- Rename the old tomb stage to checkpoint convicted: it is an extant convicted
+-- carrier awaiting booking, not a terminal registry key. This retains the
 -- two-stage transport boundary and does not invent atomic CP equivalence.
 def convictCkpt (env : Env) (s : Sys) (aid : Nat) : Except String Result := do
   let some c := carrierAt s aid | throw "keri-carrier-missing"
-  if c.st == .terminationPending || !(env.pendingSpend aid).isSome then
+  if c.st == .checkpointConvicted || !(env.convictedSpend aid).isSome then
     throw "keri-conviction-refused"
   let carriers := s.carriers.map (fun old =>
     if old.aid == aid then (old.convicted env aid) else old)
@@ -201,7 +201,7 @@ def convictCkpt (env : Env) (s : Sys) (aid : Nat) : Except String Result := do
 def bookTermination (p : Params) (s : Sys)
     (aid booker fee : Nat) (b : TerminationBooking) : Except String Result := do
   let some c := carrierAt s aid | throw "keri-carrier-missing"
-  if ¬(c.st = .terminationPending ∧ c.pendingSpend = some b.spend) then throw "keri-conviction-required"
+  if ¬(c.st = .checkpointConvicted ∧ c.convictedSpend = some b.spend) then throw "keri-conviction-required"
   if ¬ (b.request.key = aid ∧ b.request.destination = c.original.output ∧
       b.custodyInputs = [c.original] ∧ c.minAda = p.Mc ∧
       b.request.carrierAda = p.Mr ∧ b.request.declaredTip = s.config.minimumTip ∧
@@ -234,7 +234,7 @@ def installMember (p : Params) (before : Sys) (acc : Sys)
       aid := b.request.key, token := acc.nextToken,
       original := { key := b.request.key, kind := .active,
                     output := b.request.destination, datum := b.request.datum },
-      pendingSpend := none, minAda := p.Mc }
+      convictedSpend := none, minAda := p.Mc }
     pure { acc with
       carriers := c :: acc.carriers,
       bindings := (c.aid, c.token) :: acc.bindings, nextToken := acc.nextToken + 1 }

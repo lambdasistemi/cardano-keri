@@ -115,13 +115,13 @@ number it states where it is a convicted checkpoint; 'Nothing' when it is none.
 -}
 recognise :: Context -> ObservedOutput -> Maybe (Holder, Integer)
 recognise context out = case decoded of
-    Just (DecodedLive{dcAid, dcSn}, record)
+    Just (DecodedCheckpointLive{dcAid, dcSn}, record)
         | atCheckpoint && dcAid == cxAid context ->
-            Just (if record == NoRecord then Recognised CustodyLive else UnderClaim, dcSn)
-    Just (DecodedPending{dcAid, dcSn}, NoRecord)
-        | atCheckpoint && dcAid == cxAid context -> Just (Recognised CustodyConvicted, dcSn)
+            Just (if record == NoRecord then Recognised CustodyCheckpointLive else UnderClaim, dcSn)
+    Just (DecodedCheckpointConvicted{dcAid, dcSn}, NoRecord)
+        | atCheckpoint && dcAid == cxAid context -> Just (Recognised CustodyCheckpointConvicted, dcSn)
     _
-        | requestShape context out -> Just (Recognised CustodyRequest, 0)
+        | requestShape context out -> Just (Recognised CustodyTerminationRequest, 0)
         | otherwise -> Nothing
   where
     decoded = case ooDatum out of
@@ -173,10 +173,10 @@ readStatus identity deployment session identifier =
     held holder@(ref, out) = case recognise context (observedOutputOf out) of
         Nothing -> none
         Just (found, sn) -> case (found, holderStatus environment context found) of
-            (Recognised CustodyLive, word) -> fmap (`Checkpointed` word) <$> checkpointAt deployment session identifier holder
+            (Recognised CustodyCheckpointLive, word) -> fmap (`Checkpointed` word) <$> checkpointAt deployment session identifier holder
             (UnderClaim, word) -> fmap (`Checkpointed` word) <$> checkpointAt deployment session identifier holder
-            (Recognised CustodyConvicted, Just word) -> pure (Right (Convicted word ref sn))
-            (Recognised CustodyRequest, Just word) -> pure (Right (TerminationBooked word ref))
+            (Recognised CustodyCheckpointConvicted, Just word) -> pure (Right (Convicted word ref sn))
+            (Recognised CustodyTerminationRequest, Just word) -> pure (Right (TerminationBooked word ref))
             _ -> none
       where
         none = pure (Right (contradicted "the output that holds the identifier's token is neither its checkpoint nor the request of its termination"))
@@ -193,9 +193,9 @@ readStatus identity deployment session identifier =
             Right _ -> pure (Right (contradicted "the registry's state is not one output that carries a root"))
 
     decided :: RegistryState -> IdentifierStatus
-    decided state = case readerStatus environment context (Determined CustodyAbsent True (Just leaf)) of
+    decided state = case readerStatus environment context (Determined CustodyNoHolder True (Just leaf)) of
         -- the holders and the history are read one after the other, so a fold between the two shows the same
-        Unavailable -> contradicted "the registry's history holds this identifier active, and the provider shows no output with its token; a fold may have landed between the two reads; ask again"
+        ReadUnavailable -> contradicted "the registry's history holds this identifier active, and the provider shows no output with its token; a fold may have landed between the two reads; ask again"
         word -> Unheld word (Proof (replayGenesis state) (length (replayFolds state)) (replayOutput state) (replayRoot state))
       where
         leaf

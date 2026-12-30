@@ -27,10 +27,10 @@ pub type Action {
   /// Book the registration held by the output at `output_index`.
   BookRegistration { output_index: Int }
   /// Book the termination of `key` in `registry`: the output at `output_index`
-  /// is the termination request, and `pending` is the convicted checkpoint's
-  /// pending output it spends.
+  /// is the termination request, and `convicted` is the convicted checkpoint's
+  /// convicted output it spends.
   BookTermination {
-    pending: OutputReference,
+    convicted: OutputReference,
     output_index: Int,
     registry: RegistryIdentity,
     key: ByteArray,

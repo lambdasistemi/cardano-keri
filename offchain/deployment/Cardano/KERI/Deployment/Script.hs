@@ -283,7 +283,7 @@ applyPredecessorParam predecessorPolicy =
 state policy and name, the three observer hashes it asks (advance, enforcement,
 entitlement), the four deployment integers (network, registration bond, freeze
 bond, premium), then the policy of the application whose termination approvals
-release a pending output, then the terms of a suspension claim (window, stake,
+release a convicted output, then the terms of a suspension claim (window, stake,
 treasury amount) and the claim policy. The constructor still fails closed on
 declared-vs-supplied arity.
 -}

@@ -7,24 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-`ckeri status` and `ckeri checkpoint` say the status of an identifier: `active`, `pending-termination`, `terminal`, `never-registered` or `unavailable`. For an identifier that no output holds, the answer comes from replaying the registry's history and prints the proof.
+`ckeri status` and `ckeri checkpoint` say the status of an identifier: `checkpoint-live`, `checkpoint-convicted`, `key-terminal`, `never-registered` or `read-unavailable`. For an identifier that no output holds, the answer comes from replaying the registry's history and prints the proof.
 
 **Before you upgrade, check anything that reads the exit status or the lines of `ckeri status` or `ckeri checkpoint`.**
 
 ### Changed
 
-- A convicted checkpoint, and a booked termination: exit 1 and no answer before (`the holder of the active token does not carry the live datum of the identifier`), `status: pending-termination` and exit 0 now. A script that took exit 0 to mean the identifier can be relied on stopped there before and goes on now. It must read the line that begins `status:`, since exit 0 says only that the command answered.
+- A convicted checkpoint, and a booked termination: exit 1 and no answer before (`the holder of the active token does not carry the live datum of the identifier`), `status: checkpoint-convicted` and exit 0 now. A script that took exit 0 to mean the identifier can be relied on stopped there before and goes on now. It must read the line that begins `status:`, since exit 0 says only that the command answered.
 - An answer has a line that begins `status:`. A checkpoint under a claim, or suspended, prints as before, with no such line.
 - An identifier that no output holds: exit 0 before, whatever the registry's history said. Now 17 when the history cannot be had whole, or the provider shows no state output or refuses to read it; 18 when the state or the history contradicts what was read; 12 when the provider does not answer the read of the state or of the history.
 - A read of the identifier's token that the provider refuses: exit 1 and no answer before; 17 now, or 18 when the refusal is two different outputs at one reference.
-- Two outputs holding the identifier's token: exit 1 and no answer before, `status: unavailable` and exit 18 now.
-- A holder that is neither the identifier's checkpoint nor the request of its termination, such as an unreadable datum or another identifier's: exit 1 and no answer before, `status: unavailable` and exit 18 now.
-- A holder with the identifier's datum that is at another address than the checkpoint validator's, or does not hold the identifier's token exactly once: exit 0 before (with `checkpoint-token: not linked` where the token differed), `status: unavailable` and exit 18 now.
-- `--qualified-export` verifies an active identifier only. A checkpoint under a claim, or suspended, was verified before when the export matched what it records; it is refused now, with exit 1. For a convicted or terminating identifier, or one that no output holds, the command ended with 1 and no answer before; it prints the answer and `qualified-prefix: not verified: …` now, with exit 1, or 17 or 18 where nothing is decided.
+- Two outputs holding the identifier's token: exit 1 and no answer before, `status: read-unavailable` and exit 18 now.
+- A holder that is neither the identifier's checkpoint nor the request of its termination, such as an unreadable datum or another identifier's: exit 1 and no answer before, `status: read-unavailable` and exit 18 now.
+- A holder with the identifier's datum that is at another address than the checkpoint validator's, or does not hold the identifier's token exactly once: exit 0 before (with `checkpoint-token: not linked` where the token differed), `status: read-unavailable` and exit 18 now.
+- `--qualified-export` verifies a `checkpoint-live` identifier only. A checkpoint under a claim, or suspended, was verified before when the export matched what it records; it is refused now, with exit 1. For a convicted or terminating identifier, or one that no output holds, the command ended with 1 and no answer before; it prints the answer and `qualified-prefix: not verified: …` now, with exit 1, or 17 or 18 where nothing is decided.
 
 ### Added
 
-- `holder:` lines for a convicted checkpoint and for a booked termination, and `proof:` lines for `terminal` and `never-registered`.
+- `holder:` lines for a convicted checkpoint and for a booked termination, and `proof:` lines for `key-terminal` and `never-registered`.
 
 ## 0.15.0
 

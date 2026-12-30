@@ -20,8 +20,8 @@ use cardano/transaction.{
 use cardano_keri/application/repayment.{repayment_datum}
 use cardano_keri/checkpoint/claim.{claim_name}
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, Claimed, Live, RecordedRotation, Suspended, SuspensionClaim,
-  TerminationPending,
+  CheckpointClaimed, CheckpointConvicted, CheckpointDatumV2, CheckpointLive,
+  CheckpointSuspended, RecordedRotation, SuspensionClaim,
 }
 use cardano_keri/testing/registry_fixture.{representative}
 use deposit_fixture
@@ -100,7 +100,7 @@ pub fn live(
   frozen: Bool,
   topped_up: Bool,
 ) -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: freeze_fixture.parts(freeze_fixture.live(False, False)).aid,
     sn,
     epoch,
@@ -115,7 +115,7 @@ pub fn live(
 
 /// The datum of a convicted checkpoint awaiting the release of its termination.
 pub fn terminated(sn: Int, epoch: Int) -> CheckpointDatumV2 {
-  TerminationPending {
+  CheckpointConvicted {
     aid: freeze_fixture.parts(freeze_fixture.live(False, False)).aid,
     sn,
     epoch,
@@ -138,17 +138,17 @@ pub fn claim(
   }
 }
 
-pub fn ordinary(state: CheckpointDatumV2) -> Data {
+pub fn no_record(state: CheckpointDatumV2) -> Data {
   datum.write(state)
 }
 
 pub fn claimed(state: CheckpointDatumV2, bet: SuspensionClaim) -> Data {
-  datum.write_suspension(Claimed { live: state, claim: bet })
+  datum.write_suspension(CheckpointClaimed { live: state, claim: bet })
 }
 
 pub fn suspended(state: CheckpointDatumV2, sn: Int, digest: Int) -> Data {
   datum.write_suspension(
-    Suspended {
+    CheckpointSuspended {
       live: state,
       rotation: RecordedRotation { sn, digest: digest_of(digest) },
     },
@@ -357,7 +357,7 @@ pub fn signed_new() -> CheckpointDatumV2 {
 
 /// The sequence number the signed rotation reaches. A claim refuted by this rotation names it.
 pub fn signed_sn() -> Int {
-  expect Live { sn, .. } = signed_new()
+  expect CheckpointLive { sn, .. } = signed_new()
   sn
 }
 

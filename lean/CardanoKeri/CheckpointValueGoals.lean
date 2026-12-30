@@ -51,7 +51,7 @@ theorem realizes_determines_state (i : IdentityInterpretation) (c : Context) (p 
 
 /-- Given any interpretation, context and parameters, and a holding whose lovelace
 is below the floor of a state: the minimum ADA plus the deposit plus the freeze
-bond a live state's datum says is held, or the minimum ADA of a pending one.
+bond a live state's datum says is held, or the minimum ADA of a convicted one.
 When it is checked against that state.
 Then it does not realize it, whatever its pool: a holding missing part of a bond
 is refused. -/
@@ -69,7 +69,7 @@ Then none is realized: the freeze bond, or the deposit, is short by one. -/
 theorem missing_bond_lovelace_refused (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (l : Live) (o : AH.ObservedOutput)
     (unfrozen : l.frozen = false) (short : o.lovelace + 1 = rp.Mc + p.D + p.B) (pool : Value) :
-    ¬ realizesState i c p rp (.present { l with pool := pool }) o := by
+    ¬ realizesState i c p rp (.checkpointLive { l with pool := pool }) o := by
   apply short_holding_refused
   simp [State.valueFloor, Live.bHeld, unfrozen]
   omega'

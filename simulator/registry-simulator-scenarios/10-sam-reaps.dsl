@@ -140,7 +140,7 @@ step:
         state:
           bindings:
             - [11, 0]
-          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
           config:
             activePolicy: 8
             applicationPolicy: 7
@@ -187,7 +187,7 @@ step:
           singularTags: [{"registryId":9,"token":{"name":11,"policy":8}}]
           submittedAt: null
         trieReadyTagsMinted: [{"name":"5600603241348410377","policy":9}]
-        pendingReference:
+        convictedReference:
           index: 0
           tx: 105
         position:
@@ -204,7 +204,7 @@ forks: []
 expectFinal:
   bindings:
     - [11, 0]
-  carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+  carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
   config:
     activePolicy: 8
     applicationPolicy: 7

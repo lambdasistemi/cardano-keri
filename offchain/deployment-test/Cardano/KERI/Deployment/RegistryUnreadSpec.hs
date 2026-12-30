@@ -99,7 +99,7 @@ spec = describe "a read that cannot reach the provider" $ do
             (outcome, out, err) <- readOver w (stub (providerOf [] (const (Right [])))) "checkpoint"
             (outcome, err) `shouldBe` (ExitFailure 17, "nothing was submitted; nothing was spent\n")
             lines out `shouldSatisfy` any ("checkpoint: none" `isPrefixOf`)
-            lines out `shouldSatisfy` elem "status: unavailable"
+            lines out `shouldSatisfy` elem "status: read-unavailable"
         it "says nothing about the identifier when the read of its token is not answered" $ do
             w <- worldOf "reference:I01"
             forM_ ["checkpoint", "status"] $
@@ -142,7 +142,7 @@ spec = describe "a read that cannot reach the provider" $ do
             w <- worldOf "reference:I01"
             (outcome, out, err) <- readOver w (stub (providerOf [wHolding w, wHolding w] (const (Right [])))) "checkpoint"
             (outcome, err) `shouldBe` (ExitFailure 18, "nothing was submitted; nothing was spent\n")
-            lines out `shouldSatisfy` elem "status: unavailable"
+            lines out `shouldSatisfy` elem "status: read-unavailable"
             lines out `shouldSatisfy` elem "reason: more than one output holds the active token"
   where
     readers = [(["status"], "the checkpoint"), (["checkpoint"], "the checkpoint"), (["attestation", "read"], "the attestations")]

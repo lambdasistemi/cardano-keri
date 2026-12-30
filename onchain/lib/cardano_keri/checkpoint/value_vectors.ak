@@ -18,7 +18,7 @@
 ////   holdings[].realizes         the holding reads as the row's own state
 ////   carrier outcome booked      Some(pool); refused: None
 
-use cardano_keri/checkpoint/datum.{CheckpointDatumV2, Live}
+use cardano_keri/checkpoint/datum.{CheckpointDatumV2, CheckpointLive}
 use cardano_keri/checkpoint/datum_v2_vectors as datum_vectors
 use cardano_keri/checkpoint/value.{
   held_value, registration_pool, value_floor, with_value,
@@ -302,40 +302,40 @@ test reads_frozen_at_11() {
   got == None && realizes == False
 }
 
-/// Lean `State.valueFloor`: vector `pending-termination`.
-test floor_pending_termination() {
-  floor_of(datum_vectors.facts_pending_termination()) == 4
+/// Lean `State.valueFloor`: vector `checkpoint-convicted`.
+test floor_checkpoint_convicted() {
+  floor_of(datum_vectors.facts_checkpoint_convicted()) == 4
 }
 
-/// Lean `State.heldValue`: vector `pending-termination`.
-test held_pending_termination() {
-  held_of(datum_vectors.facts_pending_termination(), 0) == 4
+/// Lean `State.heldValue`: vector `checkpoint-convicted`.
+test held_checkpoint_convicted() {
+  held_of(datum_vectors.facts_checkpoint_convicted(), 0) == 4
 }
 
-/// Lean `pending_holds_minimum_ada`: vector `pending-termination` holds 4 whatever pool is given.
-test held_pending_termination_ignores_pool() {
-  let one = held_of(datum_vectors.facts_pending_termination(), 1)
-  let large = held_of(datum_vectors.facts_pending_termination(), 5000000)
+/// Lean `checkpoint_convicted_holds_minimum_ada`: vector `checkpoint-convicted` holds 4 whatever pool is given.
+test held_checkpoint_convicted_ignores_pool() {
+  let one = held_of(datum_vectors.facts_checkpoint_convicted(), 1)
+  let large = held_of(datum_vectors.facts_checkpoint_convicted(), 5000000)
   one == 4 && large == 4
 }
 
-/// Lean `State.withValue`: vector `pending-termination` at 4 lovelace reads as a state and realizes the row's state.
-test reads_pending_termination_at_4() {
-  let got = read_at(datum_vectors.facts_pending_termination(), 4)
+/// Lean `State.withValue`: vector `checkpoint-convicted` at 4 lovelace reads as a state and realizes the row's state.
+test reads_checkpoint_convicted_at_4() {
+  let got = read_at(datum_vectors.facts_checkpoint_convicted(), 4)
   let realizes = got == Some(0)
   got == Some(0) && realizes == True
 }
 
-/// Lean `State.withValue`: vector `pending-termination` at 5 lovelace reads as no state.
-test reads_pending_termination_at_5() {
-  let got = read_at(datum_vectors.facts_pending_termination(), 5)
+/// Lean `State.withValue`: vector `checkpoint-convicted` at 5 lovelace reads as no state.
+test reads_checkpoint_convicted_at_5() {
+  let got = read_at(datum_vectors.facts_checkpoint_convicted(), 5)
   let realizes = got == Some(0)
   got == None && realizes == False
 }
 
-/// Lean `State.withValue`: vector `pending-termination` at 3 lovelace reads as no state.
-test reads_pending_termination_at_3() {
-  let got = read_at(datum_vectors.facts_pending_termination(), 3)
+/// Lean `State.withValue`: vector `checkpoint-convicted` at 3 lovelace reads as no state.
+test reads_checkpoint_convicted_at_3() {
+  let got = read_at(datum_vectors.facts_checkpoint_convicted(), 3)
   let realizes = got == Some(0)
   got == None && realizes == False
 }
@@ -393,7 +393,7 @@ test registration_carrier_short_by_one() {
 
 /// The connected fixture's checkpoint: held by the carrier that booked it.
 fn facts_connected() -> CheckpointDatumV2 {
-  Live {
+  CheckpointLive {
     aid: #"",
     sn: 0,
     epoch: 0,

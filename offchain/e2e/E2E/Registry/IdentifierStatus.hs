@@ -89,23 +89,23 @@ identifierStatusJourney _startMs socket lsq ltxs = do
         proved folds = begins ("proof: " <> folds <> " from ")
         stage name checkpoint = case (name, checkpoint) of
             (Standing, Just live) ->
-                says "advanced" identifier "active" [line ("checkpoint-output: " <> renderTxIn (fst (checkpointUtxo live)))]
-            (Pending, Just convicted) ->
+                says "advanced" identifier "checkpoint-live" [line ("checkpoint-output: " <> renderTxIn (fst (checkpointUtxo live)))]
+            (Convicted, Just convicted) ->
                 let holding = renderTxIn (fst (checkpointUtxo convicted))
-                 in says "convicted" identifier "pending-termination" [line ("holder: convicted checkpoint " <> holding)]
-            (Terminated, Nothing) -> says "terminated" identifier "terminal" [proved "2 folds"]
+                 in says "convicted" identifier "checkpoint-convicted" [line ("holder: convicted checkpoint " <> holding)]
+            (Terminated, Nothing) -> says "terminated" identifier "key-terminal" [proved "2 folds"]
             _ -> fail "the termination journey handed a stage this journey does not read"
         between =
             Between
                 { betweenBooked = \request ->
                     let waiting = "pending-request: " <> renderTxIn request <> " (booked, not folded yet), "
                      in says "booked" identifier "never-registered" [proved "0 folds", begins waiting]
-                , betweenFolded = says "folded" identifier "active" []
+                , betweenFolded = says "folded" identifier "checkpoint-live" []
                 , betweenTerminationBooked = \request ->
                     says
                         "termination booked"
                         identifier
-                        "pending-termination"
+                        "checkpoint-convicted"
                         [ line ("holder: termination request " <> renderTxIn request)
                         , line "checkpoint: none (the booked termination holds its token)"
                         ]
@@ -114,5 +114,5 @@ identifierStatusJourney _startMs socket lsq ltxs = do
     says "before any booking" identifier "never-registered" [proved "0 folds"]
     says "another identifier, before any booking" other "never-registered" [proved "0 folds"]
     terminationJourneyReading between env stage
-    says "terminated, after the refused booking of the terminated key" identifier "terminal" [proved "2 folds"]
+    says "terminated, after the refused booking of the terminated key" identifier "key-terminal" [proved "2 folds"]
     says "another identifier, after the folds" other "never-registered" [proved "2 folds"]

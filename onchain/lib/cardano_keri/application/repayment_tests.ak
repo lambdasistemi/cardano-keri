@@ -5,7 +5,7 @@ use cardano/address.{from_verification_key}
 use cardano/transaction.{DatumHash, InlineDatum, Output, OutputReference}
 use cardano_keri/application/held.{held_datum}
 use cardano_keri/application/repayment.{repayment_datum, repays}
-use cardano_keri/checkpoint/datum.{Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive}
 use cardano_keri/testing/repayment_fixture.{pays_naming, pays_plain}
 
 fn ref() -> OutputReference {
@@ -49,12 +49,12 @@ test a_datum_hash_repays_nothing() {
 }
 
 test a_repayment_datum_is_no_checkpoint_datum() fail {
-  expect Live { aid, .. } = datum.read(repayment_datum(ref()))
+  expect CheckpointLive { aid, .. } = datum.read(repayment_datum(ref()))
   aid == aid
 }
 
-test a_repayment_datum_is_no_pending_termination() {
-  datum.pending_aid(repayment_datum(ref())) == None
+test a_repayment_datum_is_no_convicted_datum() {
+  datum.convicted_aid(repayment_datum(ref())) == None
 }
 
 test a_repayment_datum_is_no_held_record() {
@@ -65,7 +65,7 @@ test a_checkpoint_datum_repays_nothing() {
   let output = Output {
     ..pays_plain(from_verification_key(key()), 5),
     datum: InlineDatum(
-      datum.write(datum.TerminationPending { aid: "aid", sn: 0, epoch: 0 }),
+      datum.write(datum.CheckpointConvicted { aid: "aid", sn: 0, epoch: 0 }),
     ),
   }
   !repays(output, ref())

@@ -280,7 +280,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                         -- a read the provider did not answer ends the command as any other such read does
                         (_, Left _) -> throwIO Unread
                         (Nothing, Right found) -> pure (Right (found, Nothing))
-                        (Just (writer, tip), Right found@(Checkpointed result (Just Active))) ->
+                        (Just (writer, tip), Right found@(Checkpointed result (Just CheckpointLive))) ->
                             case readbackLinks result of
                                 -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
                                 Left (link, failure) -> pure (Right (found, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
@@ -290,7 +290,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                         -- a fact of the output, not a status: the export may well match what is recorded under it
                         (Just _, Right found@(Checkpointed _ Nothing)) -> pure (Right (found, Just "the checkpoint is under a claim or suspended"))
                         -- nothing but an active identifier qualifies a prefix
-                        (Just _, Right found) -> pure (Right (found, Just ("the status of this identifier is " <> statusWord (fromMaybe Unavailable (statusOf found)))))
+                        (Just _, Right found) -> pure (Right (found, Just ("the status of this identifier is " <> statusWord (fromMaybe ReadUnavailable (statusOf found)))))
                     -- the requests that wait are listed beside the state: a read of them that fails is said and takes nothing else away
                     traverse (\(found, unverified) -> (,,) found unverified <$> waitingRequests served) checked
                 )
@@ -318,7 +318,7 @@ statusOf = \case
     Convicted word _ _ -> Just word
     TerminationBooked word _ -> Just word
     Unheld word _ -> Just word
-    Unavailability _ _ -> Just Unavailable
+    Unavailability _ _ -> Just ReadUnavailable
 
 {- | The status a command ends with where nothing is decided: Singular's proof
 that is missing for a history not had, its proof that is inconsistent for what
@@ -348,9 +348,9 @@ renderStatus faultBound url aid = \case
     Unheld word proof ->
         absent <> [statusLine word, renderProof proof]
     Unavailability HistoryNotWhole reason ->
-        absent <> [statusLine Unavailable, "reason: " <> reason]
+        absent <> [statusLine ReadUnavailable, "reason: " <> reason]
     Unavailability _ reason ->
-        heading <> [statusLine Unavailable, "checkpoint: not determined (" <> reason <> ")", "reason: " <> reason]
+        heading <> [statusLine ReadUnavailable, "checkpoint: not determined (" <> reason <> ")", "reason: " <> reason]
   where
     absent = renderReadback faultBound url aid Nothing
     heading = take 2 absent

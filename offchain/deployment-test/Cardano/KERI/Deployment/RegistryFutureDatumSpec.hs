@@ -78,7 +78,7 @@ spec =
                     )
         fmap
             ( \case
-                V2 Live{lvKeys} -> pairs (kmNextThreshold lvKeys)
+                V2 CheckpointLive{lvKeys} -> pairs (kmNextThreshold lvKeys)
                 _ -> []
             )
             (checkpointDatumFromData literalDatum)
@@ -94,7 +94,7 @@ spec =
         signedThreshold <- either fail pure (parseThresholdSpelling (deeNt event))
         -- the datum the builder created, as the codec reads it
         (nextKeys, datumThreshold) <- case checkpointDatumFromData (requestInitialDatum record) of
-            Just (V2 Live{lvKeys}) -> pure (kmNextKeys lvKeys, kmNextThreshold lvKeys)
+            Just (V2 CheckpointLive{lvKeys}) -> pure (kmNextKeys lvKeys, kmNextThreshold lvKeys)
             _ -> fail "the initial datum of the booking record is not read back by the codec"
         -- the datum a fixture would hold if the signed weights were kept as they are
         let literalDatum =

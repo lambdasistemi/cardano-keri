@@ -145,8 +145,8 @@
   },
   {
     "id": "return-refund-any-address",
-    "before": "((outputs.filter fun x => x.credential == address).map (·.lovelace)).sum",
-    "after": "(outputs.map (·.lovelace)).sum",
+    "before": "((outputs.filter fun x => x.address == i.addressOf address && i.repays x == some ref).map (·.lovelace)).sum",
+    "after": "((outputs.filter fun x => i.repays x == some ref).map (·.lovelace)).sum",
     "failure": "verdict-changed return-refund-redirected",
     "owner": "CardanoKeri.Application.return_pays_refund_address",
     "test": "ApplicationChecks"
@@ -178,7 +178,7 @@
   {
     "id": "booking-initial-sequence-ignored",
     "before": "    | some d, some s => i.keyOf d.aid == data.key && d.state == s.datumFacts",
-    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .present l => CardanoKeri.Checkpoint.State.present { l with sn := 0 } | x => x) == s.datumFacts",
+    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .checkpointLive l => CardanoKeri.Checkpoint.State.checkpointLive { l with sn := 0 } | x => x) == s.datumFacts",
     "failure": "verdict-changed booking-advanced-sequence",
     "owner": "CardanoKeri.Application.booking_refuses_other_state",
     "test": "ApplicationChecks"
@@ -186,7 +186,7 @@
   {
     "id": "booking-initial-epoch-ignored",
     "before": "    | some d, some s => i.keyOf d.aid == data.key && d.state == s.datumFacts",
-    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .present l => CardanoKeri.Checkpoint.State.present { l with epoch := 0 } | x => x) == s.datumFacts",
+    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .checkpointLive l => CardanoKeri.Checkpoint.State.checkpointLive { l with epoch := 0 } | x => x) == s.datumFacts",
     "failure": "verdict-changed booking-advanced-epoch",
     "owner": "CardanoKeri.Application.booking_refuses_other_state",
     "test": "ApplicationChecks"
@@ -194,7 +194,7 @@
   {
     "id": "booking-initial-poison-ignored",
     "before": "    | some d, some s => i.keyOf d.aid == data.key && d.state == s.datumFacts",
-    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .present l => CardanoKeri.Checkpoint.State.present { l with poisoned := false } | x => x) == s.datumFacts",
+    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .checkpointLive l => CardanoKeri.Checkpoint.State.checkpointLive { l with poisoned := false } | x => x) == s.datumFacts",
     "failure": "verdict-changed booking-poisoned",
     "owner": "CardanoKeri.Application.booking_refuses_other_state",
     "test": "ApplicationChecks"
@@ -202,7 +202,7 @@
   {
     "id": "booking-initial-freeze-ignored",
     "before": "    | some d, some s => i.keyOf d.aid == data.key && d.state == s.datumFacts",
-    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .present l => CardanoKeri.Checkpoint.State.present { l with frozen := false } | x => x) == s.datumFacts",
+    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .checkpointLive l => CardanoKeri.Checkpoint.State.checkpointLive { l with frozen := false } | x => x) == s.datumFacts",
     "failure": "verdict-changed booking-frozen",
     "owner": "CardanoKeri.Application.booking_refuses_other_state",
     "test": "ApplicationChecks"
@@ -210,7 +210,7 @@
   {
     "id": "booking-initial-top-up-ignored",
     "before": "    | some d, some s => i.keyOf d.aid == data.key && d.state == s.datumFacts",
-    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .present l => CardanoKeri.Checkpoint.State.present { l with toppedUp := false } | x => x) == s.datumFacts",
+    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .checkpointLive l => CardanoKeri.Checkpoint.State.checkpointLive { l with toppedUp := false } | x => x) == s.datumFacts",
     "failure": "verdict-changed booking-topped-up",
     "owner": "CardanoKeri.Application.booking_refuses_other_state",
     "test": "ApplicationChecks"
@@ -218,7 +218,7 @@
   {
     "id": "booking-initial-birth-ignored",
     "before": "    | some d, some s => i.keyOf d.aid == data.key && d.state == s.datumFacts",
-    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .present l => CardanoKeri.Checkpoint.State.present { l with bornAt := data.bookedAt } | x => x) == s.datumFacts",
+    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .checkpointLive l => CardanoKeri.Checkpoint.State.checkpointLive { l with bornAt := data.bookedAt } | x => x) == s.datumFacts",
     "failure": "verdict-changed booking-born-later",
     "owner": "CardanoKeri.Application.booking_refuses_other_state",
     "test": "ApplicationChecks"
@@ -226,16 +226,16 @@
   {
     "id": "booking-initial-refund-ignored",
     "before": "    | some d, some s => i.keyOf d.aid == data.key && d.state == s.datumFacts",
-    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .present l => CardanoKeri.Checkpoint.State.present { l with refundTo := refund } | x => x) == s.datumFacts",
+    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .checkpointLive l => CardanoKeri.Checkpoint.State.checkpointLive { l with refundTo := refund } | x => x) == s.datumFacts",
     "failure": "verdict-changed booking-other-refund",
     "owner": "CardanoKeri.Application.booking_refuses_other_state",
     "test": "ApplicationChecks"
   },
   {
-    "id": "booking-initial-pending-accepted",
+    "id": "booking-initial-convicted-accepted",
     "before": "    | some d, some s => i.keyOf d.aid == data.key && d.state == s.datumFacts",
-    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .terminationPending _ => s.datumFacts | x => x) == s.datumFacts",
-    "failure": "verdict-changed booking-pending-termination",
+    "after": "    | some d, some s => i.keyOf d.aid == data.key && (match d.state with | .checkpointConvicted _ => s.datumFacts | x => x) == s.datumFacts",
+    "failure": "verdict-changed booking-convicted-checkpoint",
     "owner": "CardanoKeri.Application.booking_refuses_other_state",
     "test": "ApplicationChecks"
   },
@@ -258,7 +258,7 @@
   {
     "id": "booking-initial-refund-from-datum",
     "before": "  match i.refundTo data.refundAddress with\n  | some refund =>\n    match i.decodeCheckpoint raw, initialState rp cp refund data with",
-    "after": "  match some ((i.refundTo data.refundAddress).getD (match i.decodeCheckpoint raw with\n      | some { state := .present l, .. } => l.refundTo | _ => 0)) with\n  | some refund =>\n    match i.decodeCheckpoint raw, initialState rp cp refund data with",
+    "after": "  match some ((i.refundTo data.refundAddress).getD (match i.decodeCheckpoint raw with\n      | some { state := .checkpointLive l, .. } => l.refundTo | _ => 0)) with\n  | some refund =>\n    match i.decodeCheckpoint raw, initialState rp cp refund data with",
     "failure": "verdict-changed booking-unrecorded-refund",
     "owner": "CardanoKeri.Application.booking_refuses_unrecorded_refund",
     "test": "ApplicationChecks"
@@ -304,9 +304,9 @@
     "test": "ApplicationChecks"
   },
   {
-    "id": "termination-booking-pending-state",
-    "before": "  | some ⟨aid, .terminationPending position⟩ =>",
-    "after": "  | some ⟨aid, state⟩ =>\n    let position := match state with\n      | .terminationPending keyState => keyState\n      | .present live => live.hash\n      | _ => ⟨0, 0⟩",
+    "id": "termination-booking-convicted-state",
+    "before": "  | some ⟨aid, .checkpointConvicted position⟩ =>",
+    "after": "  | some ⟨aid, state⟩ =>\n    let position := match state with\n      | .checkpointConvicted keyState => keyState\n      | .checkpointLive live => live.hash\n      | _ => ⟨0, 0⟩",
     "failure": "verdict-changed termination-booking-live-checkpoint",
     "owner": "CardanoKeri.Application.termination_approval_requires_conviction",
     "test": "ApplicationChecks"
@@ -316,23 +316,23 @@
     "before": "&& i.keyOf aid == key then",
     "after": "&& true then",
     "failure": "verdict-changed termination-booking-other-aid",
-    "owner": "CardanoKeri.Application.termination_approval_requires_pending",
+    "owner": "CardanoKeri.Application.termination_approval_requires_checkpoint_convicted",
     "test": "ApplicationChecks"
   },
   {
-    "id": "termination-booking-pending-address",
+    "id": "termination-booking-convicted-address",
     "before": "if input.credential == c.checkpointCredential && input.lovelace",
     "after": "if true && input.lovelace",
     "failure": "verdict-changed termination-booking-at-other-address",
-    "owner": "CardanoKeri.Application.termination_approval_requires_pending",
+    "owner": "CardanoKeri.Application.termination_approval_requires_checkpoint_convicted",
     "test": "ApplicationChecks"
   },
   {
-    "id": "termination-booking-pending-minimum",
+    "id": "termination-booking-convicted-minimum",
     "before": "&& input.lovelace == rp.Mc &&",
     "after": "&& true &&",
-    "failure": "verdict-changed termination-booking-pending-one-more",
-    "owner": "CardanoKeri.Application.termination_approval_requires_pending",
+    "failure": "verdict-changed termination-booking-convicted-one-more",
+    "owner": "CardanoKeri.Application.termination_approval_requires_checkpoint_convicted",
     "test": "ApplicationChecks"
   },
   {
@@ -340,7 +340,7 @@
     "before": "  exactAssets input [(activeAsset i.hash i.code registry key, 1)]",
     "after": "  true",
     "failure": "verdict-changed termination-booking-without-active-token",
-    "owner": "CardanoKeri.Application.termination_approval_requires_pending",
+    "owner": "CardanoKeri.Application.termination_approval_requires_checkpoint_convicted",
     "test": "ApplicationChecks"
   },
   {
@@ -369,8 +369,8 @@
   },
   {
     "id": "termination-booking-foreign-registry",
-    "before": "    registry.policy == release.statePolicy &&\n    convictedPending",
-    "after": "    true &&\n    convictedPending",
+    "before": "    registry.policy == release.statePolicy &&\n    convictedOutput",
+    "after": "    true &&\n    convictedOutput",
     "failure": "verdict-changed termination-booking-foreign-registry",
     "owner": "CardanoKeri.Application.termination_booking_inversion",
     "test": "ApplicationChecks"
@@ -380,7 +380,7 @@
     "before": "    SingularApplicationHeld.Assets.mintQty o.assets (terminationApproval i.hash i.code release registry key) == 1\n  | none => false",
     "after": "    SingularApplicationHeld.Assets.mintQty o.assets (terminationApproval i.hash i.code release registry key) > 0\n  | none => false",
     "failure": "verdict-changed termination-booked-twice",
-    "owner": "CardanoKeri.Application.termination_approval_requires_pending",
+    "owner": "CardanoKeri.Application.termination_approval_requires_checkpoint_convicted",
     "test": "ApplicationChecks"
   },
   {
@@ -408,11 +408,11 @@
     "test": "ApplicationChecks"
   },
   {
-    "id": "release-pending-state",
-    "before": "  | some d => pendingState d.state &&\n    SingularApplicationHeld.Assets.mintQty o.assets",
+    "id": "release-convicted-state",
+    "before": "  | some d => checkpointConvictedState d.state &&\n    SingularApplicationHeld.Assets.mintQty o.assets",
     "after": "  | some d => true &&\n    SingularApplicationHeld.Assets.mintQty o.assets",
     "failure": "release-changed release-live-checkpoint",
-    "owner": "CardanoKeri.Application.pending_released_only_into_booking",
+    "owner": "CardanoKeri.Application.convicted_output_released_only_into_booking",
     "test": "ApplicationChecks"
   },
   {
@@ -420,7 +420,7 @@
     "before": "      (terminationApproval i.hash i.code release registry (i.keyOf d.aid)) == 1",
     "after": "      (terminationApproval i.hash i.code release registry (i.keyOf d.aid)) > 0",
     "failure": "release-changed release-two-approvals",
-    "owner": "CardanoKeri.Application.pending_released_only_into_booking",
+    "owner": "CardanoKeri.Application.convicted_output_released_only_into_booking",
     "test": "ApplicationChecks"
   },
   {
@@ -443,7 +443,7 @@
     "id": "termination-receipt-spent-reference",
     "before": "some ⟨input.reference, aid, position⟩",
     "after": "some ⟨⟨input.reference.tx, 0⟩, aid, position⟩",
-    "failure": "pending-receipt-changed",
+    "failure": "convicted-receipt-changed",
     "owner": "CardanoKeri.Application.Custody.booking_receipt_provenance",
     "test": "ApplicationPendingReadChecks"
   },
@@ -451,7 +451,7 @@
     "id": "termination-receipt-spent-identifier",
     "before": "some ⟨input.reference, aid, position⟩",
     "after": "some ⟨input.reference, aid + 1, position⟩",
-    "failure": "pending-receipt-changed",
+    "failure": "convicted-receipt-changed",
     "owner": "CardanoKeri.Application.Custody.booking_receipt_provenance",
     "test": "ApplicationPendingReadChecks"
   },
@@ -459,7 +459,7 @@
     "id": "termination-receipt-native-position",
     "before": "some ⟨input.reference, aid, position⟩",
     "after": "some ⟨input.reference, aid, ⟨position.sn, position.epoch⟩⟩",
-    "failure": "pending-receipt-changed",
+    "failure": "convicted-receipt-changed",
     "owner": "CardanoKeri.Application.Custody.booking_receipt_provenance",
     "test": "ApplicationPendingReadChecks"
   },

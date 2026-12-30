@@ -71,7 +71,7 @@ names the ruling that licenses it.
   checkpoint is suspended, its freeze bond `B` is paid to the suspender with
   its stake returned, and
   every consumer refuses it, as keys and as anchors (R16, R17). A suspension
-  is not a conviction: the checkpoint is never retired from the registry by
+  is not a conviction: the checkpoint is never ended, its key never made terminal, by
   it. Whoever later shows the outgoing-quorum receipts over the rotation lifts
   it (R15): the checkpoint follows the rotation and the lifter re-posts `B`;
   the payout stays paid. The suspension shares only the bond `B` and its
@@ -120,7 +120,8 @@ correspondence is a projection, with these known differences:
   `consumableState` gains the clauses that the checkpoint is not suspended and,
   for keys, that no claim is open. `Params.D` is untouched.
 * The duplicity conviction (`Checkpoint.Action.convict`) is unrelated: it
-  retires the checkpoint from the registry; a suspension never does.
+  convicts the checkpoint, whose consuming fold then makes the key terminal in
+  the registry; a suspension does neither.
 
 What this model does not represent, by decision or as a declared premise
 (`lean/EXTERNAL-PREMISES.md`, section "Checkpoint freshness"):

@@ -682,13 +682,13 @@ theorem establishedLeaf_eq_none_iff (i : IdentityInterpretation) (c : Context) (
 is read; then it is the ordinary state of the same identifier. -/
 theorem recorded_of_decoded (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput)
     (d : DecodedDatum) (found : decoded i c o = some d) :
-    recorded i c o = some (d.aid, .ordinary d.state) := by
+    recorded i c o = some (d.aid, .base d.state) := by
   unfold decoded at found
   unfold recorded
   cases hd : o.datum with
   | application raw =>
     rw [hd] at found
-    exact (i.ordinary c.release raw d.aid d.state).mpr found
+    exact (i.base c.release raw d.aid d.state).mpr found
   | _ => rw [hd] at found; cases found
 
 /-- Given an output; when its claimed or suspended form is read; then it is
@@ -696,9 +696,9 @@ the form its recorded datum gives the identifier, and conversely. -/
 theorem claimCustody_eq_some_iff (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput)
     (k : Custody) :
     claimCustody i c o = some k ↔
-      (∃ l claim, k = .claimed l claim ∧ recorded i c o = some (c.aid, .claimed l claim)) ∨
-      (∃ l rotation, k = .suspended l rotation ∧
-        recorded i c o = some (c.aid, .suspended l rotation)) := by
+      (∃ l claim, k = .checkpointClaimed l claim ∧ recorded i c o = some (c.aid, .checkpointClaimed l claim)) ∨
+      (∃ l rotation, k = .checkpointSuspended l rotation ∧
+        recorded i c o = some (c.aid, .checkpointSuspended l rotation)) := by
   unfold claimCustody
   rcases recorded i c o with _ | ⟨aid, s⟩
   · simp
@@ -713,18 +713,18 @@ conversely. -/
 theorem checkpointCustody_eq_some_iff (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput)
     (k : Custody) :
     checkpointCustody i c o = some k ↔
-      (∃ l, k = .live l ∧ LiveCheckpoint i c o l) ∨
-      (∃ h, k = .convicted h ∧ ConvictedCheckpoint i c o h) ∨
-      (∃ l claim, k = .claimed l claim ∧ ClaimedCheckpoint i c o l claim) ∨
-      (∃ l rotation, k = .suspended l rotation ∧ SuspendedCheckpoint i c o l rotation) := by
+      (∃ l, k = .checkpointLive l ∧ LiveCheckpoint i c o l) ∨
+      (∃ h, k = .checkpointConvicted h ∧ ConvictedCheckpoint i c o h) ∨
+      (∃ l claim, k = .checkpointClaimed l claim ∧ ClaimedCheckpoint i c o l claim) ∨
+      (∃ l rotation, k = .checkpointSuspended l rotation ∧ SuspendedCheckpoint i c o l rotation) := by
   unfold checkpointCustody LiveCheckpoint ConvictedCheckpoint
   by_cases guard : o.credential = c.checkpointCredential ∧
       AH.quantity o (representativeAsset i c) = 1
   · have claimedForm : ∀ l claim, ClaimedCheckpoint i c o l claim ↔
-        recorded i c o = some (c.aid, .claimed l claim) :=
+        recorded i c o = some (c.aid, .checkpointClaimed l claim) :=
       fun _ _ => ⟨fun form => form.2.2, fun read => ⟨guard.1, guard.2, read⟩⟩
     have suspendedForm : ∀ l rotation, SuspendedCheckpoint i c o l rotation ↔
-        recorded i c o = some (c.aid, .suspended l rotation) :=
+        recorded i c o = some (c.aid, .checkpointSuspended l rotation) :=
       fun _ _ => ⟨fun form => form.2.2, fun read => ⟨guard.1, guard.2, read⟩⟩
     simp only [claimedForm, suspendedForm]
     cases hd : decoded i c o with
@@ -771,15 +771,15 @@ inconsistent, each exactly when the output has that form; it is never "not
 established" and never "absent", which are readings of an observation, not of
 a holder. -/
 theorem custodyOf_exact (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput) :
-    (∀ l, custodyOf i c o = .live l ↔ LiveCheckpoint i c o l) ∧
-    (∀ h, custodyOf i c o = .convicted h ↔ ConvictedCheckpoint i c o h) ∧
-    (custodyOf i c o = .request ↔ TerminationRequest i c o) ∧
-    custodyOf i c o ≠ .notEstablished ∧ custodyOf i c o ≠ .absent ∧
-    (∀ l claim, custodyOf i c o = .claimed l claim ↔ ClaimedCheckpoint i c o l claim) ∧
-    (∀ l rotation, custodyOf i c o = .suspended l rotation ↔
+    (∀ l, custodyOf i c o = .checkpointLive l ↔ LiveCheckpoint i c o l) ∧
+    (∀ h, custodyOf i c o = .checkpointConvicted h ↔ ConvictedCheckpoint i c o h) ∧
+    (custodyOf i c o = .terminationRequest ↔ TerminationRequest i c o) ∧
+    custodyOf i c o ≠ .notEstablished ∧ custodyOf i c o ≠ .noHolder ∧
+    (∀ l claim, custodyOf i c o = .checkpointClaimed l claim ↔ ClaimedCheckpoint i c o l claim) ∧
+    (∀ l rotation, custodyOf i c o = .checkpointSuspended l rotation ↔
       SuspendedCheckpoint i c o l rotation) := by
-  have form : ∀ k, ((∃ l, k = .live l) ∨ (∃ h, k = .convicted h) ∨
-      (∃ l claim, k = .claimed l claim) ∨ (∃ l rotation, k = .suspended l rotation)) →
+  have form : ∀ k, ((∃ l, k = .checkpointLive l) ∨ (∃ h, k = .checkpointConvicted h) ∨
+      (∃ l claim, k = .checkpointClaimed l claim) ∨ (∃ l rotation, k = .checkpointSuspended l rotation)) →
       (custodyOf i c o = k ↔ checkpointCustody i c o = some k) := by
     intro k shape
     unfold custodyOf
@@ -788,40 +788,40 @@ theorem custodyOf_exact (i : RecordedInterpretation) (c : Context) (o : AH.Obser
     | none =>
       by_cases request : requestShape i c o = true <;>
         rcases shape with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> simp [request]
-  have live : ∀ l, custodyOf i c o = .live l ↔ LiveCheckpoint i c o l := by
+  have live : ∀ l, custodyOf i c o = .checkpointLive l ↔ LiveCheckpoint i c o l := by
     intro l
     rw [form _ (Or.inl ⟨l, rfl⟩), checkpointCustody_eq_some_iff]
     simp
-  have convicted : ∀ h, custodyOf i c o = .convicted h ↔ ConvictedCheckpoint i c o h := by
+  have convicted : ∀ h, custodyOf i c o = .checkpointConvicted h ↔ ConvictedCheckpoint i c o h := by
     intro h
     rw [form _ (Or.inr (Or.inl ⟨h, rfl⟩)), checkpointCustody_eq_some_iff]
     simp
   have claimed : ∀ l claim,
-      custodyOf i c o = .claimed l claim ↔ ClaimedCheckpoint i c o l claim := by
+      custodyOf i c o = .checkpointClaimed l claim ↔ ClaimedCheckpoint i c o l claim := by
     intro l claim
     rw [form _ (Or.inr (Or.inr (Or.inl ⟨l, claim, rfl⟩))), checkpointCustody_eq_some_iff]
     simp [and_assoc]
   have suspended : ∀ l rotation,
-      custodyOf i c o = .suspended l rotation ↔ SuspendedCheckpoint i c o l rotation := by
+      custodyOf i c o = .checkpointSuspended l rotation ↔ SuspendedCheckpoint i c o l rotation := by
     intro l rotation
     rw [form _ (Or.inr (Or.inr (Or.inr ⟨l, rotation, rfl⟩))), checkpointCustody_eq_some_iff]
     simp [and_assoc]
-  have request : custodyOf i c o = .request ↔ TerminationRequest i c o := by
+  have request : custodyOf i c o = .terminationRequest ↔ TerminationRequest i c o := by
     unfold custodyOf
     cases found : checkpointCustody i c o with
     | some k =>
       have notRequest : ¬ TerminationRequest i c o := fun request => by
         rw [request_has_no_checkpoint_form i c o request] at found
         contradiction
-      have other : k ≠ .request := by
+      have other : k ≠ .terminationRequest := by
         rcases (checkpointCustody_eq_some_iff i c o k).mp found with
           ⟨_, rfl, _⟩ | ⟨_, rfl, _⟩ | ⟨_, _, rfl, _⟩ | ⟨_, _, rfl, _⟩ <;> simp
       simp [other, notRequest]
     | none =>
-      show (if requestShape i c o = true then Custody.request else Custody.inconsistent) =
-          .request ↔ requestShape i c o = true
+      show (if requestShape i c o = true then Custody.terminationRequest else Custody.inconsistent) =
+          .terminationRequest ↔ requestShape i c o = true
       by_cases shape : requestShape i c o = true <;> simp [shape]
-  have observed : custodyOf i c o ≠ .notEstablished ∧ custodyOf i c o ≠ .absent := by
+  have observed : custodyOf i c o ≠ .notEstablished ∧ custodyOf i c o ≠ .noHolder := by
     unfold custodyOf
     cases found : checkpointCustody i c o with
     | some k =>
@@ -865,7 +865,7 @@ not established, or it shows none); then the classifier reads the custody as
 not established or absent, and conversely. -/
 theorem noHolderSeen_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
     NoHolderSeen i c ev ↔
-      holdingCustody i c ev = .notEstablished ∨ holdingCustody i c ev = .absent := by
+      holdingCustody i c ev = .notEstablished ∨ holdingCustody i c ev = .noHolder := by
   constructor
   · intro none
     by_cases established : ∃ holders, HoldersAt i c ev holders
@@ -957,8 +957,8 @@ when the evidence is read; then it establishes exactly one holder, of that
 form. -/
 theorem holdingCustody_single (i : RecordedInterpretation) (c : Context) (ev : Evidence) (k : Custody)
     (reading : holdingCustody i c ev = k)
-    (form : (∃ l, k = .live l) ∨ (∃ h, k = .convicted h) ∨ k = .request ∨
-      (∃ l claim, k = .claimed l claim) ∨ (∃ l rotation, k = .suspended l rotation)) :
+    (form : (∃ l, k = .checkpointLive l) ∨ (∃ h, k = .checkpointConvicted h) ∨ k = .terminationRequest ∨
+      (∃ l claim, k = .checkpointClaimed l claim) ∨ (∃ l rotation, k = .checkpointSuspended l rotation)) :
     ∃ o, HoldersAt i c ev [o] ∧ custodyOf i c o = k := by
   have established : ∃ holders, HoldersAt i c ev holders := by
     apply Classical.byContradiction
@@ -984,19 +984,19 @@ theorem decides_classify (i : RecordedInterpretation) (c : Context) (ev : Eviden
     (decided : Decides i c ev status) : classify i c ev = status := by
   unfold classify
   cases decided with
-  | @active o l context holders live allows =>
+  | @checkpointLive o l context holders live allows =>
     rw [(authenticatedContextB_iff c ev.environment).mpr context,
       (historyAdmitsHolder_iff i c ev).mpr allows,
       holdingCustody_of_holders i c ev [o] holders, holdersCustody,
       ((custodyOf_exact i c o).1 l).mpr live]
     simp [verdict]
-  | @claimed o l k context holders claimed allows =>
+  | @checkpointClaimed o l k context holders claimed allows =>
     rw [(authenticatedContextB_iff c ev.environment).mpr context,
       (historyAdmitsHolder_iff i c ev).mpr allows,
       holdingCustody_of_holders i c ev [o] holders, holdersCustody,
       ((custodyOf_exact i c o).2.2.2.2.2.1 l k).mpr claimed]
     simp [verdict]
-  | @suspended o l r context holders suspended allows =>
+  | @checkpointSuspended o l r context holders suspended allows =>
     rw [(authenticatedContextB_iff c ev.environment).mpr context,
       (historyAdmitsHolder_iff i c ev).mpr allows,
       holdingCustody_of_holders i c ev [o] holders, holdersCustody,
@@ -1014,7 +1014,7 @@ theorem decides_classify (i : RecordedInterpretation) (c : Context) (ev : Eviden
       holdingCustody_of_holders i c ev [o] holders, holdersCustody,
       (custodyOf_exact i c o).2.2.1.mpr request]
     simp [verdict]
-  | terminal context leaf none =>
+  | keyTerminal context leaf none =>
     rw [(authenticatedContextB_iff c ev.environment).mpr context,
       (establishedLeaf_eq_some_iff i c ev _).mpr leaf]
     rcases (noHolderSeen_iff i c ev).mp none with custody | custody <;>
@@ -1025,10 +1025,10 @@ theorem decides_classify (i : RecordedInterpretation) (c : Context) (ev : Eviden
     rcases (noHolderSeen_iff i c ev).mp none with custody | custody <;>
       cases historyAdmitsHolder i c ev <;> simp [custody, verdict]
 
-/-- Given a classifier result that is a status other than unavailable; when
+/-- Given a classifier result that is a status other than read unavailable; when
 the evidence is read; then the evidence decides that status. -/
 theorem classify_decides (i : RecordedInterpretation) (c : Context) (ev : Evidence) (status : Status)
-    (result : classify i c ev = status) (available : status ≠ .unavailable) :
+    (result : classify i c ev = status) (available : status ≠ .readUnavailable) :
     Decides i c ev status := by
   unfold classify at result
   by_cases context : authenticatedContextB c ev.environment = true
@@ -1039,18 +1039,18 @@ theorem classify_decides (i : RecordedInterpretation) (c : Context) (ev : Eviden
     generalize leaf : establishedLeaf i c ev = found at result
     have allows : admits = true → HistoryAllowsHolder i c ev :=
       fun yes => (historyAdmitsHolder_iff i c ev).mp (admitted.trans yes)
-    have unseen : k = .notEstablished ∨ k = .absent → NoHolderSeen i c ev :=
+    have unseen : k = .notEstablished ∨ k = .noHolder → NoHolderSeen i c ev :=
       fun reading => (noHolderSeen_iff i c ev).mpr (custody ▸ reading)
     cases k with
-    | live l =>
+    | checkpointLive l =>
       obtain ⟨o, holders, form⟩ := holdingCustody_single i c ev _ custody (Or.inl ⟨l, rfl⟩)
       have live := ((custodyOf_exact i c o).1 l).mp form
       cases admits <;> rcases found with _ | ⟨_ | ⟨_ | _ | _⟩⟩ <;>
         simp only [verdict] at result <;> subst result
       all_goals first
         | exact absurd rfl available
-        | exact .active authenticated holders live (allows rfl)
-    | claimed l claim =>
+        | exact .checkpointLive authenticated holders live (allows rfl)
+    | checkpointClaimed l claim =>
       obtain ⟨o, holders, form⟩ := holdingCustody_single i c ev _ custody
         (Or.inr (Or.inr (Or.inr (Or.inl ⟨l, claim, rfl⟩))))
       have claimed := ((custodyOf_exact i c o).2.2.2.2.2.1 l claim).mp form
@@ -1058,8 +1058,8 @@ theorem classify_decides (i : RecordedInterpretation) (c : Context) (ev : Eviden
         simp only [verdict] at result <;> subst result
       all_goals first
         | exact absurd rfl available
-        | exact .claimed authenticated holders claimed (allows rfl)
-    | suspended l rotation =>
+        | exact .checkpointClaimed authenticated holders claimed (allows rfl)
+    | checkpointSuspended l rotation =>
       obtain ⟨o, holders, form⟩ := holdingCustody_single i c ev _ custody
         (Or.inr (Or.inr (Or.inr (Or.inr ⟨l, rotation, rfl⟩))))
       have suspended := ((custodyOf_exact i c o).2.2.2.2.2.2 l rotation).mp form
@@ -1067,8 +1067,8 @@ theorem classify_decides (i : RecordedInterpretation) (c : Context) (ev : Eviden
         simp only [verdict] at result <;> subst result
       all_goals first
         | exact absurd rfl available
-        | exact .suspended authenticated holders suspended (allows rfl)
-    | convicted h =>
+        | exact .checkpointSuspended authenticated holders suspended (allows rfl)
+    | checkpointConvicted h =>
       obtain ⟨o, holders, form⟩ := holdingCustody_single i c ev _ custody (Or.inr (Or.inl ⟨h, rfl⟩))
       have convicted := ((custodyOf_exact i c o).2.1 h).mp form
       cases admits <;> rcases found with _ | ⟨_ | ⟨_ | _ | _⟩⟩ <;>
@@ -1076,7 +1076,7 @@ theorem classify_decides (i : RecordedInterpretation) (c : Context) (ev : Eviden
       all_goals first
         | exact absurd rfl available
         | exact .convicted authenticated holders convicted (allows rfl)
-    | request =>
+    | terminationRequest =>
       obtain ⟨o, holders, form⟩ :=
         holdingCustody_single i c ev _ custody (Or.inr (Or.inr (Or.inl rfl)))
       have request := (custodyOf_exact i c o).2.2.1.mp form
@@ -1090,16 +1090,16 @@ theorem classify_decides (i : RecordedInterpretation) (c : Context) (ev : Eviden
         simp only [verdict] at result <;> subst result
       all_goals first
         | exact absurd rfl available
-        | exact .terminal authenticated ((establishedLeaf_eq_some_iff i c ev _).mp leaf)
+        | exact .keyTerminal authenticated ((establishedLeaf_eq_some_iff i c ev _).mp leaf)
             (unseen (by simp))
         | exact .neverRegistered authenticated ((establishedLeaf_eq_some_iff i c ev _).mp leaf)
             (unseen (by simp))
-    | absent =>
+    | noHolder =>
       cases admits <;> rcases found with _ | ⟨_ | ⟨_ | _ | _⟩⟩ <;>
         simp only [verdict] at result <;> subst result
       all_goals first
         | exact absurd rfl available
-        | exact .terminal authenticated ((establishedLeaf_eq_some_iff i c ev _).mp leaf)
+        | exact .keyTerminal authenticated ((establishedLeaf_eq_some_iff i c ev _).mp leaf)
             (unseen (by simp))
         | exact .neverRegistered authenticated ((establishedLeaf_eq_some_iff i c ev _).mp leaf)
             (unseen (by simp))
@@ -1114,13 +1114,13 @@ theorem classify_decides (i : RecordedInterpretation) (c : Context) (ev : Eviden
 Given any interpretation, context, evidence and status.
 When the executable classifier and the relation are compared.
 Then the classifier returns the status exactly when the relation gives it as
-the reader's answer: the status the evidence decides, or unavailable when it
+the reader's answer: the status the evidence decides, or read unavailable when it
 decides none. -/
 theorem classify_iff_answers (i : RecordedInterpretation) (c : Context) (ev : Evidence) (status : Status) :
     classify i c ev = status ↔ Answers i c ev status := by
   constructor
   · intro result
-    by_cases available : status = .unavailable
+    by_cases available : status = .readUnavailable
     · refine Or.inr ⟨available, fun s decided => ?_⟩
       have other := decides_classify i c ev s decided
       rw [result, available] at other
@@ -1152,17 +1152,17 @@ theorem decides_unique (i : RecordedInterpretation) (c : Context) (ev : Evidence
 
 /-! ## What decides each status -/
 
-/-- Given a status other than unavailable; when the classifier's result is
+/-- Given a status other than read unavailable; when the classifier's result is
 compared with what the evidence decides; then they agree. -/
 theorem classify_eq_iff_decides (i : RecordedInterpretation) (c : Context) (ev : Evidence)
-    (status : Status) (available : status ≠ .unavailable) :
+    (status : Status) (available : status ≠ .readUnavailable) :
     classify i c ev = status ↔ Decides i c ev status :=
   ⟨fun result => classify_decides i c ev status result available, decides_classify i c ev status⟩
 
-/-- Given any evidence; when the classifier answers unavailable; then the
+/-- Given any evidence; when the classifier answers read unavailable; then the
 evidence decides no status, and conversely. -/
-theorem unavailable_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
-    classify i c ev = .unavailable ↔ ∀ status, ¬ Decides i c ev status := by
+theorem readUnavailable_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
+    classify i c ev = .readUnavailable ↔ ∀ status, ¬ Decides i c ev status := by
   rw [classify_iff_answers]
   constructor
   · rintro (decided | ⟨_, undecided⟩)
@@ -1170,94 +1170,94 @@ theorem unavailable_iff (i : RecordedInterpretation) (c : Context) (ev : Evidenc
     · exact undecided
   · exact fun undecided => Or.inr ⟨rfl, undecided⟩
 
-/-- **Active needs the live checkpoint.**
+/-- **Checkpoint live needs the live checkpoint.**
 Given any evidence.
-When the reader answers active.
+When the reader answers checkpoint live.
 Then the context is authenticated, the evidence establishes exactly one holder
 of the representative asset at the asked point, that holder is at the
 checkpoint credential, holds the asset exactly once and carries a live datum
 of the identifier, and the history, when the reader holds one, does not refute
 itself, whatever registry and point it names, and, when it is of the
 identifier's registry through the asked point, also admits the identifier's
-key active; and conversely such evidence is answered active. -/
-theorem active_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
-    classify i c ev = .active ↔
+key active; and conversely such evidence is answered checkpoint live. -/
+theorem checkpointLive_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
+    classify i c ev = .checkpointLive ↔
       authenticatedContext c ev.environment ∧
       (∃ o l, HoldersAt i c ev [o] ∧ LiveCheckpoint i c o l) ∧ HistoryAllowsHolder i c ev := by
-  rw [classify_eq_iff_decides i c ev .active (by simp)]
+  rw [classify_eq_iff_decides i c ev .checkpointLive (by simp)]
   constructor
   · intro decided
     cases decided with
-    | active context holders live allows => exact ⟨context, ⟨_, _, holders, live⟩, allows⟩
+    | checkpointLive context holders live allows => exact ⟨context, ⟨_, _, holders, live⟩, allows⟩
   · rintro ⟨context, ⟨o, l, holders, live⟩, allows⟩
-    exact .active context holders live allows
+    exact .checkpointLive context holders live allows
 
 /-- **Claimed needs the checkpoint with the open claim.**
 Given any evidence.
-When the reader answers claimed.
+When the reader answers checkpoint claimed.
 Then the context is authenticated, the evidence establishes exactly one holder
 of the representative asset at the asked point, that holder is at the
 checkpoint credential, holds the asset exactly once and records a claimed
 checkpoint of the identifier, and the history, when the reader holds one,
 does not refute itself, whatever registry and point it names, and, when it is
 of the identifier's registry through the asked point, also admits the
-identifier's key active; and conversely such evidence is answered claimed. -/
-theorem claimed_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
-    classify i c ev = .claimed ↔
+identifier's key active; and conversely such evidence is answered checkpoint claimed. -/
+theorem checkpointClaimed_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
+    classify i c ev = .checkpointClaimed ↔
       authenticatedContext c ev.environment ∧
       (∃ o l k, HoldersAt i c ev [o] ∧ ClaimedCheckpoint i c o l k) ∧
       HistoryAllowsHolder i c ev := by
-  rw [classify_eq_iff_decides i c ev .claimed (by simp)]
+  rw [classify_eq_iff_decides i c ev .checkpointClaimed (by simp)]
   constructor
   · intro decided
     cases decided with
-    | claimed context holders claimed allows => exact ⟨context, ⟨_, _, _, holders, claimed⟩, allows⟩
+    | checkpointClaimed context holders claimed allows => exact ⟨context, ⟨_, _, _, holders, claimed⟩, allows⟩
   · rintro ⟨context, ⟨o, l, k, holders, claimed⟩, allows⟩
-    exact .claimed context holders claimed allows
+    exact .checkpointClaimed context holders claimed allows
 
 /-- **Suspended needs the checkpoint with the settled claim.**
 Given any evidence.
-When the reader answers suspended.
+When the reader answers checkpoint suspended.
 Then the context is authenticated, the evidence establishes exactly one holder
 of the representative asset at the asked point, that holder is at the
 checkpoint credential, holds the asset exactly once and records a suspended
 checkpoint of the identifier, and the history, when the reader holds one,
 does not refute itself, whatever registry and point it names, and, when it is
 of the identifier's registry through the asked point, also admits the
-identifier's key active; and conversely such evidence is answered suspended. -/
-theorem suspended_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
-    classify i c ev = .suspended ↔
+identifier's key active; and conversely such evidence is answered checkpoint suspended. -/
+theorem checkpointSuspended_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
+    classify i c ev = .checkpointSuspended ↔
       authenticatedContext c ev.environment ∧
       (∃ o l r, HoldersAt i c ev [o] ∧ SuspendedCheckpoint i c o l r) ∧
       HistoryAllowsHolder i c ev := by
-  rw [classify_eq_iff_decides i c ev .suspended (by simp)]
+  rw [classify_eq_iff_decides i c ev .checkpointSuspended (by simp)]
   constructor
   · intro decided
     cases decided with
-    | suspended context holders suspended allows =>
+    | checkpointSuspended context holders suspended allows =>
       exact ⟨context, ⟨_, _, _, holders, suspended⟩, allows⟩
   · rintro ⟨context, ⟨o, l, r, holders, suspended⟩, allows⟩
-    exact .suspended context holders suspended allows
+    exact .checkpointSuspended context holders suspended allows
 
-/-- **Pending termination for the convicted checkpoint.**
+/-- **Checkpoint convicted for the convicted checkpoint.**
 Given any evidence.
-When the reader answers pending termination.
+When the reader answers checkpoint convicted.
 Then the context is authenticated, the evidence establishes exactly one holder
 of the representative asset at the asked point, that holder is the convicted
 checkpoint of the identifier (at the checkpoint credential, the asset exactly
-once, a pending-termination datum of the identifier) or the termination
+once, a convicted datum of the identifier) or the termination
 request of the identifier's key, and the history, when the reader holds one,
 does not refute itself, whatever registry and point it names, and, when it is
 of the identifier's registry through the asked point, also admits the
-identifier's key active; and conversely such evidence is answered pending
-termination. -/
-theorem pendingTermination_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
-    classify i c ev = .pendingTermination ↔
+identifier's key active; and conversely such evidence is answered checkpoint
+convicted. -/
+theorem checkpointConvicted_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
+    classify i c ev = .checkpointConvicted ↔
       authenticatedContext c ev.environment ∧
       (∃ o, HoldersAt i c ev [o] ∧
         ((∃ h, ConvictedCheckpoint i c o h) ∨ TerminationRequest i c o)) ∧
       HistoryAllowsHolder i c ev := by
-  rw [classify_eq_iff_decides i c ev .pendingTermination (by simp)]
+  rw [classify_eq_iff_decides i c ev .checkpointConvicted (by simp)]
   constructor
   · intro decided
     cases decided with
@@ -1269,26 +1269,26 @@ theorem pendingTermination_iff (i : RecordedInterpretation) (c : Context) (ev : 
     · exact .convicted context holders convicted allows
     · exact .requested context holders request allows
 
-/-- **Terminal only from the terminal leaf.**
+/-- **Key terminal only from the terminal leaf.**
 Given any evidence.
-When the reader answers terminal.
+When the reader answers key terminal.
 Then the context is authenticated, the evidence holds a complete history of
 the identifier's registry through the asked point whose replay reads the
 identifier's key terminal, and the holding observation is not established or
-shows no holder; and conversely such evidence is answered terminal. No other
-evidence gives terminal: not a missing token, and no observation of a burn,
+shows no holder; and conversely such evidence is answered key terminal. No other
+evidence gives key terminal: not a missing token, and no observation of a burn,
 which the evidence does not contain. -/
-theorem terminal_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
-    classify i c ev = .terminal ↔
+theorem keyTerminal_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
+    classify i c ev = .keyTerminal ↔
       authenticatedContext c ev.environment ∧ LeafAt i c ev (.known .terminal) ∧
       NoHolderSeen i c ev := by
-  rw [classify_eq_iff_decides i c ev .terminal (by simp)]
+  rw [classify_eq_iff_decides i c ev .keyTerminal (by simp)]
   constructor
   · intro decided
     cases decided with
-    | terminal context leaf none => exact ⟨context, leaf, none⟩
+    | keyTerminal context leaf none => exact ⟨context, leaf, none⟩
   · rintro ⟨context, leaf, none⟩
-    exact .terminal context leaf none
+    exact .keyTerminal context leaf none
 
 /-- **Never registered only from the unknown leaf.**
 Given any evidence.
@@ -1311,30 +1311,30 @@ theorem neverRegistered_iff (i : RecordedInterpretation) (c : Context) (ev : Evi
 /-- **The holder the answer names.**
 Given any evidence and output.
 When the reader names that output as the holder.
-Then the answer is active, claimed, suspended or pending termination and the
+Then the answer is checkpoint live, checkpoint claimed, checkpoint suspended or checkpoint convicted and the
 evidence establishes that output as the one holder, and conversely. -/
 theorem holder_eq_some_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (o : AH.ObservedOutput) :
     holder i c ev = some o ↔
-      (classify i c ev = .active ∨ classify i c ev = .claimed ∨ classify i c ev = .suspended ∨
-        classify i c ev = .pendingTermination) ∧
+      (classify i c ev = .checkpointLive ∨ classify i c ev = .checkpointClaimed ∨ classify i c ev = .checkpointSuspended ∨
+        classify i c ev = .checkpointConvicted) ∧
       HoldersAt i c ev [o] := by
-  have single : classify i c ev = .active ∨ classify i c ev = .claimed ∨
-      classify i c ev = .suspended ∨ classify i c ev = .pendingTermination →
+  have single : classify i c ev = .checkpointLive ∨ classify i c ev = .checkpointClaimed ∨
+      classify i c ev = .checkpointSuspended ∨ classify i c ev = .checkpointConvicted →
       ∃ o', HoldersAt i c ev [o'] := by
     rintro (status | status | status | status)
-    · obtain ⟨_, ⟨o', _, holders, _⟩, _⟩ := (active_iff i c ev).mp status
+    · obtain ⟨_, ⟨o', _, holders, _⟩, _⟩ := (checkpointLive_iff i c ev).mp status
       exact ⟨o', holders⟩
-    · obtain ⟨_, ⟨o', _, _, holders, _⟩, _⟩ := (claimed_iff i c ev).mp status
+    · obtain ⟨_, ⟨o', _, _, holders, _⟩, _⟩ := (checkpointClaimed_iff i c ev).mp status
       exact ⟨o', holders⟩
-    · obtain ⟨_, ⟨o', _, _, holders, _⟩, _⟩ := (suspended_iff i c ev).mp status
+    · obtain ⟨_, ⟨o', _, _, holders, _⟩, _⟩ := (checkpointSuspended_iff i c ev).mp status
       exact ⟨o', holders⟩
-    · obtain ⟨_, ⟨o', holders, _⟩, _⟩ := (pendingTermination_iff i c ev).mp status
+    · obtain ⟨_, ⟨o', holders, _⟩, _⟩ := (checkpointConvicted_iff i c ev).mp status
       exact ⟨o', holders⟩
   constructor
   · intro named
-    have status : classify i c ev = .active ∨ classify i c ev = .claimed ∨
-        classify i c ev = .suspended ∨ classify i c ev = .pendingTermination := by
+    have status : classify i c ev = .checkpointLive ∨ classify i c ev = .checkpointClaimed ∨
+        classify i c ev = .checkpointSuspended ∨ classify i c ev = .checkpointConvicted := by
       unfold holder at named
       split at named <;> simp_all
     obtain ⟨o', h, found, point, asset, holders⟩ := single status
@@ -1349,22 +1349,22 @@ theorem holder_eq_some_iff (i : RecordedInterpretation) (c : Context) (ev : Evid
     unfold holder
     rcases status with status | status | status | status <;> simp [status, found, holders]
 
-/-! ## Pending termination says where the asset sits -/
+/-! ## Checkpoint convicted says where the asset sits -/
 
-/-- **Pending termination names the checkpoint or the request.**
-Given evidence answered pending termination.
+/-- **Checkpoint convicted names the checkpoint or the request.**
+Given evidence answered checkpoint convicted.
 When the custody the reader read is inspected.
 Then the answer names one holder, and the custody says which of the two it
 is: the convicted checkpoint, with its key state, or the termination request.
 The two never coincide. -/
-theorem pending_termination_custody (i : RecordedInterpretation) (c : Context) (ev : Evidence)
-    (pending : classify i c ev = .pendingTermination) :
+theorem checkpoint_convicted_custody (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+    (pending : classify i c ev = .checkpointConvicted) :
     ∃ o, holder i c ev = some o ∧
-      ((∃ h, holdingCustody i c ev = .convicted h ∧ ConvictedCheckpoint i c o h ∧
+      ((∃ h, holdingCustody i c ev = .checkpointConvicted h ∧ ConvictedCheckpoint i c o h ∧
           ¬ TerminationRequest i c o) ∨
-       (holdingCustody i c ev = .request ∧ TerminationRequest i c o ∧
+       (holdingCustody i c ev = .terminationRequest ∧ TerminationRequest i c o ∧
           ∀ h, ¬ ConvictedCheckpoint i c o h)) := by
-  obtain ⟨_, ⟨o, holders, form⟩, _⟩ := (pendingTermination_iff i c ev).mp pending
+  obtain ⟨_, ⟨o, holders, form⟩, _⟩ := (checkpointConvicted_iff i c ev).mp pending
   have named := (holder_eq_some_iff i c ev o).mpr ⟨Or.inr (Or.inr (Or.inr pending)), holders⟩
   have custody : holdingCustody i c ev = custodyOf i c o := by
     rw [holdingCustody_of_holders i c ev [o] holders, holdersCustody]
@@ -1401,14 +1401,14 @@ theorem leafAt_unique (i : IdentityInterpretation) (c : Context) (ev : Evidence)
   Option.some.inj (((establishedLeaf_eq_some_iff i c ev first).mpr a).symm.trans
     ((establishedLeaf_eq_some_iff i c ev second).mpr b))
 
-/-- **An unauthenticated context is unavailable.**
+/-- **An unauthenticated context is read unavailable.**
 Given an environment whose network differs from the context's, or whose
 release or checkpoint credential is unresolved or differs.
 When the reader answers on any evidence.
-Then the answer is unavailable. -/
-theorem unauthenticated_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
-    (wrong : ¬ authenticatedContext c ev.environment) : classify i c ev = .unavailable := by
-  rw [unavailable_iff]
+Then the answer is read unavailable. -/
+theorem unauthenticated_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+    (wrong : ¬ authenticatedContext c ev.environment) : classify i c ev = .readUnavailable := by
+  rw [readUnavailable_iff]
   intro status decided
   cases decided <;> contradiction
 
@@ -1416,69 +1416,69 @@ theorem unauthenticated_unavailable (i : RecordedInterpretation) (c : Context) (
 Given evidence with no holding observation established at the asked point
 and no history that establishes a leaf.
 When the reader answers.
-Then the answer is unavailable. -/
-theorem no_observation_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+Then the answer is read unavailable. -/
+theorem no_observation_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (noHolders : ∀ holders, ¬ HoldersAt i c ev holders) (noLeaf : ∀ leaf, ¬ LeafAt i c ev leaf) :
-    classify i c ev = .unavailable := by
-  rw [unavailable_iff]
+    classify i c ev = .readUnavailable := by
+  rw [readUnavailable_iff]
   intro status decided
   cases decided with
-  | active _ holders _ _ => exact noHolders _ holders
-  | claimed _ holders _ _ => exact noHolders _ holders
-  | suspended _ holders _ _ => exact noHolders _ holders
+  | checkpointLive _ holders _ _ => exact noHolders _ holders
+  | checkpointClaimed _ holders _ _ => exact noHolders _ holders
+  | checkpointSuspended _ holders _ _ => exact noHolders _ holders
   | convicted _ holders _ _ => exact noHolders _ holders
   | requested _ holders _ _ => exact noHolders _ holders
-  | terminal _ leaf _ => exact noLeaf _ leaf
+  | keyTerminal _ leaf _ => exact noLeaf _ leaf
   | neverRegistered _ leaf _ => exact noLeaf _ leaf
 
 /-- **A missing token alone decides nothing.**
 Given evidence that establishes that no output holds the representative asset
 and establishes no leaf.
 When the reader answers.
-Then the answer is unavailable: neither terminal nor never registered. -/
-theorem missing_token_alone_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+Then the answer is read unavailable: neither key terminal nor never registered. -/
+theorem missing_token_alone_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (missing : HoldersAt i c ev []) (noLeaf : ∀ leaf, ¬ LeafAt i c ev leaf) :
-    classify i c ev = .unavailable := by
-  rw [unavailable_iff]
+    classify i c ev = .readUnavailable := by
+  rw [readUnavailable_iff]
   intro status decided
   cases decided with
-  | active _ holders _ _ => cases holdersAt_unique i c ev _ _ missing holders
-  | claimed _ holders _ _ => cases holdersAt_unique i c ev _ _ missing holders
-  | suspended _ holders _ _ => cases holdersAt_unique i c ev _ _ missing holders
+  | checkpointLive _ holders _ _ => cases holdersAt_unique i c ev _ _ missing holders
+  | checkpointClaimed _ holders _ _ => cases holdersAt_unique i c ev _ _ missing holders
+  | checkpointSuspended _ holders _ _ => cases holdersAt_unique i c ev _ _ missing holders
   | convicted _ holders _ _ => cases holdersAt_unique i c ev _ _ missing holders
   | requested _ holders _ _ => cases holdersAt_unique i c ev _ _ missing holders
-  | terminal _ leaf _ => exact noLeaf _ leaf
+  | keyTerminal _ leaf _ => exact noLeaf _ leaf
   | neverRegistered _ leaf _ => exact noLeaf _ leaf
 
 /-- **With a missing token the leaf decides.**
 Given an authenticated context and evidence that establishes that no output
 holds the representative asset.
 When the reader answers.
-Then the answer is terminal exactly when the established leaf reads terminal,
-never registered exactly when it reads unknown, and never active, pending
-termination, claimed or suspended. -/
+Then the answer is key terminal exactly when the established leaf reads terminal,
+never registered exactly when it reads unknown, and never checkpoint live, checkpoint
+convicted, claimed or suspended. -/
 theorem missing_token_leaf_decides (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (context : authenticatedContext c ev.environment) (missing : HoldersAt i c ev []) :
-    (classify i c ev = .terminal ↔ LeafAt i c ev (.known .terminal)) ∧
+    (classify i c ev = .keyTerminal ↔ LeafAt i c ev (.known .terminal)) ∧
     (classify i c ev = .neverRegistered ↔ LeafAt i c ev .unknown) ∧
-    classify i c ev ≠ .active ∧ classify i c ev ≠ .pendingTermination ∧
-    classify i c ev ≠ .claimed ∧ classify i c ev ≠ .suspended := by
+    classify i c ev ≠ .checkpointLive ∧ classify i c ev ≠ .checkpointConvicted ∧
+    classify i c ev ≠ .checkpointClaimed ∧ classify i c ev ≠ .checkpointSuspended := by
   have unseen : NoHolderSeen i c ev := fun holders at_ => holdersAt_unique i c ev _ _ at_ missing
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [terminal_iff]
+  · rw [keyTerminal_iff]
     exact ⟨fun h => h.2.1, fun leaf => ⟨context, leaf, unseen⟩⟩
   · rw [neverRegistered_iff]
     exact ⟨fun h => h.2.1, fun leaf => ⟨context, leaf, unseen⟩⟩
-  · rw [Ne, active_iff]
+  · rw [Ne, checkpointLive_iff]
     rintro ⟨_, ⟨o, l, holders, _⟩, _⟩
     cases holdersAt_unique i c ev _ _ missing holders
-  · rw [Ne, pendingTermination_iff]
+  · rw [Ne, checkpointConvicted_iff]
     rintro ⟨_, ⟨o, holders, _⟩, _⟩
     cases holdersAt_unique i c ev _ _ missing holders
-  · rw [Ne, claimed_iff]
+  · rw [Ne, checkpointClaimed_iff]
     rintro ⟨_, ⟨o, l, k, holders, _⟩, _⟩
     cases holdersAt_unique i c ev _ _ missing holders
-  · rw [Ne, suspended_iff]
+  · rw [Ne, checkpointSuspended_iff]
     rintro ⟨_, ⟨o, l, r, holders, _⟩, _⟩
     cases holdersAt_unique i c ev _ _ missing holders
 
@@ -1558,7 +1558,7 @@ refuse a holder: some members before its folds make them replay and leave the
 identifier's key active.
 When the reader answers.
 Then the answer is the one it gives with no history at all: the gap does not
-make the answer unavailable when the holders decide it. -/
+make the answer read unavailable when the holders decide it. -/
 theorem incomplete_history_is_a_gap (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (h : HistoryObservation) (found : ev.history = some h) (incomplete : h.complete = false)
     (allows : HistoryAllowsHolder i c ev) :
@@ -1577,13 +1577,13 @@ point that no members before its folds make replay with the identifier's key
 left active: a fold makes no change, a key's changes are impossible in any
 registry, or the identifier's key is terminated in it.
 When the reader answers.
-Then the answer is unavailable, whatever the holders show. -/
-theorem incomplete_history_refusing_unavailable (i : RecordedInterpretation) (c : Context)
+Then the answer is read unavailable, whatever the holders show. -/
+theorem incomplete_history_refusing_read_unavailable (i : RecordedInterpretation) (c : Context)
     (ev : Evidence) (h : HistoryObservation) (found : ev.history = some h)
     (point : h.point = ev.point) (registry : h.registry = registryAsset i c)
     (incomplete : h.complete = false)
     (refuses : ¬ AdmitsActive false (i.keyOf c.aid) h.folds) :
-    classify i c ev = .unavailable := by
+    classify i c ev = .readUnavailable := by
   have noLeaf : ∀ leaf, ¬ LeafAt i c ev leaf := by
     rintro leaf ⟨h', _, found', _, _, complete, _, _⟩
     rw [found] at found'
@@ -1592,15 +1592,15 @@ theorem incomplete_history_refusing_unavailable (i : RecordedInterpretation) (c 
     contradiction
   have refused : ¬ HistoryAllowsHolder i c ev := fun allows =>
     refuses (incomplete ▸ (allows h found).2 point registry)
-  rw [unavailable_iff]
+  rw [readUnavailable_iff]
   intro status decided
   cases decided with
-  | active _ _ _ allows => exact refused allows
-  | claimed _ _ _ allows => exact refused allows
-  | suspended _ _ _ allows => exact refused allows
+  | checkpointLive _ _ _ allows => exact refused allows
+  | checkpointClaimed _ _ _ allows => exact refused allows
+  | checkpointSuspended _ _ _ allows => exact refused allows
   | convicted _ _ _ allows => exact refused allows
   | requested _ _ _ allows => exact refused allows
-  | terminal _ leaf _ => exact noLeaf _ leaf
+  | keyTerminal _ leaf _ => exact noLeaf _ leaf
   | neverRegistered _ leaf _ => exact noLeaf _ leaf
 
 /-- **A history that refutes itself is a contradiction, whatever the holders
@@ -1609,61 +1609,61 @@ Given evidence that holds a history that no members before its folds make
 replay, none when it says it is complete: some fold makes no change, or
 registers a key the registry knows, or terminates a key that is not active.
 When the reader answers.
-Then the answer is unavailable: with or without a holder, complete or not,
+Then the answer is read unavailable: with or without a holder, complete or not,
 and whatever chain point and registry the history names. -/
-theorem broken_history_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
-    (broken : BrokenHistory ev) : classify i c ev = .unavailable := by
+theorem broken_history_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+    (broken : BrokenHistory ev) : classify i c ev = .readUnavailable := by
   obtain ⟨refused, noLeaf⟩ := broken_history_refuses i c ev broken
-  rw [unavailable_iff]
+  rw [readUnavailable_iff]
   intro status decided
   cases decided with
-  | active _ _ _ allows => exact refused allows
-  | claimed _ _ _ allows => exact refused allows
-  | suspended _ _ _ allows => exact refused allows
+  | checkpointLive _ _ _ allows => exact refused allows
+  | checkpointClaimed _ _ _ allows => exact refused allows
+  | checkpointSuspended _ _ _ allows => exact refused allows
   | convicted _ _ _ allows => exact refused allows
   | requested _ _ _ allows => exact refused allows
-  | terminal _ leaf _ => exact noLeaf _ leaf
+  | keyTerminal _ leaf _ => exact noLeaf _ leaf
   | neverRegistered _ leaf _ => exact noLeaf _ leaf
 
 /-- **A holder against the history is inconsistent.**
 Given evidence that establishes at least one holder of the representative
 asset and holds a history that refuses a holder.
 When the reader answers.
-Then the answer is unavailable. -/
-theorem holder_against_history_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+Then the answer is read unavailable. -/
+theorem holder_against_history_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (o : AH.ObservedOutput) (rest : List AH.ObservedOutput)
     (holders : HoldersAt i c ev (o :: rest)) (refuses : ¬ HistoryAllowsHolder i c ev) :
-    classify i c ev = .unavailable := by
+    classify i c ev = .readUnavailable := by
   have unseen : ¬ NoHolderSeen i c ev := fun none => by cases none _ holders
-  rw [unavailable_iff]
+  rw [readUnavailable_iff]
   intro status decided
   cases decided with
-  | active _ _ _ allows => exact refuses allows
-  | claimed _ _ _ allows => exact refuses allows
-  | suspended _ _ _ allows => exact refuses allows
+  | checkpointLive _ _ _ allows => exact refuses allows
+  | checkpointClaimed _ _ _ allows => exact refuses allows
+  | checkpointSuspended _ _ _ allows => exact refuses allows
   | convicted _ _ _ allows => exact refuses allows
   | requested _ _ _ allows => exact refuses allows
-  | terminal _ _ none => exact unseen none
+  | keyTerminal _ _ none => exact unseen none
   | neverRegistered _ _ none => exact unseen none
 
 /-- **Two holders are inconsistent.**
 Given evidence that establishes two or more outputs holding the
 representative asset.
 When the reader answers.
-Then the answer is unavailable. -/
-theorem two_holders_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+Then the answer is read unavailable. -/
+theorem two_holders_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (o o' : AH.ObservedOutput) (rest : List AH.ObservedOutput)
-    (holders : HoldersAt i c ev (o :: o' :: rest)) : classify i c ev = .unavailable := by
+    (holders : HoldersAt i c ev (o :: o' :: rest)) : classify i c ev = .readUnavailable := by
   have unseen : ¬ NoHolderSeen i c ev := fun none => by cases none _ holders
-  rw [unavailable_iff]
+  rw [readUnavailable_iff]
   intro status decided
   cases decided with
-  | active _ single _ _ => cases holdersAt_unique i c ev _ _ holders single
-  | claimed _ single _ _ => cases holdersAt_unique i c ev _ _ holders single
-  | suspended _ single _ _ => cases holdersAt_unique i c ev _ _ holders single
+  | checkpointLive _ single _ _ => cases holdersAt_unique i c ev _ _ holders single
+  | checkpointClaimed _ single _ _ => cases holdersAt_unique i c ev _ _ holders single
+  | checkpointSuspended _ single _ _ => cases holdersAt_unique i c ev _ _ holders single
   | convicted _ single _ _ => cases holdersAt_unique i c ev _ _ holders single
   | requested _ single _ _ => cases holdersAt_unique i c ev _ _ holders single
-  | terminal _ _ none => exact unseen none
+  | keyTerminal _ _ none => exact unseen none
   | neverRegistered _ _ none => exact unseen none
 
 /-- **A holder the reader does not recognise is inconsistent.**
@@ -1671,23 +1671,23 @@ Given evidence that establishes one holder that is neither a live, claimed or
 suspended checkpoint of the identifier, nor its convicted checkpoint, nor its
 termination request.
 When the reader answers.
-Then the answer is unavailable. -/
-theorem unrecognised_holder_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+Then the answer is read unavailable. -/
+theorem unrecognised_holder_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (o : AH.ObservedOutput) (holders : HoldersAt i c ev [o])
     (notLive : ∀ l, ¬ LiveCheckpoint i c o l) (notConvicted : ∀ h, ¬ ConvictedCheckpoint i c o h)
     (notRequest : ¬ TerminationRequest i c o) (notClaimed : ∀ l k, ¬ ClaimedCheckpoint i c o l k)
-    (notSuspended : ∀ l r, ¬ SuspendedCheckpoint i c o l r) : classify i c ev = .unavailable := by
+    (notSuspended : ∀ l r, ¬ SuspendedCheckpoint i c o l r) : classify i c ev = .readUnavailable := by
   have unseen : ¬ NoHolderSeen i c ev := fun none => by cases none _ holders
-  rw [unavailable_iff]
+  rw [readUnavailable_iff]
   intro status decided
   cases decided with
-  | active _ single live _ =>
+  | checkpointLive _ single live _ =>
     cases holdersAt_unique i c ev _ _ holders single
     exact notLive _ live
-  | claimed _ single claimed _ =>
+  | checkpointClaimed _ single claimed _ =>
     cases holdersAt_unique i c ev _ _ holders single
     exact notClaimed _ _ claimed
-  | suspended _ single suspended _ =>
+  | checkpointSuspended _ single suspended _ =>
     cases holdersAt_unique i c ev _ _ holders single
     exact notSuspended _ _ suspended
   | convicted _ single convicted _ =>
@@ -1696,7 +1696,7 @@ theorem unrecognised_holder_unavailable (i : RecordedInterpretation) (c : Contex
   | requested _ single request _ =>
     cases holdersAt_unique i c ev _ _ holders single
     exact notRequest request
-  | terminal _ _ none => exact unseen none
+  | keyTerminal _ _ none => exact unseen none
   | neverRegistered _ _ none => exact unseen none
 
 /-- **What is not a checkpoint of the identifier.**
@@ -1741,7 +1741,7 @@ theorem not_a_claimed_or_suspended_checkpoint (i : RecordedInterpretation) (c : 
     (bad : o.credential ≠ c.checkpointCredential ∨
       AH.quantity o (representativeAsset i c) ≠ 1 ∨ recorded i c o = none ∨
       (∃ aid s, recorded i c o = some (aid, s) ∧ aid ≠ c.aid) ∨
-      (∃ aid s, recorded i c o = some (aid, .ordinary s))) :
+      (∃ aid s, recorded i c o = some (aid, .base s))) :
     (∀ l k, ¬ ClaimedCheckpoint i c o l k) ∧ (∀ l r, ¬ SuspendedCheckpoint i c o l r) := by
   constructor
   · rintro l k ⟨credential, quantity, datum⟩
@@ -1763,61 +1763,61 @@ theorem not_a_claimed_or_suspended_checkpoint (i : RecordedInterpretation) (c : 
 Given evidence that establishes at least one holder of the representative
 asset and establishes a leaf that does not read active.
 When the reader answers.
-Then the answer is unavailable. -/
-theorem holder_against_leaf_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+Then the answer is read unavailable. -/
+theorem holder_against_leaf_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (o : AH.ObservedOutput) (rest : List AH.ObservedOutput) (leaf : Singular.Leaf)
     (holders : HoldersAt i c ev (o :: rest)) (established : LeafAt i c ev leaf)
-    (inactive : leaf ≠ .known .active) : classify i c ev = .unavailable :=
-  holder_against_history_unavailable i c ev o rest holders fun allows =>
+    (inactive : leaf ≠ .known .active) : classify i c ev = .readUnavailable :=
+  holder_against_history_read_unavailable i c ev o rest holders fun allows =>
     inactive ((leaf_allows_holder_iff i c ev leaf established).mp allows)
 
 /-- **A registered key decides nothing without its holder.**
 Given evidence whose history reads the identifier's key active, and that
 establishes no single holder of the representative asset.
 When the reader answers.
-Then the answer is unavailable: the history says the key was registered and
+Then the answer is read unavailable: the history says the key was registered and
 not terminated, and does not say whether its checkpoint is live, claimed,
 suspended or convicted. -/
-theorem active_leaf_without_holder_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+theorem active_leaf_without_holder_read_unavailable (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (established : LeafAt i c ev (.known .active))
-    (noSingle : ∀ o, ¬ HoldersAt i c ev [o]) : classify i c ev = .unavailable := by
-  rw [unavailable_iff]
+    (noSingle : ∀ o, ¬ HoldersAt i c ev [o]) : classify i c ev = .readUnavailable := by
+  rw [readUnavailable_iff]
   intro status decided
   cases decided with
-  | active _ single _ _ => exact noSingle _ single
-  | claimed _ single _ _ => exact noSingle _ single
-  | suspended _ single _ _ => exact noSingle _ single
+  | checkpointLive _ single _ _ => exact noSingle _ single
+  | checkpointClaimed _ single _ _ => exact noSingle _ single
+  | checkpointSuspended _ single _ _ => exact noSingle _ single
   | convicted _ single _ _ => exact noSingle _ single
   | requested _ single _ _ => exact noSingle _ single
-  | terminal _ other _ => cases leafAt_unique i c ev _ _ established other
+  | keyTerminal _ other _ => cases leafAt_unique i c ev _ _ established other
   | neverRegistered _ other _ => cases leafAt_unique i c ev _ _ established other
 
 /-! ## Eligibility is the consumer predicate's -/
 
-/-- **An eligible holding is active.**
+/-- **An eligible holding is checkpoint live.**
 Given an output the consumer predicate accepts, that the evidence establishes
 as the one holder of the representative asset, with no history of the
 identifier's registry through the asked point or one that admits the
 identifier's key active.
 When the reader answers.
-Then the answer is active. -/
-theorem eligible_holder_is_active (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+Then the answer is checkpoint live. -/
+theorem eligible_holder_is_checkpoint_live (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (p : Params) (now : Slot) (o : AH.ObservedOutput)
     (eligible : consumableHolding i c ev.environment p now o) (holders : HoldersAt i c ev [o])
-    (allows : HistoryAllowsHolder i c ev) : classify i c ev = .active := by
+    (allows : HistoryAllowsHolder i c ev) : classify i c ev = .checkpointLive := by
   obtain ⟨network, release, resolved, credential, quantity, l, datum, _⟩ :=
     (consumableHolding_exact i c ev.environment p now o).mp eligible
-  exact (active_iff i c ev).mpr ⟨⟨network, release, resolved⟩,
+  exact (checkpointLive_iff i c ev).mpr ⟨⟨network, release, resolved⟩,
     ⟨o, l, holders, credential, quantity, datum⟩, allows⟩
 
-/-- **An active identity may be ineligible.**
+/-- **A live checkpoint may be ineligible.**
 Given an authenticated context and a live checkpoint of the identifier with
 state `l`.
 When the consumer predicate judges that output at `now`.
 Then it accepts exactly when the checkpoint is not frozen, not poisoned and at
 least the juvenility window old. A young, a frozen and a poisoned checkpoint
-are each an active identity the consumer refuses. -/
-theorem active_holder_eligibility (i : IdentityInterpretation) (c : Context) (e : Environment)
+are each a live checkpoint the consumer refuses. -/
+theorem checkpoint_live_holder_eligibility (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (l : Live)
     (context : authenticatedContext c e) (live : LiveCheckpoint i c o l) :
     consumableHolding i c e p now o ↔
@@ -1825,19 +1825,19 @@ theorem active_holder_eligibility (i : IdentityInterpretation) (c : Context) (e 
   obtain ⟨credential, quantity, datum⟩ := live
   simp [consumableHolding, context, credential, quantity, datum, consumableState]
 
-/-- **A claimed or suspended holder is never answered active.**
+/-- **A claimed or suspended holder is never answered checkpoint live.**
 Given evidence that establishes holders, one of which records a claimed or
 suspended checkpoint, of any identifier, at any credential and in any
 quantity.
 When the reader answers, whatever history the evidence holds beside it.
-Then the answer is not active. -/
-theorem claimed_or_suspended_holder_never_active (i : RecordedInterpretation) (c : Context)
+Then the answer is not checkpoint live. -/
+theorem claimed_or_suspended_holder_never_checkpoint_live (i : RecordedInterpretation) (c : Context)
     (ev : Evidence) (holders : List AH.ObservedOutput) (o : AH.ObservedOutput)
     (established : HoldersAt i c ev holders) (member : o ∈ holders) (aid : AID) (s : SState)
-    (reads : recorded i c o = some (aid, s)) (marked : ∀ base : State, s ≠ .ordinary base) :
-    classify i c ev ≠ .active := by
+    (reads : recorded i c o = some (aid, s)) (marked : ∀ base : State, s ≠ .base base) :
+    classify i c ev ≠ .checkpointLive := by
   intro answer
-  obtain ⟨_, ⟨o', l, single, live⟩, _⟩ := (active_iff i c ev).mp answer
+  obtain ⟨_, ⟨o', l, single, live⟩, _⟩ := (checkpointLive_iff i c ev).mp answer
   cases holdersAt_unique i c ev _ _ established single
   cases List.mem_singleton.mp member
   have ordinary := recorded_of_decoded i c o _ live.2.2
@@ -1846,7 +1846,7 @@ theorem claimed_or_suspended_holder_never_active (i : RecordedInterpretation) (c
   exact marked _ ordinary.2
 
 /-- **A claimed identity's keys are refused.**
-Given evidence answered claimed.
+Given evidence answered checkpoint claimed.
 When the holder's recorded state is read for keys and for anchored content, and
 `consumableHolding` judges the holder under any environment and parameters at
 any time.
@@ -1860,14 +1860,14 @@ proposition and as a Boolean.
 the identifier's keys, not the test for anchored content. Anchored content is
 read with `decodeAnchorData`, and the verdict on the state it reads is
 `consumableAnchors` (`anchorsRead_holds`). -/
-theorem claimed_holder_refused (i : RecordedInterpretation) (c : Context) (ev : Evidence)
-    (answer : classify i c ev = .claimed) :
-    ∃ o l k, holder i c ev = some o ∧ recorded i c o = some (c.aid, .claimed l k) ∧
-      (∀ (p : SParams) (now : Slot), consumableKeys p now (.claimed l k) = false ∧
-        consumableAnchors p now (.claimed l k) = consumableStateB p.base now (.present l)) ∧
+theorem checkpoint_claimed_holder_refused (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+    (answer : classify i c ev = .checkpointClaimed) :
+    ∃ o l k, holder i c ev = some o ∧ recorded i c o = some (c.aid, .checkpointClaimed l k) ∧
+      (∀ (p : SParams) (now : Slot), consumableKeys p now (.checkpointClaimed l k) = false ∧
+        consumableAnchors p now (.checkpointClaimed l k) = consumableStateB p.base now (.checkpointLive l)) ∧
       ∀ (e : Environment) (p : Params) (now : Slot), ¬ consumableHolding i c e p now o ∧
         consumableHoldingB i c e p now o = false := by
-  obtain ⟨_, ⟨o, l, k, holders, form⟩, _⟩ := (claimed_iff i c ev).mp answer
+  obtain ⟨_, ⟨o, l, k, holders, form⟩, _⟩ := (checkpointClaimed_iff i c ev).mp answer
   have refused : ∀ (e : Environment) (p : Params) (now : Slot),
       ¬ consumableHolding i c e p now o := by
     intro e p now eligible
@@ -1880,7 +1880,7 @@ theorem claimed_holder_refused (i : RecordedInterpretation) (c : Context) (ev : 
       refused e p now ((consumableHoldingB_iff i c e p now o).mp accepted)⟩⟩
 
 /-- **A suspended identity's keys and anchors are refused.**
-Given evidence answered suspended.
+Given evidence answered checkpoint suspended.
 When the holder's recorded state is read for keys and for anchored content, and
 `consumableHolding` judges the holder under any environment and parameters at
 any time.
@@ -1892,14 +1892,14 @@ identifier, whose keys and anchors are refused at every time, and which
 the identifier's keys. Anchored content is read with `decodeAnchorData`, which
 reads nothing from a suspended checkpoint (`anchorsRead_holds`): both tests
 refuse it. -/
-theorem suspended_holder_refused (i : RecordedInterpretation) (c : Context) (ev : Evidence)
-    (answer : classify i c ev = .suspended) :
-    ∃ o l r, holder i c ev = some o ∧ recorded i c o = some (c.aid, .suspended l r) ∧
-      (∀ (p : SParams) (now : Slot), consumableKeys p now (.suspended l r) = false ∧
-        consumableAnchors p now (.suspended l r) = false) ∧
+theorem checkpoint_suspended_holder_refused (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+    (answer : classify i c ev = .checkpointSuspended) :
+    ∃ o l r, holder i c ev = some o ∧ recorded i c o = some (c.aid, .checkpointSuspended l r) ∧
+      (∀ (p : SParams) (now : Slot), consumableKeys p now (.checkpointSuspended l r) = false ∧
+        consumableAnchors p now (.checkpointSuspended l r) = false) ∧
       ∀ (e : Environment) (p : Params) (now : Slot), ¬ consumableHolding i c e p now o ∧
         consumableHoldingB i c e p now o = false := by
-  obtain ⟨_, ⟨o, l, r, holders, form⟩, _⟩ := (suspended_iff i c ev).mp answer
+  obtain ⟨_, ⟨o, l, r, holders, form⟩, _⟩ := (checkpointSuspended_iff i c ev).mp answer
   have refused : ∀ (e : Environment) (p : Params) (now : Slot),
       ¬ consumableHolding i c e p now o := by
     intro e p now eligible
@@ -1912,15 +1912,15 @@ theorem suspended_holder_refused (i : RecordedInterpretation) (c : Context) (ev 
     fun _ _ => ⟨rfl, rfl⟩, fun e p now => ⟨refused e p now, Bool.eq_false_iff.mpr fun accepted =>
       refused e p now ((consumableHoldingB_iff i c e p now o).mp accepted)⟩⟩
 
-/-- **A pending-termination or terminal identity never satisfies the consumer
+/-- **A checkpoint convicted or key terminal identity never satisfies the consumer
 predicate, at the outputs the evidence shows.**
-Given evidence answered pending termination or terminal, and the holders it
+Given evidence answered checkpoint convicted or key terminal, and the holders it
 establishes.
 When the consumer predicate judges any of those holders at any time.
 Then it refuses, as a proposition and as a Boolean. -/
-theorem pending_or_terminal_holder_refused (i : RecordedInterpretation) (c : Context) (ev : Evidence)
+theorem checkpoint_convicted_or_key_terminal_holder_refused (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (p : Params) (now : Slot) (holders : List AH.ObservedOutput)
-    (status : classify i c ev = .pendingTermination ∨ classify i c ev = .terminal)
+    (status : classify i c ev = .checkpointConvicted ∨ classify i c ev = .keyTerminal)
     (established : HoldersAt i c ev holders) :
     ∀ o ∈ holders, ¬ consumableHolding i c ev.environment p now o ∧
       consumableHoldingB i c ev.environment p now o = false := by
@@ -1930,17 +1930,17 @@ theorem pending_or_terminal_holder_refused (i : RecordedInterpretation) (c : Con
     obtain ⟨_, _, _, _, _, l, datum, _⟩ :=
       (consumableHolding_exact i c ev.environment p now o).mp eligible
     rcases status with pending | terminal
-    · obtain ⟨_, ⟨o', single, form⟩, _⟩ := (pendingTermination_iff i c ev).mp pending
+    · obtain ⟨_, ⟨o', single, form⟩, _⟩ := (checkpointConvicted_iff i c ev).mp pending
       cases holdersAt_unique i c ev _ _ established single
       cases List.mem_singleton.mp member
       rcases form with ⟨h, convicted⟩ | request
       · have := convicted.2.2.symm.trans datum
         simp at this
       · have form := request_has_no_checkpoint_form i c o request
-        rw [(checkpointCustody_eq_some_iff i c o (.live l)).mpr
+        rw [(checkpointCustody_eq_some_iff i c o (.checkpointLive l)).mpr
           (Or.inl ⟨l, rfl, ‹_›, ‹_›, datum⟩)] at form
         contradiction
-    · have none := ((terminal_iff i c ev).mp terminal).2.2 holders established
+    · have none := ((keyTerminal_iff i c ev).mp terminal).2.2 holders established
       subst none
       contradiction
   exact ⟨refused, Bool.eq_false_iff.mpr fun accepted =>
@@ -2369,28 +2369,28 @@ theorem holders_follow_leaf (i : IdentityInterpretation) (c : Context)
 /-- **A status is never wrong.**
 Given a world of the registry's history, the context's registry in it and
 evidence faithful to the world.
-When the reader answers a status other than unavailable.
-Then the world warrants that status: an unspent live checkpoint for active,
+When the reader answers a status other than read unavailable.
+Then the world warrants that status: an unspent live checkpoint for checkpoint live,
 an unspent claimed checkpoint for claimed, an unspent suspended checkpoint for
-suspended, an unspent convicted checkpoint or termination request for pending
-termination, the terminal leaf for terminal, the unknown leaf for never
+suspended, an unspent convicted checkpoint or termination request for checkpoint
+convicted, the terminal leaf for key terminal, the unknown leaf for never
 registered. -/
 theorem status_is_warranted (i : RecordedInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry) (ev : Evidence) (status : Status)
     (member : registry ∈ world.registries) (named : registry.identity = registryAsset i c)
     (faithful : Faithful i c commit world ev) (answer : classify i c ev = status)
-    (available : status ≠ .unavailable) : Warrants i c world registry status := by
+    (available : status ≠ .readUnavailable) : Warrants i c world registry status := by
   have leafOf := replayed_leaf_is_registry_leaf i c commit world registry ev
   have unspent : ∀ o, HoldersAt i c ev [o] → o ∈ world.unspent := fun o holders =>
     ((mem_holdersIn i c world o).mp (faithful.holders _ holders ▸ List.mem_singleton.mpr rfl)).1
   cases classify_decides i c ev status answer available with
-  | active _ holders live _ => exact ⟨_, _, unspent _ holders, live⟩
-  | claimed _ holders claimed _ => exact ⟨_, _, _, unspent _ holders, claimed⟩
-  | suspended _ holders suspended _ => exact ⟨_, _, _, unspent _ holders, suspended⟩
+  | checkpointLive _ holders live _ => exact ⟨_, _, unspent _ holders, live⟩
+  | checkpointClaimed _ holders claimed _ => exact ⟨_, _, _, unspent _ holders, claimed⟩
+  | checkpointSuspended _ holders suspended _ => exact ⟨_, _, _, unspent _ holders, suspended⟩
   | convicted _ holders convicted _ => exact ⟨_, unspent _ holders, Or.inl ⟨_, convicted⟩⟩
   | requested _ holders request _ => exact ⟨_, unspent _ holders, Or.inr request⟩
-  | terminal _ leaf _ => exact (leafOf _ faithful.history member named leaf).symm
+  | keyTerminal _ leaf _ => exact (leafOf _ faithful.history member named leaf).symm
   | neverRegistered _ leaf _ => exact (leafOf _ faithful.history member named leaf).symm
 
 /-- Given a reachable world and an unspent output that holds a positive
@@ -2427,7 +2427,7 @@ it, a faithful finite encoding and collision freedom over the history's
 preimages and the identifier's active preimage, and evidence whose
 established holders are the world's holders, whatever its history: missing,
 incomplete, of another point, or not the registry's at all.
-When the reader answers active, claimed, suspended or pending termination.
+When the reader answers checkpoint live, checkpoint claimed, checkpoint suspended or checkpoint convicted.
 Then the registry's leaf of the identifier's key is active, and the holder
 the answer names is unspent in the world and is the only output holding the
 asset. The holder alone warrants the answer: the asset exists only while the
@@ -2443,19 +2443,19 @@ theorem holder_decides_alone (i : RecordedInterpretation) (c : Context)
       (SingularApplicationHeld.historyDomain world registry (i.keyOf c.aid)))
     (named : registry.identity = registryAsset i c) (ev : Evidence)
     (faithful : FaithfulHolders i c world ev)
-    (answer : classify i c ev = .active ∨ classify i c ev = .claimed ∨
-      classify i c ev = .suspended ∨ classify i c ev = .pendingTermination) :
+    (answer : classify i c ev = .checkpointLive ∨ classify i c ev = .checkpointClaimed ∨
+      classify i c ev = .checkpointSuspended ∨ classify i c ev = .checkpointConvicted) :
     Singular.trieGet registry.trie (i.keyOf c.aid) = .known .active ∧
     ∃ o, holder i c ev = some o ∧ o ∈ world.unspent ∧ holdersIn i c world = [o] := by
   have single : ∃ o, HoldersAt i c ev [o] ∧ 0 < AH.quantity o (representativeAsset i c) := by
     rcases answer with active | claimed | suspended | pending
-    · obtain ⟨_, ⟨o, l, holders, live⟩, _⟩ := (active_iff i c ev).mp active
+    · obtain ⟨_, ⟨o, l, holders, live⟩, _⟩ := (checkpointLive_iff i c ev).mp active
       exact ⟨o, holders, by rw [live.2.1]; decide⟩
-    · obtain ⟨_, ⟨o, l, k, holders, form⟩, _⟩ := (claimed_iff i c ev).mp claimed
+    · obtain ⟨_, ⟨o, l, k, holders, form⟩, _⟩ := (checkpointClaimed_iff i c ev).mp claimed
       exact ⟨o, holders, by rw [form.2.1]; decide⟩
-    · obtain ⟨_, ⟨o, l, r, holders, form⟩, _⟩ := (suspended_iff i c ev).mp suspended
+    · obtain ⟨_, ⟨o, l, r, holders, form⟩, _⟩ := (checkpointSuspended_iff i c ev).mp suspended
       exact ⟨o, holders, by rw [form.2.1]; decide⟩
-    · obtain ⟨_, ⟨o, holders, form⟩, _⟩ := (pendingTermination_iff i c ev).mp pending
+    · obtain ⟨_, ⟨o, holders, form⟩, _⟩ := (checkpointConvicted_iff i c ev).mp pending
       refine ⟨o, holders, ?_⟩
       rcases form with ⟨h, convicted⟩ | request
       · rw [convicted.2.1]; decide
@@ -2473,7 +2473,7 @@ it, a faithful finite encoding and collision freedom over the history's
 preimages and the identifier's active preimage, and evidence whose complete
 history is the registry's history in the world, whatever its holding
 observation: missing, failed, or of another point.
-When the reader answers terminal or never registered.
+When the reader answers key terminal or never registered.
 Then the registry's leaf of the identifier's key is terminal, or unknown,
 as answered, and no unspent output of the world holds the asset. The history
 alone warrants the answer. -/
@@ -2488,18 +2488,18 @@ theorem history_decides_alone (i : RecordedInterpretation) (c : Context)
       (SingularApplicationHeld.historyDomain world registry (i.keyOf c.aid)))
     (named : registry.identity = registryAsset i c) (ev : Evidence)
     (faithful : FaithfulHistory i c commit world ev)
-    (answer : classify i c ev = .terminal ∨ classify i c ev = .neverRegistered) :
+    (answer : classify i c ev = .keyTerminal ∨ classify i c ev = .neverRegistered) :
     holdersIn i c world = [] ∧
-    (classify i c ev = .terminal →
+    (classify i c ev = .keyTerminal →
       Singular.trieGet registry.trie (i.keyOf c.aid) = .known .terminal) ∧
     (classify i c ev = .neverRegistered →
       Singular.trieGet registry.trie (i.keyOf c.aid) = .unknown) := by
   have census := holders_follow_leaf i c commit world registry reachable member encoding collision
     named
   have leafOf := replayed_leaf_is_registry_leaf i c commit world registry ev
-  have terminal : classify i c ev = .terminal →
+  have terminal : classify i c ev = .keyTerminal →
       Singular.trieGet registry.trie (i.keyOf c.aid) = .known .terminal := fun status =>
-    (leafOf _ faithful member named ((terminal_iff i c ev).mp status).2.1).symm
+    (leafOf _ faithful member named ((keyTerminal_iff i c ev).mp status).2.1).symm
   have unknown : classify i c ev = .neverRegistered →
       Singular.trieGet registry.trie (i.keyOf c.aid) = .unknown := fun status =>
     (leafOf _ faithful member named ((neverRegistered_iff i c ev).mp status).2.1).symm
@@ -2532,43 +2532,43 @@ theorem warrants_exclusive (i : RecordedInterpretation) (c : Context)
   have only := holder_is_the_only_one i c commit world registry reachable member encoding collision named
   -- The status a holder's custody stands for.
   let kind : Custody → Status := fun
-    | .live _ => .active
-    | .claimed _ _ => .claimed
-    | .suspended _ _ => .suspended
-    | .convicted _ => .pendingTermination
-    | .request => .pendingTermination
-    | _ => .unavailable
+    | .checkpointLive _ => .checkpointLive
+    | .checkpointClaimed _ _ => .checkpointClaimed
+    | .checkpointSuspended _ _ => .checkpointSuspended
+    | .checkpointConvicted _ => .checkpointConvicted
+    | .terminationRequest => .checkpointConvicted
+    | _ => .readUnavailable
   -- A warranted status rests on the one holder and an active leaf, or on the leaf alone.
   have read : ∀ u, Warrants i c world registry u →
       (∃ o, holdersIn i c world = [o] ∧ kind (custodyOf i c o) = u ∧
         Singular.trieGet registry.trie (i.keyOf c.aid) = .known .active) ∨
-      (u = .terminal ∧ Singular.trieGet registry.trie (i.keyOf c.aid) = .known .terminal) ∨
+      (u = .keyTerminal ∧ Singular.trieGet registry.trie (i.keyOf c.aid) = .known .terminal) ∨
       (u = .neverRegistered ∧ Singular.trieGet registry.trie (i.keyOf c.aid) = .unknown) := by
     intro u warranted
     cases u with
-    | active =>
+    | checkpointLive =>
       obtain ⟨o, l, unspent, form⟩ := warranted
       obtain ⟨active, single⟩ := only o unspent (by rw [form.2.1]; decide)
       exact Or.inl ⟨o, single, by rw [((custodyOf_exact i c o).1 l).mpr form], active⟩
-    | claimed =>
+    | checkpointClaimed =>
       obtain ⟨o, l, k, unspent, form⟩ := warranted
       obtain ⟨active, single⟩ := only o unspent (by rw [form.2.1]; decide)
       exact Or.inl ⟨o, single,
         by rw [((custodyOf_exact i c o).2.2.2.2.2.1 l k).mpr form], active⟩
-    | suspended =>
+    | checkpointSuspended =>
       obtain ⟨o, l, r, unspent, form⟩ := warranted
       obtain ⟨active, single⟩ := only o unspent (by rw [form.2.1]; decide)
       exact Or.inl ⟨o, single,
         by rw [((custodyOf_exact i c o).2.2.2.2.2.2 l r).mpr form], active⟩
-    | pendingTermination =>
+    | checkpointConvicted =>
       obtain ⟨o, unspent, ⟨h, convicted⟩ | request⟩ := warranted
       · obtain ⟨active, single⟩ := only o unspent (by rw [convicted.2.1]; decide)
         exact Or.inl ⟨o, single, by rw [((custodyOf_exact i c o).2.1 h).mpr convicted], active⟩
       · obtain ⟨active, single⟩ := only o unspent (request_holds_asset i c o request)
         exact Or.inl ⟨o, single, by rw [(custodyOf_exact i c o).2.2.1.mpr request], active⟩
-    | terminal => exact Or.inr (Or.inl ⟨rfl, warranted⟩)
+    | keyTerminal => exact Or.inr (Or.inl ⟨rfl, warranted⟩)
     | neverRegistered => exact Or.inr (Or.inr ⟨rfl, warranted⟩)
-    | unavailable => exact absurd warranted id
+    | readUnavailable => exact absurd warranted id
   rcases read s first with ⟨o, single, sKind, sLeaf⟩ | ⟨rfl, sLeaf⟩ | ⟨rfl, sLeaf⟩ <;>
     rcases read t second with ⟨o', single', tKind, tLeaf⟩ | ⟨rfl, tLeaf⟩ | ⟨rfl, tLeaf⟩
   all_goals first
@@ -2615,41 +2615,41 @@ theorem warranted_status_is_answered (i : RecordedInterpretation) (c : Context)
     rw [holdersAt_unique i c ev _ _ otherAt at_, census.2 inactive]
   apply decides_classify
   cases status with
-  | active =>
+  | checkpointLive =>
     obtain ⟨o, l, unspent, form⟩ := warranted
     obtain ⟨single, leafOk⟩ := allows o unspent (by rw [form.2.1]; decide)
-    exact .active context single form leafOk
-  | claimed =>
+    exact .checkpointLive context single form leafOk
+  | checkpointClaimed =>
     obtain ⟨o, l, k, unspent, form⟩ := warranted
     obtain ⟨single, leafOk⟩ := allows o unspent (by rw [form.2.1]; decide)
-    exact .claimed context single form leafOk
-  | suspended =>
+    exact .checkpointClaimed context single form leafOk
+  | checkpointSuspended =>
     obtain ⟨o, l, r, unspent, form⟩ := warranted
     obtain ⟨single, leafOk⟩ := allows o unspent (by rw [form.2.1]; decide)
-    exact .suspended context single form leafOk
-  | pendingTermination =>
+    exact .checkpointSuspended context single form leafOk
+  | checkpointConvicted =>
     obtain ⟨o, unspent, ⟨h, convicted⟩ | request⟩ := warranted
     · obtain ⟨single, leafOk⟩ := allows o unspent (by rw [convicted.2.1]; decide)
       exact .convicted context single convicted leafOk
     · obtain ⟨single, leafOk⟩ := allows o unspent (request_holds_asset i c o request)
       exact .requested context single request leafOk
-  | terminal =>
+  | keyTerminal =>
     have terminal : Singular.trieGet registry.trie (i.keyOf c.aid) = .known .terminal := warranted
-    exact .terminal context (terminal ▸ leafAt) (unseen (by rw [terminal]; simp))
+    exact .keyTerminal context (terminal ▸ leafAt) (unseen (by rw [terminal]; simp))
   | neverRegistered =>
     have unknown : Singular.trieGet registry.trie (i.keyOf c.aid) = .unknown := warranted
     exact .neverRegistered context (unknown ▸ leafAt) (unseen (by rw [unknown]; simp))
-  | unavailable => exact absurd warranted id
+  | readUnavailable => exact absurd warranted id
 
-/-- **A pending-termination or terminal identity never satisfies the consumer
+/-- **A checkpoint convicted or key terminal identity never satisfies the consumer
 predicate.**
 Given a reachable world of the registry's history, the context's registry in
 it and the history's finite encoding and collision premises, where the world
-warrants pending termination or terminal.
+warrants checkpoint convicted or key terminal.
 When the consumer predicate judges any unspent output of that world, under
 any environment and parameters, at any time.
 Then it refuses, as a proposition and as a Boolean. -/
-theorem pending_or_terminal_never_consumable (i : RecordedInterpretation) (c : Context)
+theorem checkpoint_convicted_or_key_terminal_never_consumable (i : RecordedInterpretation) (c : Context)
     (commit : SingularApplicationHeld.TrieCommit) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry)
     (reachable : SingularApplicationHeld.CandidateReachable i.hash i.code commit c.release world)
@@ -2659,8 +2659,8 @@ theorem pending_or_terminal_never_consumable (i : RecordedInterpretation) (c : C
     (collision : AH.FiniteCollisionFree i.hash i.code
       (SingularApplicationHeld.historyDomain world registry (i.keyOf c.aid)))
     (named : registry.identity = registryAsset i c) (e : Environment) (p : Params) (now : Slot)
-    (warranted : Warrants i c world registry .pendingTermination ∨
-      Warrants i c world registry .terminal) :
+    (warranted : Warrants i c world registry .checkpointConvicted ∨
+      Warrants i c world registry .keyTerminal) :
     ∀ o ∈ world.unspent, ¬ consumableHolding i c e p now o ∧
       consumableHoldingB i c e p now o = false := by
   intro o unspent
@@ -2668,7 +2668,7 @@ theorem pending_or_terminal_never_consumable (i : RecordedInterpretation) (c : C
     intro eligible
     obtain ⟨_, _, _, credential, quantity, l, datum, _⟩ :=
       (consumableHolding_exact i c e p now o).mp eligible
-    have live : Warrants i c world registry .active := ⟨o, l, unspent, credential, quantity, datum⟩
+    have live : Warrants i c world registry .checkpointLive := ⟨o, l, unspent, credential, quantity, datum⟩
     rcases warranted with pending | terminal
     · cases warrants_exclusive i c commit world registry reachable member encoding collision named _ _ live pending
     · cases warrants_exclusive i c commit world registry reachable member encoding collision named _ _ live terminal
@@ -2718,8 +2718,8 @@ theorem burn_is_the_terminating_fold (i : IdentityInterpretation) (c : Context)
 
 /-! ## Soundness against the checkpoint system
 
-The checkpoint system has the lifecycle state of every identifier: absent,
-live, pending termination, convicted. Evidence realizes a system when its
+The checkpoint system has the lifecycle state of every identifier: key unknown,
+live, checkpoint convicted, key terminal. Evidence realizes a system when its
 holders realize the identifier's state and its leaf is the identifier's leaf
 (`Realizes`). In a reachable system the leaf agrees with the state
 (`T8_leaf_agrees_with_state`), so realized evidence never contradicts itself. -/
@@ -2727,52 +2727,52 @@ holders realize the identifier's state and its leaf is the identifier's leaf
 /-- Given a checkpoint output that realizes a live state; when its form is
 read; then it is a live checkpoint of the identifier whose datum facts are
 that state's. -/
-theorem realized_present_is_live (i : IdentityInterpretation) (c : Context) (p : Params)
+theorem realized_checkpoint_live (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (l : Live) (o : AH.ObservedOutput)
-    (realized : realizesState i c p rp (.present l) o) :
+    (realized : realizesState i c p rp (.checkpointLive l) o) :
     ∃ l', LiveCheckpoint i c o l' ∧ { l' with pool := 0 } = { l with pool := 0 } := by
   obtain ⟨credential, quantity, datum, _⟩ := realized
   obtain ⟨⟨aid, st⟩, found, facts⟩ := Option.map_eq_some_iff.mp datum
   simp only [DecodedDatum.facts, DecodedDatum.mk.injEq] at facts
   obtain ⟨rfl, state⟩ := facts
   cases st with
-  | present l' =>
-    simp only [State.datumFacts, State.present.injEq] at state
+  | checkpointLive l' =>
+    simp only [State.datumFacts, State.checkpointLive.injEq] at state
     exact ⟨l', ⟨credential, by simpa [State.representativeHeld, State.hasOutput] using quantity,
       found⟩, state⟩
-  | absent | terminationPending _ | convicted => simp [State.datumFacts] at state
+  | keyUnknown | checkpointConvicted _ | keyTerminal => simp [State.datumFacts] at state
 
-/-- Given a checkpoint output that realizes a pending-termination state; when
+/-- Given a checkpoint output that realizes a convicted state; when
 its form is read; then it is the convicted checkpoint of the identifier with
 that state's key state. -/
-theorem realized_pending_is_convicted (i : IdentityInterpretation) (c : Context) (p : Params)
+theorem realized_checkpoint_convicted (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (h : Hash) (o : AH.ObservedOutput)
-    (realized : realizesState i c p rp (.terminationPending h) o) :
+    (realized : realizesState i c p rp (.checkpointConvicted h) o) :
     ConvictedCheckpoint i c o h := by
   obtain ⟨credential, quantity, datum, _⟩ := realized
   obtain ⟨⟨aid, st⟩, found, facts⟩ := Option.map_eq_some_iff.mp datum
   simp only [DecodedDatum.facts, DecodedDatum.mk.injEq] at facts
   obtain ⟨rfl, state⟩ := facts
   cases st with
-  | terminationPending h' =>
-    simp only [State.datumFacts, State.terminationPending.injEq] at state
+  | checkpointConvicted h' =>
+    simp only [State.datumFacts, State.checkpointConvicted.injEq] at state
     subst state
     exact ⟨credential, by simpa [State.representativeHeld, State.hasOutput] using quantity, found⟩
-  | absent | present _ | convicted => simp [State.datumFacts] at state
+  | keyUnknown | checkpointLive _ | keyTerminal => simp [State.datumFacts] at state
 
 /-- **A status never contradicts the lifecycle.**
 Given a reachable checkpoint system and evidence that realizes it at the
 context's identifier.
-When the reader answers a status other than unavailable.
+When the reader answers a status other than read unavailable.
 Then it is the status of the identifier's lifecycle state: never registered
-for absent, active for live, pending termination for pending termination,
-terminal for convicted. The base machine has no claim: a holder that records a
+for keyUnknown, checkpoint live for live, checkpoint convicted for checkpoint convicted,
+key terminal for keyTerminal. The base machine has no claim: a holder that records a
 claimed or suspended checkpoint realizes none of its states, and evidence that
-realizes a system is never answered claimed or suspended. -/
+realizes a system is never answered checkpoint claimed or checkpoint suspended. -/
 theorem status_follows_lifecycle (i : RecordedInterpretation) (c : Context) (p : Params) (env : SystemEnv)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (ev : Evidence) (status : Status)
     (reach : SysReach p env s) (realizes : Realizes i c p rp s ev)
-    (answer : classify i c ev = status) (available : status ≠ .unavailable) :
+    (answer : classify i c ev = status) (available : status ≠ .readUnavailable) :
     status = lifecycleStatus (s.states c.aid) := by
   have agrees := T8_leaf_agrees_with_state p env reach c.aid
   have ofLeaf : ∀ leaf, LeafAt i c ev leaf → leaf = registryLeaf (s.states c.aid).leaf :=
@@ -2783,44 +2783,44 @@ theorem status_follows_lifecycle (i : RecordedInterpretation) (c : Context) (p :
     · have := form.2.2.symm.trans convicted.2.2
       simp at this
     · have none := request_has_no_checkpoint_form i c o request
-      rw [(checkpointCustody_eq_some_iff i c o (.live l)).mpr (Or.inl ⟨l, rfl, form⟩)] at none
+      rw [(checkpointCustody_eq_some_iff i c o (.checkpointLive l)).mpr (Or.inl ⟨l, rfl, form⟩)] at none
       contradiction
   have single : ∀ o, HoldersAt i c ev [o] →
-      (∃ l, s.states c.aid = .present l ∧ ∃ l', LiveCheckpoint i c o l') ∨
-      (∃ h, s.states c.aid = .terminationPending h ∧
+      (∃ l, s.states c.aid = .checkpointLive l ∧ ∃ l', LiveCheckpoint i c o l') ∨
+      (∃ h, s.states c.aid = .checkpointConvicted h ∧
         ((∃ k, ConvictedCheckpoint i c o k) ∨ TerminationRequest i c o)) := by
     intro o holders
     have realized := realizes.holders _ holders
     unfold holdersRealize at realized
     cases state : s.states c.aid with
-    | absent => simp [state] at realized
-    | convicted => simp [state] at realized
-    | present l =>
+    | keyUnknown => simp [state] at realized
+    | keyTerminal => simp [state] at realized
+    | checkpointLive l =>
       simp only [state] at realized
       obtain ⟨o', same, form⟩ := realized
       cases same
-      obtain ⟨l', live, _⟩ := realized_present_is_live i c p rp l o form
+      obtain ⟨l', live, _⟩ := realized_checkpoint_live i c p rp l o form
       exact Or.inl ⟨l, rfl, l', live⟩
-    | terminationPending h =>
+    | checkpointConvicted h =>
       simp only [state] at realized
       obtain ⟨o', same, form⟩ := realized
       cases same
       refine Or.inr ⟨h, rfl, ?_⟩
       split at form
       · exact Or.inr form.1
-      · exact Or.inl ⟨h, realized_pending_is_convicted i c p rp h o form⟩
+      · exact Or.inl ⟨h, realized_checkpoint_convicted i c p rp h o form⟩
   cases classify_decides i c ev status answer available with
-  | active _ holders live _ =>
+  | checkpointLive _ holders live _ =>
     rcases single _ holders with ⟨l, state, _⟩ | ⟨h, state, form⟩
     · simp [state, lifecycleStatus]
     · exact (clash _ _ live form).elim
-  | @claimed o l k _ holders claimed _ =>
+  | @checkpointClaimed o l k _ holders claimed _ =>
     have read := ((custodyOf_exact i c o).2.2.2.2.2.1 l k).mpr claimed
     rcases single _ holders with ⟨_, _, l', live⟩ | ⟨_, _, ⟨h', convicted⟩ | request⟩
     · rw [((custodyOf_exact i c o).1 l').mpr live] at read; cases read
     · rw [((custodyOf_exact i c o).2.1 h').mpr convicted] at read; cases read
     · rw [(custodyOf_exact i c o).2.2.1.mpr request] at read; cases read
-  | @suspended o l r _ holders suspended _ =>
+  | @checkpointSuspended o l r _ holders suspended _ =>
     have read := ((custodyOf_exact i c o).2.2.2.2.2.2 l r).mpr suspended
     rcases single _ holders with ⟨_, _, l', live⟩ | ⟨_, _, ⟨h', convicted⟩ | request⟩
     · rw [((custodyOf_exact i c o).1 l').mpr live] at read; cases read
@@ -2834,7 +2834,7 @@ theorem status_follows_lifecycle (i : RecordedInterpretation) (c : Context) (p :
     rcases single _ holders with ⟨l, state, l', live⟩ | ⟨h, state, _⟩
     · exact (clash _ _ live (Or.inr request)).elim
     · simp [state, lifecycleStatus]
-  | terminal _ leaf _ =>
+  | keyTerminal _ leaf _ =>
     have read := ofLeaf _ leaf
     cases state : s.states c.aid <;> simp [state, State.leaf, registryLeaf, lifecycleStatus] at read ⊢
   | neverRegistered _ leaf _ =>
@@ -2859,7 +2859,7 @@ theorem lifecycle_status_is_answered (i : RecordedInterpretation) (c : Context) 
   have leafEq : leaf = registryLeaf (s.states c.aid).leaf := agrees ▸ realizes.leaf leaf leafAt
   have realized := realizes.holders _ at_
   unfold holdersRealize at realized
-  have allows : (s.states c.aid).leaf = .active → HistoryAllowsHolder i c ev := by
+  have allows : (s.states c.aid).leaf = .keyActive → HistoryAllowsHolder i c ev := by
     intro active
     refine (leaf_allows_holder_iff i c ev _ leafAt).mpr ?_
     rw [leafEq, active]
@@ -2868,49 +2868,49 @@ theorem lifecycle_status_is_answered (i : RecordedInterpretation) (c : Context) 
     fun empty other otherAt => (holdersAt_unique i c ev _ _ otherAt at_).trans empty
   apply decides_classify
   cases state : s.states c.aid with
-  | absent =>
+  | keyUnknown =>
     simp only [state] at realized
     simp only [state, State.leaf, registryLeaf] at leafEq
     exact .neverRegistered context (leafEq ▸ leafAt) (unseen realized)
-  | convicted =>
+  | keyTerminal =>
     simp only [state] at realized
     simp only [state, State.leaf, registryLeaf] at leafEq
-    exact .terminal context (leafEq ▸ leafAt) (unseen realized)
-  | present l =>
+    exact .keyTerminal context (leafEq ▸ leafAt) (unseen realized)
+  | checkpointLive l =>
     simp only [state] at realized
     obtain ⟨o, rfl, form⟩ := realized
-    obtain ⟨l', live, _⟩ := realized_present_is_live i c p rp l o form
-    exact .active context at_ live (allows (by simp [state, State.leaf]))
-  | terminationPending h =>
+    obtain ⟨l', live, _⟩ := realized_checkpoint_live i c p rp l o form
+    exact .checkpointLive context at_ live (allows (by simp [state, State.leaf]))
+  | checkpointConvicted h =>
     simp only [state] at realized
     obtain ⟨o, rfl, form⟩ := realized
     split at form
     · exact .requested context at_ form.1 (allows (by simp [state, State.leaf]))
-    · exact .convicted context at_ (realized_pending_is_convicted i c p rp h o form)
+    · exact .convicted context at_ (realized_checkpoint_convicted i c p rp h o form)
         (allows (by simp [state, State.leaf]))
 
-/-- **The booked termination is pending termination, held by the booked
+/-- **The booked termination is checkpoint convicted, held by the booked
 request.**
-Given a reachable checkpoint system in which the identifier is pending
-termination with key state `h`, an authenticated context, and evidence that
+Given a reachable checkpoint system in which the identifier is checkpoint
+convicted with key state `h`, an authenticated context, and evidence that
 realizes the system and establishes both the holders and the leaf.
 When the reader answers.
-Then the answer is pending termination both before and after the termination
+Then the answer is checkpoint convicted both before and after the termination
 is booked. Before the booking the custody it reads is the convicted
 checkpoint with key state `h`. After it the custody is the termination
 request, and the holder the answer names is the request the booking placed:
 its reference is the one the system's pending association records. -/
-theorem booked_termination_is_pending (i : RecordedInterpretation) (c : Context) (p : Params) (env : SystemEnv)
+theorem booked_termination_is_checkpoint_convicted (i : RecordedInterpretation) (c : Context) (p : Params) (env : SystemEnv)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (ev : Evidence) (h : Hash)
     (reach : SysReach p env s) (realizes : Realizes i c p rp s ev)
     (context : authenticatedContext c ev.environment)
     (holdersSeen : ∃ holders, HoldersAt i c ev holders) (leafSeen : ∃ leaf, LeafAt i c ev leaf)
-    (state : s.states c.aid = .terminationPending h) :
-    classify i c ev = .pendingTermination ∧
+    (state : s.states c.aid = .checkpointConvicted h) :
+    classify i c ev = .checkpointConvicted ∧
     (∀ association, s.pending c.aid = some association →
-      holdingCustody i c ev = .request ∧
+      holdingCustody i c ev = .terminationRequest ∧
       ∃ o, holder i c ev = some o ∧ o.reference = association.reference) ∧
-    (s.pending c.aid = none → holdingCustody i c ev = .convicted h) := by
+    (s.pending c.aid = none → holdingCustody i c ev = .checkpointConvicted h) := by
   have answered := lifecycle_status_is_answered i c p env rp s ev reach realizes context
     holdersSeen leafSeen
   rw [state] at answered
@@ -2927,16 +2927,16 @@ theorem booked_termination_is_pending (i : RecordedInterpretation) (c : Context)
       (holder_eq_some_iff i c ev o).mpr ⟨Or.inr (Or.inr (Or.inr answered)), at_⟩, form.2⟩
   · rw [unbooked] at form
     exact custody.trans (((custodyOf_exact i c o).2.1 h).mpr
-      (realized_pending_is_convicted i c p rp h o form))
+      (realized_checkpoint_convicted i c p rp h o form))
 
 /-- **The lifecycle refuses the consumer where the status says so.**
-Given a lifecycle state whose status is pending termination or terminal.
+Given a lifecycle state whose status is checkpoint convicted or key terminal.
 When the lifecycle eligibility is evaluated at any time.
 Then it refuses, as a proposition and as a Boolean; with
 `existing_eligibility_preserved`, so does the consumer predicate on every
 output that realizes the state. -/
-theorem lifecycle_pending_or_terminal_not_consumable (p : Params) (now : Slot) (st : State)
-    (status : lifecycleStatus st = .pendingTermination ∨ lifecycleStatus st = .terminal) :
+theorem lifecycle_checkpoint_convicted_or_key_terminal_not_consumable (p : Params) (now : Slot) (st : State)
+    (status : lifecycleStatus st = .checkpointConvicted ∨ lifecycleStatus st = .keyTerminal) :
     ¬ consumableState p now st ∧ consumableStateB p now st = false := by
   cases st <;> simp [lifecycleStatus, consumableState, consumableStateB] at status ⊢
 
@@ -2972,7 +2972,7 @@ theorem missing_token_fits_two_lifecycles (i : RecordedInterpretation) (c : Cont
     (missingTokenEvidence i c point e []).holding =
       (missingTokenEvidence i c point e registered).holding ∧
     classify i c (missingTokenEvidence i c point e []) = .neverRegistered ∧
-    classify i c (missingTokenEvidence i c point e registered) = .terminal := by
+    classify i c (missingTokenEvidence i c point e registered) = .keyTerminal := by
   intro registered
   obtain ⟨reach, state, leaf, _, _⟩ := Examples.connected_completion
   have empty : Singular.trieGet ([] : Singular.Trie) (i.keyOf c.aid) = .unknown := rfl

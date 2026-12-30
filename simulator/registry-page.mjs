@@ -8,7 +8,7 @@ const ORACLE = oracleIndex(REGISTRY_LEAN_TRACES_V3);
 const pendingOf = sess => [...sess.state.registrations.map(b => ({ kind: 'registration', booking: b })), ...sess.state.terminations.map(e => ({ kind: 'termination', booking: e.booking }))];
 const leafKey = (sess, aid) => sess.state.trie.find(([k]) => equal(k, aid))?.[1]?.known?.s ?? 'unknown';
 const ckptOf = (sess, aid) => sess.state.carriers.find(c => equal(c.aid, aid));
-const leafWord = leaf => leaf?.known?.s === 'terminal' ? 'retired' : leaf?.known?.s ?? 'absent';
+const leafWord = leaf => leaf?.known?.s === 'terminal' ? 'terminal' : leaf?.known?.s ?? 'unknown';
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 // tiny DOM helpers: h(tag, attrs, ...children) and its SVG twin
@@ -128,8 +128,8 @@ function describeFlow(f) {
   return bits.length ? bits.join('; ') : 'no application flow recorded';
 }
 const REASON_WORDS = {
-  "keri-conviction-refused": "Conviction requires a live carrier and an accepted comparison of the spent tip with one rival.",
-  "keri-conviction-required": "Only a convicted carrier can be booked for termination; a live carrier stays in custody until it is convicted.",
+  "keri-conviction-refused": "Conviction requires a carrier that is not convicted and an accepted comparison of the spent tip with one rival.",
+  "keri-conviction-required": "Only a convicted carrier can be booked for termination; a carrier that is not convicted stays in custody until it is convicted.",
   "keri-carrier-missing": "This identity has no retained carrier at this point.",
   "keri-generation-mismatch": "This proposal names a registry generation that has already moved.",
   "keri-plugin-mismatch": "The proposed application policy differs from the registry configuration.",
@@ -165,8 +165,8 @@ const actorOfNode = n => n.actorId || null;
    (the folder, the reaper, the wallets). */
 const layout = {
   'actor:alice': { x: 80, y: 110 }, 'actor:bob': { x: 190, y: 110 }, witnesses: { x: 135, y: 200 }, 'actor:cora': { x: 80, y: 330 }, 'actor:mallory': { x: 190, y: 330 }, keri: { x: 135, y: 470 },
-  registry: { x: 400, y: 150 }, inbox: { x: 610, y: 150 }, 'ckpt:11': { x: 360, y: 330 }, 'ckpt:12': { x: 480, y: 330 }, 'ckpt:13': { x: 600, y: 330 }, ckpts: { x: 480, y: 330 },
-  validator: { x: 500, y: 460 }, tray: { x: 500, y: 545 }, clock: { x: 500, y: 40 },
+  registry: { x: 400, y: 150 }, inbox: { x: 610, y: 150 }, 'ckpt:11': { x: 360, y: 290 }, 'ckpt:12': { x: 480, y: 290 }, 'ckpt:13': { x: 600, y: 290 }, ckpts: { x: 480, y: 290 },
+  validator: { x: 500, y: 432 }, tray: { x: 500, y: 530 }, clock: { x: 500, y: 40 },
   'actor:hal': { x: 860, y: 110 }, 'actor:sam': { x: 860, y: 230 }, wallets: { x: 860, y: 360 },
 };
 const walletPos = i => ({ x: 862, y: 330 + i * 40 });
@@ -189,18 +189,26 @@ function drawScene() {
   for (const [id,c] of Object.entries(CAST)) {
     const q=layout['actor:'+id], current=c.aid ? ckptOf(sess,c.aid) : null;
     parts.push(s('g',{class:'actor'+(app.actor===id?' on':''),dataset:{obj:'actor',key:'actor:'+id},transform:'translate('+q.x+','+q.y+')',role:'button',tabindex:0,onclick:()=>{app.actor=id;render();}},
-      s('circle',{class:'avatar',r:28}),s('text',{class:'nm',y:4},c.name),s('text',{class:'role',y:42},c.role),s('text',{class:'badge',y:57},current ? (current.pendingSpend ? 'pending' : 'live') : '')));
+      s('circle',{class:'avatar',r:28}),s('text',{class:'nm',y:4},c.name),s('text',{class:'role',y:42},c.role),s('text',{class:'badge',y:57},current ? (current.convictedSpend ? 'Checkpoint convicted' : 'Checkpoint not convicted') : '')));
   }
   const box=(key,x,y,w,title,lines,klass='utxo')=>s('g',{dataset:{obj:key,key}},s('rect',{class:klass,x,y,width:w,height:Math.max(75,37+lines.length*23),rx:10}),s('text',{class:'state-word',x:x+10,y:y+20},title),...lines.map((line,i)=>s('text',{class:'datum-v',x:x+10,y:y+44+i*23},line)));
   parts.push(box('registry',290,65,208,'generation '+st.gen,st.trie.length ? st.trie.slice(0,5).map(([aid,l])=>'AID '+aid+' · '+leafWord(l)) : ['no registered keys']));
   const requests=pendingOf(sess);
   parts.push(box('inbox',510,65,203,'requests · '+requests.length,requests.slice(0,5).map(m=>m.kind+' · '+m.booking.request.key),'tray'));
-  const holders=[...st.carriers.map(c=>({aid:c.aid,token:c.token,k:c.pendingSpend?.position,state:c.pendingSpend?'pending':'live',min:c.minAda})),...st.terminations.map(e=>({aid:e.payload.aid,token:e.payload.token,k:e.payload.spend.position,state:'booked termination',min:e.booking.request.contents.lovelace}))];
-  holders.slice(0,3).forEach((c,i)=>{const x=288+i*143;layout['ckpt:'+c.aid]={x:x+65,y:330};parts.push(box('ckpt:'+c.aid,x,280,138,'AID '+c.aid,[c.state,'token '+c.token+(c.k?' · '+c.k.epoch+'/'+c.k.sn:''),'retained '+c.min],'ck'));});
-  if(!holders.length)parts.push(s('text',{class:'hint',x:305,y:330},'No retained carrier or booked termination'));
-  parts.push(box('validator',300,423,400,'Transaction judgment',['admit or refuse these complete observations'],'tray'));
-  const rows=Object.entries(sess.env).flatMap(([key,xs])=>xs.map(x=>key+' '+(Array.isArray(x)?x.join('/') : x)));
-  parts.push(box('tray',300,505,400,'Evidence table',[rows.slice(0,3).join(' · ')||'none presented'],'tray'));
+  const holders=[...st.carriers.map(c=>({aid:c.aid,token:c.token,k:c.convictedSpend?.position,state:c.convictedSpend?'Checkpoint convicted':'Checkpoint not convicted',min:c.minAda})),...st.terminations.map(e=>({aid:e.payload.aid,token:e.payload.token,k:e.payload.spend.position,state:'booked termination',min:e.booking.request.contents.lovelace}))];
+  holders.slice(0,3).forEach((c,i)=>{const x=288+i*143;layout['ckpt:'+c.aid]={x:x+65,y:290};parts.push(box('ckpt:'+c.aid,x,240,138,'AID '+c.aid,[c.state,'token '+c.token+(c.k?' · '+c.k.epoch+'/'+c.k.sn:''),'retained '+c.min],'ck'));});
+  if(!holders.length)parts.push(s('text',{class:'hint',x:305,y:290},'No retained carrier or booked termination'));
+  parts.push(box('validator',300,395,400,'Transaction judgment',['admit or refuse these complete observations'],'tray'));
+  // one line an entry of the evidence, named for what it is in the table and saying nothing of what it holds; one of
+  // each kind first, so three lines show what is presented
+  const at=ref=>'output '+ref.tx+'#'+ref.index;
+  const kinds=[sess.env.convictions.map(r=>'rival for AID '+r.comparison.tip.aid+' · '+at(r.output)),
+    sess.env.convictionTransactions.map(r=>'conviction transaction · '+at(r.output)),
+    sess.env.bookings.map(b=>'booking transaction '+b.identity)];
+  const rows=[];
+  for(let i=0;kinds.some(lines=>i<lines.length);i++)for(const lines of kinds)if(i<lines.length)rows.push(lines[i]);
+  const held=rows.length ? ' · '+(rows.length>3?'3 of ':'')+rows.length+(rows.length===1?' entry':' entries') : '';
+  parts.push(box('tray',300,478,400,'Evidence table'+held,rows.length?rows.slice(0,3):['none presented'],'tray'));
   const bal=balancesAlong(pathTo(app.cursor).map(node));
   parts.push(box('wallets',750,340,230,'Application payments',Object.entries(bal).flatMap(([a,b])=>[nameOf(a),b.refunds+' returned · '+b.premium+' premium']),'wallet'));
   parts.push(s('g',{dataset:{obj:'clock',key:'clock'}},s('text',{class:'clock-t',x:500,y:45},'proposal slot '+(sess.now??0))));
@@ -374,23 +382,23 @@ function renderPlaybar() {
 }
 function renderWhere() {
   const st=cur().state,w=clear($('where'));
-  w.append(h('span',{class:'state'},st.trie.length?st.trie.length+' registered keys':'Empty registry'),h('span',{class:'sum gen'},'generation '+st.gen),h('span',{class:'tiny'},st.trie.filter(([,l])=>l.known?.s==='active').length+' active · '+st.trie.filter(([,l])=>l.known?.s==='terminal').length+' retired'),h('span',{class:'sum dreg'},st.carriers.length+' retained carriers'),h('span',{class:'sum b'},st.registrations.length+' registration requests · '+st.terminations.length+' booked terminations'),h('span',{class:'step'},'step '+(pathTo(app.cursor).length-1)));
+  w.append(h('span',{class:'state'},st.trie.length?st.trie.length+' registered keys':'Empty registry'),h('span',{class:'sum gen'},'generation '+st.gen),h('span',{class:'tiny'},st.trie.filter(([,l])=>l.known?.s==='active').length+' active · '+st.trie.filter(([,l])=>l.known?.s==='terminal').length+' terminal'),h('span',{class:'sum dreg'},st.carriers.length+' retained carriers'),h('span',{class:'sum b'},st.registrations.length+' registration requests · '+st.terminations.length+' booked terminations'),h('span',{class:'step'},'step '+(pathTo(app.cursor).length-1)));
   renderHud();renderChallenge();
 }
 function renderPots() {
   const st=cur().state,svg=clear($('hub'));
   svg.setAttribute('viewBox','0 0 540 100');
-  const rooms=[['absent',75],['active',265],['retired',455]];
-  for(const [label,x] of rooms)svg.append(s('g',{class:'room'+((label==='absent'&&!st.trie.length)||st.trie.some(([,l])=>leafWord(l)===label)?' on':'')},s('rect',{x:x-70,y:10,width:140,height:60,rx:12}),s('text',{x,y:45,'text-anchor':'middle'},label)));
+  const rooms=[['unknown','key unknown',75],['active','key active',265],['terminal','key terminal',455]];
+  for(const [word,label,x] of rooms)svg.append(s('g',{class:'room'+((word==='unknown'&&!st.trie.length)||st.trie.some(([,l])=>leafWord(l)===word)?' on':'')},s('rect',{x:x-70,y:10,width:140,height:60,rx:12}),s('text',{x,y:45,'text-anchor':'middle'},label)));
   svg.append(s('text',{x:170,y:45},'→'),s('text',{x:360,y:45},'→'));
   const dl=clear($('pots-dl')),p=cur().params,c=st.config;
   for(const [term,body] of [
-    ['Bond D ('+p.D+')','Locks on registration. There is no owner exit: a carrier is live until it is convicted.'],
+    ['Bond D ('+p.D+')','Locks on registration. There is no owner exit: a carrier keeps its bond until it is convicted.'],
     ['Retained min-ADA ('+p.Mc+')','Stays with the carrier until a termination booking moves it into the request.'],
     ['Request min-ADA ('+p.Mr+') and tip ('+c.maxFee+')','Termination booking retains both in its request; the premium is carrier min-ADA minus these two values. Booking fees use external funding.'],
-    ['Active registry key','Covers live and termination-pending custody. Only a consuming termination fold retires it.'],
-    ['Pending termination','Conviction retains the token and key. Booking moves whole custody to a request; another request cannot complete it.'],
-    ['Retired registry key','Permanent. Its representative token was burned by the consuming fold.'],
+    ['Registry key active','Covers custody before conviction, after conviction and in a termination request. Only a consuming termination fold makes it terminal.'],
+    ['Convicted, then terminating','Conviction retains the token and key. Booking moves whole custody to a request; another request cannot complete it.'],
+    ['Registry key terminal','Permanent. Its representative token was burned by the consuming fold.'],
     ['Time windows','Registration processing: '+c.processTime+' slots after the booking. Until then only a fold spends the request; from then anyone returns it, less its tip, to its refund address. Complete transaction bounds are checked.'],
     ['Evidence table','The conviction observation names an indexed output and supplies the writer, its predecessor and the signed rival. The simulator checks event-bound signature and receipt reads. A separate transaction observation must mint one enforcement token and one entitlement token for the spent checkpoint.']])dl.append(h('dt',{},term),h('dd',{},body));
 }
@@ -497,7 +505,7 @@ function renderEvidence() {
     const booking=actor && offersFor(actor,currentTree()).keri.find(k=>k.row.bookings)?.row.bookings[0];
     const production=A.sampleConviction(read.output,aid);
     tb.append(h('tr',{},h('td',{},aid),h('td',{},booking?cb('bookings',booking,'transaction '+booking.identity,aid):''),
-      h('td',{},cb('convictions',read,'signed rival',aid)),h('td',{},cb('convictionTransactions',production,read.output.tx+'#'+read.output.index,aid))));
+      h('td',{},cb('convictions',read,'rival',aid)),h('td',{},cb('convictionTransactions',production,read.output.tx+'#'+read.output.index,aid))));
   }
   tbl.append(tb);clear($('evbody')).append(tbl);
 }
@@ -515,7 +523,7 @@ function renderNumbers() {
 /* ---- the chart: three lanes over the current branch --------------------------- */
 function heldBy(sess) {
   const st=E.toInternal(sess.state),p=E.toInternal(sess.params);
-  return {dreg:BigInt(st.carriers.filter(c=>c.pendingSpend===null).length)*p.D,b:st.carriers.reduce((n,c)=>n+c.minAda,0n)+[...st.registrations,...st.terminations.map(e=>e.booking)].reduce((n,b)=>n+b.request.contents.lovelace,0n)};
+  return {dreg:BigInt(st.carriers.filter(c=>c.convictedSpend===null).length)*p.D,b:st.carriers.reduce((n,c)=>n+c.minAda,0n)+[...st.registrations,...st.terminations.map(e=>e.booking)].reduce((n,b)=>n+b.request.contents.lovelace,0n)};
 }
 function paidOut(f){return E.toInternal(f.bondReturn?.[1]??0)+E.toInternal(f.premium?.[1]??0);}
 
@@ -579,7 +587,7 @@ function renderLedger() {
 /* ---- money ---------------------------------------------------------------- */
 function renderMoney() {
   const nodes=pathTo(app.cursor).map(node),balances=balancesAlong(nodes),hd=heldBy(cur());
-  clear($('balances')).append(h('p',{},'Live bonds '+hd.dreg+' · request value and retained min-ADA '+hd.b),h('pre',{},JSON.stringify(balances,null,2)),h('p',{class:'tiny'},'Payments above are application Flow fields. Generic refunds, transaction fees, donations and output values are explicit in each complete transaction below; this is not a wallet balance.'));
+  clear($('balances')).append(h('p',{},'Bonds of carriers not convicted '+hd.dreg+' · request value and retained min-ADA '+hd.b),h('pre',{},JSON.stringify(balances,null,2)),h('p',{class:'tiny'},'Payments above are application Flow fields. Generic refunds, transaction fees, donations and output values are explicit in each complete transaction below; this is not a wallet balance.'));
   const flows=clear($('flows'));
   for(const n of nodes)if(n.record)flows.append(h('details',{},h('summary',{},describeAction(n.record.action)+' · '+(n.record.result.ok?'accepted':'refused')),h('pre',{},JSON.stringify(n.record,null,2))));
 }
@@ -588,7 +596,7 @@ function startFresh() {
   const sc=SCENARIOS[0];newTree({...newSession(sc.params,sc.config,{bookings:[],convictionTransactions:[],convictions:[]}),now:0},'An empty registry. Bring evidence, book a request, then process it.');
   app.story=null;app.punch=null;app.challenge=null;app.pastPunch=false;
 }
-const CHALLENGES={sweep:{title:'Sweep a live carrier',actor:'sam',goal:'Alice has a live carrier and the evidence table contains no accepted conviction for it. Try to book its termination and collect the booking premium.',won:()=>pathTo(app.cursor).map(node).some(n=>n.record?.action?.bookTermination&&n.record.result.ok),why:'A termination booking requires a convicted carrier: a live carrier cannot be booked (Registry.live_cannot_book). There is no owner exit to collect. Conviction needs duplicity at the carrier’s key; if you add that premise to the model evidence table, the premise has changed.'}};
+const CHALLENGES={sweep:{title:'Sweep a carrier that is not convicted',actor:'sam',goal:'Alice has a carrier that is not convicted and the evidence table contains no accepted conviction for it. Try to book its termination and collect the booking premium.',won:()=>pathTo(app.cursor).map(node).some(n=>n.record?.action?.bookTermination&&n.record.result.ok),why:'A termination booking requires a convicted carrier: a live carrier cannot be booked (Registry.checkpoint_not_convicted_cannot_book). There is no owner exit to collect. Conviction needs duplicity at the carrier’s key; if you add that premise to the model evidence table, the premise has changed.'}};
 function playChallenge(id){if(id!=='sweep'){startFresh();render();return;}const tree=Backend.playStory(10);tree.cursor=2;adoptTree(tree);app.story=null;app.challenge=CHALLENGES[id];app.actor='sam';render();}
 
 function renderChallenge() {
@@ -597,7 +605,7 @@ function renderChallenge() {
   clear(box);
   const won = c.won();
   box.append(h('div', {}, h('b', {}, '★ ' + c.title + ' — '), c.goal, ' ', h('span', { class: 'tiny' }, 'moves so far: ' + pathTo(app.cursor).filter(id => node(id).record).length)));
-  box.append(won ? h('div', { class: 'won' }, 'The checkpoint spend accepted its rival and created the pending carrier.') : h('div', { class: 'tiny' }, 'not yet'));
+  box.append(won ? h('div', { class: 'won' }, 'The checkpoint spend accepted its rival and created the convicted carrier.') : h('div', { class: 'tiny' }, 'not yet'));
   box.append(h('details', { open: won || undefined }, h('summary', {}, won ? 'what it bought you' : 'give up: why conviction comes first'), h('div', {}, c.why)));
   if (won && !app.wonShown) { app.wonShown = true; toast('Only a convicted carrier was booked.', 5000); }
 }
@@ -638,7 +646,7 @@ function runSelftest() {
   const rows=[],row=(what,ok,detail='')=>rows.push({what,ok,detail});
   for(const sc of SCENARIOS){const r=checkScenario(sc);row('story '+sc.id,r.ok,r.problems.join('; '));}
   const c=checkCorpus(REGISTRY_LEAN_TRACES_V3);row('complete Lean corpus',c.ok,c.cells+' cells '+c.reasons.join('; '));
-  try{playStory(12);$('hist-next').click();$('hist-next').click();$('hist-next').click();row('conviction control',!!ckptOf(cur(),11)?.pendingSpend);$('hist-prev').click();row('tree rewind',ckptOf(cur(),11)?.pendingSpend===null);const fork=app.nodes.find(n=>n.branch);goTo(fork.id);row('fork selection',app.cursor===fork.id);row('drawn tree',document.querySelectorAll('#tree .node').length===app.nodes.length);row('theorem observations',!document.querySelector('#ledger .broken'));row('scene',$('scene').querySelectorAll('[data-obj]').length>=10);toggleTheme();toggleTheme();}catch(error){row('controls',false,error.message);}
+  try{playStory(12);$('hist-next').click();$('hist-next').click();$('hist-next').click();row('conviction control',!!ckptOf(cur(),11)?.convictedSpend);$('hist-prev').click();row('tree rewind',ckptOf(cur(),11)?.convictedSpend===null);const fork=app.nodes.find(n=>n.branch);goTo(fork.id);row('fork selection',app.cursor===fork.id);row('drawn tree',document.querySelectorAll('#tree .node').length===app.nodes.length);row('theorem observations',!document.querySelector('#ledger .broken'));row('scene',$('scene').querySelectorAll('[data-obj]').length>=10);toggleTheme();toggleTheme();}catch(error){row('controls',false,error.message);}
   const ok=rows.every(r=>r.ok);document.title=(ok?'PASS':'FAIL')+' — registry simulator selftest';$('selftest-out').hidden=false;$('selftest-out').textContent=rows.map(r=>(r.ok?'PASS ':'FAIL ')+r.what+' '+r.detail).join('\n');window.__selftest={ok,rows};return ok;
 }
 

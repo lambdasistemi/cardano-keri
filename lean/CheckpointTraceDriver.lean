@@ -30,10 +30,10 @@ oracle. The separate `duplicity` cases emit complete evidence and verdicts.
 the grid states at `bornAt + W − 1 / = / + 1` so the JavaScript consumer
 agrees with the model's by hash.
 
-Local states are absent, present (live, poisoned, frozen), termination
-pending and convicted. There is no owner exit: no close, no parked state and
-no revival. Only an associated system completion
-retires a pending identity; no local action performs that transition.
+Local states are absent, checkpoint live (poisoned, frozen), checkpoint
+convicted and key terminal. There is no owner exit: no close, no parked state
+and no revival. Only an associated system completion
+makes a convicted identity terminal; no local action performs that transition.
 -/
 
 open Lean (ToJson toJson Json FromJson fromJson?)
@@ -129,27 +129,27 @@ def seeds : List Seed := [
 ]
 
 def traceJson (p : Params) (sd : Seed) : Json :=
-  Json.mkObj [("name", toJson sd.name), ("env", toJson sd.env), ("initial", toJson State.absent),
-    ("steps", Json.arr (runTrace p sd.env.toEnv .absent sd.steps).toArray)]
+  Json.mkObj [("name", toJson sd.name), ("env", toJson sd.env), ("initial", toJson State.keyUnknown),
+    ("steps", Json.arr (runTrace p sd.env.toEnv .keyUnknown sd.steps).toArray)]
 
 /-- Index a list from 0. -/
 def enumL (l : List α) : List (Nat × α) := (List.range l.length).zip l
 
 /-! ## The boundary grid: every guarded comparison at −1 / = / +1, every action, every state -/
 
-/-- Present states around the guards: `poisoned` and `frozen` both ways;
+/-- Live states around the guards: `poisoned` and `frozen` both ways;
 `pool` at one below, exactly, one above the premium. The base datum is at
 epoch 1, sequence 1, born at 10, refund address 1. -/
-def gridPresent (p : Params) (toppedUp : Bool) : List State :=
+def gridCheckpointLive (p : Params) (toppedUp : Bool) : List State :=
   let vals := fun (x : Nat) => [x - 1, x, x + 1]
   [false, true].flatMap fun poisoned =>
     [false, true].flatMap fun frozen =>
       (vals p.P).map fun pool =>
-        State.present ⟨1, 1, poisoned, frozen, 10, 1, pool, toppedUp⟩
+        State.checkpointLive ⟨1, 1, poisoned, frozen, 10, 1, pool, toppedUp⟩
 
 /-- The states not yet topped up first, then the same states topped up. -/
 def gridStates (p : Params) : List State :=
-  [.absent, .terminationPending ⟨1, 1⟩, .convicted] ++ gridPresent p false ++ gridPresent p true
+  [.keyUnknown, .checkpointConvicted ⟨1, 1⟩, .keyTerminal] ++ gridCheckpointLive p false ++ gridCheckpointLive p true
 
 /-- Actions with their sequence at −1 / = / +1 of the datum's (1), both bond
 options; registrations and top-ups above the premium (`P` = 2), then at one
@@ -257,7 +257,7 @@ def storyJson (sc : Json) : Except String Json := do
   let story ← sc.getObjValAs? Nat "story"
   let p ← paramsOfJson (← sc.getObjVal? "params")
   let steps ← (← sc.getObjVal? "steps").getArr?
-  let init : StoryFold := ⟨p, ⟨[], [], [], [], {}⟩, .absent, 0, []⟩
+  let init : StoryFold := ⟨p, ⟨[], [], [], [], {}⟩, .keyUnknown, 0, []⟩
   let trunk ← foldSteps init steps.toList (fun i => toJson i)
   let forks := match sc.getObjVal? "forks" with
     | .ok (Json.arr fs) => fs.toList

@@ -149,9 +149,9 @@ pub fn marked_with(p: Parts, mark: Data) -> Data {
   )
 }
 
-/// The termination-pending datum: three fields, unchanged by the top-up.
-pub fn pending_data() -> Data {
-  freeze_fixture.pending_data()
+/// The convicted datum: three fields, unchanged by the top-up.
+pub fn convicted_data() -> Data {
+  freeze_fixture.convicted_data()
 }
 
 /// The key material with its current threshold replaced.
@@ -742,12 +742,12 @@ pub fn corpus_topup(
   )
 }
 
-/// The corpus's termination-pending cell: nothing live to top up.
-pub fn corpus_topup_pending(amount_units: Int) -> TopUp {
+/// The corpus's convicted cell: nothing live to top up.
+pub fn corpus_topup_convicted(amount_units: Int) -> TopUp {
   let amount = amount_units * unit
   topup_between(
     amount,
-    pending_data(),
+    convicted_data(),
     nine_data(base(False, False, True)),
     mc,
     held(False, amount),

@@ -176,7 +176,7 @@ fn fields_of(d: Data, index: Int) -> Option<List<Data>> {
 }
 
 /// The checkpoint as a version 2 Live datum, total: every shape error
-/// anywhere, including inside the key material, and the termination-pending
+/// anywhere, including inside the key material, and the convicted
 /// form give `None` (the Lean's `checkpointState = none`), never an abort.
 pub fn live_position(d: Data) -> Option<Position> {
   when fields_of(d, 1) is {

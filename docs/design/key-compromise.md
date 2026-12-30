@@ -39,8 +39,8 @@ sequenceDiagram
 
 !!! success "Under the accepted design, the `Close` row goes empty"
     There is no close: the design has no owner exit, no parking and no
-    revival, so the current keys cannot end the identity. A duplicity proof, revealed under a commitment opened beforehand, enters
-  pending custody; its associated Registry fold completes conviction. Deposit is the unfreeze. That intent is signed by the
+    revival, so the current keys cannot end the identity. A duplicity proof, revealed under a commitment opened beforehand, leaves
+  the checkpoint convicted; the registry fold of its termination makes the key terminal. Deposit is the unfreeze. That intent is signed by the
     keys of the epoch the rotation opens. A thief
     holding only the current keys is left with exactly one Cardano
     move — the poison — and that is the owner's instrument, not hers.
@@ -213,11 +213,11 @@ size of that bond is a deployment parameter and an economic call.
 
 ### When the fork is real, not merely suspected
 
-In the model, if two witnessed rotations of different content exist at one sequence, both valid against the same previous commitments and each with the receipts of its own derived witnesses, that is not a suspicion, it is duplicity. Presented against the live checkpoint whose key state they accuse, together with an open commitment that names this identifier, deployment, key state, evidence and payee and is still inside its slot window, the chain can establish the checkpoint’s conviction conditions. The prior-link limit above still applies to both rotations. The checkpoint becomes a pending termination and the commitment's payee takes `D_reg`; the booking of the termination and the fold that consumes its request then retire the identity, terminally. See
+In the model, if two witnessed rotations of different content exist at one sequence, both valid against the same previous commitments and each with the receipts of its own derived witnesses, that is not a suspicion, it is duplicity. Presented against the live checkpoint whose key state they accuse, together with an open commitment that names this identifier, deployment, key state, evidence and payee and is still inside its slot window, the chain can establish the checkpoint’s conviction conditions. The prior-link limit above still applies to both rotations. The checkpoint is then convicted and the commitment's payee takes `D_reg`; the booking of the termination and the fold that consumes its request then make the key terminal. See
 [Identity operations](../architecture/identity-ops.md).
 
 The distinction from the poison is exact and worth keeping: a controller
-*declaration* is epoch-local, because the controller can be superseded; a conviction permanently retires the checkpoint through termination. Reading that
+*declaration* is epoch-local, because the controller can be superseded; a conviction cannot, and the consuming fold that follows it makes the key terminal. Reading that
 conviction as a KERI verdict depends on the two rotations having valid prior links.
 
 ## Related pages

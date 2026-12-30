@@ -81,7 +81,7 @@ liveOf c poisoned frozen = liveMarked c poisoned frozen False
 -- | The spent checkpoint as a live datum with the top-up mark given.
 liveMarked :: AdvCase -> Bool -> Bool -> Bool -> Integer -> CheckpointDatumV2
 liveMarked c poisoned frozen toppedUp sn =
-    Live
+    CheckpointLive
         { lvAid = qb64Aid (scCesrAid (acSpent c))
         , lvSn = sn
         , lvEpoch = scSeq (acSpent c)
@@ -170,9 +170,9 @@ spec = describe "Checkpoint.Freeze (#345, Lean Step.freeze)" $ do
             it "refuses a poisoned datum" $ \fx ->
                 withCaseIO fx $ \c ->
                     frozenLive (liveOf c True False 0) `shouldBe` Nothing
-            it "refuses a pending termination" $ \fx ->
+            it "refuses a convicted checkpoint" $ \fx ->
                 withCaseIO fx $ \c ->
-                    frozenLive (pendingOf (liveOf c False False 0)) `shouldBe` Nothing
+                    frozenLive (convictedOf (liveOf c False False 0)) `shouldBe` Nothing
 
     describe "freezeSettlement: the bond leaves, the pool stays" $
         beforeAll (loadFixture "advance.json") $ do
@@ -305,14 +305,14 @@ spec = describe "Checkpoint.Freeze (#345, Lean Step.freeze)" $ do
 -- | The datum with its frozen flag set to the given value (a live datum).
 withFrozen :: Bool -> CheckpointDatumV2 -> CheckpointDatumV2
 withFrozen frozen = \case
-    d@Live{} -> d{lvFrozen = frozen}
+    d@CheckpointLive{} -> d{lvFrozen = frozen}
     other -> other
 
--- | The termination pending of a live datum.
-pendingOf :: CheckpointDatumV2 -> CheckpointDatumV2
-pendingOf = \case
-    Live{lvAid, lvSn, lvEpoch} -> TerminationPending lvAid lvSn lvEpoch
-    pending -> pending
+-- | The convicted datum of a live one.
+convictedOf :: CheckpointDatumV2 -> CheckpointDatumV2
+convictedOf = \case
+    CheckpointLive{lvAid, lvSn, lvEpoch} -> CheckpointConvicted lvAid lvSn lvEpoch
+    convicted -> convicted
 
 {- | A corpus cell as a freeze: the flags and pool of the cell, the sequence
 number relation re-labelling the spent checkpoint, the oracle deciding whether
@@ -320,9 +320,9 @@ the evidence carries signatures.
 -}
 cellInput :: AdvCase -> CorpusCell -> FreezeInput
 cellInput c cell
-    | ccPending cell =
+    | ccConvicted cell =
         (honest c unit)
-            { fiSpentDatum = pending
+            { fiSpentDatum = convicted
             , fiSpentLovelace = fpMinAda params
             , fiSuccessorDatum = liveOf c False True 0
             , fiSuccessorLovelace = floorFrozen
@@ -340,4 +340,4 @@ cellInput c cell
     evidence
         | ccRotationEvidenced cell = evidenceOf c
         | otherwise = unevidenced (evidenceOf c)
-    pending = pendingOf (liveOf c False False 0)
+    convicted = convictedOf (liveOf c False False 0)

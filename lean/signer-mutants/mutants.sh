@@ -3,9 +3,9 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
-only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
-m() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | $ONE $id; }
-mm() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id; }
+. "$MUT/rows.sh" || exit 1
+m() { only "$1" || return 0; local id=$1; shift; ran+="$id "; printf '%s\n' "$@" | $ONE $id || failed+=("$id"); }
+mm() { only "$1" || return 0; local id=$1; shift; ran+="$id "; printf '%s\n' "$@" | MODE=mirror $ONE $id || failed+=("$id"); }
 S=Statements.lean; H=Shapes.lean; A=Acceptance.lean
 
 # --- application, Statements.lean
@@ -15,11 +15,11 @@ m N3 $S 'if index == at_ && configurationShape i release registry x then some ge
 m N4 $S '    if index == at_ then' '    if true then'
 m N5 $S 'if index == holding && delivered i data x o &&' 'if index == holding && true &&'
 m N6 $S '  | .returnRegistration _ => none' '  | .returnRegistration _ => some x.lovelace'
-m N7 $S '  (requiredReturns i release o).any fun entry => entry.2.1 == x.credential && paymentNaming i entry.1 x' '  (requiredReturns i release o).any fun entry => entry.2.1 == x.credential'
-m N8 $S '(requiredReturns i release o).any fun entry => entry.2.1 == x.credential && paymentNaming i entry.1 x' '(requiredReturns i release o).any fun entry => paymentNaming i entry.1 x'
+m N7 $S '  (requiredReturns i release o).any fun entry => i.addressOf entry.2.1 == x.address && paymentNaming i entry.1 x' '  (requiredReturns i release o).any fun entry => i.addressOf entry.2.1 == x.address'
+m N8 $S '(requiredReturns i release o).any fun entry => i.addressOf entry.2.1 == x.address && paymentNaming i entry.1 x' '(requiredReturns i release o).any fun entry => paymentNaming i entry.1 x'
 m N9 $S 'paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1)' 'owedNaming (requiredReturns i release o) entry.1 ≤ paidNaming i o.outputs entry.2.1 entry.1)' $S '      paidNaming i o.outputs entry.2.1 entry.1 == owedNaming (requiredReturns i release o) entry.1)' '      decide (owedNaming (requiredReturns i release o) entry.1 ≤ paidNaming i o.outputs entry.2.1 entry.1))'
 m N10 $S 'paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1)' 'paidNaming i o.outputs entry.2.1 entry.1 ≤ owedNaming (requiredReturns i release o) entry.1)' $S '      paidNaming i o.outputs entry.2.1 entry.1 == owedNaming (requiredReturns i release o) entry.1)' '      decide (paidNaming i o.outputs entry.2.1 entry.1 ≤ owedNaming (requiredReturns i release o) entry.1))'
-m N11 $S '(∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →' '(∀ entry ∈ requiredReturns i release o, True →' $S '    entry.2.1 == payer.paymentCredential ||' '    false ||'
+m N11 $S '(∀ entry ∈ requiredReturns i release o, owedToPayer i payer entry.2.1 = false →' '(∀ entry ∈ requiredReturns i release o, True →' $S '    owedToPayer i payer entry.2.1 ||' '    false ||'
 m N12 $S '  placement i release genesis o index x a == some x.lovelace' '  (placement i release genesis o index x a).any (· ≤ x.lovelace)'
 m N13 $S '            exactAssets x [(activeAsset i.hash i.code data.registry data.key, 1)] then some data.deposit' '            true then some data.deposit'
 m N14 $S 'else if registryState release data.registry x then spentState release data.registry o' 'else if registryState release data.registry x then (spentState release data.registry o).map (· + 1)'
@@ -35,9 +35,9 @@ m C2 $S '  x.address == old.address && exactAssets x [(token, 1)] &&' '  exactAs
 m C3 $S '  x.address == old.address && exactAssets x [(token, 1)] &&' '  x.address == old.address && true &&'
 m C4 $S '    checkpointDatum i x == some ⟨aid, state.datumFacts⟩ &&' '    true &&'
 m C5 $S '(fun rest q => rest.erase (some q))' '(fun rest q => rest.filter (fun r => r != some q))'
-m C6 $S '(i.refundTo x.credential).map fun address => (address, x.lovelace)' 'some (x.credential, x.lovelace)'
-m C7 $S '  if paymentNaming i ref x then (i.refundTo' '  if true then (i.refundTo'
-m C8 $S '(i.refundTo x.credential).map fun address => (address, x.lovelace)' '(i.refundTo x.credential).map fun address => (address, 0)' $S '    (q.addr, q.dreg + q.b + q.pool)' '    (q.addr, 0)'
+m C6 $S '(i.ledgerBytes x.address).map fun address => (address, x.lovelace)' 'some (x.credential, x.lovelace)'
+m C7 $S '  if paymentNaming i ref x then (i.ledgerBytes' '  if true then (i.ledgerBytes'
+m C8 $S '(i.ledgerBytes x.address).map fun address => (address, x.lovelace)' '(i.ledgerBytes x.address).map fun address => (address, 0)' $S '    (q.addr, q.dreg + q.b + q.pool)' '    (q.addr, 0)'
 m C9 $S '  unaccounted i release token aid payer old flow state o = []' '  True' $S '  (unaccounted i release token aid payer old flow state o).isEmpty' '  true'
 m C10 $S '    x.lovelace == state.heldValue (i.economicsOf release).checkpoint (i.economicsOf release).registry' '    true'
 # --- scripts
@@ -91,16 +91,17 @@ m B3 $A '  attestationBurnAccepts t o = true ∧ BurnsOnlyChosen t chosen o ∧'
 m P1 $H 'def placesNothing : ObservedOutput → Bool := fun _ => false' 'def placesNothing : ObservedOutput → Bool := fun _ => true'
 m P2 $H '  x.credential == pkh && x.stakingCredential == none && x.assets == [] &&¶    x.datum == .empty && x.lovelace == t.deposit' '  x.assets == []'
 # --- protection
-m T1 Protection.lean '    fee + o.donation' '    fee'
+m T1 Protection.lean '    fee + dues' '    fee'
 m T3 Protection.lean '      Int.ofNat (quantityOf o.inputs asset) + SingularApplicationHeld.Assets.mintQty o.assets asset -' '      Int.ofNat (quantityOf o.inputs asset) -'
-m T2 Protection.lean '    (balanced : balancedB o fee = true) :¶    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o := by' '    (balanced : True) :¶    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o := by'
+m T2 Protection.lean '(balanced : balancedB o fee = true) :¶    PayerKeepsTheRest payer o fee dues ∧ PayerKeepsTheTokens payer o := by' '(balanced : True) :¶    PayerKeepsTheRest payer o fee dues ∧ PayerKeepsTheTokens payer o := by'
 # --- mirrors (a Bool-only edit)
 mm A4-nothingButPaymentsB $S '      isRefund i release o x) &&' '      false) &&'
 mm A4-checkpoint $S '  (unaccounted i release token aid payer old flow state o).isEmpty' '  true'
 mm A4-scripts $S '  (o.assets.invoked.all fun run => d.policies.contains run) &&' '  true &&'
-mm A4-of $H '  o.outputs.all fun x => returnsTo payer x || placed x' '  o.outputs.all fun x => returnsTo payer x'
+mm A4-of $H '  (o.outputs.all fun x => returnsTo payer x || placed x) && donationIsB 0 o' '  (o.outputs.all fun x => returnsTo payer x) && donationIsB 0 o'
 mm A4-burns $H '  o.assets.mint == [(⟨t.policy, chosen⟩, -1)]' '  o.assets.mint.length == 1'
 mm A4-application $A '  accepted i env rp cp release o && nothingButPaymentsB i release genesis payer o &&' '  true && nothingButPaymentsB i release genesis payer o &&'
 mm A4-open $A '  commitmentOpenAccepts t seed o &&' '  true &&'
 mm A4-burn $A '  attestationBurnAccepts t o && burnsOnlyChosenB t chosen o &&' '  true && burnsOnlyChosenB t chosen o &&'
 mm A4-balance Protection.lean '  (namedTokens o).all fun asset =>' '  (namedTokens o).any fun asset =>'
+finish

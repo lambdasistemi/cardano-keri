@@ -71,6 +71,12 @@ denominator positive: `weightsAtMostOne` and `positiveDenominators`, which `rota
 
 ## Controls
 
+One control changes the program, not a receipt. `live.sh` also compiles a copy of the onchain project whose advance
+predicate tallies the witness receipts against the set before the rotation, and runs the same rotations through it. The
+acceptance must fail on W01, which removes one witness, adds one and is receipted by the set after it: keripy accepts
+it and the changed program answers `AdvReceiptQuorumUnsatisfied`. The shipped program's acceptance passes in the same
+run.
+
 `controls.sh` runs on the receipts of the same run, after the matrix: the unmodified receipts pass every reporting path,
 and each mutation of a copy is rejected by the script that reads that receipt, with the stated reason. Among them, an
 ordinary case whose verdict is flipped (I02 on the chain, R01 in the model) fails acceptance as a disagreement that is not

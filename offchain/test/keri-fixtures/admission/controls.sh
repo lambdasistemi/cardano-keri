@@ -134,6 +134,13 @@ if ADMISSION_OUT="$t" "${CMP[@]}" >/dev/null 2>&1; then
   expect_reject "R01 refused by the model: not a named exception (acceptance)" "disagreement is not a named exception: R01 at model" "$t" -- "${MAT[@]}" "$t" "$t/o"
 else echo "FAIL  the flipped model verdict was not readable"; fail=1; fi
 
+# the chain itself with one thing wrong: live.sh compiled and evaluated a copy of the onchain project whose advance predicate tallies the
+# receipts against the witness set before the rotation. W01 removes one witness, adds one and is receipted by the set after it
+t="$(copy)"
+if cp "$EV/other-witness-set/aiken-advance.txt" "$t/aiken-advance.txt" && ADMISSION_OUT="$t" "${ADV[@]}" "$t/aiken-advance.txt" >/dev/null 2>&1; then
+  expect_reject "changed program: the advance predicate tallies the witness set before the rotation, W01 is refused (acceptance)" "disagreement is not a named exception: W01 at Aiken advance_predicate (keripy: accepted; layer: AdvReceiptQuorumUnsatisfied)" "$t" -- "${MAT[@]}" "$t" "$t/o"
+else echo "FAIL  the changed program's verdicts were not readable"; fail=1; fi
+
 # the exact boundary of a named exception: another difference under the same ticket, or another verdict of the same engine, is not covered
 t="$(copy)"; jsonl_edit "$t" lean-thresholds.jsonl "
 import json

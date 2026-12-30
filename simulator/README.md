@@ -19,8 +19,8 @@ editable actions. These are executable model adapters, not transaction builders.
 | Registry player | `Registry.stepFn` and the imported Singular economic judgments | Complete booking/transaction context, full successor world and application flow |
 | Checkpoint associated-system panel | Actual `SysStep` certificates under stored context | Registration origins, whole pending entries, exact consuming receipts, both flow records |
 
-There is no close, no parked state and no revival. Conviction is pending until the associated fold
-consumes its exact request; it does not immediately retire the key. The local
+There is no close, no parked state and no revival. A conviction does not immediately make the key
+terminal: the termination waits until the associated fold consumes its exact request. The local
 player cannot establish that final boundary alone. Use its **associated system**
 panel to select a connected journey, step through its full states and receipts,
 or edit the next command. An edited command has no matching Lean oracle cell
@@ -91,6 +91,7 @@ node simulator/checkpoint-simulator-build.mjs
 node simulator/registry-simulator-build.mjs
 node simulator/scenario-dsl-gate.mjs
 node simulator/checkpoint-simulator-scenario-gate.mjs --selftest
+node simulator/checkpoint-page-state-checks.mjs
 node simulator/registry-simulator-scenario-gate.mjs --selftest
 node simulator/checkpoint-simulator-trace-gate.mjs --selftest
 node simulator/registry-simulator-trace-gate.mjs --selftest
@@ -110,10 +111,75 @@ system rows are checked against the associated system. Fabricated violations
 check that those property checkers can fail. Story clauses and source digests
 must be refreshed only after checking their actual meaning.
 
+`checkpoint-page-state-checks.mjs` holds the words the checkpoint page's own script compares with a
+state to the model's words, and what the page shows to the state of each story step: the state's
+name wherever it is written, the rooms of the states and the edges between them. The hosted step
+"Exact consumer model and simulator" runs it.
+
 After source changes, regenerate both pages and rerun the affected trace,
 scenario, CLI, template and browser checks. `--check` on each builder detects
 stale copies. The architecture gate also verifies the rendered DSL text and
 downloads after a strict documentation build.
+
+## Where each gate runs
+
+Hosted, on every pull request and every push to main (`.github/workflows/ci.yml`,
+job `simulator-gates`, "Simulator gates"). The step "Simulator gates and their
+self-tests" runs `simulator/check-gates.sh`; by hand, with the project's Lean
+toolchain:
+
+```sh
+bash simulator/check-gates.sh                                  # all of the rows below
+node simulator/scenario-dsl-gate.mjs --selftest
+node simulator/checkpoint-simulator-scenario-gate.mjs
+node simulator/checkpoint-simulator-selftest-parts.mjs         # its self-test, in six parts side by side
+node simulator/registry-simulator-scenario-gate.mjs            # also checks the built registry page is current
+node simulator/registry-simulator-scenario-gate.mjs --selftest
+node simulator/checkpoint-simulator-trace-gate.mjs
+node simulator/checkpoint-simulator-trace-gate.mjs --selftest
+node simulator/registry-simulator-trace-gate.mjs
+node simulator/registry-simulator-trace-gate.mjs --selftest
+node simulator/page-text-gate.mjs --selftest                   # what the built pages show, at every step of every story
+```
+
+The step "Exact consumer model and simulator" of the job `lean-proofs` runs
+`bash scripts/check-consumer-design.sh`: the consumer gate and its mutants, the
+checkpoint page's `--check` and the checkpoint system checks.
+That step also runs `simulator/consumer-model-mutants.mjs`: each condition of the model's consumer
+predicate is changed in a copy of its definition, and every change must be noticed. By hand:
+
+```sh
+node simulator/consumer-model-mutants.mjs <receipt directory>
+```
+
+The step "Consumer page browser check" of the job `simulator-gates` runs the consumer page in
+Chromium, with the browser and Playwright of the pinned nixpkgs; it also turns
+itself red with an empty corpus and with a page that lacks one query. By hand:
+
+```sh
+bash simulator/check-browser.sh <screenshot directory>
+```
+
+The required status of main is the job `lean`, which is green only when
+`simulator-gates`, `lean-proofs` and `lean-singular-dependency` all succeed.
+
+`node scripts/check-architecture-scenarios.mjs --selftest` runs in
+`.github/workflows/deploy-docs.yml`, job "Docs build", step "Check architecture
+scenarios and negative controls".
+
+No hosted job runs this one; run it by hand after a change that reaches it:
+
+```sh
+node simulator/checkpoint-system-trace-gate.mjs --selftest     # with the system page actions
+```
+
+A verdict counts only what ran. A loop that counts itself
+(`for (const x of each('name', list))`, `gate-counts.mjs`) is red on an empty
+list and when it is left before the last item, and the self-test of its gate
+hands it nothing and requires that red. A new control of the checkpoint scenario
+self-test, a new counted loop of that gate included, is also added by name to
+`checkpoint-simulator-selftest-roster.txt`: the self-test is red until its own
+list and that one agree.
 
 ## Limits
 

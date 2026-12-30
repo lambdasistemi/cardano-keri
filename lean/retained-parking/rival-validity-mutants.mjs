@@ -17,10 +17,10 @@ def staleReceipts := signed changed.event [1] [10]
 def shortReceipts := signed changed.event [1] []
 def uncommitted := signed {first.event with keys := [3]} [3] [10]
 def otherAid := signed {first.event with aid := 12} [1] [10]
-def wrongSn := signed {first.event with sn := 2} [1] [10]
+def wrongSn := signed {first.event with eventDigest := "wrong-sn", sn := 2} [1] [10]
 def badKind := signed {first.event with kind := .interaction} [1] [10]
 def forged := {seals with signatures := first.signatures}
-def augmented := signed {first.event with keys := [1,3], threshold := .count 2} [1,3] [10]
+def augmented := signed {first.event with eventDigest := "augmented", keys := [1,3], threshold := .count 2} [1,3] [10]
 def weighted := signed {first.event with keys := [1,3], threshold := .weighted [[.key ⟨1,2⟩, .key ⟨1,2⟩]]} [1] [10]
 def badStructure := {seals with structureVerified := false}
 def nestedTip := hg.datum.tip KeyEncoding.symbolic 1
@@ -45,13 +45,21 @@ function check(id, file, name, old, replacement, expression, expected) {
   const changed=expression.replaceAll('SUBJECT','mutated');
   source += `\nnamespace ${id}\n${body.replace(old,replacement)}\ndef honest := ${original}\ndef fault := ${changed}\n#guard honest == ${expected} && fault == ${!expected}\n#eval IO.println s!"${id} baseline={honest} mutant={fault}"\nend ${id}\n`;
 }
-const predicate=(id,old,next,expr,expected)=>check(id,'CheckpointConviction','accepts',old,next,expr,expected);
+// The rule refuses a rival with the digest of the accepted event before anything else counts. A rival
+// made by copying that event must therefore get a digest of its own, or its row tests nothing.
+// `Identical` is the one row where the two are the same event on purpose.
+function predicate(id, old, next, expr, expected) {
+  check(id,'CheckpointConviction','accepts',old,next,expr,expected);
+  const judged = expr.match(/SUBJECT (\{[^}]*\}|\S+) (\S+)$/);
+  assert(judged, id+' must end with the tip and the rival it judges');
+  source += `#guard (${judged[1]} : Tip).writer.eventDigest ${id==='Identical' ? '==' : '!='} ${judged[2]}.event.eventDigest\n`;
+}
 predicate('NoPredecessor','none => false','none => true','SUBJECT incClaim.comparison.tip incRival',false);
 predicate('WrongEpoch','tip.epoch != 0','true','SUBJECT {tip with epoch := 0} alternative',false);
 predicate('WrongTipAid','tip.aid == rival.event.aid','true','SUBJECT {tip with aid := 12} alternative',false);
 predicate('WrongPosition','tip.sn == rival.event.sn','true','SUBJECT tip wrongSn',false);
-predicate('Identical','decide (tip.writer ≠ rival.event)','true','SUBJECT tip first',false);
-predicate('Seals','decide (tip.writer ≠ rival.event)','decide (tip.writer.nextKeys ≠ rival.event.nextKeys)','SUBJECT tip seals',true);
+predicate('Identical','decide (tip.writer.eventDigest ≠ rival.event.eventDigest)','true','SUBJECT tip first',false);
+predicate('Seals','decide (tip.writer.eventDigest ≠ rival.event.eventDigest)','decide (tip.writer.nextKeys ≠ rival.event.nextKeys)','SUBJECT tip seals',true);
 predicate('PartialKeys','Duplicity.rotationValid previous rival','decide (tip.writer.keys = rival.event.keys) && Duplicity.rotationValid previous rival','spendReady alternative && SUBJECT tip alternative',true);
 predicate('OwnValidity','Duplicity.rotationValid previous rival','true','spendReady underSigned && SUBJECT tip underSigned',false);
 const prior='bookingOrigin.inception.predecessor';
@@ -92,7 +100,7 @@ check('MintAtUse','Checkpoint','Env.convictionSpend','.filter env.attestationMin
 check('PresentedOutput','Checkpoint','Env.convictionSpend','(env.presentedSpend epoch sn)','((env.presentedSpend epoch sn).map (fun o => {o with output.index := 1}))','decide (SUBJECT (env 11) 1 1 = some ⟨⟨105, 0⟩, Fixtures.comparison 11 1 1⟩)',true);
 predicate('AugmentedKeys','Duplicity.rotationValid previous rival','decide (rival.event.keys.length = tip.writer.keys.length) && Duplicity.rotationValid previous rival','spendReady augmented && SUBJECT tip augmented',true);
 rotation('WeightedQuorum','signingValid','signed.event.threshold.satisfied signed.event.keys signers','true','weighted',false);
-check('UnsoundSpend','Checkpoint','stepFn','env.acceptsRival l.epoch l.sn = true','(env.comparison l.epoch l.sn).isSome = true','(SUBJECT p (spendEnv underSigned 11) (.convict 7 (pledge underSigned)) 5 (.present rotatedLive)).isSome',false);
+check('UnsoundSpend','Checkpoint','stepFn','env.acceptsRival l.epoch l.sn = true','(env.comparison l.epoch l.sn).isSome = true','(SUBJECT p (spendEnv underSigned 11) (.convict 7 (pledge underSigned)) 5 (.checkpointLive rotatedLive)).isSome',false);
 // A bad constructor alone would leave the existential free to choose another
 // tip. Restrict the input matcher itself and rule out every possible tip.
 data('FlatOnly','KeyReads.matchesDatum','tip.keys.toad == (event.witnessThreshold : Int)',
@@ -110,7 +118,7 @@ example : ¬ ∃ t : Tip, (nestedState.writerData 11).any
   simp [FlatOnly.mutated, hg, EventHistory.datum, WriterDatum.advance, grouped, signed] at matched
 #guard !duplicityAt 1 1 ⟨1, bookingOrigin.inception.predecessor, first⟩ underSigned
 #guard (UnsoundSpend.mutated p (spendEnv underSigned 11) (.convict 7 (pledge underSigned))
-  5 (.present rotatedLive)).map Prod.snd == some (.terminationPending rotatedLive.hash)
+  5 (.checkpointLive rotatedLive)).map Prod.snd == some (.checkpointConvicted rotatedLive.hash)
 `;
 // Thread the existing one-site no-predecessor mutant through the actual spend
 // and edge. The two equivalence checks pin the test harness to the original
@@ -130,8 +138,8 @@ source += judged('Checkpoint', 'Env.acceptsRival', 'acceptsWith',
 source += judged('Checkpoint', 'stepFn', 'stepWith',
   'env.acceptsRival l.epoch l.sn', 'acceptsWith judge env l.epoch l.sn') + '\n';
 source += judged('CheckpointSystemHistory', 'ConvictionEdge', 'edgeWith',
-  'Step p (env aid) (.convict payee commitment) now (.present live) flow (.terminationPending key)',
-  'stepWith judge p (env aid) (.convict payee commitment) now (.present live) = some (flow, .terminationPending key)') + '\n';
+  'Step p (env aid) (.convict payee commitment) now (.checkpointLive live) flow (.checkpointConvicted key)',
+  'stepWith judge p (env aid) (.convict payee commitment) now (.checkpointLive live) = some (flow, .checkpointConvicted key)') + '\n';
 source += `
 example : stepWith accepts = stepFn := rfl
 example (params env aid key before after) :
@@ -139,10 +147,10 @@ example (params env aid key before after) :
   simp only [edgeWith, ConvictionEdge, show stepWith accepts = stepFn from rfl, T7_step_iff_stepFn]
 def payout : Flow := { refund := some {addr := live.refundTo, b := live.bHeld p, pool := live.pool},
                        convictor := some {addr := 7, dreg := p.D} }
-#guard (stepWith accepts p (incEnv 11) incAction 5 (.present live)).isNone
-#guard stepWith NoPredecessor.mutated p (incEnv 11) incAction 5 (.present live) ==
-  some (payout, .terminationPending live.hash)
-example : edgeWith NoPredecessor.mutated p incEnv 11 live.hash incOpened incPending :=
+#guard (stepWith accepts p (incEnv 11) incAction 5 (.checkpointLive live)).isNone
+#guard stepWith NoPredecessor.mutated p (incEnv 11) incAction 5 (.checkpointLive live) ==
+  some (payout, .checkpointConvicted live.hash)
+example : edgeWith NoPredecessor.mutated p incEnv 11 live.hash incOpened incCheckpointConvicted :=
   ⟨live, 5, 7, incPledge, payout, rfl, rfl, by decide, ⟨rfl, by decide⟩, rfl⟩
 #eval IO.println "InceptionEdge honest=refused mutant=pending target=105#0 commitment=consumed"
 end InceptionEdge

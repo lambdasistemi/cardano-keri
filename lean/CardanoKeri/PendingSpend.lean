@@ -14,7 +14,7 @@ namespace CardanoKeri.Application
 
 /-- The termination mint reads the identifier and position from its spent
 checkpoint datum. The ledger identifies that input by transaction and index. -/
-structure PendingSpend where
+structure ConvictedSpend where
   reference : Singular.OutRef
   aid : Nat
   position : Checkpoint.KeyState

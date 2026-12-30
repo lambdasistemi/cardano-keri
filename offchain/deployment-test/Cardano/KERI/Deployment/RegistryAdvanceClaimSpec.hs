@@ -170,7 +170,7 @@ prepare state (Claimed between named) = do
             [one] -> pure one
             other -> fail ("the fold left " <> show (length other) <> " checkpoints")
     live <- case inlineDatumOf liveOut >>= recordedDatumFromData of
-        Just (OrdinaryDatum facts) -> pure facts
+        Just (NoRecordDatum facts) -> pure facts
         other -> fail ("the fold left no ordinary checkpoint: " <> show other)
     -- the datum an advance to each rotation of the log would write, one after the other
     let planned (written, facts) next = do
@@ -197,7 +197,7 @@ prepare state (Claimed between named) = do
         suspendMove =
             move
                 { moveSpent = (liveRef, liveOut)
-                , moveSuccessor = recordedDatumToData (ClaimedDatum live claim)
+                , moveSuccessor = recordedDatumToData (CheckpointClaimedDatum live claim)
                 }
     payer <- walletPayer world
     (suspendTx, _) <-
@@ -208,7 +208,7 @@ prepare state (Claimed between named) = do
                 references
                 payer
                 suspendMove
-                (recordedDatumToData (OrdinaryDatum (oneEpochAfter live successor)))
+                (recordedDatumToData (NoRecordDatum (oneEpochAfter live successor)))
                 (SlotNo (fromInteger claimFrom), SlotNo (fromInteger claimTo))
                 Map.empty
     land world suspendTx
@@ -222,7 +222,7 @@ prepare state (Claimed between named) = do
                 settleMove =
                     move
                         { moveSpent = (claimedRef, claimedOut)
-                        , moveSuccessor = recordedDatumToData (SuspendedDatum live (RecordedRotation (scSn claim) (scDigest claim)))
+                        , moveSuccessor = recordedDatumToData (CheckpointSuspendedDatum live (RecordedRotation (scSn claim) (scDigest claim)))
                         }
             (settleTx, _) <- built (settleAttested params deployment references settler settleMove (SlotNo (fromInteger settleFrom)) Nothing Map.empty)
             land world settleTx
@@ -234,7 +234,7 @@ prepare state (Claimed between named) = do
 
 -- | The second facts, at the epoch one advance of the first would write.
 oneEpochAfter :: CheckpointDatumV2 -> CheckpointDatumV2 -> CheckpointDatumV2
-oneEpochAfter (Live{lvEpoch = epoch}) successor@Live{} = successor{lvEpoch = epoch + 1}
+oneEpochAfter (CheckpointLive{lvEpoch = epoch}) successor@CheckpointLive{} = successor{lvEpoch = epoch + 1}
 oneEpochAfter _ successor = successor
 
 -- | What the planner makes of the next event of the log over the facts given, written by the events before it.
@@ -467,7 +467,7 @@ spec = describe "the registry advance command over a claimed and a suspended che
                     { movedPayee = (walletAddress, premium + stake - treasury)
                     , movedDonation = treasury
                     , movedByPayer = 0
-                    , movedSuccessor = (Just (OrdinaryDatum rotated), preparedLiveCoin prepared - premium)
+                    , movedSuccessor = (Just (NoRecordDatum rotated), preparedLiveCoin prepared - premium)
                     }
         it "is refused by the checkpoint's spend when another valid rotation comes before the claimed one" $
             refusedByTheSpend UnderClaim claimedSecond [first', second']
@@ -487,7 +487,7 @@ spec = describe "the registry advance command over a claimed and a suspended che
                     { movedPayee = (walletAddress, premium)
                     , movedDonation = 0
                     , movedByPayer = bond
-                    , movedSuccessor = (Just (OrdinaryDatum rotated), preparedLiveCoin prepared - premium)
+                    , movedSuccessor = (Just (NoRecordDatum rotated), preparedLiveCoin prepared - premium)
                     }
         it "is refused by the checkpoint's spend when another valid rotation comes before the settled one" $
             refusedByTheSpend Suspended claimedSecond [first', second']

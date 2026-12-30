@@ -22,30 +22,32 @@ structure AdvanceAt (o : Observation) where
   flow : Checkpoint.Flow
   successor : State
   input : namedInput o old.reference = some old
-  step : Step params env action time (.present live) flow successor
-  observed : AdvanceCorrespondence env action (.present live) old o
+  step : Step params env action time (.checkpointLive live) flow successor
+  index : Nat
+  observed : AdvanceCorrespondence env action (.checkpointLive live) old o index
 
 /-- Given the matching input, script and mint, when the decoded reading accepts,
 then the actual ledger mint has quantity +1 for that claim. -/
-private theorem observed_advance_quantity {r : Attestation.AdvanceReads} {kind epoch sn next}
+private theorem observed_advance_quantity {r : Attestation.AdvanceReads} {kind epoch sn next index}
     {old : ObservedOutput} {o : Observation}
     (actual : r.script = old.credential ∧ ∃ read, r.spend kind epoch sn next = some read ∧
-      read.input = old.reference ∧ read.transaction.mint = o.assets.mint)
+      read.input = old.reference ∧ read.transaction.mint = o.assets.mint ∧ read.successor = index)
     (issued : r.attested kind epoch sn next = true) :
-    Assets.mintQty o.assets (r.policy.asset (.spend kind old.credential old.reference)) = 1 := by
-  obtain ⟨script, read, selected, input, mint⟩ := actual
+    Assets.mintQty o.assets
+      (r.policy.asset (.spend (kind.naming index) old.credential old.reference)) = 1 := by
+  obtain ⟨script, read, selected, input, mint, rfl⟩ := actual
   simp only [Attestation.AdvanceReads.attested, selected, Option.any_some, Bool.and_eq_true] at issued
   have one := (Attestation.minted_iff ..).mp issued.2
   simpa only [Assets.mintQty, script, input, mint] using one
 
 /-- Given an executed spend and its ledger observation, when the action is a
 rotation or freeze, then this transaction mints exactly one attestation for its
-actual purpose, checkpoint script and consumed reference. -/
+actual purpose, checkpoint script, consumed reference and successor index. -/
 theorem advance_minted_at_use {o : Observation} (use : AdvanceAt o) {kind next}
     (purpose : advanceUse use.action = some (kind, next)) :
     Assets.mintQty o.assets (use.env.advanceReads.policy.asset
-      (.spend kind use.old.credential use.old.reference)) = 1 := by
-  obtain ⟨p, env, old, l, action, time, flow, successor, _, executed, observed⟩ := use
+      (.spend (kind.naming use.index) use.old.credential use.old.reference)) = 1 := by
+  obtain ⟨p, env, old, l, action, time, flow, successor, _, executed, index, observed⟩ := use
   dsimp at *
   cases executed <;> simp only [advanceUse, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at purpose
   all_goals
@@ -59,9 +61,9 @@ the checkpoint separately accepted the successor keys' deposit authorization. -/
 theorem depositing_rotation_needs_advance_and_intent {o : Observation} (use : AdvanceAt o)
     {target payee} (deposit : use.action = .rotate target .deposit payee) :
     Assets.mintQty o.assets (use.env.advanceReads.policy.asset
-      (.spend .advance use.old.credential use.old.reference)) = 1 ∧
+      (.spend (.advance use.index) use.old.credential use.old.reference)) = 1 ∧
     use.env.depositAuthorized (use.live.epoch + 1) = true := by
-  refine ⟨advance_minted_at_use use (next := target) (by rw [deposit]; rfl), ?_⟩
+  refine ⟨advance_minted_at_use use (kind := .advance) (next := target) (by rw [deposit]; rfl), ?_⟩
   have step := use.step
   rw [deposit] at step
   exact T6_deposit_requires_new_keys _ _ step
@@ -72,8 +74,8 @@ structure CheckpointSpendAt (i : Interpretation) (o : Observation) extends Advan
   registry : Singular.TokenId
   registryParams : Registry.Params
   aid : AID
-  carries : Carries i (activeAsset i.hash i.code registry (i.keyOf aid)) aid old (.present live)
-  value : old.lovelace = (State.present live).heldValue params registryParams
+  carries : Carries i (activeAsset i.hash i.code registry (i.keyOf aid)) aid old (.checkpointLive live)
+  value : old.lovelace = (State.checkpointLive live).heldValue params registryParams
 
 /-- Given two checkpoints spending distinct references in one transaction under
 the same advance policy, with each local state read from its own input datum
@@ -85,9 +87,10 @@ theorem two_checkpoint_spends_need_two_attestations {i : Interpretation} {o : Ob
     (hb : advanceUse b.action = some (kb, nb)) (refs : a.old.reference ≠ b.old.reference)
     (policy : a.env.advanceReads.policy = b.env.advanceReads.policy)
     (names : Attestation.FaithfulNames b.env.advanceReads.policy
-      (.spend ka a.old.credential a.old.reference) (.spend kb b.old.credential b.old.reference)) :
-    let x := a.env.advanceReads.policy.asset (.spend ka a.old.credential a.old.reference)
-    let y := b.env.advanceReads.policy.asset (.spend kb b.old.credential b.old.reference)
+      (.spend (ka.naming a.index) a.old.credential a.old.reference)
+      (.spend (kb.naming b.index) b.old.credential b.old.reference)) :
+    let x := a.env.advanceReads.policy.asset (.spend (ka.naming a.index) a.old.credential a.old.reference)
+    let y := b.env.advanceReads.policy.asset (.spend (kb.naming b.index) b.old.credential b.old.reference)
     Assets.mintQty o.assets x = 1 ∧ Assets.mintQty o.assets y = 1 ∧ x ≠ y := by
   refine ⟨advance_minted_at_use a.toAdvanceAt ha, advance_minted_at_use b.toAdvanceAt hb, ?_⟩
   dsimp only
@@ -113,15 +116,15 @@ theorem top_up_independent_of_evidence (p : Checkpoint.Params) (a b : Checkpoint
     stepFn p a (.topUp amount) now s = stepFn p b (.topUp amount) now s := by
   cases s <;> rfl
 
-/-- Given a pending checkpoint, when unrelated tokens are burned alongside its
+/-- Given a convicted checkpoint, when unrelated tokens are burned alongside its
 release, then its verdict still depends on its own termination approval. -/
-theorem pending_release_with_unrelated_burns (i : Interpretation) (release : PublishedRelease)
+theorem convicted_output_release_with_unrelated_burns (i : Interpretation) (release : PublishedRelease)
     (registry : Singular.TokenId) (input : ObservedOutput) (o : Observation)
     (burns : List (Singular.TokenId × Int))
     (unrelated : ∀ entry ∈ burns, entry.2 < 0 ∧ entry.1.policy ≠ release.applicationPolicy) :
-    pendingReleased i release registry input {o with assets.mint := o.assets.mint ++ burns} =
-      pendingReleased i release registry input o := by
-  unfold pendingReleased
+    convictedOutputReleased i release registry input {o with assets.mint := o.assets.mint ++ burns} =
+      convictedOutputReleased i release registry input o := by
+  unfold convictedOutputReleased
   cases checkpointDatum i input with
   | none => rfl
   | some d =>

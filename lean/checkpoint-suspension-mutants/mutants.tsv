@@ -9,9 +9,8 @@ stake-in	stakeIn := p.stake	stakeIn := 0	suspend_iff	open,balance
 stake-held	.checkpointClaimed _ c => c.stake	.checkpointClaimed _ c => 0	stake_iff_claim	stake,balance
 refund	.checkpointClaimed l ⟨who, r, t, p.stake⟩	.checkpointClaimed { l with refundTo := who } ⟨who, r, t, p.stake⟩	suspend_iff	open
 receipt-time	row.2 ≤ t	row.2 = t	jointBy_iff	confirmed,lateRefutation
-receipt-identity	row.1 == r.digest	true	jointBy_iff	confirmed,wrongAdvance,wrongRefutation,wrongLift
-advance-target	target == c.rotation.sn && e.names	e.names	claimed_base_iff	wrongAdvance
-refute-event	if r = c.rotation then	if r.sn = c.rotation.sn then	refute_iff	wrongRefutation
+receipt-identity	row.1 == r.digest	true	jointBy_iff	confirmed,wrongRefutation,wrongLift
+advance-claimed-number-only	checkpointClaimed l c => refutation p e t l c target op who	checkpointClaimed l c => if target == c.rotation.sn then refutation p e t l c target op who else none	claimed_base_iff	anyNumberAdvance
 slash	some (payee, c.stake - p.treasuryAmount)	some (c.suspender, c.stake - p.treasuryAmount)	refute_iff	advanceRefutes,forgedSuspensionNeverSettles
 retain-claim	p.treasuryAmount⟩, .base s	p.treasuryAmount⟩, .checkpointClaimed l c	refute_iff	noReopen
 early	c.openedAt + p.window ≤ t	c.openedAt ≤ t	settle_iff	maturity
@@ -36,3 +35,5 @@ conviction-refused	(.convict who commitment) t (.checkpointLive l)).map	(.convic
 refutation-pays-whole-stake	some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	some (payee, c.stake), 0⟩	refute_iff	advanceRefutes,forgedSuspensionNeverSettles,selfRefutation
 forfeit-returns-to-claimant	⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	⟨{ f with refund := some { addr := c.suspender, b := p.treasuryAmount } }, 0, some (payee, c.stake - p.treasuryAmount), 0⟩	refute_iff	advanceRefutes,forgedSuspensionNeverSettles,selfRefutation
 split-loses-value	some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	some (payee, c.stake - p.treasuryAmount), 0⟩	refute_iff	balance,advanceRefutes,selfRefutation
+advance-over-a-claim-refused	checkpointClaimed l c => refutation p e t l c target op who	checkpointClaimed _ _ => none	claimed_base_iff	anyNumberAdvance,advanceRefutes
+refute-claimed-event-only	guard (e.opensNext l.epoch l.sn r &&	guard (r == c.rotation && e.opensNext l.epoch l.sn r &&	refute_iff	reusedKeysRefutation

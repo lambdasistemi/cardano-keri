@@ -21,16 +21,16 @@ lake env bash rotation-successor-mutants/run.sh
 
 | Mutant | Edit | Probe | Theorems that must break |
 | --- | --- | --- | --- |
-| `credential-dropped` | the successor's script credential is no longer compared | `offScript` | `checkpoint_token_leaves_the_script_refused`, `earlier_refutation_off_the_script_refused` |
-| `stake-credential-dropped` | the stake credential is no longer required absent | `staked` | `successor_with_a_stake_credential_refused`, `earlier_refutation_off_the_script_refused` |
-| `lovelace-dropped` | the successor's lovelace is no longer compared | `hollow` | `checkpoint_value_leaves_the_successor_refused`, `earlier_refutation_value_refused` |
-| `other-assets-allowed` | the successor may hold assets beside the token | `padded` | `successor_with_another_asset_refused`, `earlier_refutation_value_refused` |
+| `credential-dropped` | the successor's script credential is no longer compared | `offScript` | `checkpoint_token_leaves_the_script_refused`, `advance_off_the_script_refused` |
+| `stake-credential-dropped` | the stake credential is no longer required absent | `staked` | `successor_with_a_stake_credential_refused`, `advance_off_the_script_refused` |
+| `lovelace-dropped` | the successor's lovelace is no longer compared | `hollow` | `checkpoint_value_leaves_the_successor_refused`, `advance_value_refused` |
+| `other-assets-allowed` | the successor may hold assets beside the token | `padded` | `successor_with_another_asset_refused`, `advance_value_refused` |
 | `value-off-by-one` | the guard asks one lovelace more than the state holds | `honest` | `honest_successor_meets_both_guards` |
 | `script-credential-shifted` | the guard asks another credential than the spent output's | `honest` | `honest_successor_meets_both_guards` |
 | `spent-value-dropped` | the spent output of a carried advance need not hold its state | `spentOverfunded` | `advance_spent_output_holds_its_state` |
-| `suspension-script-dropped` | the carried step no longer states the successor at the script | none | `earlier_refutation_off_the_script_refused` |
-| `suspension-value-dropped` | the carried step no longer states the successor's value | none | `earlier_refutation_value_refused` |
-| `suspension-premise-vacuous` | the carried step's successor premise applies to no action | none | `earlier_refutation_off_the_script_refused`, `earlier_refutation_value_refused` |
+| `suspension-script-dropped` | the carried step no longer states the successor at the script | none | `advance_off_the_script_refused` |
+| `suspension-value-dropped` | the carried step no longer states the successor's value | none | `advance_value_refused` |
+| `suspension-premise-vacuous` | the carried step's successor premise applies to no action | none | `advance_off_the_script_refused`, `advance_value_refused` |
 | `spent-holds-vacuous` | the premise on the spent output applies to no action | none | `advance_spent_output_holds_its_state` |
 | `token-binding-dropped` | the carried advance names any token and need not find it in the spent output | none | `advance_token_is_the_identifiers` |
 | `token-identity-dropped` | the carried advance's token is no longer the identifier's (registry policy and name) | none | `advance_token_is_the_identifiers` |

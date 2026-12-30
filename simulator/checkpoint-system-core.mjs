@@ -214,10 +214,12 @@ function advanceDatum(spent, event) {
 }
 
 // The live datum carries one predecessor. The conviction does not walk the log.
-function matchesWriter(aid, epoch, datum, tip) {
+function matchesWriter(aid, epoch, datum, tip, maxEquivocators) {
   const last = datum.writer, keys = tip.keys;
   const singletonKeys = values => values.map(value => [value]);
-  return E.equal(tip.previous, datum.previous) && E.equal(tip.writer, last) &&
+  // The tip is one of this registry: it carries the rule the registry was created with.
+  const profile = maxEquivocators === undefined ? 'abandoned' : {joint: {policy: {maxEquivocators}}};
+  return E.equal(tip.profile, profile) && E.equal(tip.previous, datum.previous) && E.equal(tip.writer, last) &&
     E.equal(tip.aid, aid) && E.equal(tip.aid, last.aid) && tip.epoch === epoch && tip.sn === last.sn &&
     E.equal(keys.curKeys, singletonKeys(last.keys)) && E.equal(keys.curThreshold, last.threshold) &&
     E.equal(keys.nextKeys, singletonKeys(last.nextKeys)) && E.equal(keys.nextThreshold, last.nextThreshold) &&
@@ -283,7 +285,7 @@ function transition(p,table,state,command) {
     if(C.actionKind(a.action)==='convict') {
       const {epoch, sn} = row.state.checkpointLive.l;
       conviction = C.observedSpend(env, a.aid, epoch, sn);
-      require(conviction && matchesWriter(a.aid, epoch, row.writerDatum, conviction.comparison.tip), 'checkpoint-rotation-writer-mismatch');
+      require(conviction && matchesWriter(a.aid, epoch, row.writerDatum, conviction.comparison.tip, state.maxEquivocators), 'checkpoint-rotation-writer-mismatch');
       const c=a.action.convict.commitment;
       require(E.equal(openAt(state,c.marker),c)&&E.equal(c.aid,a.aid)&&c.deployment===state.deployment,'checkpoint-commitment-not-open');
       state=retire(state,c.marker);

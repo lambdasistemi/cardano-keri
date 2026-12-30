@@ -91,11 +91,22 @@ export function rotationValid(prior, signed) {
     signed.event.aid === prior.aid && prior.sn < signed.event.sn && signingValid(prior, signed) && receiptsValid(prior, signed);
 }
 
+// The rule a registry is created with, for one rotation: Lean's WitnessProfile.rotation. A registry
+// with a fault bound also asks for receipts of more than half of the previous roster plus the bound.
+function registryAdmits(profile, prior, signed) {
+  if (!rotationValid(prior, signed)) return false;
+  if (profile === 'abandoned') return true;
+  const receipts = verifiedSigners(signed.event, signed.receipts);
+  const outgoing = prior.witnesses.filter(w => receipts.includes(w));
+  const required = (BigInt(prior.witnesses.length) + profile.joint.policy.maxEquivocators) / 2n + 1n;
+  return required <= BigInt(outgoing.length);
+}
+
 export function acceptsComparison(comparison) {
   const {tip, rival} = toInternal(comparison);
   return tip.previous !== null && tip.epoch !== 0n &&
     tip.aid === rival.event.aid && tip.sn === rival.event.sn &&
-    rotationValid(tip.previous, rival) && tip.writer.eventDigest !== rival.event.eventDigest;
+    registryAdmits(tip.profile, tip.previous, rival) && tip.writer.eventDigest !== rival.event.eventDigest;
 }
 
 // CheckpointConviction.Fixtures.comparison with the symbolic key interpretation.
@@ -111,6 +122,6 @@ export function convictionFixture(identifier, epoch, sequence) {
     witnesses: [], toad: 0n};
   const event = {...writer, eventDigest: `sibling/${aid}/${sn}`, nextKeys: [aid + 1n]};
   return toWire({output: {tx: 105n + (aid > 11n ? aid - 11n : 0n), index: 0n},
-    comparison: {tip: {aid, epoch: e, sn, keys, previous, writer},
+    comparison: {tip: {aid, epoch: e, sn, keys, previous, writer, profile: 'abandoned'},
       rival: {event, structureVerified: true, signatures: [{signer: aid, event, verified: true}], receipts: []}}});
 }

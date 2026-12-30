@@ -40,6 +40,7 @@
       {
         "comparison": {
           "tip": {
+            "profile": "abandoned",
             "aid": 11,
             "epoch": 1,
             "sn": 1,

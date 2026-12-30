@@ -39,7 +39,8 @@ flowchart TD
 
 In the Lean model, a reachable conviction establishes duplicity for the rival
 the convictor presents. Given authenticated openings of both signed bodies, a
-valid sibling at the same position passes the comparison when its own digest
+sibling at the same position that this registry would have admitted as the
+rotation passes the comparison when its own digest
 differs from the live writer’s. A second decoding of the same body has the
 same digest. Production validators still need to establish these openings. The convictor must also reveal the matching open
 commitment and mint one enforcement token and one entitlement token for this spend. The Singular folder
@@ -335,8 +336,7 @@ flowchart LR
 
 ### Making a convicted checkpoint's key terminal
 
-As a relying party, I want the key of a checkpoint convicted under KERI's duplicity
-rule to become terminal for good in its registry, so that no checkpoint for its key
+As a relying party, I want the key of a convicted checkpoint to become terminal for good in its registry, so that no checkpoint for its key
 can ever be served again, and I want nobody to be able to end an identity whose
 checkpoint was not convicted. As anyone watching the chain, I can carry a convicted checkpoint's termination through the booking and the fold myself, without anyone's signature, and keep what the booking frees as my premium.
 

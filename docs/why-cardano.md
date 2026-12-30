@@ -93,7 +93,9 @@ proved in `lean/CardanoKeri/Checkpoint.lean`. None of them is shipped on
   no rotation will ever come.
 - **Proven duplicity is permanent.** Two different valid witnessed rotations of
   one identifier at one sequence number, against the same earlier commitments,
-  are a KERI verdict, not an opinion, so the chain makes it final. An accepted
+  are a KERI verdict, not an opinion, and once the chain accepts the proof it is
+  final. A registry with a witness fault bound accepts it only when the earlier
+  witnesses signed both. An accepted
   conviction leaves the checkpoint convicted with no way back and pays the
   conviction bond — the stake posted against exactly this proof — to the payee
   of the entitled commitment; the consuming fold that follows makes the

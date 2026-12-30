@@ -888,6 +888,9 @@ change policy and the transaction builders implement the claim, with the earlier
 under [the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it),
 and the devnet journeys exercise that: a refutation by the claimed rotation, an earlier
 refutation, a settlement, a lift, and a conviction during a claim.
+That conviction is the validators' conviction: in a registry with a witness fault bound they do not yet ask
+the rival for the outgoing minimum of the earlier witnesses, which the model asks
+([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
 
 The position here corresponds to the checkpoint's sequence number. In those validators, while
 a claim is open an advance is accepted only to the claimed rotation, with its digest; an earlier

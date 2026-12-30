@@ -1,4 +1,23 @@
 <!--
+Sync impact report, 2026-12-28: 2.4.0 -> 3.0.0. Major: principle VI changes
+incompatibly. A validator that convicts on exactly KERI's duplicity conformed
+until now; in a registry with a witness fault bound it no longer does.
+Authority: the operator's rulings of 2026-12-28. To "Should a conviction also
+require enough of the old witnesses, so that a late rival rotation without them
+is ignored?": "ok, make sure the lean model capture this". To "Does your new
+rule replace the September decision, accepting that an identity KERI would
+condemn can survive on Cardano?": "yes".
+Replaced in part: the ruling of 2026-09-11 (Lean correspondence register,
+entry 3), for registries with a witness fault bound.
+Amended, principle VI: the condition on terminal records and the accepted cost.
+Amended, principle XIV: the outgoing minimum binds a conviction.
+Amended, Governance: the list of recorded instructions adds 2026-12-28.
+Dependent guidance synchronized: `lean/EXTERNAL-PREMISES.md` and the pages
+listed in the pull request.
+Dependent guidance not synchronized: the validators and the builders
+([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
+-->
+<!--
 Sync impact report, 2026-12-12: 2.3.0 -> 2.4.0. Minor: principle XIV is
 materially expanded with the suspension of a checkpoint superseded by an
 authentic rotation. Authority: the operator's rulings of 2026-12-12 on #725:
@@ -169,15 +188,25 @@ identity which no key event expresses is a wrong design, not an
 unfinished one.
 
 **Corollary — tombstones are allowed under conformance** (amended
-2026-09-11; until then this corollary read "no tombstones, ever").
+2026-09-11 and 2026-12-28; until the first of these this corollary read "no
+tombstones, ever").
 Terminality of conviction may be recorded as the registry's own lifecycle
-state, a convicted leaf or a retired key, on one condition: the validator's
-conviction predicate conforms to KERI's definition of duplicity as the
-pinned specification states it (the Lean correspondence register, entry 3).
+state, a convicted leaf or a retired key, on one condition: every conviction
+the validator accepts is a duplicity as the pinned specification defines it
+(the Lean correspondence register, entry 3).
 What is recorded is the projection's refusal to serve the identifier again,
 not a verdict KERI would not pronounce, and the convict transaction in ledger
 history remains the evidence. A terminal record written by a predicate that
 does not conform is still a violation.
+
+A registry with a witness fault bound also asks for the outgoing witness
+minimum (principle XIV) before it records a conviction. Every conviction is
+still a duplicity as KERI defines it. A duplicity without that evidence is not
+denied: it is not recorded. **The accepted cost: an identity KERI would condemn
+can survive in such a registry.** This replaces, by the operator's ruling of
+2026-12-28, the aim taken up by the ruling of 2026-09-11 that no identity KERI
+would condemn survives on Cardano because the predicate is narrower. The rest
+of that ruling stands, and in a registry without a bound it stands in full.
 
 **Corollary — duplicate projections are not forgeries** (amended
 2026-12-08 to follow entry 2 of the Lean correspondence register; until
@@ -422,6 +451,14 @@ keys can sign both branches, two qualifying quorums for that predecessor share
 an honest witness. The assumption covers the lifetime of those keys. Progress
 requires M available signers. A genuine handover may remain ineligible forever.
 
+The outgoing minimum also binds a conviction (2026-12-28). A rival rotation
+convicts only if the registry would have accepted it as the rotation from the
+same predecessor: the same bound, the same authenticated predecessor roster,
+with receipts over the rival's own signed bytes. In every conviction of such a
+registry more than F historical witnesses have therefore signed both branches.
+A rival that lacks these receipts has no effect as a conviction, even when it
+proves a duplicity (principle VI states this cost).
+
 Enrollment requires a nonempty inception witness roster and an inception tally
 between one and the roster size, supported by distinct witness receipts. Every rotation from
 inception through the claimed tip must qualify. Later evidence may complete a
@@ -458,7 +495,7 @@ a missing quorum. The claimant's bond and the window are security parameters,
 large and long enough that a false claim is unbearably expensive; their values
 are open ([#725](https://github.com/lambdasistemi/cardano-keri/issues/725));
 the model is `lean/CardanoKeri/Freshness/`. Conviction for duplicity remains
-under principle VI.
+under principle VI, with the outgoing minimum above.
 
 This protection starts in newly created registries. Old registries are abandoned.
 There is no migration, inherited admission, or policy epoch. A consumer seeking
@@ -504,8 +541,8 @@ See [Joint Confirmed Witness Rotation, §11.5.2](https://raw.githubusercontent.c
 
 This constitution gates all spec/plan/tasks decisions: a plan that
 violates a principle is reworked, not excepted. It records the operator's
-instructions of 2026-09-11, 2026-10-30, 2026-11-24, 2026-12-03, 2026-12-08
-and 2026-12-12 and supersedes conflicting repository guidance and
+instructions of 2026-09-11, 2026-10-30, 2026-11-24, 2026-12-03, 2026-12-08,
+2026-12-12 and 2026-12-28 and supersedes conflicting repository guidance and
 prior owner interpretations; an agent or reviewer cannot grant itself an
 exception, and only a later explicit ruling amends it. Amendments are made
 by PR stating the authority, the rationale, the affected principles and the
@@ -515,4 +552,4 @@ expanded principle, a patch for a clarification. Per-issue specs defer to
 this document on conflict. The open escalations live in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
 
-**Version**: 2.4.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-12
+**Version**: 3.0.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-28

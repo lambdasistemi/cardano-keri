@@ -91,6 +91,13 @@ assessed.push({
   rule: 'Project every consumer identity case into the Aiken suite.', tickets: [576, 569],
   main: projection('main'), january: projection('january'),
 });
+// Rules the model has and the validators do not: the report may never be silent about them.
+for (const required of [
+  'In a registry with a witness fault bound, a rival convicts',
+  'Any rotation the checkpoint would accept without the claim refutes it',
+]) {
+  if (!assessed.some(row => row.rule.startsWith(required))) throw Error('The conformance report must state this rule: ' + required);
+}
 function formatRow(row) {
   const gap = [row.main, row.january].some(cell => cell.coverage !== 'enforced');
   if (gap && !row.tickets.length && !row.noTicket) {

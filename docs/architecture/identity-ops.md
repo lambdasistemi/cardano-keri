@@ -384,8 +384,10 @@ not by duplicity, while two establishment events at one sequence is duplicity
 and KERI's only answer is permanent distrust. A clearable conviction would be
 the chain inventing a recovery KERI lacks.
 
-Producing the evidence is narrow: only a holder of the pre-committed keys could have signed the second rotation, and each rotation needs the receipts of its own derived witnesses at its own threshold; the comparison does not itself require the two receipt sets to overlap. Presenting it is not: once the evidence exists, any party that holds the duplicity proof and an eligible commitment can submit the conviction. The residual is real and bounded: a
-next-key thief with `toad` colluding witnesses can convict the identity she
+Producing the evidence is narrow: only a holder of the pre-committed keys could have signed the second rotation, and each rotation needs the receipts of its own derived witnesses at its own threshold; in the model, a registry with a witness fault bound also requires the outgoing minimum of the earlier witnesses on each, so the two receipt sets overlap in more than F of them. Presenting it is not: once the evidence exists, any party that holds the duplicity proof and an eligible commitment can submit the conviction. The residual is real and bounded: a
+next-key thief needs, in such a registry and once the checkpoint validator asks
+for that minimum ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573); it does not yet), the outgoing minimum of the earlier
+witnesses, and can then convict the identity she
 already controls under KERI and take `D_reg` on the way out. Exposure is
 `D_reg` and the witness set the controller chose.
 

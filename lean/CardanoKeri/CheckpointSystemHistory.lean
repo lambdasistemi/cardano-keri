@@ -846,6 +846,24 @@ theorem conviction_establishes_duplicity {p env before after aid key}
       subst comparison
       exact ⟨previous, writer, observed, stored, presented, minted, prior, judged⟩
 
+/-- Given any reachable system, when a conviction is executed on a comparison, then its rival is a
+rotation: a second inception of the identifier is shown by no conviction. -/
+theorem conviction_rival_is_never_an_inception {p env before after aid key comparison}
+    (reach : SysReach p env before) (edge : ConvictionEdge p env aid key before after)
+    (shown : (env aid).comparison key.epoch key.sn = some comparison) :
+    comparison.rival.event.kind = .rotation := by
+  obtain ⟨_, _, _, _, selected, _, _, _, accepted, _⟩ :=
+    conviction_compares_authenticated_writer reach edge
+  rw [shown] at selected
+  cases selected
+  unfold CheckpointConviction.accepts at accepted
+  split at accepted
+  · cases accepted
+  · simp only [Bool.and_eq_true] at accepted
+    have valid := WitnessProfile.rotation_valid accepted.1.2
+    simp only [Duplicity.rotationValid, Bool.and_eq_true, decide_eq_true_eq] at valid
+    exact valid.1.1.1.1.1.2
+
 /-! ## Identifiers that are keys
 
 The kind of an identifier is what its derivation code says. A key that cannot rotate (codes `B`,

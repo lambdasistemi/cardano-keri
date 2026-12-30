@@ -184,6 +184,12 @@ row('noBoundTreatedAsABoundOfZero',
   ['advance', 'WitnessProfile.rotation .abandoned noBoundPrior noBound.rival',
     'changed CardanoKeri.JointWitnessRotation.accepts .abandoned noBoundPrior noBound.rival', true]]);
 
+// The kind of the event: without it an inception at the spent position would be a rival.
+row('anInceptionMayBeARival',
+  copy('Duplicity', 'rotationValid', 'changedValid', ['decide (signed.event.kind = .rotation) &&', 'true &&']) +
+  copy('WitnessQuorum', 'accepts', 'changed', ['rotationValid prior candidate &&', 'changedValid prior candidate &&']),
+  both('inceptionAsRival', 'underWith changed', false));
+
 // A key that cannot rotate. The opening's binding is threaded through copies of the two
 // definitions that read it.
 // Spelled out: under CardanoKeri.Checkpoint the short name Evidence is the conviction rival.

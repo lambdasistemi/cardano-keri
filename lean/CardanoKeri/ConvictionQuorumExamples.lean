@@ -413,6 +413,13 @@ theorem unbounded_registry_reaches_conviction_without_a_common_witness :
     commonWitnesses previous.predecessor version observed.rival == []
   | _, _ => false
 
+-- An inception at the spent position, with everything else as the second version has it, is refused:
+-- a rival is a rotation.
+def inceptionAsRival : SignedEvent :=
+  signed { rival.event with kind := .inception } [11] [11, 12, 13]
+
+#guard !accepts (spent (.joint policy)) inceptionAsRival && !accepts (spent .abandoned) inceptionAsRival
+
 /-! ## Identifier kinds -/
 
 open Application.InceptionPrefix (kindOf)

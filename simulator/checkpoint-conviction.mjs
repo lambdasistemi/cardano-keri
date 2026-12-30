@@ -91,14 +91,19 @@ export function rotationValid(prior, signed) {
     signed.event.aid === prior.aid && prior.sn < signed.event.sn && signingValid(prior, signed) && receiptsValid(prior, signed);
 }
 
-// The rule a registry is created with, for one rotation: Lean's WitnessProfile.rotation. A registry
+// The rule a registry is created with: none, or its fault bound.
+export function registryProfile(maxEquivocators) {
+  return maxEquivocators === undefined ? 'abandoned' : {joint: {policy: {maxEquivocators}}};
+}
+
+// That rule for one rotation, an advance's or a rival's: Lean's WitnessProfile.rotation. A registry
 // with a fault bound also asks for receipts of more than half of the previous roster plus the bound.
-function registryAdmits(profile, prior, signed) {
+export function registryAdmits(profile, prior, signed) {
   if (!rotationValid(prior, signed)) return false;
   if (profile === 'abandoned') return true;
   const receipts = verifiedSigners(signed.event, signed.receipts);
   const outgoing = prior.witnesses.filter(w => receipts.includes(w));
-  const required = (BigInt(prior.witnesses.length) + profile.joint.policy.maxEquivocators) / 2n + 1n;
+  const required = (BigInt(prior.witnesses.length) + BigInt(profile.joint.policy.maxEquivocators)) / 2n + 1n;
   return required <= BigInt(outgoing.length);
 }
 

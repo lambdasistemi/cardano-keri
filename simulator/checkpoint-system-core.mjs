@@ -5,7 +5,7 @@
  * Local Checkpoint integers retain that simulator's explicit safe-Number bound.
  * Registry values use exact wire integers. Schema errors are not model refusals. */
 import * as C from './checkpoint-simulator-core.mjs';
-import { nextRuleFits } from './checkpoint-conviction.mjs';
+import { nextRuleFits, registryAdmits, registryProfile } from './checkpoint-conviction.mjs';
 import * as R from './registry-simulator-core.mjs';
 import * as W from './registry-wire.mjs';
 import * as E from './registry-economic-core.mjs';
@@ -218,20 +218,11 @@ function matchesWriter(aid, epoch, datum, tip, maxEquivocators) {
   const last = datum.writer, keys = tip.keys;
   const singletonKeys = values => values.map(value => [value]);
   // The tip is one of this registry: it carries the rule the registry was created with.
-  const profile = maxEquivocators === undefined ? 'abandoned' : {joint: {policy: {maxEquivocators}}};
-  return E.equal(tip.profile, profile) && E.equal(tip.previous, datum.previous) && E.equal(tip.writer, last) &&
+  return E.equal(tip.profile, registryProfile(maxEquivocators)) && E.equal(tip.previous, datum.previous) && E.equal(tip.writer, last) &&
     E.equal(tip.aid, aid) && E.equal(tip.aid, last.aid) && tip.epoch === epoch && tip.sn === last.sn &&
     E.equal(keys.curKeys, singletonKeys(last.keys)) && E.equal(keys.curThreshold, last.threshold) &&
     E.equal(keys.nextKeys, singletonKeys(last.nextKeys)) && E.equal(keys.nextThreshold, last.nextThreshold) &&
     E.equal(keys.witnesses, singletonKeys(datum.witnesses)) && E.equal(keys.toad, last.witnessThreshold);
-}
-
-function acceptsRotation(prior, signed, maxEquivocators) {
-  if (!C.rotationValid(prior, signed)) return false;
-  if (maxEquivocators === undefined) return true;
-  const signers = C.verifiedSigners(signed.event, signed.receipts);
-  const outgoing = prior.witnesses.filter(w => signers.includes(w)).length;
-  return BigInt(outgoing) * 2n > BigInt(prior.witnesses.length) + BigInt(maxEquivocators);
 }
 
 function rotationWriter(writers, row, action, maxEquivocators) {
@@ -243,7 +234,7 @@ function rotationWriter(writers, row, action, maxEquivocators) {
   const next = writers.rotations.find(r => E.equal(r.aid, row.aid) && r.epoch === live.epoch &&
     r.sn === live.sn && r.signed.event.sn === target);
   const prior = commitments(row.writerDatum);
-  require(last.sn === live.sn && next && acceptsRotation(prior, next.signed, maxEquivocators), 'checkpoint-rotation-writer-mismatch');
+  require(last.sn === live.sn && next && registryAdmits(registryProfile(maxEquivocators), prior, next.signed), 'checkpoint-rotation-writer-mismatch');
   return kind === 'freeze' ? row.writer : {rotation: {previous: row.writer, event: next.signed}};
 }
 

@@ -260,7 +260,7 @@ which the release does not implement, and a rotation clears that.
 There is no pause, no parking and no revival. Only a conviction is final.
 Whether an owner who stops maintaining a checkpoint should recover its bonds
 and pool is an open economic question: today they leave a live checkpoint
-only through rotation premiums, a freeze and conviction.
+only through rotation premiums, a freeze, a settled claim and conviction.
 
 ## Freeze
 

@@ -4,7 +4,7 @@ A person who wants `ckeri` without building it downloads a release package and c
 
 !!! warning "Not for mainnet"
     The released `ckeri` is for test networks. What a release does is on
-    [What 0.7.0 does](../what-it-does.md).
+    [What the release does](../what-it-does.md).
 
 `ckeri` ships self-contained Linux binaries for every tagged release.
 

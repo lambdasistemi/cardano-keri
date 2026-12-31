@@ -10,8 +10,8 @@ Both things put KERI data on Cardano. They answer different questions, and only
 one of them needs a blockchain at all.
 
 !!! abstract "Where this page stands"
-    The comparison with anchoring is about what cardano-keri 0.7.0 does: its
-    validators verify KERI cryptography ([What 0.7.0 does](what-it-does.md)). The list of what a checkpoint
+    The comparison with anchoring is about what the release does: its
+    validators verify KERI cryptography ([What the release does](what-it-does.md)). The list of what a checkpoint
     buys under **leg 1** describes the [accepted design](architecture/follow-one-identity.md)
     — the Lean machine proved in September 2026 — and says so item by item.
 

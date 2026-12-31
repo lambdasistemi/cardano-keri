@@ -10,7 +10,7 @@ risk. Preprod is redeployed once, at the end. Issues and the wiki from
 September 2026 name this plan after the first milestone's code followed by the
 word *return*: the return, inside the first milestone, from an abandoned
 enforcement economy to a checkpoint that only projects key state. Part of it is
-released: [What 0.7.0 does](what-it-does.md) says which part.
+released: [What the release does](what-it-does.md) says which part.
 
 ## The milestone
 

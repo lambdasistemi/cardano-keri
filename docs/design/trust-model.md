@@ -11,10 +11,13 @@ itself. It verifies the event evidence supplied in a transaction.
     Two sections, headed **Version 1 (history)**, describe the programs published
     on preprod on 2026-07-28, whose validators are no longer in the source tree.
     The rest describes the Lean model of `lean/CardanoKeri/Checkpoint.lean` and
-    says where cardano-keri 0.7.0 differs from it. The largest difference is the
+    says where the release differs from it. The largest difference is the
     conviction: the model judges a rival rotation under its own rules against the
-    previous commitments, and the checkpoint validator of 0.7.0 does not yet (see
-    [The projection law](#the-projection-law)).
+    previous commitments, and the checkpoint validator of the release does not yet
+    (see [The projection law](#the-projection-law)). The release also lets anyone
+    claim a later rotation that lacks its receipts, which can suspend the
+    checkpoint; this page does not describe that:
+    [suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint).
 
 ## The projection law
 
@@ -41,10 +44,11 @@ Two consequences that shape the whole trust boundary:
   model, the conviction checks the rival under its own rules against the
   previous commitments carried by the live checkpoint, and every conviction in
   a reachable modeled execution establishes a KERI duplicity. The checkpoint
-  validator of 0.7.0 does not yet apply that rule: it judges the rival against
+  validator of the release does not yet apply that rule: it judges the rival against
   the spent checkpoint's own key state (the same identifier and position, the
   revealed keys, a quorum under the checkpoint's signing rule, receipts under
-  the checkpoint's witness rule, and a different next commitment). The
+  the checkpoint's witness rule, and a difference in at least one of the signing
+  threshold, the next keys, their threshold or the witness threshold). The
   predicate that follows the model is in the on-chain library, tested against
   the model's rows, and no validator calls it yet
   ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)). A valid conflict at that

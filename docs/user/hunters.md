@@ -1,12 +1,15 @@
 # Hunters
 
 !!! info "Partly a plan"
-    The checkpoint validator of cardano-keri 0.7.0 accepts a hunter's freeze, the
+    The checkpoint validator of the release accepts a hunter's freeze, the
     controller's deposit rotation that unfreezes and a top-up of the pool, each as
-    one transaction, and they run on a local test chain. `ckeri` 0.7.0 has no
-    command that builds them, no hunter service exists, and none of it is deployed
-    on preprod. The rest of this page is the plan for that role: see
-    [What 0.7.0 does](../what-it-does.md) for the released system.
+    one transaction, and they run on a local test chain. It also accepts a claim
+    on a later rotation that lacks its receipts, whose settlement pays the
+    claimant the freeze bond ([suspend a
+    checkpoint](../what-it-does.md#suspend-a-checkpoint)). `ckeri` has no command
+    that builds any of these, no hunter service exists, and none of them has a
+    record on preprod. The rest of this page is the plan for that role: see
+    [What the release does](../what-it-does.md) for the released system.
 
 For the ordinary funded rotation, see [Rotate and read again](registry-journey.md#rotate-and-read-again).
 
@@ -55,9 +58,11 @@ closer chooses *when* the reap (the owner's close, a rotation by the next
 keys) happens, never *who* is paid: a copied reap with the payee rewritten
 is refused.
 
-The earlier freeze-for-lag, ACTIVE to ARMED with a deadline and a claim, is
-gone: nothing arms, waits or claims. The freeze that remains is what a hunter
-takes when the owner's pool has run dry, in a single transaction.
+The earlier freeze-for-lag, ACTIVE to ARMED with a deadline, after which the
+hunter claimed the bond, is gone: a freeze arms nothing and waits for nothing.
+The freeze that remains is what a hunter takes when the owner's pool has run
+dry, in a single transaction. The claim that suspends a checkpoint is another
+step.
 
 See [Rotate and read again](registry-journey.md#rotate-and-read-again), [Poison](poison.md), and the
 [consumer checklist](consumer-checklist.md).

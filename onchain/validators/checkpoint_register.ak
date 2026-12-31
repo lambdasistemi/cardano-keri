@@ -128,7 +128,7 @@ validator checkpoint_register(
 ) {
   spend(
     _datum: Option<Data>,
-    redeemer: Data,
+    redeemer: SpendRedeemer,
     own_ref: OutputReference,
     tx: Transaction,
   ) {
@@ -136,12 +136,11 @@ validator checkpoint_register(
     expect freeze_bond_valid(freeze_bond)
     expect premium >= 0
     expect window > 0 && 0 < treasury_amount && treasury_amount <= stake
-    expect spend_redeemer: SpendRedeemer = redeemer
     let registry = RegistryIdentity {
       policy: state_policy,
       name: registry_name,
     }
-    when spend_redeemer is {
+    when redeemer is {
       Advance { payee_output_index, bond, successor_index } -> {
         expect
           ran_rotation_check(

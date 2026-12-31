@@ -179,6 +179,7 @@ test two_bookings_of_one_key_with_one_termination_approval_minted_are_refused() 
 /// output of the transaction, applied to the scenario's registry and
 /// application.
 fn released(tx: Transaction) -> Bool {
+  expect action: checkpoint_register.SpendRedeemer = builtin.constr_data(5, [])
   checkpoint_register.checkpoint_register.spend(
     state_policy(),
     registry_name(),
@@ -195,7 +196,7 @@ fn released(tx: Transaction) -> Bool {
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    builtin.constr_data(5, []),
+    action,
     requests.convicted_reference(),
     tx,
   )

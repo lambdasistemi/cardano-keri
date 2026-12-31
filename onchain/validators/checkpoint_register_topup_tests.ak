@@ -48,6 +48,7 @@ use topup_fixture.{
 // The validators are called here: a fixture module cannot import them.
 
 fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
+  expect action: checkpoint_register.SpendRedeemer = redeemer
   checkpoint_register.checkpoint_register.spend(
     state_policy(),
     registry_name(),
@@ -64,7 +65,7 @@ fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    redeemer,
+    action,
     spent_ref(),
     tx,
   )

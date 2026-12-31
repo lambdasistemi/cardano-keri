@@ -335,6 +335,7 @@ fn spend_of(c: Case, tx: Transaction) -> Bool {
       [builtin.i_data(c.payee_index), builtin.i_data(c.successor_index)],
     )
   }
+  expect action: checkpoint_register.SpendRedeemer = kind
   checkpoint_register.checkpoint_register.spend(
     sv.state_policy,
     sv.registry_name,
@@ -351,7 +352,7 @@ fn spend_of(c: Case, tx: Transaction) -> Bool {
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    kind,
+    action,
     c.own_ref,
     tx,
   )

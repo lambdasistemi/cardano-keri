@@ -691,6 +691,7 @@ fn in_order(slots: List<Int>) -> Bool {
 }`;
 
 const runner = `fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
+  expect action: checkpoint_register.SpendRedeemer = redeemer
   checkpoint_register.checkpoint_register.spend(
     state_policy(),
     registry_name(),
@@ -707,7 +708,7 @@ const runner = `fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
     treasury_amount,
     claim_policy,
     None,
-    redeemer,
+    action,
     spent_ref(),
     tx,
   )

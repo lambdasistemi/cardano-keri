@@ -29,9 +29,9 @@
             "checkpoint_validator": {
                 "output": {
                     "index": 0,
-                    "transaction_id": "ebc37fade8867f46249335744e781f4daf1510c257322fd87c17b8480291b0e2"
+                    "transaction_id": "26b1969685780a8037fcabf31456fb9493d6ee95b6ff907b2cadd9bef7159604"
                 },
-                "script_hash": "70adef2ffafe04f34e79bc070fadfe1584a81fce63571d60a8a09475"
+                "script_hash": "ef04080851167aa959dc275286fa5c66b938391ad28cf3dffc4bb834"
             },
             "chunk_certificate": {
                 "output": {
@@ -49,7 +49,7 @@
             },
             "configuration": {
                 "index": 2,
-                "transaction_id": "eb0e9771c92aec9896b0009eba164c1210a3f51a5760b705e1907fd02f31c181"
+                "transaction_id": "345292be96bf8214e1bf36c680f7000382100f27cbc6e44bbc486bb2cb5bdb05"
             },
             "fact_policy": {
                 "output": {
@@ -59,7 +59,7 @@
                 "script_hash": "af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248"
             },
             "generation": "attested",
-            "genesis": "eb0e9771c92aec9896b0009eba164c1210a3f51a5760b705e1907fd02f31c181",
+            "genesis": "345292be96bf8214e1bf36c680f7000382100f27cbc6e44bbc486bb2cb5bdb05",
             "hash_proof": {
                 "output": {
                     "index": 0,
@@ -70,7 +70,7 @@
             "network": 0,
             "registry_state": {
                 "index": 0,
-                "transaction_id": "eb0e9771c92aec9896b0009eba164c1210a3f51a5760b705e1907fd02f31c181"
+                "transaction_id": "345292be96bf8214e1bf36c680f7000382100f27cbc6e44bbc486bb2cb5bdb05"
             },
             "schema_version": 3,
             "state": {
@@ -96,7 +96,7 @@
                 "process_time": 90000,
                 "registration_cost": 1000000
             },
-            "checkpoint_validator": "70adef2ffafe04f34e79bc070fadfe1584a81fce63571d60a8a09475",
+            "checkpoint_validator": "ef04080851167aa959dc275286fa5c66b938391ad28cf3dffc4bb834",
             "claim_terms": {
                 "refuted_treasury_amount": 13200000,
                 "stake": 22000000,
@@ -138,8 +138,8 @@
             "593937303c0f4e587d2230d6dea278389afde539ac7c09eb5cb812f652733997",
             "6542a6d3b099d232494dc1ca3d94da7631e96ea02051d4cc9dd99d6c96d9ffdb",
             "c1d2d6cbfd782dd5627ce6665b93a74d667547f7a52a1ce5aeff5428b4481133",
-            "ebc37fade8867f46249335744e781f4daf1510c257322fd87c17b8480291b0e2",
-            "eb0e9771c92aec9896b0009eba164c1210a3f51a5760b705e1907fd02f31c181"
+            "26b1969685780a8037fcabf31456fb9493d6ee95b6ff907b2cadd9bef7159604",
+            "345292be96bf8214e1bf36c680f7000382100f27cbc6e44bbc486bb2cb5bdb05"
         ]
     }
 }

@@ -196,7 +196,7 @@ fits = describe "#934 register refuses before it spends" $ around_ withinOneMinu
         map (Set.toList . (^. bodyTxL . inputsTxBodyL)) (take 1 sent) `shouldBe` [[besideRef 0xb1]]
         -- the two transactions the builder gave for this wallet before any check was made on what it builds
         map (renderTransactionId . transactionId) sent
-            `shouldBe` ["d29984a7180026f5cd645609846dfc8b5f68db9274efc3955f5fc9a020a48e25", "7117b4faab6aa87630fb1b103fc5f36f080d735a21a8c76b2b40f91609bc39ff"]
+            `shouldBe` ["d29984a7180026f5cd645609846dfc8b5f68db9274efc3955f5fc9a020a48e25", "46c993e18614ebfe6771d5ce2f2c568a32de04e393627c0cd2159a7a63f411df"]
 
     it "refuses a booking whose change would hold more than an output may, naming the output, its size and the limit" $ do
         export <- loadExport "kli-export-single.cesr"

@@ -59,7 +59,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..), renderWriterMissing)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.SessionReads (historyWords, historyWordsWith, providerOutage, quotedText, readWords, spelledOutput)
+import Cardano.KERI.Deployment.Registry.SessionReads (historyWords, providerOutage, readWords, spelledOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
@@ -284,7 +284,7 @@ foldPoint :: Session w IO -> Either (Link, LinkFailure) Linked -> IO (Either Str
 foldPoint _ (Left _) = pure (Left "the fold is not linked")
 foldPoint session (Right linked) =
     inclusion session [linkedFold linked] >>= \case
-        Left (BackendReadFailure why) -> pure (Left ("the read of the fold's place failed; " <> quotedText why))
+        Left failure@(BackendReadFailure _) -> pure (Left ("the read of the fold's place failed; " <> readWords failure))
         Left failure -> pure (Left ("the provider refused the read of the fold's place: " <> readWords failure))
         Right Evidenced{value = [IncludedAt (At slot hash) _]} -> pure (Right (slot, hash))
         Right Evidenced{value = [IncludedAt Genesis _]} -> pure (Left "the provider places the fold at the genesis point")
@@ -299,7 +299,7 @@ follow ::
     (PolicyID, AssetName) ->
     IO (Either (Link, LinkFailure) Linked)
 follow deployment session identifier checkpoint@(TxIn creating _) activeAsset =
-    transactionsOf historyWords session AtFoldTransaction activeAsset >>= \case
+    transactionsOf session AtFoldTransaction activeAsset >>= \case
         Left failure -> pure (Left failure)
         Right history -> walk history creating checkpoint []
   where
@@ -317,7 +317,7 @@ follow deployment session identifier checkpoint@(TxIn creating _) activeAsset =
     linkBooking foldId advances pendingIn = do
         let TxIn bookingId ix = pendingIn
             index = txIxToInt ix
-        bookingTransaction historyWords session bookingId >>= \case
+        bookingTransaction session bookingId >>= \case
             Left failure -> pure (Left failure)
             Right bookingTx -> pure $ do
                 event <-
@@ -346,21 +346,21 @@ follow deployment session identifier checkpoint@(TxIn creating _) activeAsset =
 {- | The booking transaction, read by the id the request output names. The archive of the provider holds what the chain holds; an id it does not hold is the archive not holding it, never the absence of the
 transaction, so that answer is a refusal that names the transaction, and nothing else stands in for the read. The inputs it spends are not resolved here: see 'withSpentOutputs'.
 -}
-bookingTransaction :: (HistoryFailure -> String) -> Session w IO -> TxId -> IO (Either (Link, LinkFailure) HistoricalTransaction)
-bookingTransaction words' session bookingId =
+bookingTransaction :: Session w IO -> TxId -> IO (Either (Link, LinkFailure) HistoricalTransaction)
+bookingTransaction session bookingId =
     transactions session (bookingId :| []) >>= \case
         Left failure -> pure (Left (refused failure))
         Right (HeldByArchive archived :| []) -> pure (Right (historical archived []))
         Right (NotHeldByArchive missing :| []) -> pure (Left (AtBookingTransaction, ProviderRefused AtBookingTransaction (notHeld missing)))
         Right _ -> pure (Left (AtBookingTransaction, ProviderRefused AtBookingTransaction "the provider answered for another number of transactions than the one asked"))
   where
-    refused = historyTrouble words' AtBookingTransaction
+    refused = historyTrouble AtBookingTransaction
 
 {- | The booking transaction with the outputs it spends: each is read from the transaction that made it, by that transaction's id, as the archive of the provider holds it. An id the archive does not hold
 refuses the read and names the transaction.
 -}
-withSpentOutputs :: (HistoryFailure -> String) -> Session w IO -> HistoricalTransaction -> IO (Either (Link, LinkFailure) HistoricalTransaction)
-withSpentOutputs words' session tx = case NE.nonEmpty (nub [made | TxIn made _ <- spentInputsOf (historicalTx tx)]) of
+withSpentOutputs :: Session w IO -> HistoricalTransaction -> IO (Either (Link, LinkFailure) HistoricalTransaction)
+withSpentOutputs session tx = case NE.nonEmpty (nub [made | TxIn made _ <- spentInputsOf (historicalTx tx)]) of
     Nothing -> pure (Right tx)
     Just makers ->
         transactions session makers >>= \case
@@ -373,7 +373,7 @@ withSpentOutputs words' session tx = case NE.nonEmpty (nub [made | TxIn made _ <
                         Nothing -> Left (AtBookingEvidence, NotShown AtBookingEvidence)
                         Just spent -> Right tx{spentOutputs = spent}
   where
-    refused = historyTrouble words' AtBookingEvidence
+    refused = historyTrouble AtBookingEvidence
     held made = \case
         HeldByArchive archived -> Right archived
         NotHeldByArchive _ -> Left made
@@ -401,25 +401,22 @@ notHeld missing = "the archive of the provider does not hold the transaction " <
 
 -- | Every transaction on the path of a token that exists once, from its mint to the output holding it now, oldest first.
 transactionsOf ::
-    (HistoryFailure -> String) ->
     Session w IO ->
     Link ->
     (PolicyID, AssetName) ->
     IO (Either (Link, LinkFailure) [HistoricalTransaction])
-transactionsOf words' session link asset =
+transactionsOf session link asset =
     tokenPath session asset [] >>= \case
-        Left failure -> pure (Left (historyTrouble words' link failure))
+        Left failure -> pure (Left (historyTrouble link failure))
         Right path -> pure (Right (pathSteps path))
 
-{- | A failed read of a history at a link: the provider could not be read when the failure is one of those 'providerOutage' names, and refused the read otherwise. The words of the
-failure are as given.
--}
-historyTrouble :: (HistoryFailure -> String) -> Link -> HistoryFailure -> (Link, LinkFailure)
-historyTrouble words' link failure
+-- | A failed read of a history at a link: the provider could not be read when the failure is one of those 'providerOutage' names, and refused the read otherwise. It is said in the history's words.
+historyTrouble :: Link -> HistoryFailure -> (Link, LinkFailure)
+historyTrouble link failure
     | isJust (providerOutage (toException failure)) = (link, ProviderUnreachable link said)
     | otherwise = (link, ProviderRefused link said)
   where
-    said = words' failure
+    said = historyWords failure
 
 -- | The name a readback and a failure give a link.
 renderLink :: Link -> String
@@ -685,11 +682,11 @@ verifyInstalledWriter deployment session configuration readback claimed tip = ru
         throwE "the live checkpoint output does not hold the identifier's registry-bound token"
     unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (inlineDatumOf checkpoint >>= recordedDatumFromData >>= datumKeyState . V2 . recordedLive) == Just tip) $
         throwE "the replayed writer differs from the installed checkpoint datum"
-    installed <- lift (writerSaying historyWords deployment session (readbackIdentifier readback) ref) >>= either (throwE . renderWriterMissing) pure
+    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . renderWriterMissing) pure
     unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")
   where
     unshown = \case
-        BackendReadFailure why -> "the read of the live output failed; " <> quotedText why
+        failure@(BackendReadFailure _) -> "the read of the live output failed; " <> readWords failure
         failure -> readWords failure
 
 {- | The signed events that wrote a checkpoint output, oldest first, as the chain carries them: the walk of the
@@ -704,12 +701,8 @@ walked through; a move that is not classified stops the walk, since it cannot be
 provider shows no producing transaction, or a transaction does not carry the bytes, the answer names which.
 -}
 writerOf :: RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
-writerOf = writerSaying (historyWordsWith readWords)
-
--- | 'writerOf' with the words of a failed read of a history as given.
-writerSaying :: (HistoryFailure -> String) -> RegistryDeployment -> Session w IO -> ByteString -> TxIn -> IO (Either WriterMissing [ByteString])
-writerSaying words' deployment session identifier checkpoint@(TxIn creating _) =
-    transactionsOf words' session AtFoldTransaction activeAsset >>= \case
+writerOf deployment session identifier checkpoint@(TxIn creating _) =
+    transactionsOf session AtFoldTransaction activeAsset >>= \case
         Left (link, failure) -> pure (Left (missingFor link failure))
         Right history -> walk history creating checkpoint []
   where
@@ -726,10 +719,10 @@ writerSaying words' deployment session identifier checkpoint@(TxIn creating _) =
             Nothing -> pure (Left (NoProducingTransaction "the provider shows no transaction of the active token that produced the output"))
             Just tx -> case find isRequestOf (spentOutputs tx) of
                 Just (pendingIn, pendingOut) -> case registrationOfOutput pendingOut of
-                    Nothing -> pure (Left (WriterEvidenceAbsent "the request the fold consumed is not a registration"))
+                    Nothing -> pure (Left (WriterHistoryUnfollowed "the request the fold consumed is not a registration"))
                     Just _
                         | not (any (\(ref, out) -> ref == successor && holdsActive out) (createdOutputs tx)) ->
-                            pure (Left (WriterEvidenceAbsent "the fold that consumed the request does not create the checkpoint output the walk reached"))
+                            pure (Left (WriterHistoryUnfollowed "the fold that consumed the request does not create the checkpoint output the walk reached"))
                     Just _ -> fmap (: events) <$> bookingEvent pendingIn
                 Nothing -> case find (holdsActive . snd) (spentOutputs tx) of
                     Just moved@(movedIn@(TxIn previous _), _) ->
@@ -743,8 +736,8 @@ writerSaying words' deployment session identifier checkpoint@(TxIn creating _) =
                                 -- opening a claim and settling it keep the tip: no event is installed or removed
                                 (SuspendMove, _) -> walk history previous movedIn events
                                 (SettleMove, _) -> walk history previous movedIn events
-                                (OtherMove constructor, _) -> pure (Left (WriterEvidenceAbsent ("transaction " <> moving <> " spends the checkpoint with a redeemer this version does not know (number " <> show constructor <> "), so the move is not classified")))
-                                (UnclassifiedMove why, _) -> pure (Left (WriterEvidenceAbsent ("the move of the checkpoint by transaction " <> moving <> " is not classified: " <> why)))
+                                (OtherMove constructor, _) -> pure (Left (WriterHistoryUnfollowed ("transaction " <> moving <> " spends the checkpoint with a redeemer this version does not know (number " <> show constructor <> "), so the move is not classified")))
+                                (UnclassifiedMove why, _) -> pure (Left (WriterHistoryUnfollowed ("the move of the checkpoint by transaction " <> moving <> " is not classified: " <> why)))
                     Nothing -> pure (Left (NoProducingTransaction "the transaction spends neither the request nor a checkpoint of the identifier"))
     installing history tx moved successor previous movedIn events =
         rotationBytes tx moved successor >>= \case
@@ -752,12 +745,12 @@ writerSaying words' deployment session identifier checkpoint@(TxIn creating _) =
             Left missing -> pure (Left missing)
     bookingEvent pendingIn = do
         let TxIn bookingId ix = pendingIn
-        bookingTransaction words' session bookingId >>= \case
+        bookingTransaction session bookingId >>= \case
             Left (link, failure) -> pure (Left (missingFor link failure))
             Right bookingTx -> case issueEvidence deployment (historicalTx bookingTx) (fromIntegral (txIxToInt ix)) of
                 Just bytes | not (BS.null bytes) -> pure (Right bytes)
                 -- an Issue entry that names no bytes relies on an earlier proof; no entry at the index claims nothing
-                Just _ -> withSpentOutputs words' session bookingTx >>= either (\(link, failure) -> pure (Left (missingFor link failure))) openingOf
+                Just _ -> withSpentOutputs session bookingTx >>= either (\(link, failure) -> pure (Left (missingFor link failure))) openingOf
                 Nothing -> pure (Left (WriterEvidenceAbsent "the booking carries no Issue entry at the output index of the request: nothing is claimed, so no earlier proof is relied on"))
     -- the signed bytes of the rotation an advance carries: the evidence of the change attestation's claim that is the Advance
     -- of the checkpoint validator, names the output spent and continues at the output the walk reached
@@ -780,7 +773,7 @@ writerSaying words' deployment session identifier checkpoint@(TxIn creating _) =
                 [] -> pure (Left (WriterEvidenceAbsent "no claim of the advance is an Advance of the checkpoint validator that names the output spent and continues at the checkpoint's output"))
                 [bytes] | not (BS.null bytes) -> pure (Right bytes)
                 [_] -> either (Left . stopMissing) Right <$> proofOpeningOf tx
-                _ -> pure (Left (WriterEvidenceAbsent "the advance carries contradictory claims for the checkpoint's output"))
+                _ -> pure (Left (WriterHistoryUnfollowed "the advance carries contradictory claims for the checkpoint's output"))
     -- The protected issuance wraps each continued claim with its outgoing
     -- receipts. Only the format of this authenticated deployment is eligible.
     entryOf raw = case (registryMaxEquivocators (deploymentTerms deployment), raw) of
@@ -822,7 +815,7 @@ writerSaying words' deployment session identifier checkpoint@(TxIn creating _) =
     -- is no limit on the transfers: the walk ends in the issuance, in a refusal of a repeated output reference as a
     -- cycle, or in a refusal of a history that does not show the transaction that made the output reached.
     consumed proofIn name =
-        transactionsOf words' session AtBookingEvidence (hashProofPolicy, name) >>= \case
+        transactionsOf session AtBookingEvidence (hashProofPolicy, name) >>= \case
             Left (link, failure) ->
                 let why = lineageRefusal proofIn ("the hash proof's history is not shown, so the lineage is incomplete: " <> renderLinkTrouble link failure)
                  in pure . Left $ case failure of

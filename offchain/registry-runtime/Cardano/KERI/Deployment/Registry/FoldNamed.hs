@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
-import Cardano.KERI.Deployment.Registry.SessionReads (acquireSaying, failureWords, providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (acquireWords, failureWords, providerOutage)
 import Control.Exception (throwIO, toException)
 
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), singularIdentity)
@@ -138,7 +138,7 @@ foldNamed provider magic runtime onAttempt input =
             Left failure -> pure (Left (readFailed failure))
             Right (Left failure)
                 | Just said <- providerOutage (toException failure) -> pure (Left (NamedProviderDown said))
-                | otherwise -> pure (Left (NamedNotAcquired (acquireSaying failure)))
+                | otherwise -> pure (Left (NamedNotAcquired (acquireWords failure)))
             Right (Right (Left refusal)) ->
                 pure (Left (refusedStop refusal))
             Right (Right (Right result)) -> do

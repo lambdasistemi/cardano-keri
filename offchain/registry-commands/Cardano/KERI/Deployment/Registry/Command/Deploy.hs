@@ -51,6 +51,7 @@ import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkRequestedFi
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildsField)
+import Cardano.KERI.Deployment.Registry.SessionReads (printable)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, errorsAreATerminal, finishCommand, preflight, productionDeployWriter, registryToken, say, stopClass, zeroSpend)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
@@ -448,5 +449,5 @@ renderFilesError = \case
     DirectoryNotWritable path -> "directory-not-writable: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> message
     SameDestination path -> sameDestinationWords path
-    NotAFile path -> "files: " <> path <> " is not a file, so nothing can be written there"
+    NotAFile path -> "files: " <> printable path <> " is not a file, so nothing can be written there"
     other -> "files: " <> show other

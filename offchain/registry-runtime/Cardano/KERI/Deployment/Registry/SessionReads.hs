@@ -17,12 +17,8 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     providerDown,
     providerOutage,
     readWords,
-    readSaying,
-    acquireSaying,
     failureWords,
     historyWords,
-    historyWordsWith,
-    quotedText,
     printable,
     acquireWords,
     spelledOutput,
@@ -110,22 +106,8 @@ sessionWords = \case
         "the transaction cannot be evaluated: " <> case failure of
             MissingEvaluationInputs refs -> "the provider shows no output " <> intercalate ", " (map spelledOutput (toList refs))
             ConflictingEvaluationInput ref -> "the provider shows conflicting outputs for " <> spelledOutput ref
-    ProviderNotAcquired acquired -> "no session of the chain was given: " <> acquireSaying acquired
-    ProviderReadFailed read' -> readSaying read'
-
-{- | What a failed read says where a command prints it: 'readWords', except that a text the provider's library wrote is announced and quoted
-by 'quotedText', so that it cannot be taken for words of this program or write a line of its own.
--}
-readSaying :: ReadFailure -> String
-readSaying = \case
-    BackendReadFailure why -> quotedText why
-    failure -> readWords failure
-
--- | 'acquireWords', with a failed read said as 'readSaying' says it.
-acquireSaying :: AcquireFailure -> String
-acquireSaying = \case
-    AcquisitionReadFailure failure -> readSaying failure
-    failure -> acquireWords failure
+    ProviderNotAcquired acquired -> "no session of the chain was given: " <> acquireWords acquired
+    ProviderReadFailed read' -> readWords read'
 
 {- | A failure that reached a command, in words: those of this library for its sessions and for Singular's failures of a read, of an acquisition
 and of a history, and what the failure shows for any other.
@@ -133,8 +115,8 @@ and of a history, and what the failure shows for any other.
 failureWords :: SomeException -> String
 failureWords failure
     | Just session <- fromException failure = sessionWords session
-    | Just read' <- fromException failure = readSaying read'
-    | Just acquired <- fromException failure = acquireSaying acquired
+    | Just read' <- fromException failure = readWords read'
+    | Just acquired <- fromException failure = acquireWords acquired
     | Just history <- fromException failure = historyWords history
     | otherwise = show failure
 
@@ -183,7 +165,7 @@ it failed or one it refused, a key or a limit among the causes: which of these i
 -}
 readWords :: ReadFailure -> String
 readWords = \case
-    BackendReadFailure why -> T.unpack why
+    BackendReadFailure why -> libraryText why
     ProviderUnavailable kept ->
         "the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: \
         \check the address, the key and the service; anything it said is "
@@ -196,9 +178,9 @@ readWords = \case
     timeWords = \case
         UnknownTimeNetwork magic -> "no time data is held for network magic " <> show magic
         WrongTimeNetwork{} -> "the time data is of another network"
-        TimeSourceMismatch why -> unusable (printable (T.unpack why))
-        InvalidTimeGenesis why -> unusable (printable (T.unpack why))
-        InvalidEraHistory why -> unusable (printable (T.unpack why))
+        TimeSourceMismatch why -> unusable (libraryText why)
+        InvalidTimeGenesis why -> unusable (libraryText why)
+        InvalidEraHistory why -> unusable (libraryText why)
         MissingTimeHorizon -> unusable "it gives no end of what it covers"
         TimePastHorizon{} -> outside
         SlotPastHorizon{} -> outside
@@ -216,14 +198,9 @@ transaction is the only trace of what went wrong, so it is kept: it follows a se
 A failure of the provider's backend inside a history is always such a text, and whether the provider refused or was down is not said.
 -}
 historyWords :: HistoryFailure -> String
-historyWords = historyWordsWith $ \case
-    BackendReadFailure why -> "the history could not be read; " <> quotedText why
-    failure -> readWords failure
-
--- | 'historyWords' with the words of a read that failed inside the history as given.
-historyWordsWith :: (ReadFailure -> String) -> HistoryFailure -> String
-historyWordsWith ofRead = \case
-    HistoryReadFailure failure -> ofRead failure
+historyWords = \case
+    HistoryReadFailure (BackendReadFailure why) -> "the history could not be read; " <> quotedText why
+    HistoryReadFailure failure -> readWords failure
     HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it; " <> quotedText why
     HistoryTransactionUnavailable txId -> "the provider does not supply the transaction " <> named txId
     HistoryWalkRefused why -> "the walk of the token's history was refused; " <> quotedText why
@@ -233,7 +210,14 @@ historyWordsWith ofRead = \case
 
 -- | A text the provider's library wrote, quoted and announced as the history reader's.
 quotedText :: T.Text -> String
-quotedText text = "the history reader said: \"" <> printable (T.unpack text) <> "\""
+quotedText = announced "the history reader said"
+
+-- | A text the provider's library wrote about anything but a history, quoted and announced as the library's.
+libraryText :: T.Text -> String
+libraryText = announced "the provider's library said"
+
+announced :: String -> T.Text -> String
+announced who text = who <> ": \"" <> printable (T.unpack text) <> "\""
 
 {- | A text of another party as part of one printed line: a character that does not print, a line break or a terminal's control character among
 them, is written as its escape.

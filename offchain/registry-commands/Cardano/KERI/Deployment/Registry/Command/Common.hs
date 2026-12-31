@@ -524,12 +524,12 @@ renderFilesError = \case
     NotAFile path -> "not-a-file: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> evidence message
     SameDestination path -> sameDestinationWords path
-    RecordFileInvalid path why -> "attestation-reference-invalid: " <> path <> ": " <> recordWords why
+    RecordFileInvalid path why -> "attestation-reference-invalid: " <> printable path <> ": " <> recordWords why
     other -> "files: " <> show other
 
 -- | What is said of the release identity file and the reference record file given one destination.
 sameDestinationWords :: FilePath -> String
-sameDestinationWords path = "files: " <> path <> " is given both as the release identity file and as the reference record file; give two different paths"
+sameDestinationWords path = "files: " <> printable path <> " is given both as the release identity file and as the reference record file; give two different paths"
 
 -- | What is wrong with a reference record file, naming the value by its path in the document.
 recordWords :: ReferenceRecordError -> String

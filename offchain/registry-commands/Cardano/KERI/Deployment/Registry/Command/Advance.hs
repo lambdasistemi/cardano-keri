@@ -52,6 +52,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
+    inProviderWords,
  )
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
@@ -159,6 +160,13 @@ advanceStopClass = \case
 
 renderAdvanceFailure :: AdvanceFailure -> [String]
 renderAdvanceFailure = \case
+    -- a transaction's stop is worded for the provider, as the other commands word theirs: what is marked as another's words is kept
+    failure@AdvanceTransaction{} -> map inProviderWords (advanceStopLines failure)
+    failure -> advanceStopLines failure
+
+-- | The lines of a stopped advance, before they are worded for the provider.
+advanceStopLines :: AdvanceFailure -> [String]
+advanceStopLines = \case
     -- a provider that could not be read refused nothing, and the advance refused nothing: it stopped
     AdvanceRefused (WriterEvidenceMissing _ down@WriterProviderDown{}) ->
         ["ckeri: registry advance stopped, " <> renderWriterMissing down, zeroSpend, "the live checkpoint output is where it was"]

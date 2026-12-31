@@ -904,6 +904,19 @@ jobs:
       - name: The reader corpus the offchain tests read is the Lean's
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-reader-corpus-copy.sh .
 
+  # The page for a person with the released files and no Nix, against the release it names and not a build of this tree: the packages are fetched from the release,
+  # compared with the digests of the page and run in containers without a network. The controls are wrong copies of the page, each refused by its own rule.
+  preprod-journey-page:
+    name: The preprod page, against the released ckeri
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - name: The page is accepted by the release it names, and its wrong copies are not
+        run: |
+          P=github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46
+          nix shell "$P#bash" "$P#coreutils" "$P#diffutils" "$P#curl" "$P#git" "$P#gnugrep" "$P#gnused" "$P#gawk" "$P#docker-client" \
+            --command bash scripts/check-preprod-journey.sh
+
   ckeri-skill:
     name: ckeri agent skill and demo shell
     needs: build-gate

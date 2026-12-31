@@ -32,7 +32,7 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), CreationState (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, renderTxIn, sayingClosedWindow, sayingWhatLanded)
+import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), CreationState (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, renderTxIn, sameDestinationWords, sayingClosedWindow, sayingWhatLanded)
 import Cardano.KERI.Deployment.Registry.Command.Use (recordCommand, recordStateToken, recordingSaid, shellWord)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
@@ -447,4 +447,6 @@ renderFilesError = \case
     DirectoryMissing _ -> "directory-missing: the folder it is in is not there"
     DirectoryNotWritable path -> "directory-not-writable: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> message
+    SameDestination path -> sameDestinationWords path
+    NotAFile path -> "files: " <> path <> " is not a file, so nothing can be written there"
     other -> "files: " <> show other

@@ -168,7 +168,7 @@ data ReferenceRecordError
       RecordGenerationDisagrees !Text
     | -- | the text at this path is not hexadecimal
       RecordNotHex !Text
-    | -- | the hash or transaction id at this path has this many bytes where it needs that many
+    | -- | the hash or transaction id at this path needs this many bytes and has that many
       RecordWrongLength !Text !Int !Int
     | -- | the output index at this path is below zero
       RecordNegativeIndex !Text

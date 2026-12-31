@@ -17,9 +17,13 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     providerDown,
     providerOutage,
     readWords,
+    readSaying,
+    acquireSaying,
+    failureWords,
     historyWords,
     historyWordsWith,
     quotedText,
+    printable,
     acquireWords,
     spelledOutput,
     sessionReads,
@@ -42,9 +46,11 @@ import Cardano.Ledger.Core (PParams)
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
-import Control.Exception (Exception, SomeException, fromException, throwIO)
+import Control.Exception (Exception (..), SomeException, fromException, throwIO)
 import Control.Monad (when, (>=>))
+import Data.Char (isPrint, showLitChar)
 import Data.Foldable (toList)
+import Data.List (intercalate)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
@@ -55,9 +61,10 @@ import Lens.Micro ((^.))
 import Singular.Registry.ChainedView (StagedTransaction (..), chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), Network (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
-import Singular.Registry.LocalEvaluation (EvaluationFailure)
+import Singular.Registry.LocalEvaluation (EvaluationFailure (..))
 import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
+import Singular.Registry.Wallet (bech32Address)
 
 -- | The reads of a runtime over a session.
 data SessionReads = SessionReads
@@ -90,7 +97,46 @@ data SessionFailure
       ProviderReadFailed !ReadFailure
     deriving stock (Eq, Show)
 
-instance Exception SessionFailure
+instance Exception SessionFailure where
+    displayException = sessionWords
+
+-- | A failure of a session of this library, said without the names of the program.
+sessionWords :: SessionFailure -> String
+sessionWords = \case
+    TipTimeDisagrees block slot -> "the tip's block time (" <> show block <> ") and the start of its slot in the network time held (" <> show slot <> ") disagree, in milliseconds"
+    OutputAtAnotherAddress ref address -> "the provider shows the output " <> spelledOutput ref <> " at " <> bech32Address address <> ", which is not the address asked"
+    NetworkTimeRefused why -> readWords (NetworkTimeRefusal why)
+    EvaluationRefused failure ->
+        "the transaction cannot be evaluated: " <> case failure of
+            MissingEvaluationInputs refs -> "the provider shows no output " <> intercalate ", " (map spelledOutput (toList refs))
+            ConflictingEvaluationInput ref -> "the provider shows conflicting outputs for " <> spelledOutput ref
+    ProviderNotAcquired acquired -> "no session of the chain was given: " <> acquireSaying acquired
+    ProviderReadFailed read' -> readSaying read'
+
+{- | What a failed read says where a command prints it: 'readWords', except that a text the provider's library wrote is announced and quoted
+by 'quotedText', so that it cannot be taken for words of this program or write a line of its own.
+-}
+readSaying :: ReadFailure -> String
+readSaying = \case
+    BackendReadFailure why -> quotedText why
+    failure -> readWords failure
+
+-- | 'acquireWords', with a failed read said as 'readSaying' says it.
+acquireSaying :: AcquireFailure -> String
+acquireSaying = \case
+    AcquisitionReadFailure failure -> readSaying failure
+    failure -> acquireWords failure
+
+{- | A failure that reached a command, in words: those of this library for its sessions and for Singular's failures of a read, of an acquisition
+and of a history, and what the failure shows for any other.
+-}
+failureWords :: SomeException -> String
+failureWords failure
+    | Just session <- fromException failure = sessionWords session
+    | Just read' <- fromException failure = readSaying read'
+    | Just acquired <- fromException failure = acquireSaying acquired
+    | Just history <- fromException failure = historyWords history
+    | otherwise = show failure
 
 {- | The provider could not be used, said in the words the derivation of a registry has always said it in: a read or the acquisition of a session failed at the
 provider's backend. It is raised for that cause only; any other failure of a read keeps its own.
@@ -122,7 +168,7 @@ providerOutage failure
     | Just (ProviderUnreadable _) <- fromException failure = said
     | otherwise = Nothing
   where
-    said = Just (show failure)
+    said = Just (failureWords failure)
     backendRead = \case
         BackendReadFailure _ -> said
         unanswered@ProviderUnavailable{} -> Just (readWords unanswered)
@@ -150,9 +196,9 @@ readWords = \case
     timeWords = \case
         UnknownTimeNetwork magic -> "no time data is held for network magic " <> show magic
         WrongTimeNetwork{} -> "the time data is of another network"
-        TimeSourceMismatch why -> unusable (T.unpack why)
-        InvalidTimeGenesis why -> unusable (T.unpack why)
-        InvalidEraHistory why -> unusable (T.unpack why)
+        TimeSourceMismatch why -> unusable (printable (T.unpack why))
+        InvalidTimeGenesis why -> unusable (printable (T.unpack why))
+        InvalidEraHistory why -> unusable (printable (T.unpack why))
         MissingTimeHorizon -> unusable "it gives no end of what it covers"
         TimePastHorizon{} -> outside
         SlotPastHorizon{} -> outside
@@ -187,7 +233,13 @@ historyWordsWith ofRead = \case
 
 -- | A text the provider's library wrote, quoted and announced as the history reader's.
 quotedText :: T.Text -> String
-quotedText text = "the history reader said: \"" <> T.unpack text <> "\""
+quotedText text = "the history reader said: \"" <> printable (T.unpack text) <> "\""
+
+{- | A text of another party as part of one printed line: a character that does not print, a line break or a terminal's control character among
+them, is written as its escape.
+-}
+printable :: String -> String
+printable = concatMap (\c -> if isPrint c then [c] else showLitChar c "")
 
 -- | What a session that was not acquired says.
 acquireWords :: AcquireFailure -> String

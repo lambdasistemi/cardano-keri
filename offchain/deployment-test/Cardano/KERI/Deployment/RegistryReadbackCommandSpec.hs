@@ -438,6 +438,11 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
             namesNothingOfTheProgram linesOf
             linesOf `shouldSatisfy` ("links: complete" `elem`)
             linesOf `shouldSatisfy` any ("checkpoint-token-policy: " `isPrefixOf`)
+        it "keeps a backend's text inside its line when it holds a line break and a terminal control character" $ do
+            w <- worldOf "reference:I01"
+            linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \_ -> pure (Left (BackendReadFailure "down\nstatus: ok\ESC[2J"))}) w
+            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> quoted "down\\nstatus: ok\\ESC[2J" <> ")") `elem`)
+            linesOf `shouldSatisfy` (not . any (\l -> '\ESC' `elem` l || "status: ok" `isPrefixOf` l))
         it "prints the fold's chain point as not linked when the provider does not know the transaction" $ do
             w <- worldOf "reference:I01"
             linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \ids -> pure (Right (Evidenced (NotOnChain <$ ids) Nothing))}) w

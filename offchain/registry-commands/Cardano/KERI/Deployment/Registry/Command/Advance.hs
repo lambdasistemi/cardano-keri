@@ -162,6 +162,9 @@ renderAdvanceFailure = \case
     -- a provider that could not be read refused nothing, and the advance refused nothing: it stopped
     AdvanceRefused (WriterEvidenceMissing _ down@WriterProviderDown{}) ->
         ["ckeri: registry advance stopped, " <> renderWriterMissing down, zeroSpend, "the live checkpoint output is where it was"]
+    -- the deployment's refusal, in the words the other commands give it
+    AdvanceRefused (DeploymentRefused refusal) ->
+        ["ckeri: registry advance " <> phrase Command <> ": deployment-refused: " <> renderRefusal refusal, zeroSpend, "the live checkpoint output is where it was"]
     AdvanceRefused refusal ->
         ["ckeri: registry advance " <> phrase Command <> ": " <> renderAdvanceRefusal refusal, zeroSpend, "the live checkpoint output is where it was"]
     AdvanceTransaction (EvaluationFailed message) ->

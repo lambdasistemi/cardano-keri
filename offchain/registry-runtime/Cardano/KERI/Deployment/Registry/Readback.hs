@@ -625,8 +625,8 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
             | new /= frozenOf old -> Just "the Freeze changes more than the frozen flag"
             | otherwise -> Nothing
         ActionTopUp _
-            | lvToppedUp old -> Just "the TopUp is of a checkpoint already marked"
-            | newRecord /= withLive (markedOf old) oldRecord -> Just "the TopUp changes more than the top-up mark"
+            | lvToppedUp old -> Just "the top-up is of a checkpoint already marked"
+            | newRecord /= withLive (markedOf old) oldRecord -> Just "the top-up changes more than the top-up mark"
             | otherwise -> Nothing
         ActionSuspend _ -> case (oldRecord, newRecord) of
             (NoRecordDatum _, CheckpointClaimedDatum _ claim)
@@ -643,16 +643,16 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
             _ -> Just "the Settle does not leave a suspended checkpoint of a claimed one"
         ActionRefuteEarlier _ -> case oldRecord of
             CheckpointClaimedDatum _ claim
-                | lvSn new >= scSn claim -> Just "the RefuteEarlier does not move to a sequence earlier than the claimed one"
-                | lvSn new <= lvSn old -> Just "the RefuteEarlier does not move to a later native sequence"
-                | lvEpoch new /= lvEpoch old + 1 -> Just "the RefuteEarlier does not move to the next epoch"
-                | lvPoisoned new || lvToppedUp new -> Just "the RefuteEarlier leaves the poison or the top-up mark set"
+                | lvSn new >= scSn claim -> Just "the refutation by an earlier rotation does not move to a sequence earlier than the claimed one"
+                | lvSn new <= lvSn old -> Just "the refutation by an earlier rotation does not move to a later native sequence"
+                | lvEpoch new /= lvEpoch old + 1 -> Just "the refutation by an earlier rotation does not move to the next epoch"
+                | lvPoisoned new || lvToppedUp new -> Just "the refutation by an earlier rotation leaves the poison or the top-up mark set"
                 | lvAid new /= lvAid old || lvBornAt new /= lvBornAt old || lvRefundTo new /= lvRefundTo old ->
-                    Just "the RefuteEarlier changes the identifier, the birth time or the refund address"
-                | lvFrozen new /= lvFrozen old -> Just "the RefuteEarlier changes the frozen flag"
-                | not (ordinary newRecord) -> Just "the RefuteEarlier leaves the checkpoint under a claim or suspended"
+                    Just "the refutation by an earlier rotation changes the identifier, the birth time or the refund address"
+                | lvFrozen new /= lvFrozen old -> Just "the refutation by an earlier rotation changes the frozen flag"
+                | not (ordinary newRecord) -> Just "the refutation by an earlier rotation leaves the checkpoint under a claim or suspended"
                 | otherwise -> Nothing
-            _ -> Just "the RefuteEarlier is of a checkpoint that records no claim"
+            _ -> Just "the refutation by an earlier rotation is of a checkpoint that records no claim"
         ActionOther _ -> Nothing
       where
         old = recordedLive oldRecord
@@ -732,16 +732,19 @@ writerSaying words' deployment session identifier checkpoint@(TxIn creating _) =
                             pure (Left (WriterEvidenceAbsent "the fold that consumed the request does not create the checkpoint output the walk reached"))
                     Just _ -> fmap (: events) <$> bookingEvent pendingIn
                 Nothing -> case find (holdsActive . snd) (spentOutputs tx) of
-                    Just moved@(movedIn@(TxIn previous _), _) -> case classify (generationOf deployment) holdsActive tx moved successor of
-                        (AdvanceMove, _) -> installing history tx moved successor previous movedIn events
-                        -- the earlier rotation that refutes a claim installs its own event: the claimed one was never installed
-                        (RefuteEarlierMove, _) -> installing history tx moved successor previous movedIn events
-                        (FreezeMove, _) -> walk history previous movedIn events
-                        (TopUpMove, _) -> walk history previous movedIn events
-                        -- opening a claim and settling it keep the tip: no event is installed or removed
-                        (SuspendMove, _) -> walk history previous movedIn events
-                        (SettleMove, _) -> walk history previous movedIn events
-                        (kind, _) -> pure (Left (WriterEvidenceAbsent ("a move of the checkpoint is not classified: " <> show kind)))
+                    Just moved@(movedIn@(TxIn previous _), _) ->
+                        let moving = T.unpack (renderTransactionId (historicalId tx))
+                         in case classify (generationOf deployment) holdsActive tx moved successor of
+                                (AdvanceMove, _) -> installing history tx moved successor previous movedIn events
+                                -- the earlier rotation that refutes a claim installs its own event: the claimed one was never installed
+                                (RefuteEarlierMove, _) -> installing history tx moved successor previous movedIn events
+                                (FreezeMove, _) -> walk history previous movedIn events
+                                (TopUpMove, _) -> walk history previous movedIn events
+                                -- opening a claim and settling it keep the tip: no event is installed or removed
+                                (SuspendMove, _) -> walk history previous movedIn events
+                                (SettleMove, _) -> walk history previous movedIn events
+                                (OtherMove constructor, _) -> pure (Left (WriterEvidenceAbsent ("transaction " <> moving <> " spends the checkpoint with a redeemer this version does not know (number " <> show constructor <> "), so the move is not classified")))
+                                (UnclassifiedMove why, _) -> pure (Left (WriterEvidenceAbsent ("the move of the checkpoint by transaction " <> moving <> " is not classified: " <> why)))
                     Nothing -> pure (Left (NoProducingTransaction "the transaction spends neither the request nor a checkpoint of the identifier"))
     installing history tx moved successor previous movedIn events =
         rotationBytes tx moved successor >>= \case

@@ -47,7 +47,7 @@ import Cardano.Ledger.Api.Tx.Out (coinTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Coin (unCoin)
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
-import Control.Exception (Exception, SomeAsyncException, SomeException, catch, fromException, throwIO)
+import Control.Exception (Exception (..), SomeAsyncException, SomeException, catch, fromException, throwIO)
 import Control.Monad (unless, when)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE, withExceptT)
@@ -141,7 +141,7 @@ returnBookedRequest rt report input = do
         Left failure
             | Just (ReportWriteFailed message) <- fromException failure -> Left (ReturnStopped (ReturnReportFailed message) attempt)
             | Just said <- rtProviderOutage rt failure -> Left (ReturnStopped (ReturnNodeDown said) attempt)
-            | otherwise -> Left (ReturnStopped (ReturnNodeFailed (show failure)) attempt)
+            | otherwise -> Left (ReturnStopped (ReturnNodeFailed (displayException failure)) attempt)
   where
     -- a failure to write the report of an event is not a failure of the node: it ends the run as the report's
     reporting event =

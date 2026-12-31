@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A holder that is neither the identifier's checkpoint nor the request of its termination, such as an unreadable datum or another identifier's: exit 1 and no answer before, `status: read-unavailable` and exit 18 now.
 - A holder with the identifier's datum that is at another address than the checkpoint validator's, or does not hold the identifier's token exactly once: exit 0 before (with `checkpoint-token: not linked` where the token differed), `status: read-unavailable` and exit 18 now.
 - `--qualified-export` verifies only an identifier whose checkpoint is live. A checkpoint that answers `checkpoint-claimed` or `checkpoint-suspended` was verified before when the export matched what it records; it is refused now, with exit 1. For a convicted checkpoint, its termination booked or not, or an identifier that no output holds, the command ended with 1 and no answer before; it prints the answer and `qualified-prefix: not verified: …` now, with exit 1, or 17 or 18 where nothing is decided.
+- Refusals and failures that printed names from inside the program say what happened in words: a read the provider fails, a checkpoint move that is not classified (naming the transaction), an attestation reference record that cannot be read, a destination `ckeri registry deploy` cannot write to, and the outputs `ckeri registry advance` refuses over, written `TRANSACTION#INDEX`. Text from the provider is quoted and kept on one line. The labels that begin these lines and the exit statuses are as before.
+- `registry-predates-attestation` names one more possible cause: the registry was deployed with checkpoint terms other than this release's, the claim window among them.
 
 ### Added
 

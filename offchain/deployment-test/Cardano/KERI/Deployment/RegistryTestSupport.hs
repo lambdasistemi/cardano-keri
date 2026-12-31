@@ -246,12 +246,14 @@ quoted text = quotationMark <> text <> "\""
 
 {- | No line that gives a cause holds a name of the program, such as a constructor's, in the words of @ckeri@: outside a quotation that is
 announced, none holds a lower-case letter directly before a capital. What is quoted is the text of the provider's library.
+A word with a slash in it is a file's path, which is the user's and not @ckeri@'s: a temporary folder's random letters would else decide the verdict.
 -}
 namesNothingOfTheProgram :: [String] -> Expectation
 namesNothingOfTheProgram printed = filter joined (map (ours . T.pack) (filter givesACause printed)) `shouldBe` []
   where
     givesACause line = any (`isPrefixOf` line) ["reason: ", "checkpoint: ", "checkpoint-token: ", "fold-chain-point: ", "qualified-prefix: ", "ckeri: "]
-    joined line = or (zipWith (\a b -> isLower a && isUpper b) line (drop 1 line))
+    joined line = any camel (filter (notElem '/') (words line))
+    camel word = or (zipWith (\a b -> isLower a && isUpper b) word (drop 1 word))
     -- the line without the quotation: what comes before its announcement and after the mark that closes it
     ours line = case T.breakOn (T.pack quotationMark) line of
         (ahead, quotation)

@@ -79,7 +79,7 @@ import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttestedUntil)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), activeTokenName, checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint)
-import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
@@ -179,13 +179,15 @@ renderAdvanceRefusal :: AdvanceRefusal -> String
 renderAdvanceRefusal = \case
     DeploymentRefused refusal -> "deployment-refused: " <> show refusal
     NotAttestedRegistry -> "registry-not-attested: the registry has no fact and change policies to advance under"
-    CheckpointReferenceMissing ref -> "reference-outputs-missing: the checkpoint validator's reference output " <> show ref <> " is not on the chain"
-    WriterEvidenceMissing ref missing -> "writer-evidence-missing: the live checkpoint " <> show ref <> ": " <> renderWriterMissing missing
-    RotationRefused ref refusal -> "the live checkpoint " <> show ref <> ": " <> renderRotationRefusal refusal
+    CheckpointReferenceMissing ref -> "reference-outputs-missing: the checkpoint validator's reference output " <> spelled ref <> " is not on the chain"
+    WriterEvidenceMissing ref missing -> "writer-evidence-missing: the live checkpoint " <> spelled ref <> ": " <> renderWriterMissing missing
+    RotationRefused ref refusal -> "the live checkpoint " <> spelled ref <> ": " <> renderRotationRefusal refusal
     NoLiveCheckpoint aid -> "no-live-checkpoint: the chain holds no live checkpoint of " <> T.unpack aid <> " at this registry's checkpoint address"
-    CheckpointNotLive ref -> "checkpoint-not-live: the output " <> show ref <> " holds no live checkpoint datum"
-    NoValidityWindow ref -> "no-validity-window: the interval from the tip is too short to build an advance of the live checkpoint " <> show ref
+    CheckpointNotLive ref -> "checkpoint-not-live: the output " <> spelled ref <> " holds no live checkpoint datum"
+    NoValidityWindow ref -> "no-validity-window: the interval from the tip is too short to build an advance of the live checkpoint " <> spelled ref
     MoveRefused reason -> "advance-refused: " <> reason
+  where
+    spelled (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
 {- | The move of a live checkpoint a signed rotation makes: the successor datum, the evidence and the
 recipient of the premium. The rotation is checked against the live checkpoint's datum and nothing else:

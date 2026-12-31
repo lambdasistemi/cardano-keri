@@ -33,7 +33,7 @@ import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), providerDerivationAccess)
-import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), failureWords, providerOutage)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
 import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), readerOver)
 import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec qualified as Attested
@@ -45,7 +45,7 @@ import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands, comma
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (stub)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (providerOf)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), namesNothingOfTheProgram, noSessionProvider, providerOver, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, testProvider, unreadableProvider, withheldSentence)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), namesNothingOfTheProgram, noSessionProvider, providerOver, quoted, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, testProvider, unreadableProvider, withheldSentence)
 import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.BaseTypes (TxIx (..))
@@ -368,7 +368,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
             $ \(name, failure) ->
                 it name $ providerOutage failure `shouldBe` Just withheldSentence
         it "a backend failure keeps what it said, and an output the chain does not hold is still no outage" $ do
-            providerOutage (toException (ProviderReadFailed unreachable)) `shouldBe` Just (show (ProviderReadFailed unreachable))
+            providerOutage (toException (ProviderReadFailed unreachable)) `shouldBe` Just (quoted "connection refused")
             providerOutage (toException (ProviderReadFailed (MissingOutput anOutput))) `shouldBe` Nothing
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
         forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) -> do
@@ -461,6 +461,17 @@ spec = describe "a provider that refuses a read before anything is submitted end
                 readIORef fired `shouldReturn` True
                 endsNodeUnavailable ran
                 saidIn "connection refused" ran
+        it "a service's withheld text stays out of the words of a failed read and of a failed acquisition" $
+            forM_ [toException (ProviderReadFailed unavailable), toException (ProviderNotAcquired (AcquisitionReadFailure unavailable))] $ \failure -> do
+                failureWords failure `shouldSatisfy` (withheldSentence `isInfixOf`)
+                failureWords failure `shouldSatisfy` (not . (serviceWords `isInfixOf`))
+        it "register at the write: a backend's text with a line break and a terminal control character stays inside its line" $ do
+            fired <- newIORef False
+            ran <- atWrite "register" (refusingAny fired (toException (ProviderReadFailed (BackendReadFailure "down\nstatus: ok\ESC[2J"))))
+            readIORef fired `shouldReturn` True
+            endsNodeUnavailable ran
+            saidIn (quoted "down\\nstatus: ok\\ESC[2J") ran
+            lines (ranSaid ran) `shouldSatisfy` (not . any (\l -> '\ESC' `elem` l || "status: ok" `isPrefixOf` l))
         it "fold at the write: a tip time that disagrees with the network time held" $ do
             fired <- newIORef False
             ran <- atWrite "fold" (refusingAny fired (toException (TipTimeDisagrees 5_000 7_000)))

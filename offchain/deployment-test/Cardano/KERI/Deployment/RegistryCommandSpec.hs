@@ -41,7 +41,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, settleByScript, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram, receiptList, scriptedDeployWriter, settleByScript, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releaseMinimumAda, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
@@ -279,6 +279,26 @@ spec = describe "#351 ckeri registry deploy" $ do
                 fileRecord `shouldBe` bothRecord
                 inlineIdentity `shouldBe` bothIdentity
                 listDirectory work `shouldReturn` ["singular.json"]
+        it "says in words that one destination is given for both files, or that a destination is a folder, before it asks the node anything" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \scratch -> do
+                let both = scratch </> "one.json"
+                    folder = scratch </> "folder"
+                createDirectory folder
+                forM_
+                    [ (["--release-identity-out", both, "--reference-record-out", both], "files: " <> both <> " is given both as the release identity file and as the reference record file; give two different paths")
+                    , (["--release-identity-out", folder], "files: " <> folder <> " is not a file, so nothing can be written there")
+                    ]
+                    $ \(options, said) -> do
+                        chainRef <- newIORef (newChain walletOutputs)
+                        settings <- settingsFromLine blueprintPath options
+                        let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
+                        (outcome, out) <- capturing stdout (try (withCurrentDirectory scratch (runRegistryDeployWith (scriptedDeployWriter opener) settings)))
+                        outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
+                        out `shouldSatisfy` (said `isInfixOf`)
+                        namesNothingOfTheProgram (lines out)
+                        chain <- readIORef chainRef
+                        chainCalls chain `shouldBe` 0
         it "refuses a file that is asked for and already there, naming it, before it asks the node anything" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \scratch -> do

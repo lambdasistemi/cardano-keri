@@ -76,6 +76,7 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
     foldAt,
     scenarioOf,
  )
+import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (deposit, load, outputAt, outputsOf, producedBy)
 import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), ExUnits (..))
@@ -413,7 +414,7 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             kinds [suspends, Move (Just (topUpAction 5)) (Rewrite (\r -> case markedRecord r of CheckpointClaimedDatum l c -> CheckpointClaimedDatum l c{scDigest = "q"}; other -> other))]
                 >>= (`shouldSatisfy` lastUnclassifiedAs "changes more than the top-up mark")
         it "leaves a TopUp of an already marked checkpoint unclassified" $
-            kinds [topsUp, topsUp] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [TopUpMove, UnclassifiedMove "the TopUp is of a checkpoint already marked"]))
+            kinds [topsUp, topsUp] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [TopUpMove, UnclassifiedMove "the top-up is of a checkpoint already marked"]))
         it "leaves a Freeze unclassified when it changed the epoch or the keys, left the checkpoint unfrozen, or froze a frozen one" $ do
             kinds [Move (Just (freezeAction Attested 0)) (Edit (\l -> l{lvFrozen = True, lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` unclassifiedAs "changes more than the frozen flag")
             kinds [Move (Just (freezeAction Attested 0)) (Edit (\l -> l{lvFrozen = True, lvKeys = (lvKeys l){kmCurKeys = []}}))] >>= (`shouldSatisfy` unclassifiedAs "changes more than the frozen flag")
@@ -426,6 +427,24 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             kinds [Move (Just (advanceAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1, lvFrozen = True}))] >>= (`shouldSatisfy` unclassifiedAs "under Keep changes the frozen flag")
             kinds [freezes Attested, Move (Just (advanceAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [FreezeMove, AdvanceMove]))
             kinds [freezes Attested, Move (Just (advanceDepositAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [FreezeMove, UnclassifiedMove "the Advance under Deposit leaves the checkpoint frozen"]))
+        it "gives no reason for an unclassified move that holds a name of the program" $ do
+            let refutes edit = Move (Just (refuteEarlierSpendRedeemerData 1 0)) (Rewrite (\r -> withFacts (rotatedBy 1 r) edit))
+            forM_
+                [ [topsUp, topsUp]
+                , [Move (Just (topUpAction 5)) (Edit id)]
+                , [suspends, refutesEarlierBy 2]
+                , [refutesEarlierBy 1]
+                , [suspends, refutesEarlierBy 0]
+                , [suspends, refutes (\l -> l{lvEpoch = lvEpoch l + 1})]
+                , [suspends, refutes (\l -> l{lvFrozen = True})]
+                , [suspends, refutes (\l -> l{lvToppedUp = True})]
+                , [suspends, refutes (\l -> l{lvBornAt = lvBornAt l + 1})]
+                ]
+                $ \moves -> do
+                    found <- kinds moves >>= either (fail . show) pure
+                    let reasons = [why | (UnclassifiedMove why, _) <- found]
+                    reasons `shouldSatisfy` (not . null)
+                    namesNothingOfTheProgram (map ("reason: " <>) reasons)
         it "leaves a move unclassified when its spend redeemer is not shown" $
             kinds [Move Nothing (Edit id)] `shouldReturn` Right [(UnclassifiedMove "the spend redeemer of the checkpoint is not shown by the provider", NoRedeemer)]
         it "leaves a move unclassified when its action is malformed: wrong fields, a bond option that is neither, a constructor that is no action" $ do

@@ -21,25 +21,32 @@ of the run was sent is never node-unavailable.
 module Cardano.KERI.Deployment.RegistryProviderRefusalSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.KERI.Deployment.KelFixtures (Made (..))
 import Cardano.KERI.Deployment.RecordedHistory (recordedSession)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
+import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationReadSettings (..), runAttestationReadWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter, resolverOverAccess)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployWith)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), providerDerivationAccess)
 import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), providerOutage)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
+import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), readerOver)
+import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec qualified as Attested
 import Cardano.KERI.Deployment.RegistryBookingChain hiding (Call)
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands, commandsRunning, ranSaid)
+import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (stub)
+import Cardano.KERI.Deployment.RegistryReadbackSpec (providerOf)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider, withheldSentence)
-import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), namesNothingOfTheProgram, noSessionProvider, providerOver, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, testProvider, unreadableProvider, withheldSentence)
+import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
@@ -53,12 +60,14 @@ import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Maybe (fromJust, fromMaybe)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
-import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), ChainPoint (..), HistoryFailure (..), LedgerProvider, Network (..), ReadFailure (..), Session (..), WithheldText (..))
+import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -91,6 +100,14 @@ unsupportedPoint = PointNotSupported Genesis
 
 anOutput :: TxIn
 anOutput = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x2a))))) (TxIx 0)
+
+-- | An output whose identifier is all the digit 2, which the words of its refusal spell.
+secondOutput :: TxIn
+secondOutput = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x22))))) (TxIx 0)
+
+-- | The names of this program that a failure of a read is made of.
+programNames :: [String]
+programNames = ["ProviderReadFailed", "ProviderNotAcquired", "AcquisitionReadFailure", "BackendReadFailure", "ProviderUnavailable", "MissingOutput", "NetworkTimeRefusal", "NetworkTimeRefused", "UnknownTimeNetwork", "TipTimeDisagrees"]
 
 -- | What a command that ends as node-unavailable shows, at its receipt.
 endsNodeUnavailable :: Ran -> Expectation
@@ -413,6 +430,59 @@ spec = describe "a provider that refuses a read before anything is submitted end
             ran <- atWrite "register" (\runtime -> runtime{rtUtxosAt = \address -> if address == walletAddress then rtUtxosAt runtime address else writeIORef fired True >> throwIO (ProviderReadFailed unreachable)})
             readIORef fired `shouldReturn` True
             endsNodeUnavailable ran
+    describe "a failure that keeps its own class is said in words, with no name of the program" $ do
+        let outputSaid = "the provider shows no output " <> replicate 64 '2' <> "#0"
+            timeRefused = AcquisitionReadFailure (NetworkTimeRefusal (UnknownTimeNetwork 42))
+            saidIn words' ran = do
+                let printed = ranSaid ran <> "\n" <> ranOut ran <> ranErr ran
+                printed `shouldSatisfy` (words' `isInfixOf`)
+                filter (`isInfixOf` printed) programNames `shouldBe` []
+                namesNothingOfTheProgram (lines printed <> ["reason: " <> ranSaid ran])
+        it "fold: a session the chain does not give for a reason of its own" $ do
+            world <- newWorld 1_000
+            ran <- flip ranWith world $ \setup -> do
+                let script _ use = use (Provided (runtimeOf noFaults world) (unreadableProvider timeRefused)) walletAddress
+                withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) (setupFold setup)))
+            endsClientRefusal ran
+            saidIn "the chain could not be read as one session: the network time was refused: no time data is held for network magic 42" ran
+        forM_ writeOperations $ \operation -> do
+            it (operation <> " at the write: an output the chain does not hold") $ do
+                fired <- newIORef False
+                ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed (MissingOutput secondOutput))))
+                readIORef fired `shouldReturn` True
+                endsClientRefusal ran
+                saidIn outputSaid ran
+            it (operation <> " at the write: the backend fails, and what it said is kept") $ do
+                fired <- newIORef False
+                ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed unreachable)))
+                readIORef fired `shouldReturn` True
+                endsNodeUnavailable ran
+                saidIn "connection refused" ran
+        it "fold at the write: a tip time that disagrees with the network time held" $ do
+            fired <- newIORef False
+            ran <- atWrite "fold" (refusingAny fired (toException (TipTimeDisagrees 5_000 7_000)))
+            readIORef fired `shouldReturn` True
+            endsClientRefusal ran
+            saidIn "the tip's block time (5000) and the start of its slot in the network time held (7000) disagree, in milliseconds" ran
+        it "attestation read: the tip is not read for a reason of its own" $ do
+            r <- Attested.registered
+            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            let settings =
+                    AttestationReadSettings
+                        { arBlueprint = blueprint
+                        , arProvider = testProvider 42
+                        , arTrace = noTraceRequest
+                        , arRegistry = worldToken (rgWorld r)
+                        , arAid = TE.decodeUtf8 (madeAid (rgMade r))
+                        }
+                chain =
+                    (providerOf [] (const (Right [])))
+                        { outputs = fmap (fmap (`Evidenced` Nothing)) . readerOver (rgWorld r)
+                        , tipObservation = pure (Left (NetworkTimeRefusal (UnknownTimeNetwork 42)))
+                        }
+            (code, out, err) <- runCaptured (runAttestationReadWith (worldResolver (rgWorld r)) (stub chain :: ProviderReadOpener) settings)
+            let ran = Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 0}
+            saidIn "tip-not-read: the network time was refused: no time data is held for network magic 42" ran
     describe "other failures keep their class" $ do
         forM_ operations $ \operation -> do
             it (operation <> ": an output the chain does not hold is a client refusal that never speaks of the provider being unavailable") $ do

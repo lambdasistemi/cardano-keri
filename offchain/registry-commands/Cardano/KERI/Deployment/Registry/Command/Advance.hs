@@ -55,7 +55,7 @@ import Cardano.KERI.Deployment.Registry.Provider (
  )
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage, readWords)
+import Cardano.KERI.Deployment.Registry.SessionReads (acquireWords, providerOutage)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, refusedWithPlanned, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Control.Exception (IOException, toException, try)
@@ -68,7 +68,7 @@ import Data.Text.Encoding qualified as TE
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Trace (TraceRequest)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), Asset, Network (..))
+import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hPutStrLn, stderr)
 
@@ -132,13 +132,6 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
         case outcome of
             Right _ -> pure fields
             Left failure -> refusedWithPlanned (advanceStopClass failure) [] (unlines (renderAdvanceFailure failure)) fields
-
--- | What a session that was not given says, without the names of the program.
-acquireWords :: AcquireFailure -> String
-acquireWords = \case
-    AcquisitionReadFailure failure -> readWords failure
-    WrongNetwork (Network served) (Network asked) -> "it serves network " <> show served <> ", not " <> show asked
-    PointNotSupported _ -> "it does not serve the point asked for"
 
 -- | What an advance reports as it happens, as the fields of its receipt: each is a label and the value it names, kept apart as they were made. The handoff to the node is only said.
 advanceEventFields :: AdvanceEvent -> [(Text, Text)]

@@ -42,7 +42,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), providerOver, scriptedFoldWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), librarySaid, providerOver, receiptField, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
@@ -63,7 +63,7 @@ import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf, stripPrefix, tails)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text qualified as T
 import Numeric (readHex)
 import Singular.CLI.FlagGroup (Signer (..))
@@ -167,8 +167,8 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
         runExit ran `shouldBe` exitCodeOf NodeUnavailable
         -- the failure is the provider's own typed read failure of the follow-up read (the protocol parameters the recorded session does not serve), named as a node read that could not be made
         runOutput ran `shouldSatisfy` ("the provider could not be read" `isInfixOf`)
-        runOutput ran `shouldSatisfy` ("BackendReadFailure" `isInfixOf`)
-        runOutput ran `shouldSatisfy` ("protocol parameters" `isInfixOf`)
+        -- the output is the receipt, which is JSON: the quotation is read through the reason it holds
+        fromMaybe "" (receiptField "reason" (runOutput ran)) `shouldSatisfy` (librarySaid "the recorded session serves no protocol parameters" `isInfixOf`)
         runOutput ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
         -- and it is neither the refusal of a missing --pending nor Singular's diagnostic of a completed, empty discovery, which is the devnet journey's own evidence
         runOutput ran `shouldSatisfy` (not . ("pending-missing" `isInfixOf`))

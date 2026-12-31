@@ -38,7 +38,7 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
-import Cardano.KERI.Deployment.Registry.SessionReads (ProviderUnreadable (..), providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (ProviderUnreadable (..), failureWords, providerOutage)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..))
@@ -107,7 +107,10 @@ renderDerivationRefusal = \case
             <> either (\why -> "derives no checkpoint validator for a registry whose witness fault bound is F = " <> maybe "none" show bound <> " (the chain's configuration record): " <> why) (\validator -> "derives checkpoint validator " <> hex validator) derived
             <> " while the registry's configuration record names checkpoint validator "
             <> hex expected
-            <> ". Either that blueprint is not the one this registry was deployed with (pass the matching one with --blueprint), or the registry was deployed by another release, which this version does not act on. Nothing was built or sent."
+            <> ". Either that blueprint is not the one this registry was deployed with (pass the matching one with --blueprint), or the registry was deployed by another release"
+            -- the command knows that the validators differ and not why; where the blueprint builds no validator at all, other terms could not have deployed one
+            <> either (const "") (const ", or with checkpoint terms other than this release's (the claim window is one of them)") derived
+            <> ", which this version does not act on. Nothing was built or sent."
     RegistryRefused why -> "registry-refused: " <> why
     ReferenceMissing why -> "reference-missing: " <> why
 
@@ -302,4 +305,4 @@ provider's backend, so that the command that ran the derivation can say that the
 unreadable :: (Exception e) => e -> IO a
 unreadable failure = case providerOutage (toException failure) of
     Just said -> throwIO (ProviderUnreadable ("the provider could not be read: " <> said))
-    Nothing -> ioError (userError ("the provider could not be read: " <> show failure))
+    Nothing -> ioError (userError ("the provider could not be read: " <> failureWords (toException failure)))

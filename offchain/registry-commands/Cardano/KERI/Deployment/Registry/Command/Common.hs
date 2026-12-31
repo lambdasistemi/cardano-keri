@@ -49,6 +49,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     loadPrimaryBlueprint,
     renderRegistryRefusal,
     renderFilesError,
+    sameDestinationWords,
     attestationNameOf,
     notAnAttestationName,
 ) where
@@ -80,7 +81,7 @@ import Cardano.KERI.Deployment.Registry.Derivation (
     providerDerivationAccess,
     renderDerivationRefusal,
  )
-import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord, ReferenceRecordError (..))
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner)
 import Cardano.KERI.Deployment.Registry.LedgerRefusal (ledgerFailureNames, namingRefusal, refusedForFailures)
 import Cardano.KERI.Deployment.Registry.Provider (
@@ -95,6 +96,7 @@ import Cardano.KERI.Deployment.Registry.Readback (
     TransitionKind (..),
  )
 import Cardano.KERI.Deployment.Registry.Rebuild (ClosedWindowEnd (..), endOf, rebuildsField, renderRebuilt)
+import Cardano.KERI.Deployment.Registry.SessionReads (failureWords, printable)
 import Cardano.KERI.Deployment.Registry.Write (errorsAreATerminal, refuse, say, writeRegistry, zeroSpend)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
@@ -516,13 +518,40 @@ renderRegistryRefusal = \case
 -- | What a command says of a file it could not write or read, by the cause's name.
 renderFilesError :: FilesError -> String
 renderFilesError = \case
-    FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
+    FileExists path -> "file-exists: " <> printable path <> " is already there; it is not overwritten"
     DirectoryMissing _ -> "directory-missing: the folder it is in is not there"
-    DirectoryNotWritable path -> "directory-not-writable: " <> path
-    NotAFile path -> "not-a-file: " <> path
-    FileIo path message -> "file-error: " <> path <> ": " <> evidence message
-    RecordFileInvalid path why -> "attestation-reference-invalid: " <> path <> ": " <> show why
+    DirectoryNotWritable path -> "directory-not-writable: " <> printable path
+    NotAFile path -> "not-a-file: " <> printable path
+    FileIo path message -> "file-error: " <> printable path <> ": " <> printable message
+    SameDestination path -> sameDestinationWords path
+    RecordFileInvalid path why -> "attestation-reference-invalid: " <> printable path <> ": " <> recordWords why
     other -> "files: " <> show other
+
+-- | What is said of the release identity file and the reference record file given one destination.
+sameDestinationWords :: FilePath -> String
+sameDestinationWords path = "files: " <> printable path <> " is given both as the release identity file and as the reference record file; give two different paths"
+
+-- | What is wrong with a reference record file, naming the value by its path in the document.
+recordWords :: ReferenceRecordError -> String
+recordWords = \case
+    RecordNotJson why -> "it is not JSON: " <> printable why
+    RecordNotAnObject at
+        | T.null at -> "the document is not a JSON object"
+        | otherwise -> "the value at " <> named at <> " is not a JSON object"
+    RecordMissingField at -> "there is no value at " <> named at
+    RecordWrongType at -> "the value at " <> named at <> " is not of the kind this field takes"
+    RecordUnknownSchemaVersion version -> "its schema version is " <> show version <> ", which this version does not read"
+    RecordPredatesAttestation -> "it is a version 1 record: it names the registration observer, not the booking attestation policy"
+    RecordGenerationDisagrees generation
+        | T.null generation -> "it names no generation, and its policies show one"
+        | otherwise -> "the generation it names, " <> named generation <> ", is not the one its policies show"
+    RecordNotHex at -> "the value at " <> named at <> " is not hexadecimal"
+    RecordWrongLength at want got -> "the value at " <> named at <> " is " <> show got <> (if got == 1 then " byte" else " bytes") <> " where " <> show want <> " are needed"
+    RecordNegativeIndex at -> "the output index at " <> named at <> " is below zero"
+    RecordNetworkOutOfRange network -> "the network is " <> show network <> ", which is neither 0 nor 1"
+  where
+    -- a text of the file as part of one printed line
+    named = printable . T.unpack
 
 -- | The name of a freshness attestation as a command line spells it: the hexadecimal digits of thirty-two bytes, or nothing.
 attestationNameOf :: Text -> Maybe ByteString
@@ -941,4 +970,4 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
 endingOf :: SomeException -> CommandFailure
 endingOf failure = case fromException failure of
     Just classified -> classified
-    Nothing -> maybe (CommandFailure ClientRefusal (show failure) []) waitEnding (fromException failure)
+    Nothing -> maybe (CommandFailure ClientRefusal (failureWords failure) []) waitEnding (fromException failure)

@@ -117,7 +117,7 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Concurrent.Async (race)
-import Control.Exception (Exception, SomeAsyncException, SomeException, fromException, throwIO, try)
+import Control.Exception (Exception (..), SomeAsyncException, SomeException, fromException, throwIO, try)
 import Control.Monad (forM_, unless, when)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE)
@@ -298,8 +298,8 @@ failureOfAttempt :: RegistryRuntime -> Maybe Attempt -> SomeException -> SubmitE
 failureOfAttempt rt attempt failure = case attempt of
     Nothing -> nodeFailure rt failure
     Just (Attempt txId status) -> case status of
-        NotHandedToNode -> NotHandedOver txId (show failure)
-        SettledOnChain settled -> SettledReportInterrupted settled (show failure)
+        NotHandedToNode -> NotHandedOver txId (displayException failure)
+        SettledOnChain settled -> SettledReportInterrupted settled (displayException failure)
 
 submitBoundary :: SubmitError -> Boundary
 submitBoundary = \case
@@ -573,7 +573,7 @@ node rt action = ExceptT (tryNode action <&> first (nodeFailure rt))
 
 -- | A failed call of the node, as the failure of a step: the provider that could not be used is told apart from every other failure of the call.
 nodeFailure :: RegistryRuntime -> SomeException -> SubmitError
-nodeFailure rt failure = maybe (NodeFailed (show failure)) NodeDown (rtProviderOutage rt failure)
+nodeFailure rt failure = maybe (NodeFailed (displayException failure)) NodeDown (rtProviderOutage rt failure)
 
 {- | Run a call of the node and give its failure as a value: a connection that ended, a query
 that timed out, a refusal. A cancellation (the process being interrupted, a thread killed) is

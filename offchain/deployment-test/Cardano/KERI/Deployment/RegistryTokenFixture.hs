@@ -18,13 +18,14 @@ module Cardano.KERI.Deployment.RegistryTokenFixture (
     worldDerivedResolver,
     holdsAsset,
     releaseWorld,
+    releaseWorldWith,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.RegistryDeploySpec (testTerms)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.Script (loadBlueprint)
+import Cardano.KERI.Deployment.Script (CheckpointTerms, loadBlueprint)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn (..))
 import Numeric.Natural (Natural)
@@ -116,11 +117,15 @@ termination carrier, and only the application parameters and the bound F are the
 the environment variable names.
 -}
 releaseWorld :: Maybe Natural -> String -> IO World
-releaseWorld bound variable = do
+releaseWorld = releaseWorldWith id
+
+-- | The same registry with the release's checkpoint terms altered by a function: a registry deployed with other terms than the release's.
+releaseWorldWith :: (CheckpointTerms -> CheckpointTerms) -> Maybe Natural -> String -> IO World
+releaseWorldWith alter bound variable = do
     blueprint <- getEnv variable >>= loadBlueprint >>= either fail pure
     newWorldWith
         testTerms
-            { registryCheckpointTerms = releaseCheckpointTerms 0
+            { registryCheckpointTerms = alter (releaseCheckpointTerms 0)
             , registryMinimumAda = releaseMinimumAda
             , registryTerminationCarrier = releaseTerminationCarrier
             , registryMaxEquivocators = bound

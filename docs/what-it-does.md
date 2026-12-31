@@ -1,6 +1,6 @@
 # What the release does
 
-This page describes release 0.15.0 of cardano-keri; wherever it says "the release", it means that one. It is for anyone who wants to know what the release can do today, before reading how it works. A KERI controller, or someone who books on the controller's behalf, puts a KERI identifier into a registry on Cardano, keeps its checkpoint current as the keys rotate, and lets a relying party read the current keys. The witnesses of the identifier can attest on the chain, with a date, that the checkpoint is up to date.
+This page describes release 0.15.0 of cardano-keri; wherever it says "the release", it means that one. It is for anyone who wants to know what the release can do today, before reading how it works. A KERI controller, or someone who books on the controller's behalf, puts a KERI identifier into a registry on Cardano, keeps its checkpoint current as the keys rotate, and lets a relying party read the current keys. The witnesses of the identifier can put on the chain, with a date, that the checkpoint holds the key state they know.
 
 Everything on this page runs on a local test chain. Two parts have a record on the preprod test network, made with earlier builds: [the registration of events over 1,024 bytes](architecture/chunk-certificate-preprod-record.md) and [a registration, an advance and a freshness attestation](architecture/attestation-preprod-record.md). This code is not for mainnet.
 
@@ -16,7 +16,7 @@ flowchart TD
 
 ## What the commands do
 
-`ckeri` has two read commands, seven registry commands, four attestation commands and a wallet. The registry commands print `ckeri: not for mainnet` on standard error, also when they succeed. Each write can sign in the run with a vault of the wallet library, or stage a bundle that is signed elsewhere with `ckeri wallet sign` and sent with `ckeri wallet submit`.
+`ckeri` has two read commands, seven registry commands, four attestation commands and a wallet. The five registry commands that send a transaction (`deploy`, `register`, `fold`, `return` and `advance`) print `ckeri: not for mainnet` on standard error, also when they succeed; `overlay` and `rules-package` only write a file. Each command that sends a transaction can sign in the run with a vault of the wallet library, or stage a bundle that is signed elsewhere with `ckeri wallet sign` and sent with `ckeri wallet submit`.
 
 | Command | Who runs it | What it does |
 |---|---|---|
@@ -24,11 +24,11 @@ flowchart TD
 | `ckeri registry register` | the controller, or a benefactor who books for the controller | Proves the signed inception and books a request that carries the deposit, the bonds and the initial checkpoint. |
 | `ckeri registry fold` | any folder, with its own wallet | Finds the booked requests on the chain and folds the largest batch that fits. A request for an identifier the registry already holds is refused. |
 | `ckeri registry return` | anyone, after the request's deadline | Returns a request that was never folded to its refund address. The returner keeps the tip. |
-| `ckeri registry advance` | the controller, or anyone relaying the controller's rotation | Moves the checkpoint to the next witnessed rotation of the identifier. |
+| `ckeri registry advance` | the controller, or anyone relaying the controller's rotation | Moves the checkpoint to the next witnessed rotation of the identifier. On a claimed or suspended checkpoint the same command refutes the claim or lifts the suspension, without saying so: see [the warning below](#suspend-a-checkpoint). |
 | `ckeri registry overlay` | someone who signs for a registry | Writes the names of the registry's scripts for a rule checker. |
 | `ckeri registry rules-package` | someone who signs for a registry | Writes the rules the wallet applies before it signs a transaction of that registry. |
 | `ckeri attestation publish` | anyone, once for a registry's terms | Publishes the attestation policy as a reference script. |
-| `ckeri attestation mint` | anyone who has the witnesses' signed replies | Mints a dated attestation that a checkpoint is up to date. |
+| `ckeri attestation mint` | anyone who has the witnesses' signed replies | Mints a dated attestation that these witnesses know no later key state than the checkpoint's. |
 | `ckeri attestation read` | a relying party | Reads the attestations of an identifier's checkpoint, and says whether they name its current state. |
 | `ckeri attestation burn` | whoever holds the attestation | Burns it. |
 | `ckeri checkpoint` | a relying party | Reads one identifier's checkpoint in the registry named by its state token, and with `--qualified-export` checks the whole signed history up to it. |
@@ -51,7 +51,7 @@ flowchart LR
 
 `ckeri` finds the registry by asset: it reads the locator, refuses one that names another application, reads the configuration record created in the same transaction, and then the state. The creator chooses the registry's terms once: the registration cost, the minimum tip, the processing time, the booking width and the fault bound of the witnesses (`--max-equivocators`, used by joint witness confirmation below). The deposit of 50 ADA, the freeze bond of 5 ADA, the premium of 2 ADA and the 5 ADA every checkpoint holds as its minimum are the release's amounts. The script hashes and sizes are on [The identities of this generation](architecture/registry-identities.md).
 
-The release reads the registries whose scripts are its own. The scripts last changed in 0.13.0, so a registry created before 0.13.0 is refused, and so is a later one created with another minimum ADA than 5. There is no migration. The registry of the 9 December 2026 demonstration is read with the demonstration's tagged shell, `github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo`.
+The release reads the registries whose scripts are its own, which it checks by their hashes. The scripts last changed in 0.13.0, so a registry created with an earlier release is refused, and so is one created with another minimum ADA than 5. There is no migration. The registry of the 9 December 2026 demonstration is read with the demonstration's tagged shell, `github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo`.
 
 ## Register an identifier
 
@@ -80,7 +80,7 @@ sequenceDiagram
 
 ### Events over 1,024 bytes
 
-The on-chain BLAKE3 hashes one 1,024-byte chunk per computation, and real identifiers cross that size: a group inception with twelve witnesses is 1,050 bytes and the GLEIF Root inception is 1,181 bytes. The release registers inceptions and rotations up to 2,048 bytes. Every layer refuses an event above that bound.
+The on-chain BLAKE3 hashes one 1,024-byte chunk per computation, and real identifiers cross that size: a group inception with twelve witnesses is 1,050 bytes and the GLEIF Root inception is 1,181 bytes. The release takes inceptions and rotations up to 2,048 bytes, and every layer refuses an event above that bound. An event below it can still need more memory than a transaction is allowed: see [the limits](#limits).
 
 ```mermaid
 sequenceDiagram
@@ -97,7 +97,7 @@ A certificate is a token named by the hash of the chunk's index, its bytes and i
 
 ## Rotate: joint witness confirmation
 
-A checkpoint advances only with a rotation signed by the keys the previous event committed to. The rotation must also be confirmed by enough witnesses of the roster it leaves: for N distinct witnesses in the previous roster and the fault bound F the registry's creator chose, at least floor((N + F) / 2) + 1 of them must have receipted the rotation, besides the receipt threshold of the new roster. Two rotations that each pass this rule share an honest witness as long as at most F former witnesses ever sign both, so, under that assumption, the registry does not accept two conflicting rotations ([issue 745](https://github.com/lambdasistemi/cardano-keri/issues/745)). The rule applies when the roster stays the same, changes its threshold or is replaced completely.
+A checkpoint advances only with a rotation signed by the keys the previous event committed to. The rotation must also be confirmed by enough witnesses of the roster it leaves: for N distinct witnesses in the previous roster and the fault bound F the registry's creator chose, at least floor((N + F) / 2) + 1 of them must have receipted the rotation, besides the receipt threshold of the new roster. Two conflicting rotations of the same predecessor that both pass this rule have more than F former witnesses in common. As long as at most F former witnesses ever sign both, the registry therefore does not accept both ([issue 745](https://github.com/lambdasistemi/cardano-keri/issues/745)). The rule applies when the roster stays the same, changes its threshold or is replaced completely.
 
 The same rule qualifies a history: `ckeri checkpoint --qualified-export` checks every rotation from the inception to the checkpoint. A registry created before this rule (before 0.5.0) does not enforce it, and its recorded checkpoints convey nothing in a new registry. See [Joint witness confirmation](design/joint-witness-confirmation.md).
 
@@ -126,11 +126,11 @@ stateDiagram-v2
     Terminal --> [*]
 ```
 
-`ckeri` builds the booking, the return, the fold of a registration and the advance. The checkpoint validator also judges the steps below. They run on a local test chain, and no command offers them yet.
+`ckeri` builds the booking, the return, the fold of a registration and the advance. The checkpoint validator also judges the steps below. They run on a local test chain. No command is made for them, but `ckeri registry advance` does two of them unasked: it [refutes a claim or lifts a suspension](#suspend-a-checkpoint).
 
 - **Freeze.** When the pool is below one premium, anyone holding the controller's later witnessed rotation may freeze the checkpoint and take the freeze bond. The keys stay as they were. A rotation that deposits the bond again unfreezes it.
 - **Top-up.** Anyone may add at least one premium to the pool, once between two rotations, with no signature.
-- **Conviction.** A convictor first opens a commitment naming the identifier, the deployment and the key state, then reveals it inside its window together with a rival rotation. The convictor's payee takes the deposit, and the freeze bond still held and the pool go to the refund address. The checkpoint is then convicted, and consumers refuse it. The validator judges the rival against the spent checkpoint: the same identifier and position, the revealed keys, a quorum under the checkpoint's signing rule, receipts under its witness rule, and a different next commitment. The rule of the model, a rival valid under its own rules against the previous commitments, is in the on-chain library and tested against the model, and no validator calls it yet ([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
+- **Conviction.** A convictor first opens a commitment naming the identifier, the deployment and the key state, then reveals it inside its window together with a rival rotation. The convictor's payee takes the deposit, and the freeze bond still held and the pool go to the refund address. The checkpoint is then convicted, and consumers refuse it. The validator judges the rival against the spent checkpoint: the same identifier and position, the revealed keys, a quorum under the checkpoint's signing rule, receipts under its witness rule, and a difference in at least one of four fields: the signing threshold, the next keys, their threshold or the witness threshold. The rule of the model, a rival valid under its own rules against the previous commitments, is in the on-chain library and tested against the model, and no validator calls it yet ([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
 - **Termination.** Anyone books the termination of a convicted checkpoint, and any folder folds it: the registry marks the key terminal for good, and the treasury receives the request less the tip.
 
 ### Suspend a checkpoint
@@ -142,11 +142,16 @@ Someone holds a later rotation of the identifier, signed by the keys the checkpo
 - **Settlement.** When 7 days have passed and nobody has refuted the claim, it can be settled. The claimant takes the stake back and the freeze bond of 5 ADA. The checkpoint is suspended: neither its keys nor the content it anchors are to be relied on.
 - **Lift.** The settled rotation, once it has its receipts, brings the checkpoint back. Whoever lifts it puts the freeze bond back, and gets the premium when the pool covers it.
 
+!!! warning "An advance can lift a suspension, and the payer puts up the bond"
+    `ckeri registry advance` does not look whether the checkpoint is claimed or suspended, and reports an ordinary advance. With the settled rotation of a suspended checkpoint it lifts the suspension: whoever pays the transaction puts up the freeze bond of 5 ADA, and gets the premium only when the pool covers it. With the claimed rotation of a claimed checkpoint it refutes the claim: the claimant's stake is split as above, and the refuter's part goes to the payee of the advance. No command opens a claim, settles it, or refutes it by an earlier rotation.
+
 A claim protects nobody from a conviction: a claimed or suspended checkpoint can be convicted, and the stake of an open claim goes back to the claimant. The rules and their reasons are in [the claim as the checkpoint enforces it](design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it).
 
 ## Attest that a checkpoint is up to date
 
-A checkpoint alone does not say whether the controller has rotated since. The witnesses of the identifier can say it: they sign their answer to a key-state query, and `ckeri attestation mint` turns the answers into a token. The token names the state of the checkpoint, the number of witnesses that answered and the date of the oldest answer. A consumer's contract decides how recent the date must be and how many witnesses it asks for.
+A checkpoint alone does not say whether the controller has rotated since. The witnesses of the identifier can say what they know: they sign their answer to a key-state query, and `ckeri attestation mint` turns the answers into a token. The token names the state of the checkpoint, the number of witnesses that answered and the date of the oldest answer. A consumer's contract decides how recent the date must be and how many witnesses it asks for.
+
+A recent attestation limits how long a retired key can still be used; it does not rule it out. Witnesses that have not yet seen a rotation answer honestly with the old keys, also after the rotation was made. A consumer that asks for few witnesses can be satisfied by those that lag behind, and when a rotation replaces every witness, all the old ones may lag. Asking for more witnesses than can lag behind a rotation that the old witnesses have confirmed closes the first gap, as long as not too many witness keys are compromised. A rotation they have not confirmed stays hidden from any such answer until someone opens a claim. [How many to ask for](design/checkpoint-freshness.md#premises-and-limits) is in the design.
 
 The answers must be signed by the witnesses themselves. No released KERIA agent returns such answers; the agent that does is a fork, named in [Attest the freshness of a checkpoint](user/attestation-journey.md#obtain-the-replies).
 
@@ -172,13 +177,13 @@ The signer's statements read a payment only from an output with no token, no sta
 ## Limits
 
 - This code is for test networks. It is not for mainnet.
-- `ckeri checkpoint` and `ckeri status` print the keys of a claimed or suspended checkpoint without saying that it is claimed or suspended ([issue 239](https://github.com/lambdasistemi/cardano-keri/issues/239)).
-- No command builds the freeze, the top-up, the claim, its settlement, the conviction or the termination, and none says that it refutes a claim or lifts a suspension. No hunter service watches identifiers ([issue 325](https://github.com/lambdasistemi/cardano-keri/issues/325)).
+- `ckeri checkpoint` and `ckeri status` print the keys of a claimed or suspended checkpoint without saying that it is claimed or suspended, and that its keys are not to be relied on ([issue 239](https://github.com/lambdasistemi/cardano-keri/issues/239)).
+- No command builds the freeze, the top-up, the claim, its settlement, its refutation by an earlier rotation, the conviction or the termination. The advance refutes a claim or lifts a suspension without saying so ([above](#suspend-a-checkpoint)). No hunter service watches identifiers ([issue 325](https://github.com/lambdasistemi/cardano-keri/issues/325)).
 - The conviction does not yet follow the model's rule for a rival rotation (above).
 - The poison, the owner's own lock on a compromised epoch, is in the model only. No validator implements it.
-- After a controller rotates, its old keys stay current on Cardano until someone advances the checkpoint or opens a claim. A consumer that asks for a recent attestation refuses the checkpoint in the meantime; one that does not ask is not protected ([issue 725](https://github.com/lambdasistemi/cardano-keri/issues/725)).
+- After a controller rotates, its old keys stay current on Cardano until someone advances the checkpoint or opens a claim. A consumer that asks for a recent attestation is exposed for a shorter time, within [the bounds above](#attest-that-a-checkpoint-is-up-to-date); one that does not ask is not protected ([issue 725](https://github.com/lambdasistemi/cardano-keri/issues/725)).
 - A hunter that starts from the chain alone finds no address for an identifier's key event log in the registry. The [tipping board](https://github.com/lambdasistemi/tipping-board), a project of its own, lets anyone post such an address on Cardano for a fee; `ckeri` does not read it.
-- An identifier can register, lock its ADA and later make a rotation that fits in no Cardano transaction. Its checkpoint then stays on the old keys for good. What decides is how many keys the rotation reveals, its signatures, its thresholds, the witnesses and what it anchors. A rotation fits when it reveals at most 4 keys and carries at most 3 signatures, the identifier has at most 5 witnesses and commits to at most 7 next keys, the thresholds are counts or equal weights of one third, no witness changes, and the rotation anchors nothing longer than one delegation seal. Others may fit too. `ckeri` gives no warning before the booking ([issue 1000](https://github.com/lambdasistemi/cardano-keri/issues/1000)).
+- An identifier can register, lock its ADA and later make a rotation that needs more memory than a Cardano transaction is allowed, 16,500,000 units on preprod and mainnet. Its checkpoint then stays on the old keys for good. What decides is how many keys the rotation reveals, its signatures, its thresholds, the witnesses and what it anchors. By that measure a rotation fits when it reveals at most 4 keys and carries at most 3 signatures, the identifier has at most 5 witnesses and commits to at most 7 next keys, the thresholds are counts or equal weights of one third, no witness changes, and the rotation anchors nothing longer than one delegation seal. Others may fit too. The bytes of the transactions were not measured. `ckeri` gives no warning before the booking ([issue 1000](https://github.com/lambdasistemi/cardano-keri/issues/1000)).
 - What becomes of a benefactor's funds when the controller forks its own history is an open question ([issue 672](https://github.com/lambdasistemi/cardano-keri/issues/672)).
 - Credentials (ACDC, vLEI) are not verified on chain. That is the [roadmap](roadmap.md).
 - A rival rotation in a spelling other than canonical JSON is not opened on chain.

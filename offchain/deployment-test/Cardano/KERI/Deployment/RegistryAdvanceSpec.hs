@@ -18,6 +18,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (
     boundSpec,
     attestedWorld,
     judgedMove,
+    attestedPolicyIds,
     moveTransaction,
     liveOfStream,
     outputWith,

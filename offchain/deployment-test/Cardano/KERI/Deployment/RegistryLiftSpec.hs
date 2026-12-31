@@ -13,28 +13,40 @@ module Cardano.KERI.Deployment.RegistryLiftSpec (spec, settled, lower, suspended
 
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyStateView (..), blake2b_256, checkpointDatumFromData, checkpointDatumToData, convictedOf)
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), SuspensionClaim (..), recordedDatumToData)
-import Cardano.KERI.Deployment.KEL (RotationExport (..))
-import Cardano.KERI.Deployment.KelFixtures (Made (..), stream)
+import Cardano.KERI.Deployment.KEL (RotationExport (..), RotationRefusal (..))
+import Cardano.KERI.Deployment.KelFixtures (Inception (..), Made (..), Rotation (..), Rule (..), inception, rotation, stream)
+import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), accepts, purposeOf)
+import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceEvent (..), AdvanceRefusal (..), AdvanceRequest (..))
-import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Lift
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
-import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid, attestedWorld, base, liveOfStream, outputWith, requestOf, rotates, spentRef, writtenBy)
+import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid, attestedPolicyIds, attestedWorld, base, liveOfStream, outputWith, requestOf, rotates, spentRef, writtenBy)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
+import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api.Scripts.Data (getPlutusData)
+import Cardano.Ledger.Api.Tx (txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, datumTxOutL)
+import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Mary.Value (PolicyID)
 import Cardano.Ledger.TxIn (TxIn (..))
-import Control.Monad (void)
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (forM_, void)
 import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Map.Strict qualified as Map
+import Data.Text.Encoding qualified as TE
+import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
+import PlutusCore.Data qualified as PLC
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
 import Test.Hspec
@@ -102,7 +114,7 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
             world <- attestedWorld
             out <- holding world 40_000_000 suspendedOn
             case planLift Nothing aid (stream [base, lower, settled]) (writtenBy [base]) walletAddress (spentRef, out) of
-                Right (_, rotation) -> cdNativeSn (rotationDatum rotation) `shouldBe` 2
+                Right (_, found) -> cdNativeSn (rotationDatum found) `shouldBe` 2
                 Left refusal -> expectationFailure (renderLiftRefusal refusal)
         it "names what stands in the checkpoint's place of a suspension" $ do
             world <- attestedWorld
@@ -162,3 +174,116 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
         it "refuses an identifier with no checkpoint" $ do
             world <- attestedWorld
             liftUnread world >>= (`shouldBe` Left (LiftNotBuilt (LiftRefused (NoLiveCheckpoint aid))))
+    describe "of an identifier of five witnesses" $ do
+        it "lifts on a registry that bounds its equivocators: the ledger accepts what it submits, with the outgoing receipts the registry asks for" $ do
+            world <- newJointWorld 1 1_000
+            suspendedFive world >>= plant world
+            (outcome, submitted) <- liftRecording world (fiveRequest world (settledBy roster))
+            lifted <- either (fail . show) pure outcome
+            (tx, utxo) <- case submitted of
+                [one] -> pure one
+                other -> fail ("the lift submitted " <> show (length other) <> " transactions, not one")
+            txIdTx tx `shouldBe` liftedTransaction lifted
+            params <- Evaluation.parameters
+            let answers = Evaluation.evaluated params utxo tx
+            length answers `shouldBe` 3
+            accepts answers `shouldBe` True
+            (_, change) <- attestedPolicyIds world
+            -- five witnesses under a fault bound of one: four receipts, of the five the export holds
+            outgoingIn tx change >>= (`shouldBe` 4)
+        it "refuses a settled rotation short of its own witnesses' receipts as an advance does, and submits nothing" $
+            forM_ [attestedWorld, newJointWorld 1 1_000] $ \deploy -> do
+                world <- deploy
+                refusesAsAdvance world (take 2 roster) ReceiptQuorumUnsatisfied "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
+        it "refuses a settled rotation short of the outgoing receipts the registry asks for as an advance does, and submits nothing" $ do
+            world <- newJointWorld 1 1_000
+            refusesAsAdvance
+                world
+                (take 3 roster)
+                (JointWitnessRefused "rotation 1 requires 4 distinct predecessor receipts; verified 3")
+                "joint-witness: rotation 1 requires 4 distinct predecessor receipts; verified 3"
+
+-- | The five witnesses of 'five', three of which make its own threshold.
+roster :: [Word8]
+roster = [0x70 .. 0x74]
+
+-- | An identifier of five witnesses.
+five :: Made
+five =
+    inception
+        Inception
+            { icpKeys = [0x10 .. 0x14]
+            , icpThreshold = Count 2
+            , icpNext = [0x20 .. 0x24]
+            , icpNextThreshold = Count 2
+            , icpWitnesses = roster
+            , icpToad = 3
+            , icpTraits = []
+            }
+
+-- | The first rotation of 'five', receipted by the witnesses given, from the first of its roster.
+settledBy :: [Word8] -> Made
+settledBy receipted =
+    rotation
+        Rotation
+            { rotAid = madeAid five
+            , rotSn = 1
+            , rotPrior = madeDigest five
+            , rotPriorNext = madeNext five
+            , rotKeys = [0x20, 0x21]
+            , rotThreshold = Count 2
+            , rotNext = [0x30 .. 0x34]
+            , rotNextThreshold = Count 2
+            , rotCuts = []
+            , rotAdds = []
+            , rotToad = 3
+            , rotSigners = [0x20, 0x21]
+            , rotWitnesses = receipted
+            }
+
+-- | The checkpoint of 'five', suspended on its first rotation.
+suspendedFive :: World -> IO (TxOut ConwayEra)
+suspendedFive world = do
+    live <- liveOfStream (stream [five])
+    let recorded = CheckpointSuspendedDatum live (RecordedRotation 1 (blake2b_256 (madeEvent (settledBy roster))))
+    pure (outputWith world live & coinTxOutL .~ Coin 40_000_000 & datumTxOutL .~ mkInlineDatum (recordedDatumToData recorded))
+
+fiveRequest :: World -> Made -> LiftRequest
+fiveRequest world rotated = (requestOf world (Right (writtenBy [five])) (stream [five, rotated])){advanceAid = TE.decodeUtf8 (madeAid five)}
+
+-- | Run the lift, keeping each transaction it submits and the outputs the chain held at that moment.
+liftRecording :: World -> LiftRequest -> IO (Either LiftFailure Lifted, [(ConwayTx, Map.Map TxIn (TxOut ConwayEra))])
+liftRecording world request = do
+    seen <- newIORef []
+    let runtime = runtimeOf noFaults world
+        transactions = rtTransactions runtime
+        recording =
+            transactions
+                { trSubmit = \tx -> do
+                    chain <- readIORef (worldChain world)
+                    modifyIORef' seen (<> [(tx, chainOutputs chain)])
+                    trSubmit transactions tx
+                }
+    outcome <- liftSuspension (settlingThrough runtime{rtTransactions = recording}) (const (pure ())) request
+    (,) outcome <$> readIORef seen
+
+-- | The number of outgoing receipts the change policy's redeemer of a transaction carries.
+outgoingIn :: ConwayTx -> PolicyID -> IO Int
+outgoingIn tx change = do
+    let Redeemers redeemers = tx ^. witsTxL . rdmrsTxWitsL
+    case getPlutusData . fst <$> Map.lookup (purposeOf tx (Minting change)) redeemers of
+        Just (PLC.Constr 0 [PLC.List [PLC.Constr 0 [_, PLC.List receipts]]]) -> pure (length receipts)
+        other -> fail ("not the change policy's issue redeemer: " <> show other)
+
+{- | The lift of 'five' with its settled rotation receipted by the witnesses given is refused with what an advance says
+of those receipts, and submits nothing.
+-}
+refusesAsAdvance :: World -> [Word8] -> RotationRefusal -> String -> IO ()
+refusesAsAdvance world receipted refusal named = do
+    suspendedFive world >>= plant world
+    sent <- submissionsMade world
+    let expected = LiftRefused (RotationRefused spentRef refusal)
+    outcome <- liftSuspension (runtimeOf noFaults world) (const (pure ())) (fiveRequest world (settledBy receipted))
+    outcome `shouldBe` Left (LiftNotBuilt expected)
+    renderLiftRefusal expected `shouldBe` "the live checkpoint " <> show spentRef <> ": " <> named
+    submissionsMade world `shouldReturn` sent

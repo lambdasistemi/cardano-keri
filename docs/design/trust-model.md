@@ -15,8 +15,8 @@ itself. It verifies the event evidence supplied in a transaction.
     conviction: the model judges a rival rotation under its own rules against the
     previous commitments, and the checkpoint validator of the release does not yet
     (see [The projection law](#the-projection-law)). The release also lets anyone
-    claim a later rotation that lacks its receipts, which can suspend the
-    checkpoint; this page does not describe that:
+    claim that a later rotation lacks its receipts, without checking it, and an
+    unrefuted claim suspends the checkpoint; this page does not describe that:
     [suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint).
 
 ## The projection law

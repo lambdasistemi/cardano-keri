@@ -56,7 +56,7 @@ funds — are value, not fields. The version 2 datum is written by the validator
 | Close | Current controllers burn the token and take the refund | **Gone.** There is no owner exit: a checkpoint is alive until it is convicted |
 | Freeze | Moves a lagging checkpoint to ARMED for the response window | With a short pool, a successful freeze pays `B` to the address named in the action. The datum sets only its frozen bit to true and keeps the old keys. |
 | ClaimFreeze / thaw | Pays the recorded hunter after the deadline; thaw re-posts `B` | **Gone.** A freeze takes `B` at once: no response window and no thaw |
-| Claim, settlement, refutation, lift | — | New: a claim says that the registry cannot follow a later rotation for lack of receipts; it is refuted, or it settles and suspends the checkpoint until a lift. [Suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint) |
+| Claim, settlement, refutation, lift | — | New: a claim asserts that a later rotation lacks its receipts, which the contract does not check; it is refuted, or it settles and suspends the checkpoint until a lift. [Suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint) |
 | Convict | Burns the token on a witnessed irreconcilable fork | A conviction leaves the checkpoint convicted and pays `D_reg` to the eligible commitment’s payee. After termination booking, the consuming registry fold burns the token and makes the AID's key terminal. |
 | Poison | — | In the model only: the current quorum declares the epoch compromised. No validator of the release implements it |
 | Top-up | — | New: anyone adds at least one premium to the pool, once between two rotations. No signature. The only datum change is the top-up mark |
@@ -295,7 +295,7 @@ no timeout.
 
 ### In the release
 
-Someone who holds a later rotation, signed by the keys the checkpoint committed to but lacking the receipts the registry asks for, may claim it with a stake. From then on the checkpoint's keys are not to be relied on. The receipts, of that rotation or of an earlier one that follows the checkpoint, refute the claim; a claim nobody refutes in 7 days can be settled, which suspends the checkpoint until the settled rotation, with its receipts, lifts it. A suspension is not a conviction. The steps, the amounts and the warning about `ckeri registry advance` are in [suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint).
+Someone who holds a later rotation, signed by the keys the checkpoint committed to, may claim with a stake that it lacks the receipts the registry asks for; the contract does not check that and accepts a claim on a confirmed rotation too. From then on the checkpoint's keys are not to be relied on. The receipts, of that rotation or of an earlier one that follows the checkpoint, refute the claim; a claim nobody refutes in 7 days can be settled, which suspends the checkpoint until the settled rotation, with its receipts, lifts it. A suspension is not a conviction. The steps, the amounts and the warning about `ckeri registry advance` are in [suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint).
 
 ## Poison — in the model, not in the release
 

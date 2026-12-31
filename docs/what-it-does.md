@@ -135,9 +135,9 @@ stateDiagram-v2
 
 ### Suspend a checkpoint
 
-Someone holds a later rotation of the identifier, signed by the keys the checkpoint committed to, and the registry cannot follow it because its receipts are missing. The old keys should not be relied on in the meantime. Four steps handle this, and anyone may take each of them:
+Someone holds a later rotation of the identifier, signed by the keys the checkpoint committed to, and says that the registry cannot follow it because its receipts are missing. The contract does not check that: it accepts a claim on a fully confirmed rotation too. So somebody has to answer a claim. If nobody moves the checkpoint to the claimed rotation, or to an earlier one that follows the checkpoint, with its receipts within the 7 days, the claim can be settled, whether or not the receipts exist. Four steps handle this, and anyone may take each of them:
 
-- **Claim.** The claimant shows the rotation and locks a stake of 22 ADA. The checkpoint must be live, not frozen and without another claim. From here its keys are not to be relied on.
+- **Claim.** The claimant shows the rotation and locks a stake of 22 ADA. No receipts are asked for or looked at. The checkpoint must be live, not frozen and without another claim. From here its keys are not to be relied on.
 - **Refutation.** Whoever has the receipts of the claimed rotation, or of an earlier one that follows the checkpoint, moves the checkpoint to it. The claimant loses the stake: 13.2 ADA go to the treasury and 8.8 ADA to the refuter, with the premium when the pool covers it.
 - **Settlement.** When 7 days have passed and nobody has refuted the claim, it can be settled. The claimant takes the stake back and the freeze bond of 5 ADA. The checkpoint is suspended: neither its keys nor the content it anchors are to be relied on.
 - **Lift.** The settled rotation, once it has its receipts, brings the checkpoint back. Whoever lifts it puts the freeze bond back, and gets the premium when the pool covers it.

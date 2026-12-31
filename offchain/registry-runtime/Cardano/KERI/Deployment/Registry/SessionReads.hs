@@ -18,6 +18,9 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     providerOutage,
     readWords,
     historyWords,
+    historyWordsWith,
+    quotedText,
+    acquireWords,
     spelledOutput,
     sessionReads,
     overlayReads,
@@ -51,7 +54,7 @@ import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.Registry.ChainedView (StagedTransaction (..), chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), Network (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
 import Singular.Registry.LocalEvaluation (EvaluationFailure)
 import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
@@ -162,21 +165,36 @@ readWords = \case
     outside = "what was asked is outside what the time data covers"
     noTimeLeft = "no usable time is left between the chain's present and the end of what was asked"
 
-{- | What a failed read of a history says, in the words of 'readWords' where a read is what failed. A text the provider's library wrote about
-its walk or about a transaction is the only trace of what went wrong, so it is kept: it follows a sentence that is complete without it, quoted
-and announced as the history reader's.
+{- | What a failed read of a history says to a command that reads. A text the provider's library wrote about a read, about its walk or about a
+transaction is the only trace of what went wrong, so it is kept: it follows a sentence that is complete without it, quoted by 'quotedText'.
+A failure of the provider's backend inside a history is always such a text, and whether the provider refused or was down is not said.
 -}
 historyWords :: HistoryFailure -> String
-historyWords = \case
-    HistoryReadFailure failure -> readWords failure
-    HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it; " <> quoted why
+historyWords = historyWordsWith $ \case
+    BackendReadFailure why -> "the history could not be read; " <> quotedText why
+    failure -> readWords failure
+
+-- | 'historyWords' with the words of a read that failed inside the history as given.
+historyWordsWith :: (ReadFailure -> String) -> HistoryFailure -> String
+historyWordsWith ofRead = \case
+    HistoryReadFailure failure -> ofRead failure
+    HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it; " <> quotedText why
     HistoryTransactionUnavailable txId -> "the provider does not supply the transaction " <> named txId
-    HistoryWalkRefused why -> "the walk of the token's history was refused; " <> quoted why
+    HistoryWalkRefused why -> "the walk of the token's history was refused; " <> quotedText why
   where
     named :: TxId -> String
     named = T.unpack . renderTransactionId
-    quoted :: T.Text -> String
-    quoted text = "the history reader said: \"" <> T.unpack text <> "\""
+
+-- | A text the provider's library wrote, quoted and announced as the history reader's.
+quotedText :: T.Text -> String
+quotedText text = "the history reader said: \"" <> T.unpack text <> "\""
+
+-- | What a session that was not acquired says.
+acquireWords :: AcquireFailure -> String
+acquireWords = \case
+    AcquisitionReadFailure failure -> readWords failure
+    WrongNetwork (Network served') (Network asked) -> "it serves network " <> show served' <> ", not " <> show asked
+    PointNotSupported _ -> "it does not serve the point asked for"
 
 -- | An output as a person reads it: the transaction id, @#@ and the output's index.
 spelledOutput :: TxIn -> String

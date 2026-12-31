@@ -60,7 +60,7 @@ import Cardano.KERI.Deployment.Registry.Readback (
     renderLink,
     verifyInstalledWriter,
  )
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (acquireWords, providerOutage, readWords)
 import Cardano.KERI.Deployment.Registry.Status (IdentifierStatus (..), Proof (..), Unanswered (..), readStatus)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (decodeAddr)
@@ -225,13 +225,18 @@ among what stops it there, though 'providerOutage' does not name it: the command
 -}
 resolvingUnread :: RegistryResolver -> RegistryResolver
 resolvingUnread resolver settings ledger =
-    resolver settings LedgerProvider{acquire = \wanted use -> acquire ledger wanted (use . stoppingUnread), submitTx = submitTx ledger}
+    resolver settings LedgerProvider{acquire = acquired, submitTx = submitTx ledger}
+  where
+    -- the derivation does not say a refusal in words, so it is said here, before the derivation sees it
+    acquired wanted use = acquire ledger wanted (use . sayingRefused . stoppingUnread) >>= either unacquired (pure . Right)
+    sayingRefused served =
+        served{outputs = outputs served >=> either (dieZero . ("provider-read-failed: " <>) . readWords) (pure . Right)}
 
 -- | A session that could not be acquired: the provider not read, or, for any other cause, a refusal that names it.
 unacquired :: AcquireFailure -> IO a
 unacquired failure
     | isJust (providerOutage (toException failure)) = throwIO Unread
-    | otherwise = dieZero ("provider-not-acquired: " <> show failure)
+    | otherwise = dieZero ("provider-not-acquired: " <> acquireWords failure)
 
 -- | How the readback opens the provider: no key and no payer, since nothing is signed.
 type ProviderReadOpener = ProviderSettings -> (LedgerProvider NoWitness IO -> IO ()) -> IO ()
@@ -460,7 +465,7 @@ renderLinkFailure :: LinkFailure -> String
 renderLinkFailure = \case
     NotShown link -> "the provider does not show the " <> renderLink link
     ProviderRefused link message -> "the provider refused the read of the " <> renderLink link <> ": " <> message
-    ProviderUnreachable link message -> "the provider refused the read of the " <> renderLink link <> ": " <> message
+    ProviderUnreachable link message -> "the read of the " <> renderLink link <> " failed: " <> message
     EvidenceUndecodable -> "the evidence of the booking at this output is not one complete inception"
     IdentifierDiffers -> "the identifier in the signed bytes is not the stored one"
     DigestDoesNotBind -> "the signed bytes do not bind the digest they carry"

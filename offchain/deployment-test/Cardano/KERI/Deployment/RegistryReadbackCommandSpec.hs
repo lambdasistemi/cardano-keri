@@ -62,7 +62,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     worldOf,
  )
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (providerOver)
+import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram, providerOver, quoted)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), loadBlueprint)
@@ -196,7 +196,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 let outage = HistoryReadFailure (BackendReadFailure "the provider is down")
                     downSession = genuineSession{tokenPath = \_ _ -> pure (Left outage)}
                 verifyInstalledWriter registry downSession configurationRef readback claimed tip
-                    >>= (`shouldBe` Left "the provider could not be read: the read of the fold-transaction failed: the provider is down")
+                    >>= (`shouldBe` Left ("the provider could not be read: the read of the fold-transaction failed: the history could not be read; " <> quoted "the provider is down"))
             _ -> expectationFailure "expected the controlled inception and two rotations"
     it "reads a registry of the deployed generation and refuses protected qualification of its state" $ do
         artifact <- getEnv "KERI_ATTESTED_BLUEPRINT"
@@ -394,7 +394,8 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
         it "prints the fold's chain point as not linked, with the provider's reason, when the provider refuses the read, and the rest of the readback is as before" $ do
             w <- worldOf "reference:I01"
             linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \_ -> pure (Left (BackendReadFailure "not served by this provider"))}) w
-            linesOf `shouldSatisfy` any (\l -> "fold-chain-point: not linked" `isPrefixOf` l && "not served by this provider" `isInfixOf` l)
+            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> quoted "not served by this provider" <> ")") `elem`)
+            namesNothingOfTheProgram linesOf
             linesOf `shouldSatisfy` ("links: complete" `elem`)
             linesOf `shouldSatisfy` any ("checkpoint-token-policy: " `isPrefixOf`)
         it "prints the fold's chain point as not linked when the provider does not know the transaction" $ do

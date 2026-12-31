@@ -29,14 +29,17 @@ import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfR
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Read (renderReadback)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
 import Cardano.KERI.Deployment.Registry.Pending (pendingBookings)
 import Cardano.KERI.Deployment.Registry.Readback (readCheckpoint)
+import Cardano.KERI.Deployment.Registry.SessionReads (spelledOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationAddress, applicationPolicyId, statePolicyId, terminationApprovalName)
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), loadTestBlueprint, noFaults, testTerms, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (resolverOf, runWith, stub)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
+import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram, quoted)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (serialiseAddr)
@@ -57,9 +60,8 @@ import Data.ByteString.Builder (byteStringHex, toLazyByteString)
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
-import Data.Char (isLower, isUpper)
 import Data.Foldable (toList)
-import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -230,19 +232,6 @@ notWhole key said (code, printed, _) = do
 stopSaid :: String -> String
 stopSaid why = "the registry's history is not had whole (" <> why <> ")"
 
-{- | No reason line holds a name of the program, such as a constructor's, in the words of @ckeri@: outside a quotation that is
-announced, none holds a lower-case letter directly before a capital. What is quoted is the text of the provider's library.
--}
-namesNothingOfTheProgram :: [String] -> IO ()
-namesNothingOfTheProgram printed = filter joined (map (ours . T.pack) (filter ("reason: " `isPrefixOf`) printed)) `shouldBe` []
-  where
-    joined line = or (zipWith (\a b -> isLower a && isUpper b) line (drop 1 line))
-    -- the line without the quotation: what comes before its announcement and after the mark that closes it
-    ours line = case T.breakOn (T.pack quotationMark) line of
-        (ahead, quotation)
-            | T.null quotation -> T.unpack ahead
-            | otherwise -> T.unpack (ahead <> T.takeWhileEnd (/= '"') (T.drop (length quotationMark) quotation))
-
 notAHolder, twoHolders, activeWithoutHolder :: String
 notAHolder = "the output that holds the identifier's token is neither its checkpoint nor the request of its termination"
 twoHolders = "more than one output holds the active token"
@@ -330,17 +319,13 @@ historyFailures ref@(TxIn tx _) =
   where
     named = T.unpack (renderTransactionId tx)
 
--- | A text of the provider's library as a reason quotes it.
-quoted :: String -> String
-quoted text = quotationMark <> text <> "\""
-
--- | How a text that the provider's library wrote is announced, up to the quotation mark that opens it.
-quotationMark :: String
-quotationMark = "the history reader said: \""
-
 -- | What the provider's library hands over when its walk of a token stops: its own refusal, as it shows it.
 refusedByTheWalk :: String
 refusedByTheWalk = "the walk is refused: StartWithoutToken (TxInput {inputTxId = TxId \"\\SOH\\STX\", inputIndex = 0})"
+
+-- | What its reader hands over of an answer whose body is not the one asked, as it shows it.
+refusedOfAWrongBody :: String
+refusedOfAWrongBody = "EntryNotAsked OperationTransactions 0"
 
 -- | What its decoder hands over of a transaction it cannot read, as it shows it.
 refusedByTheDecoder :: String
@@ -439,13 +424,26 @@ joint = do
     _ <- foldedOrFail world request
     pure (Joint world bytes (keyOf opening) request)
 
+-- | The joint handover with the signed export cut after the inception, where the checkpoint stands until it is advanced.
+throughInception :: Joint -> IO Joint
+throughInception whole@Joint{jointExport = bytes} = do
+    events <- either fail pure (streamEvents bytes)
+    later <- case events of
+        _ : second' : _ -> pure second'
+        _ -> fail "the export has no second event"
+    pure whole{jointExport = fst (BS.breakSubstring (streamRaw later) bytes)}
+
 -- | Both commands with the export offered as qualification, over a view.
 offered :: Joint -> View -> ByteString -> IO (ExitCode, [String], String)
-offered Joint{jointWorld = world, jointExport = bytes} view key =
+offered = offeredOver pure
+
+-- | 'offered' over the session of the view as changed.
+offeredOver :: (Session NoWitness IO -> IO (Session NoWitness IO)) -> Joint -> View -> ByteString -> IO (ExitCode, [String], String)
+offeredOver change Joint{jointWorld = world, jointExport = bytes} view key =
     withSystemTempDirectory "offered" $ \dir -> do
         let path = dir </> "offered.cesr"
         BS.writeFile path bytes
-        session <- sessionFor world view
+        session <- sessionFor world view >>= change
         askedWith ["--qualified-export", path] world session key
 
 -- | Nothing but an active identifier is verified.
@@ -765,15 +763,52 @@ spec = describe "#239 one status for an identifier" $ do
                     asked world session{tokenPath = \_ _ -> pure (Left failure)} waiting >>= ends (show failure) (quoted text) ending
 
     describe "a qualified export" $ do
+        it "says in words that the provider does not show the output of the registry's configuration" $ do
+            j@Joint{jointWorld = world, jointKey = key} <- joint
+            view <- viewOf world
+            let configuration = txInOfReference (recordConfiguration (deployedRecord (worldDeployed world)))
+                unshown session =
+                    pure
+                        session
+                            { outputs = \case
+                                AtTxIn input | input == configuration -> pure (Left (MissingOutput input))
+                                query -> outputs session query
+                            }
+            (code, _, err) <- offeredOver unshown j view key
+            (code, err) `shouldBe` (ExitFailure 1, "ckeri: provider-read-failed: the provider shows no output " <> spelledOutput configuration <> "\nnothing was submitted; nothing was spent\n")
+        forM_
+            [ ("a walk refused", HistoryWalkRefused (T.pack refusedByTheWalk), refusedByTheWalk)
+            , ("a failure of the provider's backend", HistoryReadFailure (BackendReadFailure (T.pack refusedOfAWrongBody)), refusedOfAWrongBody)
+            ]
+            $ \(what, failure, text) ->
+                it ("holds no name of the program in its own words when the writer cannot be read back for " <> what) $ do
+                    j@Joint{jointWorld = world, jointKey = key} <- joint >>= throughInception
+                    view <- viewOf world
+                    seen <- newIORef (0 :: Int)
+                    -- the writer is the last reader of the walk of the identifier's token: the reads of one command are counted first, and then
+                    -- the last read of each command fails
+                    let failingAt fails session =
+                            pure
+                                session
+                                    { tokenPath = \asset from ->
+                                        if asset /= activeAsset world key
+                                            then tokenPath session asset from
+                                            else do
+                                                ahead <- atomicModifyIORef' seen (\n -> (n + 1, n))
+                                                if fails ahead then pure (Left failure) else tokenPath session asset from
+                                    }
+                    (sound, _, _) <- offeredOver (failingAt (const False)) j view key
+                    sound `shouldBe` ExitSuccess
+                    reads' <- (`div` 2) <$> readIORef seen
+                    writeIORef seen 0
+                    (code, _, err) <- offeredOver (failingAt (\ahead -> ahead `mod` reads' == reads' - 1)) j view key
+                    code `shouldBe` ExitFailure 1
+                    err `shouldSatisfy` ("ckeri: provider-read-failed: " `isPrefixOf`)
+                    err `shouldSatisfy` (quoted text `isInfixOf`)
+                    namesNothingOfTheProgram (lines err)
         forM_ recordedForms $ \(word, recorded, _) ->
             it ("does not verify an identifier that is " <> word) $ do
-                whole@Joint{jointWorld = world, jointKey = key, jointExport = bytes} <- joint
-                -- the checkpoint stands at the inception, so the export offered is the signed export through it
-                events <- either fail pure (streamEvents bytes)
-                later <- case events of
-                    _ : second' : _ -> pure second'
-                    _ -> fail "the export has no second event"
-                let j = whole{jointExport = fst (BS.breakSubstring (streamRaw later) bytes)}
+                j@Joint{jointWorld = world, jointKey = key} <- joint >>= throughInception
                 view <- viewOf world
                 (ref, out) <- holdingOf world key
                 facts <- liveFactsOf out

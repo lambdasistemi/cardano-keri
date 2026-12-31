@@ -446,6 +446,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Register
     Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
+    Cardano.KERI.Deployment.Registry.Command.Rotation
     Cardano.KERI.Deployment.Registry.Command.RulesPackage
     Cardano.KERI.Deployment.Registry.Command.Use
     Cardano.KERI.Deployment.Registry.LedgerRefusal

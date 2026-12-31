@@ -498,7 +498,7 @@ ckeriProgram =
             Leaf
                 { leafName = verbName verb
                 , leafSummary = summary verb
-                , leafDescription = []
+                , leafDescription = described verb
                 , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [Takes (switch' "--yes" "Book although a booking is already pending for the identifier, without being asked") | verb == Register] <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
@@ -529,6 +529,9 @@ ckeriProgram =
         ["With --signing-key-vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts." | spends verb]
             <> ["--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."]
             <> ["Once the registry is on the chain its state token is written to the settings file (--config, else SINGULAR_CONFIG, else singular.json here), where the next commands read it; a file that names another registry is not changed." | verb == Deploy]
+    described = \case
+        Advance -> ["If a claim is open on the checkpoint, the advance refutes it, and the wallet that sends it is", "paid part of the claim's stake. On a suspended checkpoint use ckeri registry lift."]
+        _ -> []
     summary = \case
         Deploy -> "Create a fresh registry"
         Register -> "Book a registration"

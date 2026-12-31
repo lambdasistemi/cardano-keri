@@ -15,6 +15,8 @@ where it was.
 module Cardano.KERI.Deployment.Registry.Advance (
     AdvanceRequest (..),
     AdvanceEvent (..),
+    Refuted (..),
+    Refuting,
     AdvanceRefusal (..),
     WriterMissing (..),
     AdvanceFailure (..),
@@ -22,6 +24,7 @@ module Cardano.KERI.Deployment.Registry.Advance (
     advanceRegistration,
     planAdvance,
     planAdvanceFor,
+    advancePlan,
     planRotationOver,
     spendByRotation,
     RotationPlan,
@@ -40,7 +43,13 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     rotatedLive,
  )
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
-import Cardano.KERI.AID.Checkpoint.Suspension (recordedDatumFromData, recordedLive)
+import Cardano.KERI.AID.Checkpoint.Suspension (
+    RecordedDatum (..),
+    RecordedRotation (..),
+    SuspensionClaim (..),
+    recordedDatumFromData,
+    recordedLive,
+ )
 import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
@@ -60,7 +69,7 @@ import Cardano.KERI.Deployment.KEL (
     streamReceipts,
     streamSignatures,
  )
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms)
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
@@ -74,18 +83,26 @@ import Cardano.KERI.Deployment.Registry.Chain (
     feeOf,
     loadDeployment,
     nodeFailure,
+    renderTxIn,
     rotationDenominatorLimit,
     transactBudgeted,
     tryNode,
     txInOfReference,
  )
+import Cardano.KERI.Deployment.Registry.ClaimRule (ClaimRefusal, RefutationBy (..), refutationToday, renderClaimRefusal)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
-import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttestedUntil)
+import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
+    AttestedReferences (..),
+    CheckpointMove (..),
+    advanceAttestedUntil,
+    refuteEarlierAttestedUntil,
+    refutedSplit,
+ )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), activeTokenName, checkpointAddress, statePolicyId)
-import Cardano.KERI.Deployment.Script (Blueprint)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..))
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
-import Cardano.Ledger.Address (Addr)
+import Cardano.Ledger.Address (Addr, decodeAddr)
 import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
@@ -135,6 +152,8 @@ data AdvanceEvent
         { eventSpent :: !TxIn
         , eventSequence :: !Integer
         , eventNextSequence :: !Integer
+        , eventRefutes :: !(Maybe Refuted)
+        -- ^ the open claim this move refutes, and what the refutation moves
         }
     | -- | the advance is signed and about to be submitted
       AdvanceSubmitting {eventTransaction :: !TxId}
@@ -144,6 +163,20 @@ data AdvanceEvent
         , eventSuccessor :: !TxIn
         , eventFee :: !Integer
         }
+    deriving stock (Eq, Show)
+
+-- | What an advance over a claim moves besides the checkpoint, as the claim and the registry's terms state it.
+data Refuted = Refuted
+    { refutedSequence :: !Integer
+    -- ^ the sequence number of the rotation the claim names
+    , refutedStake :: !Integer
+    , refutedDonation :: !Integer
+    -- ^ what of the stake goes to the treasury
+    , refutedShare :: !Integer
+    -- ^ what of the stake goes to the payee of the advance
+    , refutedPayee :: !Addr
+    -- ^ the address the claim records, which a settlement would pay; not proof of who made the claim
+    }
     deriving stock (Eq, Show)
 
 -- | Why an advance was refused by the command, before anything was built.
@@ -166,6 +199,10 @@ data AdvanceRefusal
       NoValidityWindow !TxIn
     | -- | the move cannot be built from this checkpoint and this rotation
       MoveRefused !String
+    | -- | the checkpoint is suspended, on the rotation of this native sequence: only that one lifts it
+      CheckpointSuspended !TxIn !Integer
+    | -- | the checkpoint has an open claim the rotation does not refute
+      RefutationRefused !ClaimRefusal
     deriving stock (Eq, Show)
 
 data AdvanceFailure
@@ -192,6 +229,13 @@ renderAdvanceRefusal = \case
     CheckpointNotLive ref -> "checkpoint-not-live: the output " <> show ref <> " holds no live checkpoint datum"
     NoValidityWindow ref -> "no-validity-window: the interval from the tip is too short to build an advance of the live checkpoint " <> show ref
     MoveRefused reason -> "advance-refused: " <> reason
+    CheckpointSuspended ref sn ->
+        "checkpoint-suspended: checkpoint "
+            <> renderTxIn ref
+            <> " is suspended on the rotation to sequence number "
+            <> show sn
+            <> "; to bring it back use ckeri registry lift"
+    RefutationRefused refusal -> renderClaimRefusal refusal
 
 {- | The move of a live checkpoint a signed rotation makes: the successor datum, the evidence and the
 recipient of the premium. The rotation is checked against the live checkpoint's datum and nothing else:
@@ -276,17 +320,34 @@ advanceRegistration ::
 advanceRegistration rt report request =
     bimap failed rotationSpentAdvanced <$> spendByRotation id planned rt report request
   where
-    planned spent = Right $ \writer payee ->
-        planAdvanceFor (riMaxEquivocators (advanceIdentity request)) (advanceExport request) writer payee spent
+    planned = advancePlan (riMaxEquivocators (advanceIdentity request)) (advanceExport request)
     failed = \case
         SpendRefused refusal -> AdvanceRefused refusal
         SpendTransaction failure -> AdvanceTransaction failure
+
+{- | What the checkpoint's datum says of an advance, before its history is read, and then the plan of the move: a
+suspended checkpoint is lifted and not advanced, and over a claim the rotation has to be one that refutes it.
+-}
+advancePlan :: Maybe Natural -> ByteString -> RotationPlan AdvanceRefusal
+advancePlan bound export spent@(spentIn, spentOut) =
+    case inlineDatumOf spentOut >>= recordedDatumFromData of
+        Just (CheckpointSuspendedDatum _ (RecordedRotation sn _)) -> Left (CheckpointSuspended spentIn sn)
+        recorded -> Right $ \writer payee -> do
+            (move, rotation) <- planAdvanceFor bound export writer payee spent
+            refuting <- case recorded of
+                Just (CheckpointClaimedDatum _ claim) ->
+                    Just . (,) claim <$> first RefutationRefused (refutationToday claim rotation)
+                _ -> pure Nothing
+            pure (move, rotation, refuting)
+
+-- | The open claim a move refutes and the spend it refutes it by; 'Nothing' for a move that refutes none.
+type Refuting = Maybe (SuspensionClaim, RefutationBy)
 
 {- | How a move of a checkpoint by a rotation is planned once its output is known: what the output itself refuses is
 said first, and only then is the move made, from the events that wrote the checkpoint and the address it pays.
 -}
 type RotationPlan refusal =
-    (TxIn, TxOut ConwayEra) -> Either refusal ([ByteString] -> Addr -> Either refusal (CheckpointMove, RotationExport))
+    (TxIn, TxOut ConwayEra) -> Either refusal ([ByteString] -> Addr -> Either refusal (CheckpointMove, RotationExport, Refuting))
 
 -- | Why a spend of a checkpoint by a rotation did not settle.
 data SpendFailure refusal
@@ -347,12 +408,20 @@ spending attemptRef refusing plan rt report request = runExceptT $ do
     let payee = fromMaybe (advancePayer request) (advancePayee request)
     planned <- either (throwE . SpendRefused) pure (plan spent)
     writer <- reading (advanceWriter request (fst spent)) >>= either (refuse . WriterEvidenceMissing (fst spent)) pure
-    (move, rotation) <- either (throwE . SpendRefused) pure (planned writer payee)
+    (move, rotation, refuting) <- either (throwE . SpendRefused) pure (planned writer payee)
+    refutes <- case refuting of
+        Nothing -> pure Nothing
+        Just (claim, _) ->
+            maybe (refuse (CheckpointNotLive (fst spent))) (pure . Just) (refutedBy (deploymentTerms deployment) claim)
+    let spendBy = case refuting of
+            Just (_, ByALower) -> refuteEarlierAttestedUntil
+            _ -> advanceAttestedUntil
     liftIO . report $
         AdvanceSpending
             { eventSpent = fst spent
             , eventSequence = sequenceOf spent
             , eventNextSequence = cdNativeSn (rotationDatum rotation)
+            , eventRefutes = refutes
             }
     let references = AttestedReferences checkpointScript fact change (Just (referenceConfiguration (loadedReferences loaded))) (loadedClaimReference loaded)
     -- an advance whose window closed is built again from the tip, with a window of its own
@@ -365,7 +434,7 @@ spending attemptRef refusing plan rt report request = runExceptT $ do
                     NoUsableWindow -> refuse (NoValidityWindow (fst spent))
             withExceptT (SpendTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
                 transactBudgeted rt' (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->
-                    advanceAttestedUntil end params deployment references payer move Keep budgets
+                    spendBy end params deployment references payer move Keep budgets
     let txId = transactionId advanced
         successor = TxIn txId (TxIx 0)
     liftIO . report $ AdvanceSettled{eventTransaction = txId, eventSuccessor = successor, eventFee = feeOf advanced}
@@ -386,6 +455,10 @@ spending attemptRef refusing plan rt report request = runExceptT $ do
     followed reporting attempt = case attempt of
         Attempt txId NotHandedToNode -> reporting (AdvanceSubmitting txId)
         _ -> pure ()
+    refutedBy terms claim = do
+        claimant <- decodeAddr (scSuspender claim)
+        let (donated, share) = refutedSplit (termsClaim (registryCheckpointTerms terms)) claim
+        pure (Refuted (scSn claim) (scStake claim) donated share claimant)
     sequenceOf (_, out) = maybe 0 cdNativeSn (inlineDatumOf out >>= recordedDatumFromData >>= datumKeyState . V2 . recordedLive)
 
 -- | Whether an output holds the active token of a key in the registry.

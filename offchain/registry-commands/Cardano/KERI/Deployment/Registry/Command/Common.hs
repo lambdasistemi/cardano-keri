@@ -70,6 +70,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     feeOf,
     renderBoundary,
     renderBudgetOver,
+    renderTxIn,
     renderUnderDeclared,
     submitBoundary,
  )
@@ -381,9 +382,6 @@ minutesAndSeconds total = unwords ([show minutes <> " min" | minutes > 0] <> [sh
 -- | Three digits of milliseconds.
 milliDigits :: Integer -> String
 milliDigits n = let digits = show n in replicate (3 - length digits) '0' <> digits
-
-renderTxIn :: TxIn -> String
-renderTxIn (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
 -- | The bytes as lowercase hexadecimal text, as Singular renders them.
 hex :: ByteString -> String

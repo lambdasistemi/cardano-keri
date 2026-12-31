@@ -19,7 +19,7 @@ import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), accepts, purposeO
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceEvent (..), AdvanceRefusal (..), AdvanceRequest (..))
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Lift
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
@@ -110,7 +110,7 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
     it "says each refusal with its name" $ do
         renderLiftRefusal (NotSuspended "EAid" "checkpoint-live") `shouldBe` "not-suspended: there is nothing to lift: the status of EAid is checkpoint-live"
         renderLiftRefusal (ClaimOpen spentRef)
-            `shouldBe` ("claim-open: a claim is open on checkpoint " <> show spentRef <> " and has not settled; ckeri registry advance refutes it")
+            `shouldBe` ("claim-open: a claim is open on checkpoint " <> renderTxIn spentRef <> " and has not settled; ckeri registry advance refutes it")
         renderLiftRefusal (SettledRotationAbsent 2)
             `shouldBe` "rotation-is-another: the export does not hold the settled rotation, to sequence number 2; no other rotation lifts the suspension"
     describe "the plan" $ do
@@ -154,7 +154,7 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
             seen <- reverse <$> readIORef events
             case seen of
                 [spending, AdvanceSubmitting submitted, AdvanceSettled landed output _] -> do
-                    spending `shouldBe` AdvanceSpending spentRef 0 2
+                    spending `shouldBe` AdvanceSpending spentRef 0 2 Nothing
                     (submitted, landed, output) `shouldBe` (liftedTransaction lifted, liftedTransaction lifted, liftedSuccessor lifted)
                 other -> expectationFailure ("the events of a lift: " <> show other)
         it "lifts a checkpoint whose pool is below the premium, and pays none" $ do

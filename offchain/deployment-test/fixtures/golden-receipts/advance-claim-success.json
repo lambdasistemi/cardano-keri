@@ -1,0 +1,15 @@
+{
+    "exit": 0,
+    "receipt": {
+        "advance-fee": "1763075",
+        "advance-transaction": "89b9f8226bfe078d47dbbc99e68234078fd4b95bcb098ddcf23771c22b8661bb",
+        "checkpoint-output": "89b9f8226bfe078d47dbbc99e68234078fd4b95bcb098ddcf23771c22b8661bb#0",
+        "checkpoint-spent": "7d50d6d9d786c8986f37cb6f26c7bfa3577549d04fa52c06d53b72ea434f2913#0",
+        "claim-refuted": "true",
+        "command": "registry advance",
+        "outcome": "success",
+        "refuter-paid": "8800000",
+        "sequence": "0 -> 1",
+        "treasury-donation": "13200000"
+    }
+}

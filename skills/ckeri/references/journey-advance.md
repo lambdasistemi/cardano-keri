@@ -23,3 +23,19 @@ Sources: `docs/user/registry-journey.md` "Rotate and read again"; `ckeri registr
 ## Prints and checks
 
 A JSON receipt with `checkpoint-spent` (the old output) and `checkpoint-output` (the successor). They must differ. Read the checkpoint again (`journey-read.md`): `checkpoint-output` equals the receipt's, `links: complete`, the identifier is unchanged, the `sequence-number` and the current keys advanced (a witness handover shows as a moved `sequence-number` and changed `witness` lines) (`registry-journey.md`). The registry commands have no node-socket route; the Koios provider must serve the writer history this advance needs.
+
+## A claimed or a suspended checkpoint
+
+Source: `docs/user/status-backends.md`, "A checkpoint with a claim". Read the status first (`journey-read.md`). Release 0.15.0 has no `ckeri registry lift` and says nothing of a claim: there `ckeri registry advance` lifts and refutes without saying so.
+
+- **`checkpoint-claimed`:** the command above refutes the claim when the first rotation after the checkpoint in the export is the claimed one or has a lower sequence number. Before it signs it prints the claimed sequence number, the address a settlement would pay, what of the stake is paid to the wallet that sends and what goes to the treasury, and what to do when the claimed rotation is not the controller's own. The receipt adds `claim-refuted`, `claim-stake-paid`, `premium-paid` and `treasury-donation`. If the claim is not on the controller's own rotation, one advance is not enough: `docs/design/key-compromise.md`, "The key for your next rotation is stolen".
+- **`checkpoint-suspended`:** `ckeri registry lift`, with the same options, and an export that holds the settled rotation with its receipts. **It spends:** the wallet that sends puts the freeze bond, 5 ADA at the release's values, back into the checkpoint, and is paid the premium when the checkpoint's pool covers it. The receipt adds `freeze-bond-restored`, `premium-paid` and, when something was paid, `premium-paid-to`.
+
+```bash
+"$ckeri" registry lift --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
+  --signing-key-vault "$CONTROLLER_VAULT" --passphrase-fd 3 \
+  --aid "$AID" --rotation-export "$ROTATION_EXPORT" 3<"$PASSPHRASE_FILE"
+```
+
+What each command refuses is in `refusals-and-exit-codes.md`.

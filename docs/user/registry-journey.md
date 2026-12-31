@@ -114,7 +114,7 @@ A reader needs the provider, identifier, blueprint and the registry's state toke
 
 ## Rotate and read again
 
-Alice rotates her KLI identity with the thresholds and next-key configuration for her identity. Once its required receipts are available, export the full inception and rotation together. The provider must serve the transaction that produced the live checkpoint. The signed KERI rotation authorizes the change. The funded Cardano wallet pays for submission.
+Alice rotates her KLI identity with the thresholds and next-key configuration for her identity. Once its required receipts are available, export the full inception and rotation together. The provider must serve the transaction that produced the live checkpoint. The signed KERI rotation authorizes the change. The funded Cardano wallet pays for submission. On a claimed checkpoint the advance can refute the claim, and a suspended one is brought back by `ckeri registry lift` instead: see [a checkpoint with a claim](status-backends.md#a-checkpoint-with-a-claim).
 
 ```bash
 kli rotate --name alice --alias alice
@@ -163,7 +163,7 @@ Too early, exit 10: `registry return refused by the command, before any transact
 
 ## When a body's validity window closes
 
-A body is valid only before a slot fixed when it is built. With `--signing-key FILE` the command signs and sends each body itself, and when no block has taken one by that slot the wait for it ends with its window closed. `ckeri registry deploy`, `register`, `return` and `advance`, and `ckeri attestation publish`, `mint` and `burn`, then build that body again from the current tip and send it, at most twice for one body. The command reads the chain first: a body is built again only when its first output is not there and every input it spends is still unspent, and the new body spends those same inputs, so the expired one and the new one cannot both land.
+A body is valid only before a slot fixed when it is built. With `--signing-key FILE` the command signs and sends each body itself, and when no block has taken one by that slot the wait for it ends with its window closed. `ckeri registry deploy`, `register`, `return`, `advance` and `lift`, and `ckeri attestation publish`, `mint` and `burn`, then build that body again from the current tip and send it, at most twice for one body. The command reads the chain first: a body is built again only when its first output is not there and every input it spends is still unspent, and the new body spends those same inputs, so the expired one and the new one cannot both land.
 
 Each rebuild is one line on standard error, `ckeri: <step>: the validity window of <expired id> closed (it was valid before slot N) with nothing of it on the chain; rebuilt from the tip (1 of 2) as <sent id>, valid before slot M`, and one entry of the receipt's `rebuilds` list: `step`, `count`, `expired`, `sent`, `closed-at-ms`, `expired-valid-before-slot`, `sent-valid-before-slot`.
 

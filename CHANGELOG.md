@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 `ckeri status` and `ckeri checkpoint` say the status of an identifier: `checkpoint-live`, `checkpoint-claimed`, `checkpoint-suspended`, `checkpoint-convicted`, `key-terminal`, `never-registered` or `read-unavailable`. For an identifier that no output holds, the answer comes from replaying the registry's history; `key-terminal` and `never-registered` print the proof.
 
-**Before you upgrade, check anything that reads the exit status or the lines of `ckeri status` or `ckeri checkpoint`.**
+**Before you upgrade, check anything that reads the exit status or the lines of `ckeri status` or `ckeri checkpoint`, and anything that lifts a suspension with `ckeri registry advance`.**
 
 ### Changed
 
@@ -24,11 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `--qualified-export` verifies only an identifier whose checkpoint is live. A checkpoint that answers `checkpoint-claimed` or `checkpoint-suspended` was verified before when the export matched what it records; it is refused now, with exit 1. For a convicted checkpoint, its termination booked or not, or an identifier that no output holds, the command ended with 1 and no answer before; it prints the answer and `qualified-prefix: not verified: …` now, with exit 1, or 17 or 18 where nothing is decided.
 - Refusals and failures that printed names from inside the program say what happened in words: a read the provider fails, a checkpoint move that is not classified (naming the transaction), an attestation reference record that cannot be read, a destination `ckeri registry deploy` cannot write to, and the outputs `ckeri registry advance` refuses over, written `TRANSACTION#INDEX`. What a provider says about a read or a history is quoted as it was written and kept on one line. A file name holding a line break stays on the line in the refusals of `ckeri registry deploy` about the files it writes, and in the refusal of an attestation reference record that cannot be read. A checkpoint move the history walk cannot classify now says that the history cannot be followed, not that signed bytes are absent; a stopped `ckeri registry advance` says the provider and the local evaluation where it said the node. The labels that begin these lines and the exit statuses are as before.
 - `registry-predates-attestation` names one more possible cause: the registry was deployed with checkpoint terms other than this release's, the claim window among them.
+- `ckeri registry advance` on a suspended checkpoint: it lifted the suspension before, without saying so. It is refused now, with exit 10 and nothing sent, and names `ckeri registry lift`. A script that lifted with `advance` must call `lift`.
+- `ckeri registry advance` on a claimed checkpoint: it refuted the claim before without saying so, and only with the claimed rotation. It now says before it signs that it refutes the claim, what is paid to the wallet that sends it and what goes to the treasury, and it refutes with a rotation of a lower sequence number too. The receipt has `claim-refuted`, `claim-stake-paid`, `premium-paid` and `treasury-donation`.
 
 ### Added
 
 - `holder:` lines for a convicted checkpoint and for a booked termination, and `proof:` lines for `key-terminal` and `never-registered`.
 - `claimant:`, `claim-stake:` and `settle-from:` lines for a claimed checkpoint: the address the claim records, which a settlement pays; the stake the claim holds, in lovelace; and the first moment a settlement is accepted. Anyone can name somebody else's address there, so it does not show who made the claim or who paid for it.
+- `ckeri registry lift`: brings a suspended checkpoint back with the rotation its suspension was settled on. The receipt has `freeze-bond-restored`, `premium-paid` and, when something was paid, `premium-paid-to`.
 
 ## 0.15.0
 

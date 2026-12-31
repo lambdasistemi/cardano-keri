@@ -98,20 +98,42 @@ While a claim is open, content the checkpoint anchors is judged as for the ordin
 
 #### You control the identifier, or hold the receipts of the claimed rotation
 
-Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) say how a claim ends and what each ending pays; a registry sets its own window and amounts, and [these are the release's](../design/checkpoint-freshness.md#the-suspension-claim-at-release-values).
+Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) say how a claim ends and what each ending pays; a registry sets its own window and amounts, and [these are the release's](../design/checkpoint-freshness.md#the-suspension-claim-at-release-values). A claim can also be opened on a rotation that has all its receipts, because the contract does not check that they are missing; it still has to be answered.
 
-While the checkpoint is claimed, refute the claim at once: from the time on the `settle-from:` line a settlement can land. A settlement pays the freeze bond and the stake to the address on the `claimant:` line, and a refutation is accepted until a settlement lands. The claimed rotation refutes the claim when it is shown jointly confirmed, with the receipts of the outgoing witnesses and of the incoming ones. An earlier rotation can do it under the conditions in the [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it), and `ckeri` has no command for that. A different rotation at the claimed number refutes nothing: two rotations at one number are a question of duplicity, which the conviction path judges.
+**While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on a settlement can land, and it suspends the checkpoint. Until one is on the chain you may still be in time.
 
-`ckeri` has one command that acts here, [`ckeri registry advance`](registry-journey.md#rotate-and-read-again) with your export as `--rotation-export`. It takes the first rotation after the checkpoint in the export, which decides what it can do:
+Advance with your confirmed rotation, the one that has the receipts of the outgoing witnesses and of the incoming ones, with [the settings of any advance](registry-journey.md#rotate-and-read-again):
 
-| the first rotation after the checkpoint | `checkpoint-claimed` | `checkpoint-suspended` |
-|---|---|---|
-| is the claimed one, with the receipts of both witness sets | refutes the claim; the wallet that submits is paid the refuter's share of the stake | lifts the suspension; the freeze bond is posted again from that wallet |
-| is another one | refused; `ckeri` has no command for a refutation by an earlier rotation | refused; `ckeri` cannot lift |
+```
+ckeri registry advance --aid "$AID" --rotation-export rotation.cesr --signing-key-vault alice.vault
+```
 
-The table rests on tests that run the command's entry point over recorded data and have the ledger's scripts judge what it submits. The command has not been run against a claim on a chain.
+It takes the first rotation after the checkpoint in the export. Before it signs, it says that it refutes the claim, how much of the stake is paid to the wallet that sends it and how much goes to the treasury.
 
-Where `ckeri` cannot do it, the transaction still needs nobody's permission: someone who can build it can submit it. Tell the people who run your registry, before a settlement lands.
+| the first rotation after the checkpoint | what `ckeri registry advance` does in the registries that exist today |
+|---|---|
+| is the claimed one | refutes the claim |
+| has a lower sequence number | refutes the claim |
+| has the claimed sequence number and is another event | refuses, `rotation-is-another` |
+| has a higher sequence number | refuses, `rotation-past-the-claim` |
+
+With a rotation of the last two rows you cannot end that claim: if it is false, it settles, and only the rotation it names could lift the suspension. [Issue 997](https://github.com/lambdasistemi/cardano-keri/issues/997) is about changing this in new registries.
+
+**If you control the identifier and the claim is not on your own rotation, somebody else signed that rotation with a key of yours.** A claim needs a rotation signed with the keys your checkpoint commits as next, and after this advance they are your current signing keys. You need a second rotation, confirmed by your witnesses, and a second `ckeri registry advance`. [The key for your next rotation is stolen](../design/key-compromise.md#the-key-for-your-next-rotation-is-stolen) says in which order, and when not to wait.
+
+**What this does not protect.** If your witnesses never saw your rotation, for example because you replaced them all, somebody with your old keys can have them confirm another one. That ends an honest claim and moves the checkpoint to their keys, as it can without a claim. Advance soon after every rotation.
+
+**When the status is `checkpoint-suspended`,** `ckeri registry advance` refuses and names the other command. Only the settled rotation lifts the suspension, once it has its receipts; no other one can. There is no time limit, and anyone can do it. The wallet that sends it puts the freeze bond back into the checkpoint, and is paid the premium when the checkpoint's pool covers it.
+
+```
+ckeri registry lift --aid "$AID" --rotation-export rotation.cesr --signing-key-vault alice.vault
+```
+
+A false claim that nobody answers before it settles suspends the checkpoint for good, unless the rotation it names is confirmed one day.
+
+The repository's end-to-end tests run both commands against a claim and a suspension on a local test chain. There the chain is read from the node and not through a provider, and neither command has been run against a claim or a suspension on a public test network.
+
+If you check a transaction before you sign it, read [what the signer's checks do not cover](signer-rules.md#checks-that-wait-for-the-graph) for one that spends a claimed or suspended checkpoint.
 
 ## Exit statuses of a read
 

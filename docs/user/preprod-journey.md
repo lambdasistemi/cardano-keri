@@ -88,7 +88,7 @@ It prints two rows. The first holds the release you picked and the commit it was
 `kli` is the command line of keripy, the KERI implementation in Python. Install the system's cryptography library and Python's virtual environments (Ubuntu names; on another system install the same two things):
 
 ```sh
-sudo apt-get install -y libsodium23 python3-venv
+sudo apt-get update && sudo apt-get install -y libsodium23 python3-venv
 ```
 
 A plain `pip install keri==1.3.5` fails on Ubuntu 24.04, whose Python is 3.12.3 while one library keripy needs asks for 3.12.6 or later. `uv` fetches a suitable Python for keripy alone:

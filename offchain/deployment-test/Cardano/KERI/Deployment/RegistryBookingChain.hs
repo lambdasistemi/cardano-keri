@@ -23,6 +23,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     newWorldWith,
     newAttestedWorld,
     newJointWorld,
+    newJointWorldOver,
     incompleteHandovers,
     runtimeOf,
     runtimeOfUnder,
@@ -225,8 +226,12 @@ newWorldOver :: Blueprint -> Integer -> IO World
 newWorldOver = newWorldWith testTerms
 
 newJointWorld :: Natural -> Integer -> IO World
-newJointWorld bound slotMs = do
-    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+newJointWorld = newJointWorldOver "KERI_ATTESTED_BLUEPRINT"
+
+-- | The same, over the blueprint the environment variable names.
+newJointWorldOver :: String -> Natural -> Integer -> IO World
+newJointWorldOver variable bound slotMs = do
+    blueprint <- getEnv variable >>= loadBlueprint >>= either fail pure
     newWorldWith testTerms{registryMaxEquivocators = Just bound} blueprint slotMs
 
 {- | Frame-preserving controls for the controlled keripy full-replacement

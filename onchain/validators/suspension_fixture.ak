@@ -329,6 +329,7 @@ pub fn settle(suspender_output_index: Int) -> Data {
   )
 }
 
+/// The retired action 8, kept to show it refused.
 pub fn refute_earlier(payee_output_index: Int) -> Data {
   builtin.constr_data(
     8,

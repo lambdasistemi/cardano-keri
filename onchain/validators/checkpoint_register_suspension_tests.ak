@@ -2,21 +2,28 @@
 //// Lean rows decide which actions are accepted; these pin the amounts, the times, the recipients and the successor a
 //// transaction must carry.
 
+use aiken/collection/list
 use aiken/interval.{Finite, Interval, IntervalBound, NegativeInfinity}
 use aiken/primitive/bytearray
 use cardano/address.{from_verification_key}
-use cardano/transaction.{InlineDatum, Output, OutputReference, Transaction}
-use cardano_keri/checkpoint/datum.{SuspensionClaim}
+use cardano/assets.{from_lovelace, merge}
+use cardano/transaction.{
+  InlineDatum, Input, Output, OutputReference, Transaction,
+}
+use cardano_keri/checkpoint/datum.{CheckpointDatumV2, SuspensionClaim}
+use cardano_keri/checkpoint/deposit_vectors as vec
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, state_policy,
 }
 use checkpoint_register
+use deposit_fixture.{Case, advance_redeemer, bond_keep, vector_case}
+use freeze_fixture
 use suspension_fixture.{
   advance, change_policy, checkpoint_output, claim, claim_attested, claim_policy,
   claimed, d_reg, donating, freeze_bond, from_slot, key_of, live, mc, network_id,
   no_record, nothing, opening, paid, paid_naming, paid_untagged, premium,
-  refute_earlier, rotation_attested, settle, spending, spent_ref, stake, suspend,
-  suspended, time, top_up, treasury_amount, unit, window,
+  refute_earlier, rotation_attested, running, settle, spending, spent_ref, stake,
+  suspend, suspended, time, top_up, treasury_amount, unit, window,
 }
 
 fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
@@ -448,16 +455,22 @@ test a_refutation_of_an_unfunded_checkpoint_still_pays_the_share() {
 }
 
 // ---------------------------------------------------------------------
-// Refuting a claim by an earlier rotation
+// A rotation below, at and above the claimed number
 // ---------------------------------------------------------------------
 
-/// The claim at sequence number 4, refuted by the rotation at 2 that precedes it: the successor is the rotation's.
-fn refuting_earlier(others: List<Output>, redeemers: Int) -> Transaction {
+/// The claim refuted by the rotation that reaches `sn`: the successor is that
+/// rotation's, and the pool paid the premium.
+fn refuting_to(
+  claimed_by: SuspensionClaim,
+  sn: Int,
+  others: List<Output>,
+  redeemers: Int,
+) -> Transaction {
   spending(
-    claimed(before(), claim(claimant, 4, 40, 2)),
+    claimed(before(), claimed_by),
     held + stake,
     checkpoint_output(
-      no_record(live(2, 1, False, False, False)),
+      no_record(live(sn, 1, False, False, False)),
       after_refutation,
     ),
     others,
@@ -466,72 +479,373 @@ fn refuting_earlier(others: List<Output>, redeemers: Int) -> Transaction {
   )
 }
 
-fn refuted_earlier(others: List<Output>) -> Transaction {
-  donating(refuting_earlier(others, 3), treasury_amount)
+/// The rotation at 2 under a claim on the rotation at 4.
+fn refuting_below(others: List<Output>, redeemers: Int) -> Transaction {
+  refuting_to(claim(claimant, 4, 40, 2), 2, others, redeemers)
 }
 
-test an_earlier_refutation_pays_the_refuter_and_donates_the_treasury_amount() {
-  run_spend(refute_earlier(1), refuted_earlier([paid(refuter, refuter_due)]))
+/// The rotation at 3 under a claim on the rotation at 2.
+fn refuting_above(others: List<Output>, redeemers: Int) -> Transaction {
+  refuting_to(bet(), 3, others, redeemers)
 }
 
-test an_earlier_refutation_refuses_a_refuter_paid_one_lovelace_short() fail {
-  run_spend(
-    refute_earlier(1),
-    refuted_earlier([paid(refuter, refuter_due - 1)]),
+/// The same refutation with a successor marked frozen, holding no freeze bond.
+fn refuting_frozen(claimed_by: SuspensionClaim, sn: Int) -> Transaction {
+  donating(
+    spending(
+      claimed(before(), claimed_by),
+      held + stake,
+      checkpoint_output(
+        no_record(live(sn, 1, False, True, False)),
+        after_refutation - freeze_bond,
+      ),
+      [paid(refuter, refuter_due)],
+      rotation_attested(),
+      3,
+    ),
+    treasury_amount,
   )
 }
 
-test an_earlier_refutation_refuses_a_refuter_paid_by_an_output_naming_no_input() fail {
-  run_spend(
-    refute_earlier(1),
-    refuted_earlier([paid_untagged(refuter, refuter_due)]),
+/// A claimed checkpoint with an empty pool: the refuter is still due its share.
+fn unfunded(claimed_by: SuspensionClaim, sn: Int) -> Transaction {
+  let empty = held - premium
+  donating(
+    spending(
+      claimed(before(), claimed_by),
+      empty + stake,
+      checkpoint_output(no_record(live(sn, 1, False, False, False)), empty),
+      [paid(refuter, stake - treasury_amount)],
+      rotation_attested(),
+      3,
+    ),
+    treasury_amount,
   )
 }
 
-test an_earlier_refutation_refuses_a_missing_payee_output() fail {
-  run_spend(refute_earlier(1), refuted_earlier([]))
+fn refuting_below_unfunded() -> Transaction {
+  unfunded(claim(claimant, 4, 40, 2), 2)
 }
 
-test an_earlier_refutation_refuses_the_successor_as_its_payee() fail {
-  run_spend(refute_earlier(0), refuted_earlier([paid(refuter, refuter_due)]))
+fn refuting_above_unfunded() -> Transaction {
+  unfunded(bet(), 3)
 }
 
-test an_earlier_refutation_refuses_no_donation() fail {
-  run_spend(
-    refute_earlier(1),
-    refuting_earlier([paid(refuter, refuter_due + treasury_amount)], 3),
+// The deposit option over a claimed checkpoint: the signed vector of the Lean
+// whose spent checkpoint is unfrozen at 4 and rotates to 7, so that a claim sits
+// above, on or under the rotation in a state the script can write.
+
+fn vector_row() -> vec.Authorization {
+  expect Some(row) = list.find(
+    vec.authorizations,
+    fn(r) { r.id == @"unfrozen-zero" },
+  )
+  row
+}
+
+fn run_vector(redeemer: Data, c: Case, tx: Transaction) -> Bool {
+  expect action: checkpoint_register.SpendRedeemer = redeemer
+  checkpoint_register.checkpoint_register.spend(
+    state_policy(),
+    registry_name(),
+    freeze_fixture.advance_hash,
+    freeze_fixture.enforcement_hash,
+    freeze_fixture.entitlement_hash,
+    c.network,
+    freeze_fixture.d_reg,
+    freeze_fixture.freeze_bond,
+    freeze_fixture.premium,
+    application_policy(),
+    window,
+    stake,
+    treasury_amount,
+    claim_policy,
+    None,
+    action,
+    c.own_ref,
+    tx,
   )
 }
 
-test an_earlier_refutation_refuses_a_donation_one_lovelace_short() fail {
+/// The vector's transaction with the spent output rewritten: `record` gives its
+/// datum and `adjust` the lovelace it holds beside the vector's.
+fn over(
+  c: Case,
+  record: fn(CheckpointDatumV2) -> Data,
+  adjust: Int,
+) -> Transaction {
+  expect [input] = c.tx.inputs
+  expect InlineDatum(spent_data) = input.output.datum
+  Transaction {
+    ..c.tx,
+    inputs: [
+      Input {
+        ..input,
+        output: Output {
+          ..input.output,
+          value: merge(input.output.value, from_lovelace(adjust)),
+          datum: InlineDatum(record(datum.read(spent_data))),
+        },
+      },
+    ],
+  }
+}
+
+fn vector_deposit(signatures: List<(Int, ByteArray)>) -> Case {
+  let row = vector_row()
+  vector_case(row.spent, row.facts, row.new_sn, row.threshold, signatures)
+}
+
+/// The signed deposit over a checkpoint claimed at `claimed_at`.
+fn deposit_over_claim(
+  claimed_at: Int,
+  signatures: List<(Int, ByteArray)>,
+) -> Bool {
+  let c = vector_deposit(signatures)
+  let tx = over(
+    c,
+    fn(spent) { claimed(spent, claim(claimant, claimed_at, 70, 2)) },
+    stake,
+  )
+  expect [successor, _premium] = tx.outputs
+  let due = freeze_fixture.premium + stake - treasury_amount
+  run_vector(
+    c.redeemer,
+    c,
+    Transaction {
+      ..tx,
+      outputs: [successor, paid_naming(refuter, due, c.own_ref)],
+      redeemers: running(3),
+      treasury_donation: Some(treasury_amount),
+    },
+  )
+}
+
+test a_refutation_at_the_claimed_number_refuses_the_refuter_paid_only_the_premium() fail {
   run_spend(
-    refute_earlier(1),
+    advance(1, False),
     donating(
-      refuting_earlier([paid(refuter, refuter_due + 1)], 3),
+      refuting_to(bet(), 2, [paid(refuter, premium)], 3),
+      treasury_amount,
+    ),
+  )
+}
+
+test a_refutation_at_the_claimed_number_keeps_the_frozen_flag() fail {
+  run_spend(advance(1, False), refuting_frozen(bet(), 2))
+}
+
+test a_refutation_at_the_claimed_number_accepts_a_signed_deposit() {
+  deposit_over_claim(7, vector_row().signatures)
+}
+
+test a_refutation_at_the_claimed_number_refuses_an_unsigned_deposit() fail {
+  deposit_over_claim(7, [])
+}
+
+test a_refutation_below_the_claimed_number_pays_the_refuter_and_donates_the_treasury_amount() {
+  run_spend(
+    advance(1, False),
+    donating(refuting_below([paid(refuter, refuter_due)], 3), treasury_amount),
+  )
+}
+
+test a_refutation_below_the_claimed_number_refuses_a_refuter_paid_one_lovelace_short() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_below([paid(refuter, refuter_due - 1)], 3),
+      treasury_amount,
+    ),
+  )
+}
+
+test a_refutation_below_the_claimed_number_refuses_a_refuter_paid_by_an_output_naming_no_input() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_below([paid_untagged(refuter, refuter_due)], 3),
+      treasury_amount,
+    ),
+  )
+}
+
+test a_refutation_below_the_claimed_number_refuses_a_missing_payee_output() fail {
+  run_spend(advance(1, False), donating(refuting_below([], 3), treasury_amount))
+}
+
+test a_refutation_below_the_claimed_number_refuses_the_successor_as_its_payee() fail {
+  run_spend(
+    advance(0, False),
+    donating(refuting_below([paid(refuter, refuter_due)], 3), treasury_amount),
+  )
+}
+
+test a_refutation_below_the_claimed_number_refuses_no_donation() fail {
+  run_spend(
+    advance(1, False),
+    refuting_below([paid(refuter, refuter_due + treasury_amount)], 3),
+  )
+}
+
+test a_refutation_below_the_claimed_number_refuses_a_donation_one_lovelace_short() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_below([paid(refuter, refuter_due + 1)], 3),
       treasury_amount - 1,
     ),
   )
 }
 
-test an_earlier_refutation_refuses_a_donation_one_lovelace_over() fail {
+test a_refutation_below_the_claimed_number_refuses_a_donation_one_lovelace_over() fail {
   run_spend(
-    refute_earlier(1),
+    advance(1, False),
     donating(
-      refuting_earlier([paid(refuter, refuter_due)], 3),
+      refuting_below([paid(refuter, refuter_due)], 3),
       treasury_amount + 1,
     ),
   )
 }
 
-test an_earlier_refutation_refuses_a_fourth_script_in_its_transaction() fail {
+test a_refutation_below_the_claimed_number_refuses_a_fourth_script_in_its_transaction() fail {
   run_spend(
-    refute_earlier(1),
-    donating(refuting_earlier([paid(refuter, refuter_due)], 4), treasury_amount),
+    advance(1, False),
+    donating(refuting_below([paid(refuter, refuter_due)], 4), treasury_amount),
   )
 }
 
-test an_earlier_refutation_refuses_the_refuter_paid_only_the_premium() fail {
-  run_spend(refute_earlier(1), refuted_earlier([paid(refuter, premium)]))
+test a_refutation_below_the_claimed_number_of_an_unfunded_checkpoint_pays_the_share() {
+  run_spend(advance(1, False), refuting_below_unfunded())
+}
+
+test a_refutation_below_the_claimed_number_refuses_the_refuter_paid_only_the_premium() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_to(claim(claimant, 4, 40, 2), 2, [paid(refuter, premium)], 3),
+      treasury_amount,
+    ),
+  )
+}
+
+test a_refutation_below_the_claimed_number_keeps_the_frozen_flag() fail {
+  run_spend(advance(1, False), refuting_frozen(claim(claimant, 4, 40, 2), 2))
+}
+
+test a_refutation_below_the_claimed_number_accepts_a_signed_deposit() {
+  deposit_over_claim(8, vector_row().signatures)
+}
+
+test a_refutation_below_the_claimed_number_refuses_an_unsigned_deposit() fail {
+  deposit_over_claim(8, [])
+}
+
+test a_refutation_above_the_claimed_number_pays_the_refuter_and_donates_the_treasury_amount() {
+  run_spend(
+    advance(1, False),
+    donating(refuting_above([paid(refuter, refuter_due)], 3), treasury_amount),
+  )
+}
+
+test a_refutation_above_the_claimed_number_refuses_a_refuter_paid_one_lovelace_short() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_above([paid(refuter, refuter_due - 1)], 3),
+      treasury_amount,
+    ),
+  )
+}
+
+test a_refutation_above_the_claimed_number_refuses_a_refuter_paid_by_an_output_naming_no_input() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_above([paid_untagged(refuter, refuter_due)], 3),
+      treasury_amount,
+    ),
+  )
+}
+
+test a_refutation_above_the_claimed_number_refuses_a_missing_payee_output() fail {
+  run_spend(advance(1, False), donating(refuting_above([], 3), treasury_amount))
+}
+
+test a_refutation_above_the_claimed_number_refuses_the_successor_as_its_payee() fail {
+  run_spend(
+    advance(0, False),
+    donating(refuting_above([paid(refuter, refuter_due)], 3), treasury_amount),
+  )
+}
+
+test a_refutation_above_the_claimed_number_refuses_no_donation() fail {
+  run_spend(
+    advance(1, False),
+    refuting_above([paid(refuter, refuter_due + treasury_amount)], 3),
+  )
+}
+
+test a_refutation_above_the_claimed_number_refuses_a_donation_one_lovelace_short() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_above([paid(refuter, refuter_due + 1)], 3),
+      treasury_amount - 1,
+    ),
+  )
+}
+
+test a_refutation_above_the_claimed_number_refuses_a_donation_one_lovelace_over() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_above([paid(refuter, refuter_due)], 3),
+      treasury_amount + 1,
+    ),
+  )
+}
+
+test a_refutation_above_the_claimed_number_refuses_a_fourth_script_in_its_transaction() fail {
+  run_spend(
+    advance(1, False),
+    donating(refuting_above([paid(refuter, refuter_due)], 4), treasury_amount),
+  )
+}
+
+test a_refutation_above_the_claimed_number_of_an_unfunded_checkpoint_pays_the_share() {
+  run_spend(advance(1, False), refuting_above_unfunded())
+}
+
+test a_refutation_above_the_claimed_number_refuses_the_refuter_paid_only_the_premium() fail {
+  run_spend(
+    advance(1, False),
+    donating(
+      refuting_to(bet(), 3, [paid(refuter, premium)], 3),
+      treasury_amount,
+    ),
+  )
+}
+
+test a_refutation_above_the_claimed_number_keeps_the_frozen_flag() fail {
+  run_spend(advance(1, False), refuting_frozen(bet(), 3))
+}
+
+test a_refutation_above_the_claimed_number_accepts_a_signed_deposit() {
+  deposit_over_claim(5, vector_row().signatures)
+}
+
+test a_refutation_above_the_claimed_number_refuses_an_unsigned_deposit() fail {
+  deposit_over_claim(5, [])
+}
+
+/// Action 8 once refuted a claim by an earlier rotation. It is no action any
+/// more: it is refused over the refutation it used to make.
+test the_old_refutation_action_is_refused() fail {
+  run_spend(
+    refute_earlier(1),
+    donating(refuting_below([paid(refuter, refuter_due)], 3), treasury_amount),
+  )
 }
 
 // ---------------------------------------------------------------------
@@ -561,6 +875,54 @@ test a_lift_refuses_a_successor_without_the_freeze_bond() fail {
 
 test a_lift_refuses_the_deposit_option() fail {
   run_spend(advance(1, True), lifting(after_refutation))
+}
+
+/// The lift of a suspension settled at `settled` by the rotation that reaches
+/// `sn`.
+fn lifting_to(settled: Int, sn: Int) -> Transaction {
+  spending(
+    suspended(before(), settled, 40),
+    after_settlement,
+    checkpoint_output(
+      no_record(live(sn, 1, False, False, False)),
+      after_refutation,
+    ),
+    [paid(refuter, premium)],
+    rotation_attested(),
+    3,
+  )
+}
+
+test a_lift_accepts_the_rotation_it_was_settled_on() {
+  run_spend(advance(1, False), lifting_to(4, 4))
+}
+
+test a_lift_refuses_a_rotation_below_the_settled_number() fail {
+  run_spend(advance(1, False), lifting_to(4, 2))
+}
+
+test a_lift_refuses_a_rotation_above_the_settled_number() fail {
+  run_spend(advance(1, False), lifting_to(4, 5))
+}
+
+/// The signed deposit over a checkpoint suspended on the rotation it reaches:
+/// the spent output holds no freeze bond.
+fn deposit_over_suspension(redeemer: Data) -> Bool {
+  let c = vector_deposit(vector_row().signatures)
+  let tx = over(
+    c,
+    fn(spent) { suspended(spent, vector_row().new_sn, 70) },
+    0 - freeze_fixture.freeze_bond,
+  )
+  run_vector(redeemer, c, tx)
+}
+
+test a_lift_of_the_signed_vector_is_accepted_keeping_the_bond_option() {
+  deposit_over_suspension(advance_redeemer(1, bond_keep()))
+}
+
+test a_lift_refuses_a_signed_deposit() fail {
+  deposit_over_suspension(vector_deposit(vector_row().signatures).redeemer)
 }
 
 // ---------------------------------------------------------------------

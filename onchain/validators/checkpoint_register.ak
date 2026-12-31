@@ -81,16 +81,13 @@ pub type SpendRedeemer {
   /// termination (Lean `convictedOutputReleased`). Appended after `TopUp`.
   Release
   /// Open a claim on an unfrozen checkpoint with nothing recorded (Lean `suspend`): the
-  /// claimed datum is at `successor_index`. Appended after `Release`, as are
-  /// the next two.
+  /// claimed datum is at `successor_index`. Appended after `Release`, as is
+  /// the next one.
   Suspend { successor_index: Int }
   /// Settle a claim whose window has passed (Lean `settle`):
   /// `suspender_output_index` names the output that receives the freeze bond and
   /// the stake.
   Settle { suspender_output_index: Int, successor_index: Int }
-  /// Refute a claim with a confirmed rotation strictly earlier than the claimed
-  /// one (Lean `refuteEarlier`).
-  RefuteEarlier { payee_output_index: Int, successor_index: Int }
 }
 
 pub const checkpoint_min_ada: Int = 5_000_000
@@ -158,7 +155,6 @@ validator checkpoint_register(
           freeze_bond,
           premium,
           treasury_amount,
-          False,
           payee_output_index,
           bond,
           successor_index,
@@ -242,31 +238,6 @@ validator checkpoint_register(
           own_ref,
           tx,
         )
-      RefuteEarlier { payee_output_index, successor_index } -> {
-        expect
-          ran_rotation_check(
-            advance_hash,
-            own_hash(tx, own_ref),
-            observe_advance,
-            own_ref,
-            successor_index,
-            tx,
-          )
-        validate_advance(
-          registry,
-          network_id,
-          d_reg,
-          freeze_bond,
-          premium,
-          treasury_amount,
-          True,
-          payee_output_index,
-          Keep,
-          successor_index,
-          own_ref,
-          tx,
-        )
-      }
     }
   }
 
@@ -396,8 +367,8 @@ fn expect_exact_payout(
   True
 }
 
-/// Advance a live checkpoint (Lean `Step.advance`, and the refutation of a claim
-/// by an earlier rotation): the successor keeps the registration facts and takes
+/// Advance a live checkpoint (Lean `Step.advance`, and the refutation of a claim,
+/// Lean `refutation`): the successor keeps the registration facts and takes
 /// the rotated keys. The premium, and the share of a refuted stake, go to the
 /// payee output, which names the spent checkpoint by the repayment datum: a
 /// payment made for another input, or for none, does not pay it.
@@ -408,7 +379,6 @@ fn validate_advance(
   freeze_bond: Int,
   premium: Int,
   treasury_amount: Int,
-  earlier: Bool,
   payee_output_index: Int,
   bond: BondOp,
   successor_index: Int,
@@ -445,20 +415,15 @@ fn validate_advance(
       new_born_at == born_at,
       new_refund_to == refund_to,
     }
-  // A claim is refuted by its own rotation, or by one strictly earlier; a
-  // suspension is lifted by the rotation it was settled on, keeping the bond
-  // option. Which event sits at that number is the change policy's to check.
+  // A claim asks nothing of the rotation that refutes it: every Advance taken
+  // with nothing recorded is taken under a claim, at any sequence number. A
+  // suspension is lifted only by the rotation it was settled on, keeping the
+  // bond option; which event sits at that number is the change policy's to
+  // check.
   expect
     when recorded is {
-      NoRecord -> !earlier
-      ClaimRecorded(claim) ->
-        if earlier {
-          new_sn < claim.sn
-        } else {
-          new_sn == claim.sn
-        }
-      RotationRecorded(rotation) ->
-        !earlier && new_sn == rotation.sn && bond == Keep
+      RotationRecorded(rotation) -> new_sn == rotation.sn && bond == Keep
+      _ -> True
     }
   // The bond option (Lean `Env.bondOpOk`). Keep leaves the frozen flag as it
   // was. Deposit unfreezes, and the keys the rotation reveals (the successor's

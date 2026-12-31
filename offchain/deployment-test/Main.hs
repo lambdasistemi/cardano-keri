@@ -9,6 +9,7 @@ import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.ReadSettingsBuiltSpec qualified as ReadSettingsBuiltSpec
 import Cardano.KERI.Deployment.RegistrationEvidenceSpec qualified as RegistrationEvidenceSpec
 import Cardano.KERI.Deployment.RegistrationTraitsSpec qualified as RegistrationTraitsSpec
+import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec qualified as RegistryAdvanceClaimSpec
 import Cardano.KERI.Deployment.RegistryAdvanceEnoughSpec qualified as RegistryAdvanceEnoughSpec
 import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec qualified as RegistryAdvanceEvaluationSpec
 import Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec qualified as RegistryAdvanceSelectionSpec
@@ -69,6 +70,7 @@ import Cardano.KERI.Deployment.RegistrySessionReadsSpec qualified as RegistrySes
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
 import Cardano.KERI.Deployment.RegistryShownAddressSpec qualified as RegistryShownAddressSpec
 import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistrySingularSignerSpec
+import Cardano.KERI.Deployment.RegistryStatusSpec qualified as RegistryStatusSpec
 import Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec qualified as RegistrySuspensionEvaluationSpec
 import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as RegistryTransactionDumpSpec
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
@@ -111,6 +113,7 @@ suite = hspec $ do
     AdvanceAttestationBoundarySpec.spec
     RegistryAdvanceEvaluationSpec.spec
     RegistrySuspensionEvaluationSpec.spec
+    RegistryAdvanceClaimSpec.spec
     RegistryAdvanceSelectionSpec.spec
     RegistryFoldDiscoverySpec.spec
     RegistryAdvanceEnoughSpec.spec
@@ -152,6 +155,7 @@ suite = hspec $ do
     WalletHoldingSpec.spec
     RegistryFoldSpec.spec
     RegistryReplaySpec.spec
+    RegistryStatusSpec.spec
     RegistryApplicationSpec.spec
     RegistryAttestationCommandSpec.spec
     RegistryOverlayCommandSpec.spec

@@ -14,13 +14,18 @@ session that answers its first reads and refuses a later one.
 -}
 module Cardano.KERI.Deployment.RegistryUnreadSpec (spec) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.CLI (parseInstructionsFor, runInstructions, runReadLine)
 import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, productionResolver)
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, resolvingUnread, sayingUnread)
+import Cardano.KERI.Deployment.Registry.SessionReads (spelledOutput)
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (runWith, stub, withFiles)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (World (..), honest, providerOf, worldOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, receiptField, testKeyFile, unreadableProvider, withheldSentence)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, namesNothingOfTheProgram, quoted, receiptField, testKeyFile, unreadableProvider, withheldSentence)
 import Cardano.KERI.TestSupport.Capture (capturing)
+import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Concurrent.Async (withAsync)
 import Control.Exception (bracket, try)
 import Control.Monad (forM_, forever, unless, void, (>=>))
@@ -29,6 +34,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Either (fromLeft)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
+import Data.Maybe (fromJust)
 import Data.Text qualified as T
 import Data.Version (makeVersion)
 import Network.Socket (
@@ -57,8 +63,10 @@ import Singular.Registry.LedgerProvider (
     LedgerProvider (..),
     ReadFailure (..),
     Session (..),
+    TransactionLookup (..),
     WithheldText (..),
  )
+import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import Singular.Registry.ProviderAddress (shownAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
@@ -95,11 +103,12 @@ spec = describe "a read that cannot reach the provider" $ do
                             asked >>= (`shouldBe` 1)
 
     describe "not registered is an answer, and a provider that cannot be read is not" $ do
-        it "says that no output holds the identifier's token, with status 0, when the provider shows none" $ do
+        it "says that no output holds the identifier's token, and decides nothing from that alone, when the provider shows no history" $ do
             w <- worldOf "reference:I01"
             (outcome, out, err) <- readOver w (stub (providerOf [] (const (Right [])))) "checkpoint"
-            (outcome, err) `shouldBe` (ExitSuccess, "")
+            (outcome, err) `shouldBe` (ExitFailure 17, "nothing was submitted; nothing was spent\n")
             lines out `shouldSatisfy` any ("checkpoint: none" `isPrefixOf`)
+            lines out `shouldSatisfy` elem "status: read-unavailable"
         it "says nothing about the identifier when the read of its token is not answered" $ do
             w <- worldOf "reference:I01"
             forM_ ["checkpoint", "status"] $
@@ -146,13 +155,72 @@ spec = describe "a read that cannot reach the provider" $ do
             w <- worldOf "reference:I01"
             let refused = BackendReadFailure "operation not covered"
             (_, out, _) <- readOver w (stub (honest w){transactions = \_ -> pure (Left (HistoryReadFailure refused))}) "checkpoint"
-            lines out `shouldSatisfy` ("reason: the provider refused the read of the booking-transaction: operation not covered" `elem`)
+            lines out `shouldSatisfy` (("reason: the read of the booking-transaction failed: the history could not be read; " <> quoted "operation not covered") `elem`)
+            namesNothingOfTheProgram (lines out)
+        -- what Singular's provider makes of an answer whose body is not the one asked: the name of its refusal and no words
+        let wrongBody = BackendReadFailure "EntryNotAsked OperationTransactions 0"
+        forM_ ["checkpoint", "status"] $ \command -> do
+            it (command <> " quotes what the reader said of the booking transaction, and names nothing of the program itself") $ do
+                w <- worldOf "reference:I01"
+                (outcome, out, err) <- readOver w (stub (honest w){transactions = \_ -> pure (Left (HistoryReadFailure wrongBody))}) command
+                (outcome, err) `shouldBe` (ExitSuccess, "")
+                lines out `shouldSatisfy` ("links: not linked" `elem`)
+                lines out `shouldSatisfy` (("reason: the read of the booking-transaction failed: the history could not be read; " <> quoted "EntryNotAsked OperationTransactions 0") `elem`)
+                namesNothingOfTheProgram (lines out)
+            it (command <> " quotes what the reader said of the fold's place, and names nothing of the program itself") $ do
+                w <- worldOf "reference:I01"
+                (outcome, out, err) <- readOver w (stub (honest w){inclusion = \_ -> pure (Left wrongBody)}) command
+                (outcome, err) `shouldBe` (ExitSuccess, "")
+                lines out `shouldSatisfy` ("links: complete" `elem`)
+                lines out `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> quoted "EntryNotAsked OperationTransactions 0" <> ")") `elem`)
+                namesNothingOfTheProgram (lines out)
+        it "says in words why the provider did not place the fold, when the reason is not one of its own words" $ do
+            w <- worldOf "reference:I01"
+            let ref = fst (wHolding w)
+            (outcome, out, _) <- readOver w (stub (honest w){inclusion = \_ -> pure (Left (MissingOutput ref))}) "checkpoint"
+            outcome `shouldBe` ExitSuccess
+            lines out `shouldSatisfy` (("fold-chain-point: not linked (the provider refused the read of the fold's place: the provider shows no output " <> spelledOutput ref <> ")") `elem`)
+        it "names a transaction the archive does not hold by its id alone" $ do
+            w <- worldOf "reference:I01"
+            (outcome, out, _) <- readOver w (stub (honest w){transactions = pure . Right . fmap NotHeldByArchive}) "checkpoint"
+            outcome `shouldBe` ExitSuccess
+            lines out `shouldSatisfy` any ("reason: the provider refused the read of the booking-transaction: the archive of the provider does not hold the transaction " `isPrefixOf`)
+            namesNothingOfTheProgram (lines out)
+        let untimely = NetworkTimeRefusal MissingTimeHorizon
+            untimelyWords = "the network time was refused: the time data cannot be used: it gives no end of what it covers\nnothing was submitted; nothing was spent\n"
+            saysInWords said (outcome, out, err) = do
+                (outcome, out) `shouldBe` (ExitFailure 1, "")
+                err `shouldSatisfy` (said `isPrefixOf`)
+                namesNothingOfTheProgram (lines err)
+        it "says in words why a session could not be acquired for a cause that is no outage" $ do
+            w <- worldOf "reference:I01"
+            let opener :: ProviderReadOpener
+                opener _ use = use (unreadableProvider (AcquisitionReadFailure untimely))
+            readOver w opener "checkpoint" >>= saysInWords ("ckeri: provider-not-acquired: " <> untimelyWords)
+        forM_
+            [ ("the session cannot be acquired", Left (AcquisitionReadFailure untimely), "ckeri: provider-not-acquired: " <> untimelyWords)
+            , ("a read of outputs is refused", Right (ConflictingOutput (TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x2a))))) (TxIx 0))), "ckeri: provider-read-failed: the provider shows conflicting outputs for ")
+            ]
+            $ \(what, refusal, said) ->
+                it ("says in words why the registry could not be derived when " <> what) $ do
+                    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadPrimaryBlueprint >>= either fail pure
+                    token <- either (fail . T.unpack) pure (parseStateToken (T.pack stateToken))
+                    let ledger =
+                            LedgerProvider
+                                { acquire = \_ use -> case refusal of
+                                    Left failure -> pure (Left failure)
+                                    Right failure -> Right <$> use (providerOf [] (const (Right []))){outputs = \_ -> pure (Left failure)}
+                                , submitTx = \_ _ -> fail "a transaction was submitted"
+                                }
+                        settings = ProviderSettings{providerUrl = addressOf "http://provider.invalid/api/v1", providerMagic = 1, providerTokenFile = Nothing, providerTimeDirectory = Nothing}
+                    ran <- captured (sayingUnread "the checkpoint" (shownAddress (providerUrl settings)) (void (resolvingUnread productionResolver settings ledger blueprint token)))
+                    saysInWords said ran
         it "keeps what the chain shows when two outputs hold the identifier's token" $ do
             w <- worldOf "reference:I01"
             (outcome, out, err) <- readOver w (stub (providerOf [wHolding w, wHolding w] (const (Right [])))) "checkpoint"
-            (outcome, out) `shouldBe` (ExitFailure 1, "")
-            err `shouldSatisfy` ("provider-read-failed" `isInfixOf`)
-            err `shouldSatisfy` ("more than one output holds the active token" `isInfixOf`)
+            (outcome, err) `shouldBe` (ExitFailure 18, "nothing was submitted; nothing was spent\n")
+            lines out `shouldSatisfy` elem "status: read-unavailable"
+            lines out `shouldSatisfy` elem "reason: more than one output holds the active token"
   where
     readers = [(["status"], "the checkpoint"), (["checkpoint"], "the checkpoint"), (["attestation", "read"], "the attestations")]
     unavailable = ProviderUnavailable (WithheldText "s3cretanswer")

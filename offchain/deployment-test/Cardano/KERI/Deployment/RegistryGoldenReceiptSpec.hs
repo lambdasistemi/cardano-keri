@@ -483,7 +483,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
             why `shouldSatisfy` (not . ("refused" `isInfixOf`))
         it "a history the provider refuses to walk: it refused the read, a client refusal" $ do
             why <- saidTo (history (HistoryWalkRefused "the walk passed its ceiling")) ClientRefusal
-            why `shouldSatisfy` ("the provider refused the read of the fold-transaction: the walk passed its ceiling" `isInfixOf`)
+            why `shouldSatisfy` ("the provider refused the read of the fold-transaction: the walk of the token's history was refused; the history reader said: \"the walk passed its ceiling\"" `isInfixOf`)
     describe "the fields of a receipt are the pairs the renderers make" $ do
         let txId = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x2a))))
         it "a value that holds a colon and a space is kept whole under its own label" $

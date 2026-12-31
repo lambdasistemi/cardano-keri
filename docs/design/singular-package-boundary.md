@@ -39,7 +39,7 @@ flowchart TB
     keri["KERI onchain/lib<br/>(this commit)"]
   end
   subgraph deps["Dependencies"]
-    singular["singular/registry<br/>(public commit d69ab005)"]
+    singular["singular/registry<br/>(public commit e5562680)"]
     prelude["Aiken prelude<br/>packages"]
   end
   own -->|compiled as the root| consumer["Consumer package<br/>Aiken v1.1.23"]
@@ -53,8 +53,9 @@ The consumer package is assembled inside the Nix sandbox from sources only.
 Its own library is the committed compatibility tests together with the KERI
 libraries of the same commit. Its dependencies are the Singular registry
 package at the public Singular commit
-[`d69ab005`](https://github.com/lambdasistemi/singular/commit/d69ab005c3b710aeebf033d3c5cd08c56feb5643),
-the same commit the KERI Lean model is built against, and the shared Aiken
+[`e5562680`](https://github.com/lambdasistemi/singular/commit/e5562680587c098f6d3f82acfdde9f7078c5e05e),
+whose models and contracts are the same files as at the commit the KERI Lean
+model is built against, and the shared Aiken
 prelude packages at the versions both projects already
 use. The compiler is the Aiken release every other onchain recipe of this
 repository uses. The whole graph is compiled, then the compatibility tests and
@@ -140,7 +141,7 @@ or the check fails.
 |---|---|---|
 | Where the consumer lives | A separate package, `aiken-singular-consumer/`, assembled from sources at check time | Adding Singular to `onchain/`: both projects have top-level modules named `types` and `lib`, so the names collide |
 | How the KERI libraries enter | As the consumer's own library | As a dependency: Aiken runs only the tests of the project being checked, so the retained registration tests would never run |
-| Which Singular | The public commit the Lean model is built against | A moving `main` or a local checkout: neither is reproducible from a clean clone |
+| Which Singular | One fixed public commit | A moving `main` or a local checkout: neither is reproducible from a clean clone |
 | Which compiler | The Aiken release of every other onchain recipe here | Singular's declared compiler: the libraries must keep compiling with the compiler KERI ships its scripts with |
 | Which tests define success | The declared tests of the selected modules, compared with the reported ones | A pass count: a selection that runs nothing reports zero failures |
 

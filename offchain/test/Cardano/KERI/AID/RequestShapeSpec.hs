@@ -80,7 +80,7 @@ establishedHolder context row = case rowHolding row of
 -- | The five rows of the story, no history, and what they are.
 namedRows :: [Text]
 namedRows =
-    [ "pending-requested"
+    [ "checkpoint-convicted-termination-request"
     , "request-with-another-approval"
     , "request-without-approval"
     , "request-with-datum"
@@ -127,13 +127,13 @@ spec = describe "request shape (reader-status-vectors.json)" $ do
     let context = cpContext corpus
         rows = cpRows corpus
         positive =
-            fromMaybe (error "pending-requested holds no established holder") $
-                establishedHolder context (rowNamed corpus "pending-requested")
+            fromMaybe (error "checkpoint-convicted-termination-request holds no established holder") $
+                establishedHolder context (rowNamed corpus "checkpoint-convicted-termination-request")
 
     describe "the corpus" $ do
-        it "is the frozen reader corpus: 72 rows with distinct names" $ do
-            length rows `shouldBe` 72
-            length (nub (map rowId rows)) `shouldBe` 72
+        it "is the frozen reader corpus: 90 rows with distinct names" $ do
+            length rows `shouldBe` 90
+            length (nub (map rowId rows)) `shouldBe` 90
         it "holds the five rows of the story, each once" $
             mapM_ (\i -> length [() | r <- rows, rowId r == i] `shouldBe` 1) namedRows
         it "is the Lean file byte for byte, where the repository is present" $ do
@@ -170,24 +170,24 @@ spec = describe "request shape (reader-status-vectors.json)" $ do
                     holder = establishedHolder context row
                 holder `shouldSatisfy` (/= Nothing)
                 fmap (requestShape context) holder
-                    `shouldBe` Just (rowCustody row == "request")
+                    `shouldBe` Just (rowCustody row == "termination-request")
             )
             namedRows
 
     describe "the positive row" $ do
         it "is a request in the corpus' own answer" $
-            rowCustody (rowNamed corpus "pending-requested") `shouldBe` "request"
+            rowCustody (rowNamed corpus "checkpoint-convicted-termination-request") `shouldBe` "termination-request"
         it "is recognised" $ requestShape context positive `shouldBe` True
 
     describe "every row whose holder is established" $ do
         let established = [(r, h) | r <- rows, Just h <- [establishedHolder context r]]
         it "reads custody request exactly where the corpus does" $
             mapM_
-                (\(r, h) -> (rowId r, requestShape context h) `shouldBe` (rowId r, rowCustody r == "request"))
+                (\(r, h) -> (rowId r, requestShape context h) `shouldBe` (rowId r, rowCustody r == "termination-request"))
                 established
         it "covers both answers, several rows each" $ do
-            length [() | (r, _) <- established, rowCustody r == "request"] `shouldSatisfy` (>= 3)
-            length [() | (r, _) <- established, rowCustody r /= "request"] `shouldSatisfy` (>= 10)
+            length [() | (r, _) <- established, rowCustody r == "termination-request"] `shouldSatisfy` (>= 3)
+            length [() | (r, _) <- established, rowCustody r /= "termination-request"] `shouldSatisfy` (>= 10)
         it "meets more than one custody word" $
             length (nub (sort [rowCustody r | (r, _) <- established])) `shouldSatisfy` (>= 3)
 

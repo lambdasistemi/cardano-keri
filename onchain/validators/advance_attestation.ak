@@ -15,7 +15,7 @@ use cardano_keri/checkpoint/advance.{AdvanceEvidence, verified_indices}
 use cardano_keri/checkpoint/attest.{
   validate_advance_change, validate_freeze_change,
 }
-use cardano_keri/checkpoint/datum.{Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive}
 use cardano_keri/checkpoint/observer.{
   FreezeEvidence, ObserverEnvelope, observe_advance, observe_freeze,
 }
@@ -138,7 +138,7 @@ fn confirm(
   expect Some(input) = find_input(tx.inputs, ref)
   expect InlineDatum(raw) = input.output.datum
   let (facts, _, _) = datum.read_advance(raw)
-  expect Live { keys, .. } = facts
+  expect CheckpointLive { keys, .. } = facts
   let rotation = if envelope.claim.action == observe_freeze {
     expect evidence: FreezeEvidence = envelope.payload
     evidence.rotation

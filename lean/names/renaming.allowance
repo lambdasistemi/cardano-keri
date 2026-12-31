@@ -1,0 +1,118 @@
+# The printed words that change with lean/names/renaming.map, one line for each occurrence:
+# old declaration, number of the occurrence among the texts of its value, old text, new text.
+# One line is an indent of a derived printing function (the field name it indents is longer by two):
+# its number is among the indents of the value, then the old and the new indent.
+CardanoKeri.Application.Vectors.cases	34	termination-booking-pending-one-more	termination-booking-convicted-one-more
+CardanoKeri.Application.Vectors.cases	35	the pending output holds the minimum ADA plus one: refused	the convicted output holds the minimum ADA plus one: refused
+CardanoKeri.Application.Vectors.cases	38	the pending output does not hold the active token: refused	the convicted output does not hold the active token: refused
+CardanoKeri.Application.Vectors.cases	50	anyone books the termination of a convicted checkpoint: the pending output (4 lovelace, the active token, a pending-termination datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted	anyone books the termination of a convicted checkpoint: the convicted checkpoint's output (4 lovelace, the active token, a convicted datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted
+CardanoKeri.Application.Vectors.cases	56	the pending datum is of another AID than the key booked: refused	the convicted datum is of another AID than the key booked: refused
+CardanoKeri.Application.Vectors.cases	59	the booking names another key than the pending output's, with the approval of that key: refused	the booking names another key than the convicted output's, with the approval of that key: refused
+CardanoKeri.Application.Vectors.cases	62	the pending output sits at another address than the checkpoint validator's: refused	the convicted output sits at another address than the checkpoint validator's: refused
+CardanoKeri.Application.Vectors.cases	97	booking-pending-termination	booking-convicted-checkpoint
+CardanoKeri.Application.Vectors.cases	98	the committed datum is a pending termination: refused	the committed datum is of a convicted checkpoint: refused
+CardanoKeri.Application.Vectors.releaseCases	2	the transaction mints one termination approval of the registry and of the key of the pending datum's AID: released	the transaction mints one termination approval of the registry and of the key of the convicted datum's AID: released
+CardanoKeri.Application.Vectors.table	26	a conviction leaves at the checkpoint validator a pending-termination datum, exactly Mc and the active token; 	a conviction leaves at the checkpoint validator a convicted datum, exactly Mc and the active token; 
+CardanoKeri.Application.Vectors.table	29	the booker keeps Mc less the request; the checkpoint validator releases a pending output only when exactly one termination 	the booker keeps Mc less the request; the checkpoint validator releases a convicted output only when exactly one termination 
+CardanoKeri.Application.instFromJsonPendingSpend.fromJson	3	PendingSpend	ConvictedSpend
+CardanoKeri.Application.instFromJsonPendingSpend.fromJson	10	PendingSpend	ConvictedSpend
+CardanoKeri.Application.instFromJsonPendingSpend.fromJson	17	PendingSpend	ConvictedSpend
+CardanoKeri.Checkpoint.CommitmentVectors.outcomeJson	5	pending	convicted
+CardanoKeri.Checkpoint.CommitmentVectors.runCells	8	live	checkpointLive
+CardanoKeri.Checkpoint.CommitmentVectors.runCells	9	pending	checkpointConvicted
+CardanoKeri.Checkpoint.Suspension.Scenarios.checks	34	ordinary	base
+CardanoKeri.Checkpoint.Suspension.instReprSState.repr	1	CardanoKeri.Checkpoint.Suspension.SState.ordinary	CardanoKeri.Checkpoint.Suspension.SState.base
+CardanoKeri.Checkpoint.Suspension.instReprSState.repr	2	CardanoKeri.Checkpoint.Suspension.SState.claimed	CardanoKeri.Checkpoint.Suspension.SState.checkpointClaimed
+CardanoKeri.Checkpoint.Suspension.instReprSState.repr	3	CardanoKeri.Checkpoint.Suspension.SState.suspended	CardanoKeri.Checkpoint.Suspension.SState.checkpointSuspended
+CardanoKeri.Checkpoint.SystemFixtures.traces	12	pending-refuses-local-rotation	convicted-refuses-local-rotation
+CardanoKeri.Checkpoint.TraceWire.instFromJsonState.fromJson	3	present	checkpointLive
+CardanoKeri.Checkpoint.TraceWire.instFromJsonState.fromJson	5	terminationPending	checkpointConvicted
+CardanoKeri.Checkpoint.TraceWire.instToJsonState.toJson	2	present	checkpointLive
+CardanoKeri.Checkpoint.TraceWire.instToJsonState.toJson	4	terminationPending	checkpointConvicted
+CardanoKeri.Checkpoint.bookCertificate	5	checkpoint-not-pending	checkpoint-not-convicted
+CardanoKeri.Checkpoint.instReprState.repr	2	CardanoKeri.Checkpoint.State.present	CardanoKeri.Checkpoint.State.checkpointLive
+CardanoKeri.Checkpoint.instReprState.repr	3	CardanoKeri.Checkpoint.State.terminationPending	CardanoKeri.Checkpoint.State.checkpointConvicted
+CardanoKeri.CheckpointDatum.Vectors.acceptedCases	13	pending-termination	checkpoint-convicted
+CardanoKeri.CheckpointDatum.Vectors.pendingSizes	3	: a pending-termination datum of 	: a convicted datum of 
+CardanoKeri.CheckpointDatum.Vectors.pendingSizes	6	no pending-termination row within the bound's premises	no convicted-datum row within the bound's premises
+CardanoKeri.CheckpointDatum.Vectors.refusedData	10	a version 2 form that is neither live nor pending termination	a version 2 form that is neither checkpoint live nor checkpoint convicted
+CardanoKeri.CheckpointDatum.Vectors.refusedData	17	pending-with-keys	convicted-with-keys
+CardanoKeri.CheckpointDatum.Vectors.refusedData	18	a pending-termination datum carrying key material, the earlier four-field layout	a convicted datum carrying key material, the earlier four-field layout
+CardanoKeri.CheckpointDatum.Vectors.refusedData	19	pending-negative-epoch	convicted-negative-epoch
+CardanoKeri.CheckpointDatum.Vectors.refusedData	20	a pending-termination datum with a negative epoch	a convicted datum with a negative epoch
+CardanoKeri.CheckpointDatum.Vectors.stateJson	2	live	checkpointLive
+CardanoKeri.CheckpointDatum.Vectors.stateJson	12	terminationPending	checkpointConvicted
+CardanoKeri.CheckpointDatum.Vectors.table	16	CheckpointDatumV2.TerminationPending	CheckpointDatumV2.CheckpointConvicted
+CardanoKeri.CheckpointDatum.Vectors.table	28	pendingSizeBound	checkpointConvictedSizeBound
+CardanoKeri.CheckpointDatum.Vectors.table	29	 bytes: the largest serialised TerminationPending datum for an AID of at most 44 bytes with sn and epoch below 2^64	 bytes: the largest serialised CheckpointConvicted datum for an AID of at most 44 bytes with sn and epoch below 2^64
+CardanoKeri.CheckpointSuspensionDatum.Vectors.acceptedCases	15	ordinary	no-record
+CardanoKeri.CheckpointSuspensionDatum.Vectors.acceptedCases	16	an ordinary checkpoint: the version 2 datum, keys and anchored content served	a checkpoint with nothing recorded: the version 2 datum, keys and anchored content served
+CardanoKeri.CheckpointSuspensionDatum.Vectors.refusedData	13	live-pending	convicted
+CardanoKeri.CheckpointSuspensionDatum.Vectors.refusedData	14	a pending-termination record in place of the live record	a convicted record in place of the live record
+CardanoKeri.CheckpointSuspensionDatum.Vectors.sstateJson	2	ordinary	no-record
+CardanoKeri.CheckpointSuspensionDatum.Vectors.table	11	V3 = constructor 2 [form]; an ordinary checkpoint keeps V2 = constructor 1	V3 = constructor 2 [form]; a checkpoint with nothing recorded keeps V2 = constructor 1
+CardanoKeri.CheckpointValue.Vectors.table	18	live	checkpointLive
+CardanoKeri.CheckpointValue.Vectors.table	20	terminationPending	checkpointConvicted
+CardanoKeri.ConsumerIdentity.Witness.journey	6	termination-pending	checkpoint-convicted
+CardanoKeri.ConsumerIdentity.Witness.journey	12	pending-rotation-refused	convicted-rotation-refused
+CardanoKeri.ConsumerIdentity.Witness.journey	17	booked-holding-is-not-answered-pending-termination	booked-holding-is-not-answered-checkpoint-convicted
+CardanoKeri.ConsumerIdentity.Witness.terminalControls	10	pending-rotation-refused	convicted-rotation-refused
+CardanoKeri.ReaderStatus.Status.word	1	active	checkpoint-live
+CardanoKeri.ReaderStatus.Status.word	2	pending-termination	checkpoint-convicted
+CardanoKeri.ReaderStatus.Status.word	3	terminal	key-terminal
+CardanoKeri.ReaderStatus.Status.word	5	unavailable	read-unavailable
+CardanoKeri.ReaderStatus.Vectors.cases	10	the history registers the key; no holding observation: live or pending is not decided	the history registers the key; no holding observation: checkpoint live or checkpoint convicted is not decided
+CardanoKeri.ReaderStatus.Vectors.cases	26	the holder's datum is a pending-termination datum of another identifier	the holder's datum is a convicted datum of another identifier
+CardanoKeri.ReaderStatus.Vectors.cases	109	active-history-of-another-registry	checkpoint-live-history-of-another-registry
+CardanoKeri.ReaderStatus.Vectors.cases	111	active-incomplete-history-observed-elsewhere	checkpoint-live-incomplete-history-observed-elsewhere
+CardanoKeri.ReaderStatus.Vectors.cases	113	pending-convicted-incomplete-history	checkpoint-convicted-convicted-output-incomplete-history
+CardanoKeri.ReaderStatus.Vectors.cases	115	pending-requested-incomplete-history	checkpoint-convicted-termination-request-incomplete-history
+CardanoKeri.ReaderStatus.Vectors.cases	119	pending-requested-with-history	checkpoint-convicted-termination-request-with-history
+CardanoKeri.ReaderStatus.Vectors.cases	121	active-incomplete-history	checkpoint-live-incomplete-history
+CardanoKeri.ReaderStatus.Vectors.cases	123	active-incomplete-history-starting-late	checkpoint-live-incomplete-history-starting-late
+CardanoKeri.ReaderStatus.Vectors.cases	125	active-incomplete-history-registering-the-key	checkpoint-live-incomplete-history-registering-the-key
+CardanoKeri.ReaderStatus.Vectors.cases	127	active-poisoned	checkpoint-live-poisoned
+CardanoKeri.ReaderStatus.Vectors.cases	129	active-history-observed-elsewhere	checkpoint-live-history-observed-elsewhere
+CardanoKeri.ReaderStatus.Vectors.cases	131	pending-convicted	checkpoint-convicted-convicted-output
+CardanoKeri.ReaderStatus.Vectors.cases	133	pending-convicted-with-history	checkpoint-convicted-convicted-output-with-history
+CardanoKeri.ReaderStatus.Vectors.cases	135	pending-requested	checkpoint-convicted-termination-request
+CardanoKeri.ReaderStatus.Vectors.cases	137	active-holding-only	checkpoint-live-holding-only
+CardanoKeri.ReaderStatus.Vectors.cases	139	active-with-history	checkpoint-live-with-history
+CardanoKeri.ReaderStatus.Vectors.cases	141	active-young	checkpoint-live-young
+CardanoKeri.ReaderStatus.Vectors.cases	143	active-frozen	checkpoint-live-frozen
+CardanoKeri.ReaderStatus.Vectors.custodyJson	2	absent	no-holder
+CardanoKeri.ReaderStatus.Vectors.custodyJson	3	live	checkpoint-live
+CardanoKeri.ReaderStatus.Vectors.custodyJson	11	convicted	checkpoint-convicted
+CardanoKeri.ReaderStatus.Vectors.custodyJson	14	request	termination-request
+CardanoKeri.ReaderStatus.instReprCustody.repr	2	CardanoKeri.ReaderStatus.Custody.absent	CardanoKeri.ReaderStatus.Custody.noHolder
+CardanoKeri.ReaderStatus.instReprCustody.repr	3	CardanoKeri.ReaderStatus.Custody.live	CardanoKeri.ReaderStatus.Custody.checkpointLive
+CardanoKeri.ReaderStatus.instReprCustody.repr	4	CardanoKeri.ReaderStatus.Custody.convicted	CardanoKeri.ReaderStatus.Custody.checkpointConvicted
+CardanoKeri.ReaderStatus.instReprCustody.repr	5	CardanoKeri.ReaderStatus.Custody.request	CardanoKeri.ReaderStatus.Custody.terminationRequest
+CardanoKeri.ReaderStatus.instReprStatus.repr	1	CardanoKeri.ReaderStatus.Status.active	CardanoKeri.ReaderStatus.Status.checkpointLive
+CardanoKeri.ReaderStatus.instReprStatus.repr	2	CardanoKeri.ReaderStatus.Status.pendingTermination	CardanoKeri.ReaderStatus.Status.checkpointConvicted
+CardanoKeri.ReaderStatus.instReprStatus.repr	3	CardanoKeri.ReaderStatus.Status.terminal	CardanoKeri.ReaderStatus.Status.keyTerminal
+CardanoKeri.ReaderStatus.instReprStatus.repr	5	CardanoKeri.ReaderStatus.Status.unavailable	CardanoKeri.ReaderStatus.Status.readUnavailable
+CardanoKeri.Registry.instFromJsonTerminationBooking.fromJson	26	pendingReference	convictedReference
+CardanoKeri.Registry.instFromJsonTerminationBooking.fromJson	28	pendingReference	convictedReference
+CardanoKeri.Registry.instToJsonTerminationBooking.toJson	4	pendingReference	convictedReference
+_private.CardanoKeri.CheckpointSuspensionGoals.0.CardanoKeri.Checkpoint.Suspension._aux_CardanoKeri_CheckpointSuspensionGoals___macroRules__private_CardanoKeri_CheckpointSuspensionGoals_0_CardanoKeri_Checkpoint_Suspension_tacticBalance_step_1	80	SState.checkpoint	SState.withoutClaim
+_private.CardanoKeri.CheckpointSuspensionGoals.0.CardanoKeri.Checkpoint.Suspension._aux_CardanoKeri_CheckpointSuspensionGoals___macroRules__private_CardanoKeri_CheckpointSuspensionGoals_0_CardanoKeri_Checkpoint_Suspension_tacticBalance_step_1	82	checkpoint	withoutClaim
+_private.CardanoKeri.CheckpointSuspensionGoals.0.CardanoKeri.Checkpoint.Suspension._aux_CardanoKeri_CheckpointSuspensionGoals___macroRules__private_CardanoKeri_CheckpointSuspensionGoals_0_CardanoKeri_Checkpoint_Suspension_tacticBalance_step_1	87	checkpoint	withoutClaim
+instFromJsonCarrier.fromJson	26	pendingSpend	convictedSpend
+instFromJsonCarrier.fromJson	28	pendingSpend	convictedSpend
+instFromJsonCkState.fromJson	1	terminationPending	checkpointConvicted
+instFromJsonCkState.fromJson	2	live	checkpointNotConvicted
+instToJsonCarrier.toJson	4	pendingSpend	convictedSpend
+instToJsonCkState.toJson	1	live	checkpointNotConvicted
+instToJsonCkState.toJson	2	terminationPending	checkpointConvicted
+CardanoKeri.Registry.instReprTerminationBooking.repr	2	20	22
+CardanoKeri.Registry.instReprTerminationBooking.repr	5	pendingReference	convictedReference
+CardanoKeri.CheckpointDatum.Vectors.table	14	CheckpointDatumV2.Live	CheckpointDatumV2.CheckpointLive
+CardanoKeri.CheckpointSuspensionDatum.Vectors.table	12	Claimed	CheckpointClaimed
+CardanoKeri.CheckpointSuspensionDatum.Vectors.table	13	constructor 0 [live: CheckpointDatumV2.Live, claim: Claim]	constructor 0 [live: CheckpointDatumV2.CheckpointLive, claim: Claim]
+CardanoKeri.CheckpointSuspensionDatum.Vectors.table	14	Suspended	CheckpointSuspended
+CardanoKeri.CheckpointSuspensionDatum.Vectors.table	15	constructor 1 [live: CheckpointDatumV2.Live, rotation: Rotation]	constructor 1 [live: CheckpointDatumV2.CheckpointLive, rotation: Rotation]
+CardanoKeri.ReaderStatus.Vectors.cases	128	a live checkpoint its current keys have poisoned: active, not eligible	a live checkpoint its current keys have poisoned: checkpoint live, not eligible
+CardanoKeri.ReaderStatus.Vectors.cases	142	a live checkpoint read before its juvenility window ends: active, not eligible	a live checkpoint read before its juvenility window ends: checkpoint live, not eligible
+CardanoKeri.ReaderStatus.Vectors.cases	144	a live checkpoint whose bond is frozen: active, not eligible	a live checkpoint whose bond is frozen: checkpoint live, not eligible
+CardanoKeri.ReaderStatus.Vectors.table	28	not-established, absent, live with the datum facts, convicted with the key state, request or inconsistent	not-established, no-holder, checkpoint-live with the datum facts, checkpoint-convicted with the key state, termination-request or inconsistent

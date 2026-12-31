@@ -41,7 +41,7 @@ const regBooking = record({ request: regRequest, interval, trieReadyTagsMinted: 
 const termFields = { request: termRequest, custodyInputs: list(holding), trieReadyTagsMinted: list(token) };
 const termBooking = record(termFields);
 const position = record(fields('epoch sn'));
-const localBooking = record({ ...termFields, pendingReference: ref, position });
+const localBooking = record({ ...termFields, convictedReference: ref, position });
 const spend = record({ reference: ref, aid: nat, position });
 const request = variant({ registration: record({ request: regRequest }), termination: record({ request: termRequest }) });
 // The historical transaction asset vocabulary is retained exactly.
@@ -55,7 +55,7 @@ const economicOutput = record({ output, contents, singularTags: list(singular), 
 const economicTx = record({ transaction: tx, identity: nat, outputs: list(economicOutput), trieReadyMint: list(pair(token, integer)), applicationMint: list(pair(token, integer)), stateMint: list(pair(token, integer)), singularMint: list(pair(singular, integer)) });
 const utxo = list(pair(ref, economicOutput));
 const rejection = record({ transaction: economicTx, stateReference: ref, members: list(pair(ref, variant({ mismatch: record({ leaf }) }, ['expired']))) });
-const carrier = record({ ...fields('aid token minAda'), original: holding, pendingSpend: option(spend) });
+const carrier = record({ ...fields('aid token minAda'), original: holding, convictedSpend: option(spend) });
 const payload = record({ ...fields('aid token booker bookingFee'), original: holding, spend });
 const sys = record({ ...fields('gen treasury nextToken'), config, trie: list(pair(nat, leaf)), carriers: list(carrier), registrations: list(regBooking), terminations: list(record({ booking: termBooking, payload })), bindings: list(pair(nat, nat)) });
 // Older v3 traces also carried a release tip. Only the authenticated config prices requests.
@@ -79,7 +79,9 @@ const content = record({...fields('aid sn priorDigest witnessThreshold'),
 const predecessor = record({...fields('aid sn'), delegated: flag, nextKeys: list(nat),
   nextThreshold: threshold, witnesses: list(nat)});
 const signature = record({signer: nat, event: content, verified: flag});
-const tip = record({...fields('aid epoch sn'), keys: keyMaterial, previous: option(predecessor), writer: content});
+// Lean's WitnessProfile: the rule the registry that holds the checkpoint was created with.
+const witnessProfile = variant({ joint: record({ policy: record({ maxEquivocators: nat }) }) }, ['abandoned']);
+const tip = record({...fields('aid epoch sn'), keys: keyMaterial, previous: option(predecessor), writer: content, profile: witnessProfile});
 const rival = record({event: content, structureVerified: flag, signatures: list(signature), receipts: list(signature)});
 const conviction = record({output: ref, comparison: record({tip, rival})});
 const assetView = record({spent: list(ref), outputs: list(record({assets: list(pair(token, nat))})),
@@ -112,6 +114,10 @@ export const validateParams = value => {
   return toWire(p);
 };
 export const validateRival = value => toWire(rival(toInternal(value), 'rival'));
+// The comparisons a system trace states at its positions, each with the context of the two events.
+const statedComparison = record({...fields('epoch sn'), comparison: conviction,
+  context: record({epoch: nat, prior: predecessor, accepted: rival})});
+export const validateStated = value => toWire(list(statedComparison)(toInternal(value), 'stated'));
 export const validateAction = value => toWire(action(toInternal(value),'action'));
 export const validateRegistrationBooking = value => toWire(regBooking(toInternal(value),'registration'));
 export const validateTerminationBooking = value => toWire(localBooking(toInternal(value),'termination'));

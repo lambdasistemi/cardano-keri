@@ -8,6 +8,11 @@ all proved. This library builds as `CardanoKeriFreshness`, outside the default
 target; CI builds it and audits every declaration's axioms
 (`scripts/check-lean-traceability.sh`).
 
+One limit: this machine has a single log, so `refute` names the claimed
+rotation and a move past it is `advance`, which ends the claim too; the
+refutation by any confirmed rotation, which matters when a thief holds the next
+keys, is stated by the suspension section of `CardanoKeri/Checkpoint.lean`.
+
 The operator's rulings R1 to R19 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.
@@ -71,7 +76,7 @@ names the ruling that licenses it.
   checkpoint is suspended, its freeze bond `B` is paid to the suspender with
   its stake returned, and
   every consumer refuses it, as keys and as anchors (R16, R17). A suspension
-  is not a conviction: the checkpoint is never retired from the registry by
+  is not a conviction: the checkpoint is never ended, its key never made terminal, by
   it. Whoever later shows the outgoing-quorum receipts over the rotation lifts
   it (R15): the checkpoint follows the rotation and the lifter re-posts `B`;
   the payout stays paid. The suspension shares only the bond `B` and its
@@ -120,7 +125,8 @@ correspondence is a projection, with these known differences:
   `consumableState` gains the clauses that the checkpoint is not suspended and,
   for keys, that no claim is open. `Params.D` is untouched.
 * The duplicity conviction (`Checkpoint.Action.convict`) is unrelated: it
-  retires the checkpoint from the registry; a suspension never does.
+  convicts the checkpoint, whose consuming fold then makes the key terminal in
+  the registry; a suspension does neither.
 
 What this model does not represent, by decision or as a declared premise
 (`lean/EXTERNAL-PREMISES.md`, section "Checkpoint freshness"):

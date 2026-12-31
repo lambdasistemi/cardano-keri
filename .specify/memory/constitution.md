@@ -1,4 +1,31 @@
 <!--
+Sync impact report, 2026-12-28: 2.4.0 -> 3.0.0. Major: principle VI changes
+incompatibly. A validator that convicts on exactly KERI's duplicity conformed
+until now; in a registry with a witness fault bound it no longer does.
+Authority: the operator's rulings of 2026-12-28. To "Should a conviction also
+require enough of the old witnesses, so that a late rival rotation without them
+is ignored?": "ok, make sure the lean model capture this". To "Does your new
+rule replace the September decision, accepting that an identity KERI would
+condemn can survive on Cardano?": "yes".
+The same version holds the decision of 2026-12-30 on #997: while a claim is
+open, every rotation the registry would accept without it is still accepted,
+whatever its number, and refutes it; only the settled rotation lifts a
+suspension.
+Replaced in part: the ruling of 2026-09-11 (Lean correspondence register,
+entry 3), for registries with a witness fault bound.
+Amended, principle VI: the condition on terminal records and the accepted cost.
+Amended, principle XIV: the outgoing minimum binds a conviction.
+Amended, principle XIV: which rotation refutes a claim, and what is said of
+who can sign the claimed one.
+Amended, Governance: the list of recorded instructions adds 2026-12-28 and
+2026-12-30.
+Dependent guidance synchronized: `lean/EXTERNAL-PREMISES.md` and the pages
+listed in the pull request.
+Dependent guidance not synchronized: the validators and the builders
+([#573](https://github.com/lambdasistemi/cardano-keri/issues/573),
+[#997](https://github.com/lambdasistemi/cardano-keri/issues/997)).
+-->
+<!--
 Sync impact report, 2026-12-12: 2.3.0 -> 2.4.0. Minor: principle XIV is
 materially expanded with the suspension of a checkpoint superseded by an
 authentic rotation. Authority: the operator's rulings of 2026-12-12 on #725:
@@ -169,15 +196,25 @@ identity which no key event expresses is a wrong design, not an
 unfinished one.
 
 **Corollary — tombstones are allowed under conformance** (amended
-2026-09-11; until then this corollary read "no tombstones, ever").
+2026-09-11 and 2026-12-28; until the first of these this corollary read "no
+tombstones, ever").
 Terminality of conviction may be recorded as the registry's own lifecycle
-state, a convicted leaf or a retired key, on one condition: the validator's
-conviction predicate conforms to KERI's definition of duplicity as the
-pinned specification states it (the Lean correspondence register, entry 3).
+state, a convicted leaf or a retired key, on one condition: every conviction
+the validator accepts is a duplicity as the pinned specification defines it
+(the Lean correspondence register, entry 3).
 What is recorded is the projection's refusal to serve the identifier again,
 not a verdict KERI would not pronounce, and the convict transaction in ledger
 history remains the evidence. A terminal record written by a predicate that
 does not conform is still a violation.
+
+A registry with a witness fault bound also asks for the outgoing witness
+minimum (principle XIV) before it records a conviction. Every conviction is
+still a duplicity as KERI defines it. A duplicity without that evidence is not
+denied: it is not recorded. **The accepted cost: an identity KERI would condemn
+can survive in such a registry.** This replaces, by the operator's ruling of
+2026-12-28, the aim taken up by the ruling of 2026-09-11 that no identity KERI
+would condemn survives on Cardano because the predicate is narrower. The rest
+of that ruling stands, and in a registry without a bound it stands in full.
 
 **Corollary — duplicate projections are not forgeries** (amended
 2026-12-08 to follow entry 2 of the Lean correspondence register; until
@@ -422,6 +459,14 @@ keys can sign both branches, two qualifying quorums for that predecessor share
 an honest witness. The assumption covers the lifetime of those keys. Progress
 requires M available signers. A genuine handover may remain ineligible forever.
 
+The outgoing minimum also binds a conviction (2026-12-28). A rival rotation
+convicts only if the registry would have accepted it as the rotation from the
+same predecessor: the same bound, the same authenticated predecessor roster,
+with receipts over the rival's own signed bytes. In every conviction of such a
+registry more than F historical witnesses have therefore signed both branches.
+A rival that lacks these receipts has no effect as a conviction, even when it
+proves a duplicity (principle VI states this cost).
+
 Enrollment requires a nonempty inception witness roster and an inception tally
 between one and the roster size, supported by distinct witness receipts. Every rotation from
 inception through the claimed tip must qualify. Later evidence may complete a
@@ -429,36 +474,51 @@ missing quorum. Later witness additions cannot cure a witnessless inception.
 A missing receipt leaves the proposed successor ineligible. Admission of a
 prefix establishes only the history through its tip.
 
-**A checkpoint superseded by an authentic rotation is suspended** (amended
-2026-12-12; until then this paragraph said that conviction requires separate
-evidence under principle VI). Anyone may present the rotation event that
-follows the checkpoint's establishment event, signed by the keys whose digest
-the checkpoint commits as next. Only the controller can produce that rotation,
-and it proves the checkpoint's keys retired. Presenting it opens a suspension
-claim that the rotation lacks the outgoing quorum, which the chain cannot check
-because the claimant chooses the receipts it shows; so the claim locks the
-claimant's own bond, held in the checkpoint output for the window. From the moment the claim is open, every consumer refuses
-the checkpoint's keys: the rotation proves them retired, and the claim decides
-only the ending. Until the claim settles, during the maturation window or after
-it, anyone refutes the claim by showing the outgoing-quorum receipts over the
-same rotation, which advances the checkpoint past it; the claim then fails and
-its bond is paid to the refuter. Once the window has elapsed the claim may be
-settled, and an unrefuted claim settles: the checkpoint is suspended, its freeze bond is
-paid to the claimant with the claimant's bond returned, and every consumer refuses it, whether it reads the
-checkpoint's keys or content anchored in its log. The reason is that the
-rotation proves the old keys retired, nothing proves that they were not stolen,
-and a rotation without the outgoing quorum is one the registry cannot follow.
-Witnesses that such a rotation cuts stay honest and stale and would otherwise
-keep confirming the retired keys. A suspension is not a conviction: the
-checkpoint is never retired from the registry by it, and its deposit is not
-touched. Whoever later shows the outgoing-quorum receipts over the rotation
-lifts the suspension: the checkpoint follows the rotation and the lifter posts
-the freeze bond again, while the payout stays paid; later evidence may complete
-a missing quorum. The claimant's bond and the window are security parameters,
-large and long enough that a false claim is unbearably expensive; their values
-are open ([#725](https://github.com/lambdasistemi/cardano-keri/issues/725));
-the model is `lean/CardanoKeri/Freshness/`. Conviction for duplicity remains
-under principle VI.
+**A checkpoint can be suspended on a rotation it has not followed** (amended
+2026-12-12 and 2026-12-30; until 2026-12-12 this paragraph said that conviction
+requires separate evidence under principle VI). Anyone may present a rotation
+with a number above the checkpoint's, signed by the keys whose digest the
+checkpoint commits as next. Only a holder of those keys can produce it: the
+controller, or a thief who has them. The chain cannot tell which, and does not
+check that the rotation follows the checkpoint's event in the log. Presenting
+it opens a suspension claim that the rotation lacks the outgoing quorum, which
+the chain cannot check because the claimant chooses the receipts it shows; so
+the claim locks the claimant's own bond, held in the checkpoint output for the
+window. From the moment the claim is open, every consumer refuses the
+checkpoint's keys: a rotation away from them has been signed, and the claim
+decides only the ending. Until the claim settles, during the maturation window
+or after it, anyone refutes it with any rotation that the registry would accept
+without the claim, whatever its number; the checkpoint advances to that
+rotation and the claimant loses the bond, a fixed part to the registry's
+treasury and the rest to the refuter. Once the window has elapsed an unrefuted
+claim may be settled: the checkpoint is suspended, its freeze bond is paid to
+the claimant with the claimant's bond returned, and every consumer refuses it,
+whether it reads the checkpoint's keys or content anchored in its log. The
+reason is that nothing proves that the old keys were not stolen, and a rotation
+without the outgoing quorum is one the registry cannot follow. Witnesses that
+such a rotation cuts stay honest and stale and would otherwise keep confirming
+the old keys. A suspension is not a conviction: the checkpoint is never retired
+from the registry by it, and its deposit is not touched. Only the rotation a
+suspension was settled on lifts it: whoever later shows its joint confirmation
+lifts the suspension, the checkpoint follows it and the lifter posts the freeze
+bond again, while the payout stays paid. A wider rule would
+let an old key, confirmed by former witnesses that never saw the controller's
+rotation, bring a suspended checkpoint back with a thief's keys. The price is
+accepted: a checkpoint settled on a forged rotation stays suspended for good,
+unless the forged rotation is itself confirmed or the checkpoint is convicted,
+and while no rotation that the registry would accept has its confirmations,
+nobody can answer such a claim: the controller's own answers it only once it
+has them. A checkpoint settled on the controller's own rotation can be lifted
+with that rotation's joint confirmation and the freeze bond posted again. The
+claimant's bond and the window are security parameters, long enough that a false claim can be answered and large enough
+that an answered one is unbearably expensive; their values are open
+([#725](https://github.com/lambdasistemi/cardano-keri/issues/725)). The model
+is `lean/CardanoKeri/Checkpoint.lean`, with the log model in
+`lean/CardanoKeri/Freshness/`. Registries created before
+[#997](https://github.com/lambdasistemi/cardano-keri/issues/997) is delivered
+keep the earlier rule: only the claimed rotation, or one with a lower number,
+refutes. Conviction for duplicity remains under principle VI, with the outgoing
+minimum above.
 
 This protection starts in newly created registries. Old registries are abandoned.
 There is no migration, inherited admission, or policy epoch. A consumer seeking
@@ -504,8 +564,8 @@ See [Joint Confirmed Witness Rotation, §11.5.2](https://raw.githubusercontent.c
 
 This constitution gates all spec/plan/tasks decisions: a plan that
 violates a principle is reworked, not excepted. It records the operator's
-instructions of 2026-09-11, 2026-10-30, 2026-11-24, 2026-12-03, 2026-12-08
-and 2026-12-12 and supersedes conflicting repository guidance and
+instructions of 2026-09-11, 2026-10-30, 2026-11-24, 2026-12-03, 2026-12-08,
+2026-12-12, 2026-12-28 and 2026-12-30 and supersedes conflicting repository guidance and
 prior owner interpretations; an agent or reviewer cannot grant itself an
 exception, and only a later explicit ruling amends it. Amendments are made
 by PR stating the authority, the rationale, the affected principles and the
@@ -515,4 +575,4 @@ expanded principle, a patch for a clarification. Per-issue specs defer to
 this document on conflict. The open escalations live in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
 
-**Version**: 2.4.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-12
+**Version**: 3.0.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-30

@@ -130,7 +130,7 @@ settleSlot = SlotNo (fromInteger (1_100 + claimWindowMilliseconds claimTerms' `d
 
 live :: PLC.Data -> CheckpointDatumV2
 live datum = case recordedDatumFromData datum of
-    Just (OrdinaryDatum facts) -> facts
+    Just (NoRecordDatum facts) -> facts
     other -> error ("the vector's datum is not an ordinary live checkpoint: " <> show other)
 
 -- | The unfrozen checkpoint's facts with the top-up mark set.
@@ -154,15 +154,15 @@ claimOf w =
         }
 
 claimed :: World -> SuspensionClaim -> PLC.Data
-claimed w claim = recordedDatumToData (ClaimedDatum (live (vectorOld (worldVector w))) claim)
+claimed w claim = recordedDatumToData (CheckpointClaimedDatum (live (vectorOld (worldVector w))) claim)
 
 suspended :: World -> PLC.Data
 suspended w =
-    recordedDatumToData (SuspendedDatum (live (vectorOld (worldVector w))) (RecordedRotation (scSn claim) (scDigest claim)))
+    recordedDatumToData (CheckpointSuspendedDatum (live (vectorOld (worldVector w))) (RecordedRotation (scSn claim) (scDigest claim)))
   where
     claim = claimOf w
 
--- | The unfrozen ordinary checkpoint a claim is made on.
+-- | The unfrozen checkpoint with nothing recorded a claim is made on.
 suspendMove :: World -> CheckpointMove
 suspendMove w =
     (rotationMove w)
@@ -279,7 +279,7 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
             w <- world
             let uncommitted = withNextKeys (map flipFirstByte) (facts w)
                 spent = checkpointOutput w (txIn 0xbb) False 3_000_000 uncommitted
-                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (ClaimedDatum (live uncommitted) (claimOf w))}
+                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (CheckpointClaimedDatum (live uncommitted) (claimOf w))}
             refusedBy w move (Minting (factPolicy w)) >>= (`shouldBe` True)
         it "refuses a claim of the event the checkpoint already sits at, the event and its record unchanged, at the claim policy" $ do
             w <- world
@@ -287,15 +287,15 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
             -- request's and the record's digest is the event's, so only the strict comparison with the tip's number refuses
             let claim = claimOf w
                 atTip = (live (facts w)){lvSn = scSn claim}
-                spent = checkpointOutput w (txIn 0xbf) False 3_000_000 (recordedDatumToData (OrdinaryDatum atTip))
-                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (ClaimedDatum atTip claim)}
+                spent = checkpointOutput w (txIn 0xbf) False 3_000_000 (recordedDatumToData (NoRecordDatum atTip))
+                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (CheckpointClaimedDatum atTip claim)}
             lvSn atTip `shouldBe` scSn claim
             lvSn (live (facts w)) `shouldSatisfy` (< scSn claim)
             refusedBy w move (Minting (claimPolicyOf w)) >>= (`shouldBe` True)
         it "refuses a claim on a frozen checkpoint, at the checkpoint's spend" $ do
             w <- world
             let spent = checkpointOutput w (txIn 0xbc) True 3_000_000 (vectorFrozen (worldVector w))
-                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (ClaimedDatum (live (vectorFrozen (worldVector w))) (claimOf w))}
+                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (CheckpointClaimedDatum (live (vectorFrozen (worldVector w))) (claimOf w))}
             refusedBy w move (SpendingOf (fst spent)) >>= (`shouldBe` True)
         it "refuses a second claim on a checkpoint that already records one, and a claim on a suspended one, at the checkpoint's spend" $ do
             w <- world
@@ -340,7 +340,7 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
                 oldSn = lvSn (live (vectorOld (worldVector w)))
                 refutedAt claimSn spentSn = do
                     let claim = (claimOf w){scSn = claimSn}
-                        spent = checkpointOutput w (txIn 0xc1) False (3_000_000 + claimStake claimTerms') (recordedDatumToData (ClaimedDatum (live (vectorOld (worldVector w))){lvSn = spentSn} claim))
+                        spent = checkpointOutput w (txIn 0xc1) False (3_000_000 + claimStake claimTerms') (recordedDatumToData (CheckpointClaimedDatum (live (vectorOld (worldVector w))){lvSn = spentSn} claim))
                         move = (claimedMove w (txIn 0xc1) claim){moveSpent = spent}
                     tx <- buildRefuteEarlier w move
                     let verdict = answers w move tx
@@ -363,7 +363,7 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
             tx <- buildTopUp w move
             accepts (answers w move tx) `shouldBe` True
             successorOf tx
-                `shouldBe` Just (recordedDatumToData (ClaimedDatum (markedOld w) (claimOf w)))
+                `shouldBe` Just (recordedDatumToData (CheckpointClaimedDatum (markedOld w) (claimOf w)))
         it "keeps the settled sequence number and digest byte for byte, setting only the top-up mark" $ do
             w <- world
             let move = suspendedMove w (txIn 0xb8)
@@ -373,12 +373,12 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
             successorOf tx
                 `shouldBe` Just
                     ( recordedDatumToData
-                        (SuspendedDatum (markedOld w) (RecordedRotation (scSn claim) (scDigest claim)))
+                        (CheckpointSuspendedDatum (markedOld w) (RecordedRotation (scSn claim) (scDigest claim)))
                     )
         it "is refused at the spend when the successor changes the claim's digest alone" $ do
             w <- world
             let move = claimedMove w (txIn 0xb9) (claimOf w)
-                tampered = recordedDatumToData (ClaimedDatum (markedOld w) (claimOf w){scDigest = BS.replicate 32 0x5a})
+                tampered = recordedDatumToData (CheckpointClaimedDatum (markedOld w) (claimOf w){scDigest = BS.replicate 32 0x5a})
             tx <- buildTopUp w move
             negative
                 (worldParameters w)

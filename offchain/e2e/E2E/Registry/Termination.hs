@@ -8,6 +8,8 @@ Description : The termination of a convicted identity
 -}
 module E2E.Registry.Termination (
     terminationJourney,
+    Between (..),
+    terminationJourneyReading,
 ) where
 
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, spendActionData)
@@ -92,21 +94,21 @@ terminationRequestLovelace env =
 terminationApprovalOf :: CheckpointEnv -> ByteString -> ByteString
 terminationApprovalOf env = terminationApprovalName (registryIdentity env)
 
-{- | The keys of the pending outputs of convicted checkpoints at the checkpoint
-validator, read from the chain: the outputs whose datum is a pending termination.
+{- | The keys of the outputs of convicted checkpoints at the checkpoint
+validator, read from the chain: the outputs whose datum is a convicted one.
 -}
-pendingKeys :: CheckpointEnv -> IO [ByteString]
-pendingKeys env = do
+convictedKeys :: CheckpointEnv -> IO [ByteString]
+convictedKeys env = do
     outputs <-
         withinSecs 30 "query the checkpoint validator's outputs" $
             queryUTxOs (envProvider env) (roleAddress env Active)
     pure
-        [ tpAid pendingFacts
+        [ tpAid convictedFacts
         | (_, out) <- outputs
-        , Just (V2 pendingFacts@TerminationPending{}) <- [extractDatum out]
+        , Just (V2 convictedFacts@CheckpointConvicted{}) <- [extractDatum out]
         ]
 
-{- | The booking transaction of a termination: anyone spends the pending output
+{- | The booking transaction of a termination: anyone spends the convicted output
 of a convicted checkpoint, mints the termination approval and places the
 request. The booker signs nothing but the spend of their own fee input. The
 mint is the given approval name, which a control changes to a name the
@@ -121,7 +123,7 @@ bookTerminationTx ::
     Maybe ByteString ->
     Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits ->
     IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
-bookTerminationTx env party references (pendingIn, pendingOut) key approvalOverride budgets = do
+bookTerminationTx env party references (convictedIn, convictedOut) key approvalOverride budgets = do
     let label = "termination booking"
         approval = fromMaybe (terminationApprovalOf env key) approvalOverride
         active = activeTokenName (registryIdentity env) key
@@ -134,7 +136,7 @@ bookTerminationTx env party references (pendingIn, pendingOut) key approvalOverr
                     (Coin held)
                     (tokenValue (statePolicyId env) active 1 <> minted)
                 )
-        pendingCoin = unCoin (pendingOut ^. coinTxOutL)
+        convictedCoin = unCoin (convictedOut ^. coinTxOutL)
     checkpointRef <- requireJust "checkpoint_register reference is absent" (listToMaybe references)
     applicationRef <- applicationReferenceOf env
     configuration <- configurationOf env
@@ -149,11 +151,11 @@ bookTerminationTx env party references (pendingIn, pendingOut) key approvalOverr
         changeOut =
             mkBasicTxOut
                 (partyAddr party)
-                (inject (Coin (unCoin (feeOut ^. coinTxOutL) + pendingCoin - held - simpleFee)))
-        inputs = Set.fromList [pendingIn, feeIn]
+                (inject (Coin (unCoin (feeOut ^. coinTxOutL) + convictedCoin - held - simpleFee)))
+        inputs = Set.fromList [convictedIn, feeIn]
         purposes =
             [
-                ( ConwaySpending (AsIx (spendingIndex pendingIn inputs))
+                ( ConwaySpending (AsIx (spendingIndex convictedIn inputs))
                 , releaseSpendRedeemerData
                 , scriptExUnits
                 )
@@ -162,7 +164,7 @@ bookTerminationTx env party references (pendingIn, pendingOut) key approvalOverr
                 , List
                     [ actionData
                         ( BookTermination
-                            (outputReferenceOf pendingIn)
+                            (outputReferenceOf convictedIn)
                             0
                             (registryIdentity env)
                             key
@@ -188,8 +190,8 @@ bookTerminationTx env party references (pendingIn, pendingOut) key approvalOverr
         , Set.fromList [purpose | (purpose, _, _) <- purposes]
         )
 
-{- | Book the termination of a key from the chain's pending output of it: the
-builder asks for the pending outputs first and refuses a key with none.
+{- | Book the termination of a key from the chain's convicted output of it: the
+builder asks for the convicted outputs first and refuses a key with none.
 -}
 bookTermination ::
     CheckpointEnv ->
@@ -199,11 +201,11 @@ bookTermination ::
     IO TerminationRequest
 bookTermination env party references key = do
     let label = "termination booking"
-    keys <- pendingKeys env
+    keys <- convictedKeys env
     mapM_ throwIO (bookingRefusal keys key)
-    pending <- pendingOutputOf env key
+    convicted <- convictedOutputOf env key
     txId <-
-        submitTwoPassBy party env label (bookTerminationTx env party references pending key Nothing)
+        submitTwoPassBy party env label (bookTerminationTx env party references convicted key Nothing)
     dbg ("termination booking transaction " <> show txId)
     booked <-
         pollOutput
@@ -214,19 +216,19 @@ bookTermination env party references key = do
             >>= requireJust (label <> ": the termination request did not settle")
     pure TerminationRequest{trOutput = booked, trKey = key}
 
--- | The pending output the chain holds for a key.
-pendingOutputOf :: CheckpointEnv -> ByteString -> IO (TxIn, TxOut ConwayEra)
-pendingOutputOf env key = do
+-- | The convicted output the chain holds for a key.
+convictedOutputOf :: CheckpointEnv -> ByteString -> IO (TxIn, TxOut ConwayEra)
+convictedOutputOf env key = do
     outputs <-
         withinSecs 30 "query the checkpoint validator's outputs" $
             queryUTxOs (envProvider env) (roleAddress env Active)
     case [ found
          | found@(_, out) <- outputs
-         , Just (V2 TerminationPending{tpAid}) <- [extractDatum out]
+         , Just (V2 CheckpointConvicted{tpAid}) <- [extractDatum out]
          , tpAid == key
          ] of
         [found] -> pure found
-        _ -> fail "the chain does not hold exactly one pending output of the key"
+        _ -> fail "the chain does not hold exactly one convicted output of the key"
 
 {- | The keys given to a termination fold are not the registry the chain holds: their root is not the datum of the
 state output the fold spends. The fold is refused before it is built.
@@ -351,7 +353,7 @@ terminationProof active terminated key =
     treeBefore = Registry.build ([(held, leafActive) | held <- active] <> [(held, leafTerminal) | held <- terminated])
     treeAfter = Registry.build (leaves key)
 
-{- | A transaction that spends the pending output of a convicted checkpoint with
+{- | A transaction that spends the convicted output of a convicted checkpoint with
 the checkpoint validator's release and mints nothing: the control of a release
 without an approval.
 -}
@@ -362,7 +364,7 @@ releaseWithoutApprovalTx ::
     (TxIn, TxOut ConwayEra) ->
     Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits ->
     IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
-releaseWithoutApprovalTx env party references (pendingIn, pendingOut) budgets = do
+releaseWithoutApprovalTx env party references (convictedIn, convictedOut) budgets = do
     let label = "release without an approval"
     checkpointRef <- requireJust "checkpoint_register reference is absent" (listToMaybe references)
     params <-
@@ -373,23 +375,23 @@ releaseWithoutApprovalTx env party references (pendingIn, pendingOut) budgets = 
             queryUTxOs (envProvider env) (partyAddr party)
     (feeUtxo, collateral) <- pickDisjoint wallet []
     let (feeIn, feeOut) = feeUtxo
-        MaryValue _ pendingAssets = pendingOut ^. valueTxOutL
+        MaryValue _ convictedAssets = convictedOut ^. valueTxOutL
         takenOut =
             mkBasicTxOut
                 (partyAddr party)
                 ( MaryValue
                     ( Coin
                         ( unCoin (feeOut ^. coinTxOutL)
-                            + unCoin (pendingOut ^. coinTxOutL)
+                            + unCoin (convictedOut ^. coinTxOutL)
                             - simpleFee
                         )
                     )
-                    pendingAssets
+                    convictedAssets
                 )
-        inputs = Set.fromList [pendingIn, feeIn]
+        inputs = Set.fromList [convictedIn, feeIn]
         purposes =
             [
-                ( ConwaySpending (AsIx (spendingIndex pendingIn inputs))
+                ( ConwaySpending (AsIx (spendingIndex convictedIn inputs))
                 , releaseSpendRedeemerData
                 , scriptExUnits
                 )
@@ -543,16 +545,30 @@ chainShot env = do
 {- | The journey of a convicted identity's termination. A registered identity is
 convicted. Controls are built, evaluated and refused by exactly the scripts
 that judge the clause each one violates. A third party books the termination
-and an honest second booking of the same pending output, built before the first
+and an honest second booking of the same convicted output, built before the first
 landed, is refused by the ledger as a consumed input alone. Another party folds
 the request; the registry, the validators' outputs and the treasury donation
 are read back from the chain. A booking of the terminated key is refused by the
 builder, a registration of it is booked and cannot be folded, and is returned
 after its deadline. The observer is handed the standing checkpoint before the
-conviction, the pending output the conviction left, and the terminal state.
+conviction, the convicted output the conviction left, and the terminal state.
 -}
 terminationJourney :: CheckpointEnv -> Observer -> IO ()
-terminationJourney env observe = do
+terminationJourney = terminationJourneyReading (Between (const (pure ())) (pure ()) (const (pure ())))
+
+-- | What a reader of the identity does at the steps of its story that hand an 'Observer' no checkpoint.
+data Between = Between
+    { betweenBooked :: TxIn -> IO ()
+    -- ^ its registration booked, the request at the given output, and not folded
+    , betweenFolded :: IO ()
+    -- ^ its registration folded
+    , betweenTerminationBooked :: TxIn -> IO ()
+    -- ^ its termination booked, the request holding its token, and not folded
+    }
+
+-- | 'terminationJourney', stopping for a reader of the identity at each step.
+terminationJourneyReading :: Between -> CheckpointEnv -> Observer -> IO ()
+terminationJourneyReading between env observe = do
     fixture <- loadConvictStoryFixture
     references <- deployRegisterReferences env
     checkpointRef <- requireJust "checkpoint reference is absent" (listToMaybe references)
@@ -566,7 +582,7 @@ terminationJourney env observe = do
         folder = terminationFolderParty
         regFixture = rsRegistration (fsFirstRotation fixture)
     active <-
-        prepareConvictActive env references checkpointRef advanceRef "TERMINATION" fixture
+        prepareConvictActiveReading (betweenBooked between) (betweenFolded between) env references checkpointRef advanceRef "TERMINATION" fixture
     observe Standing (Just active)
     convictPlan <-
         prepareLiveEntitlement
@@ -585,24 +601,24 @@ terminationJourney env observe = do
             convictor
             convictPlan
     assertConvictSettlement env "TERMINATION" active convictor convictTxId
-    let pendingIn = TxIn convictTxId (TxIx 2)
-    pending@(_, pendingOut) <-
-        withinSecs 30 "query the pending output" (queryUTxOByTxIn (envProvider env) (Set.singleton pendingIn))
-            >>= maybe (fail "the pending output is absent") (pure . (,) pendingIn) . Map.lookup pendingIn
-    dbg ("pending output " <> show pendingIn)
-    pendingFacts <- case extractDatum pendingOut of
-        Just (V2 facts@TerminationPending{}) -> pure facts
-        _ -> fail "the conviction did not leave a pending termination"
-    let key = tpAid pendingFacts
+    let convictedIn = TxIn convictTxId (TxIx 2)
+    convicted@(_, convictedOut) <-
+        withinSecs 30 "query the convicted output" (queryUTxOByTxIn (envProvider env) (Set.singleton convictedIn))
+            >>= maybe (fail "the convicted output is absent") (pure . (,) convictedIn) . Map.lookup convictedIn
+    dbg ("convicted output " <> show convictedIn)
+    convictedFacts <- case extractDatum convictedOut of
+        Just (V2 facts@CheckpointConvicted{}) -> pure facts
+        _ -> fail "the conviction did not leave a convicted checkpoint"
+    let key = tpAid convictedFacts
     unless (key == checkpointKey env regFixture) $
-        fail "the pending termination is not of the identity that was registered"
+        fail "the convicted checkpoint is not of the identity that was registered"
     observe
-        Pending
+        Convicted
         ( Just
             CheckpointInput
-                { checkpointUtxo = pending
+                { checkpointUtxo = convicted
                 , checkpointDatum = checkpointDatum active
-                , checkpointFacts = pendingFacts
+                , checkpointFacts = convictedFacts
                 }
         )
     let approval = terminationApprovalOf env key
@@ -614,25 +630,25 @@ terminationJourney env observe = do
     shotBefore <- chainShot env
 
     -- controls, each honestly built and refused by exactly the scripts of its clause
-    (_, releasePurposes) <- releaseWithoutApprovalTx env booker references pending Map.empty
+    (_, releasePurposes) <- releaseWithoutApprovalTx env booker references convicted Map.empty
     (releaseTx, _) <-
-        releaseWithoutApprovalTx env booker references pending (modestBudgets releasePurposes)
+        releaseWithoutApprovalTx env booker references convicted (modestBudgets releasePurposes)
     refusedExactlyAt
         env
         "a release without an approval"
         booker
-        [ConwaySpending (AsIx (spendingIndex pendingIn (releaseTx ^. bodyTxL . inputsTxBodyL)))]
+        [ConwaySpending (AsIx (spendingIndex convictedIn (releaseTx ^. bodyTxL . inputsTxBodyL)))]
         releaseTx
     let anotherApproval = Just (terminationApprovalOf env (key <> "-another"))
     (_, otherPurposes) <-
-        bookTerminationTx env booker references pending key anotherApproval Map.empty
+        bookTerminationTx env booker references convicted key anotherApproval Map.empty
     (otherTx, _) <-
-        bookTerminationTx env booker references pending key anotherApproval (modestBudgets otherPurposes)
+        bookTerminationTx env booker references convicted key anotherApproval (modestBudgets otherPurposes)
     refusedExactlyAt
         env
         "a booking that mints the approval of another key"
         booker
-        [ ConwaySpending (AsIx (spendingIndex pendingIn (otherTx ^. bodyTxL . inputsTxBodyL)))
+        [ ConwaySpending (AsIx (spendingIndex convictedIn (otherTx ^. bodyTxL . inputsTxBodyL)))
         , ConwayMinting (AsIx 0)
         ]
         otherTx
@@ -640,14 +656,14 @@ terminationJourney env observe = do
 
     -- the honest race: a second booking, built before the first lands
     (raceDiscovery, racePurposes) <-
-        bookTerminationTx env folder references pending key Nothing Map.empty
+        bookTerminationTx env folder references convicted key Nothing Map.empty
     raceObserved <-
         withinSecs 120 "second booking, built before the first lands: evaluate" $
             evaluateTx (envProvider env) (addKeyWitness (partyKey folder) raceDiscovery)
     raceUnits <-
         requireExactAllRight "second booking, built before the first lands" racePurposes raceObserved
     (raceTx, _) <-
-        bookTerminationTx env folder references pending key Nothing (Map.map deterministicMargin raceUnits)
+        bookTerminationTx env folder references convicted key Nothing (Map.map deterministicMargin raceUnits)
 
     -- the booking by a third party lands, with its own fee only
     request <- bookTermination env booker references key
@@ -660,41 +676,41 @@ terminationJourney env observe = do
         fail "the termination request does not hold the carrier and the tip"
     unless (hasAsset (statePolicyId env) activeName requestOut && hasAsset (applicationPolicy env) approval requestOut) $
         fail "the termination request does not hold the active token and the approval"
-    pendingGone <-
-        withinSecs 30 "query the pending output" $
-            queryUTxOByTxIn (envProvider env) (Set.singleton pendingIn)
-    unless (Map.null pendingGone) $
-        fail "the pending output is still unspent after its booking"
+    convictedGone <-
+        withinSecs 30 "query the convicted output" $
+            queryUTxOByTxIn (envProvider env) (Set.singleton convictedIn)
+    unless (Map.null convictedGone) $
+        fail "the convicted output is still unspent after its booking"
     let shotBooked =
             ChainShot
                 (shotRoot shotBefore)
-                (filter (/= pendingIn) (shotCheckpoints shotBefore))
+                (filter (/= convictedIn) (shotCheckpoints shotBefore))
                 (sort (requestIn : shotApplication shotBefore))
     afterBooking <- chainShot env
     unless (afterBooking == shotBooked) $
-        fail "the booking changed more than the pending output and the request"
+        fail "the booking changed more than the convicted output and the request"
 
     -- the second booking is refused: by the builder, and by the ledger as a consumed input
     secondBuilder <- try (bookTermination env folder references key)
     case secondBuilder of
-        Left (NoPendingOutput refused) | refused == key -> pure ()
+        Left (NoConvictedOutput refused) | refused == key -> pure ()
         Left other -> fail ("the builder refused for another reason: " <> show other)
         Right _ -> fail "the builder booked a termination twice"
     raceResult <-
         withinSecs 60 "submit the second booking" $
             submitTx (envSubmitter env) (addKeyWitness (partyKey folder) raceTx)
     case raceResult of
-        Submitted _ -> fail "the ledger accepted a second booking of a consumed pending output"
+        Submitted _ -> fail "the ledger accepted a second booking of a consumed convicted output"
         Rejected reason -> do
-            refuseExpiryBeside (consumedInputAlone (show pendingIn) (fromIntegral (spendingIndex pendingIn (raceTx ^. bodyTxL . inputsTxBodyL)))) "the second booking" reason
+            refuseExpiryBeside (consumedInputAlone (show convictedIn) (fromIntegral (spendingIndex convictedIn (raceTx ^. bodyTxL . inputsTxBodyL)))) "the second booking" reason
             dbg ("second booking refused: " <> oneLine (B8.unpack reason))
             unless
                 ( consumedInputAlone
-                    (show pendingIn)
-                    (fromIntegral (spendingIndex pendingIn (raceTx ^. bodyTxL . inputsTxBodyL)))
+                    (show convictedIn)
+                    (fromIntegral (spendingIndex convictedIn (raceTx ^. bodyTxL . inputsTxBodyL)))
                     (B8.unpack reason)
                 )
-                $ fail "the second booking was refused, but not for the consumed pending output alone"
+                $ fail "the second booking was refused, but not for the consumed convicted output alone"
     unchangedSince env "the second booking's refusals" afterBooking
 
     -- a burn of the approval without the terminating fold is refused by the request's spend alone
@@ -708,6 +724,7 @@ terminationJourney env observe = do
         burnTx
     unchangedSince env "the burn without the fold" afterBooking
 
+    betweenTerminationBooked between requestIn
     -- the terminating fold, by another party
     folderCoinBefore <- walletCoin env folder
     foldTxId <-
@@ -843,7 +860,7 @@ terminalKeyJourney env references fixture key = do
         fail "the registry's root changed after the builder's refusal of a terminal key"
     termination <- try (bookTermination env folderParty references key)
     case termination of
-        Left (NoPendingOutput named) | named == key -> pure ()
+        Left (NoConvictedOutput named) | named == key -> pure ()
         Left other -> fail ("the builder refused for another reason: " <> show other)
         Right _ -> fail "the builder booked the termination of a terminal key"
     afterTermination <- chainShot env

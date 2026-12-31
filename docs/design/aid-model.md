@@ -2,7 +2,8 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+    It is not a description of the released system:
+    [What the release does](../what-it-does.md) says what exists today.
 
 A **KERI AID** is an Autonomic Identifier from the Key Event Receipt
 Infrastructure. Standard transferable AIDs use an E-code BLAKE3 digest of
@@ -150,7 +151,7 @@ historical vetting record are not part of the sovereign checkpoint wire.
 
 ## The deposit intent
 
-In the accepted design, a freeze paid the freeze bond `B` to the payee it named because the premium pool of Alice's checkpoint was short, and a relying application cannot treat the frozen checkpoint as eligible authority until the bond is back. The frozen output itself can still be spent by a valid lifecycle step: a keep rotation leaves it frozen, and a valid conviction moves it to pending termination without restoring `B`. While the holding remains present, the bond comes back only by a witnessed rotation that carries the `deposit` bond option. Anyone may submit that rotation and select the option, but a deposit is authorized only by Alice's new current keys, the keys of the epoch the rotation opens, which sign a deposit intent; nobody can deposit without that signed intent. Her signature authorizes only the intent it was made over: under the message-binding assumption for the signature scheme and a successor threshold that refuses the empty signer set, it does not authorize a rotation whose intent differs in network, checkpoint policy, spent output reference, AID, new sequence number, new epoch or amount. The intent does not bind the output the rotation produces or the payee.
+In the accepted design, a freeze paid the freeze bond `B` to the payee it named because the premium pool of Alice's checkpoint was short, and a relying application cannot treat the frozen checkpoint as eligible authority until the bond is back. The frozen output itself can still be spent by a valid lifecycle step: a keep rotation leaves it frozen, and a valid conviction convicts it without restoring `B`. While the holding remains present, the bond comes back only by a witnessed rotation that carries the `deposit` bond option. Anyone may submit that rotation and select the option, but a deposit is authorized only by Alice's new current keys, the keys of the epoch the rotation opens, which sign a deposit intent; nobody can deposit without that signed intent. Her signature authorizes only the intent it was made over: under the message-binding assumption for the signature scheme and a successor threshold that refuses the empty signer set, it does not authorize a rotation whose intent differs in network, checkpoint policy, spent output reference, AID, new sequence number, new epoch or amount. The intent does not bind the output the rotation produces or the payee.
 
 ```mermaid
 sequenceDiagram

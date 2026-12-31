@@ -19,7 +19,7 @@ structure Input where
 
 def examples : List Input := [
   ⟨healthy, claimed ++ [(3, .refute first 2), (5, .settle)]⟩,
-  ⟨reusedKeys, reusedClaim ++ [(3, .refuteEarlier first 2), (5, .settle)]⟩,
+  ⟨reusedKeys, reusedClaim ++ [(3, .refute first 2), (5, .settle)]⟩,
   ⟨healthy, claimed ++ [(8, .base (.rotate 2 .keep 2))]⟩,
   ⟨missing, settled⟩,
   ⟨late, settled ++ [(9, .lift first 3)]⟩,
@@ -35,7 +35,7 @@ def observe (t : Nat) (s : SState) : Json := Json.mkObj [
 def execute (input : Input) : Except String Json := do
   if input.steps.isEmpty then throw "empty history"
   let mut previous := 0
-  let mut state := SState.ordinary .absent
+  let mut state := SState.base .keyUnknown
   let mut rows := #[]
   for (t, a) in input.steps do
     if t < previous then throw "decreasing slot"

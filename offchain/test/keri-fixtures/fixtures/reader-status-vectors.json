@@ -1,14 +1,16 @@
 {"statuses":
- ["active",
-  "pending-termination",
-  "terminal",
+ ["checkpoint-live",
+  "checkpoint-claimed",
+  "checkpoint-suspended",
+  "checkpoint-convicted",
+  "key-terminal",
   "never-registered",
-  "unavailable"],
+  "read-unavailable"],
  "singular": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
  "rows":
  [{"now": 200,
    "note": "one live checkpoint holds the asset; no history",
-   "id": "active-holding-only",
+   "id": "checkpoint-live-holding-only",
    "evidence":
    {"point": 7001,
     "holding":
@@ -46,7 +48,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -54,7 +56,7 @@
      "outputIndex": 0},
     "eligible": true,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -67,7 +69,7 @@
   {"now": 200,
    "note":
    "one live checkpoint holds the asset and the history registers the key",
-   "id": "active-with-history",
+   "id": "checkpoint-live-with-history",
    "evidence":
    {"point": 7001,
     "holding":
@@ -116,7 +118,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": "active",
     "holder":
     {"transactionId":
@@ -124,7 +126,7 @@
      "outputIndex": 0},
     "eligible": true,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -136,8 +138,8 @@
     "admitsHolder": true}},
   {"now": 105,
    "note":
-   "a live checkpoint read before its juvenility window ends: active, not eligible",
-   "id": "active-young",
+   "a live checkpoint read before its juvenility window ends: checkpoint live, not eligible",
+   "id": "checkpoint-live-young",
    "evidence":
    {"point": 7001,
     "holding":
@@ -175,7 +177,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -183,7 +185,7 @@
      "outputIndex": 0},
     "eligible": false,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -194,8 +196,9 @@
       "bornAt": 100}},
     "admitsHolder": true}},
   {"now": 200,
-   "note": "a live checkpoint whose bond is frozen: active, not eligible",
-   "id": "active-frozen",
+   "note":
+   "a live checkpoint whose bond is frozen: checkpoint live, not eligible",
+   "id": "checkpoint-live-frozen",
    "evidence":
    {"point": 7001,
     "holding":
@@ -233,7 +236,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -241,7 +244,7 @@
      "outputIndex": 0},
     "eligible": false,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -253,8 +256,8 @@
     "admitsHolder": true}},
   {"now": 200,
    "note":
-   "a live checkpoint its current keys have poisoned: active, not eligible",
-   "id": "active-poisoned",
+   "a live checkpoint its current keys have poisoned: checkpoint live, not eligible",
+   "id": "checkpoint-live-poisoned",
    "evidence":
    {"point": 7001,
     "holding":
@@ -292,7 +295,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -300,7 +303,7 @@
      "outputIndex": 0},
     "eligible": false,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -313,7 +316,7 @@
   {"now": 200,
    "note":
    "a live checkpoint here and a history through another point that terminates the key: the history establishes nothing here",
-   "id": "active-history-observed-elsewhere",
+   "id": "checkpoint-live-history-observed-elsewhere",
    "evidence":
    {"point": 7001,
     "holding":
@@ -366,7 +369,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -374,7 +377,7 @@
      "outputIndex": 0},
     "eligible": true,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -386,7 +389,7 @@
     "admitsHolder": true}},
   {"now": 200,
    "note": "the convicted checkpoint holds the asset; no history",
-   "id": "pending-convicted",
+   "id": "checkpoint-convicted-convicted-output",
    "evidence":
    {"point": 7001,
     "holding":
@@ -424,19 +427,19 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "pending-termination",
+   {"status": "checkpoint-convicted",
     "leaf": null,
     "holder":
     {"transactionId":
      "1a1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e717477",
      "outputIndex": 0},
     "eligible": false,
-    "custody": {"convicted": {"sn": 7, "epoch": 3}},
+    "custody": {"checkpoint-convicted": {"sn": 7, "epoch": 3}},
     "admitsHolder": true}},
   {"now": 200,
    "note":
    "the convicted checkpoint holds the asset and the history registers the key",
-   "id": "pending-convicted-with-history",
+   "id": "checkpoint-convicted-convicted-output-with-history",
    "evidence":
    {"point": 7001,
     "holding":
@@ -485,18 +488,18 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "pending-termination",
+   {"status": "checkpoint-convicted",
     "leaf": "active",
     "holder":
     {"transactionId":
      "1a1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e717477",
      "outputIndex": 0},
     "eligible": false,
-    "custody": {"convicted": {"sn": 7, "epoch": 3}},
+    "custody": {"checkpoint-convicted": {"sn": 7, "epoch": 3}},
     "admitsHolder": true}},
   {"now": 200,
    "note": "the termination request holds the asset; no history",
-   "id": "pending-requested",
+   "id": "checkpoint-convicted-termination-request",
    "evidence":
    {"point": 7001,
     "holding":
@@ -536,19 +539,19 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "pending-termination",
+   {"status": "checkpoint-convicted",
     "leaf": null,
     "holder":
     {"transactionId":
      "272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184",
      "outputIndex": 1},
     "eligible": false,
-    "custody": "request",
+    "custody": "termination-request",
     "admitsHolder": true}},
   {"now": 200,
    "note":
    "the termination request holds the asset and the history registers the key",
-   "id": "pending-requested-with-history",
+   "id": "checkpoint-convicted-termination-request-with-history",
    "evidence":
    {"point": 7001,
     "holding":
@@ -599,19 +602,19 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "pending-termination",
+   {"status": "checkpoint-convicted",
     "leaf": "active",
     "holder":
     {"transactionId":
      "272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184",
      "outputIndex": 1},
     "eligible": false,
-    "custody": "request",
+    "custody": "termination-request",
     "admitsHolder": true}},
   {"now": 200,
    "note":
    "a live checkpoint and a history that misses the fold that registered the key: the holder decides alone",
-   "id": "active-incomplete-history",
+   "id": "checkpoint-live-incomplete-history",
    "evidence":
    {"point": 7001,
     "holding":
@@ -658,7 +661,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -666,7 +669,7 @@
      "outputIndex": 0},
     "eligible": true,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -679,7 +682,7 @@
   {"now": 200,
    "note":
    "a live checkpoint and a history that starts after the registrations, so its first fold terminates another key it never saw registered: a registry before it makes it replay, so a gap and not a contradiction",
-   "id": "active-incomplete-history-starting-late",
+   "id": "checkpoint-live-incomplete-history-starting-late",
    "evidence":
    {"point": 7001,
     "holding":
@@ -726,7 +729,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -734,7 +737,7 @@
      "outputIndex": 0},
     "eligible": true,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -747,7 +750,7 @@
   {"now": 200,
    "note":
    "a live checkpoint and an incomplete history that holds the key's registration and another key's registration and termination",
-   "id": "active-incomplete-history-registering-the-key",
+   "id": "checkpoint-live-incomplete-history-registering-the-key",
    "evidence":
    {"point": 7001,
     "holding":
@@ -798,7 +801,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -806,7 +809,7 @@
      "outputIndex": 0},
     "eligible": true,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -819,7 +822,7 @@
   {"now": 200,
    "note":
    "a live checkpoint and the complete history of another registry that terminates the key: it replays, and establishes nothing here",
-   "id": "active-history-of-another-registry",
+   "id": "checkpoint-live-history-of-another-registry",
    "evidence":
    {"point": 7001,
     "holding":
@@ -872,7 +875,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -880,7 +883,7 @@
      "outputIndex": 0},
     "eligible": true,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -893,7 +896,7 @@
   {"now": 200,
    "note":
    "a live checkpoint here and an incomplete history through another point that terminates the key: it replays, and establishes nothing here",
-   "id": "active-incomplete-history-observed-elsewhere",
+   "id": "checkpoint-live-incomplete-history-observed-elsewhere",
    "evidence":
    {"point": 7001,
     "holding":
@@ -940,7 +943,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "active",
+   {"status": "checkpoint-live",
     "leaf": null,
     "holder":
     {"transactionId":
@@ -948,7 +951,7 @@
      "outputIndex": 0},
     "eligible": true,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -961,7 +964,7 @@
   {"now": 200,
    "note":
    "the convicted checkpoint and an incomplete history that terminates another key",
-   "id": "pending-convicted-incomplete-history",
+   "id": "checkpoint-convicted-convicted-output-incomplete-history",
    "evidence":
    {"point": 7001,
     "holding":
@@ -1010,19 +1013,19 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "pending-termination",
+   {"status": "checkpoint-convicted",
     "leaf": null,
     "holder":
     {"transactionId":
      "1a1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e717477",
      "outputIndex": 0},
     "eligible": false,
-    "custody": {"convicted": {"sn": 7, "epoch": 3}},
+    "custody": {"checkpoint-convicted": {"sn": 7, "epoch": 3}},
     "admitsHolder": true}},
   {"now": 200,
    "note":
    "the termination request and a history that is not complete: the holder decides alone",
-   "id": "pending-requested-incomplete-history",
+   "id": "checkpoint-convicted-termination-request-incomplete-history",
    "evidence":
    {"point": 7001,
     "holding":
@@ -1071,14 +1074,14 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "pending-termination",
+   {"status": "checkpoint-convicted",
     "leaf": null,
     "holder":
     {"transactionId":
      "272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184",
      "outputIndex": 1},
     "eligible": false,
-    "custody": "request",
+    "custody": "termination-request",
     "admitsHolder": true}},
   {"now": 200,
    "note":
@@ -1122,11 +1125,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "terminal",
+   {"status": "key-terminal",
     "leaf": "terminal",
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note": "the history terminates the key; no holding observation",
@@ -1163,7 +1166,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "terminal",
+   {"status": "key-terminal",
     "leaf": "terminal",
     "holder": null,
     "eligible": null,
@@ -1225,7 +1228,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "terminal",
+   {"status": "key-terminal",
     "leaf": "terminal",
     "holder": null,
     "eligible": null,
@@ -1273,7 +1276,7 @@
     "leaf": "unknown",
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note": "the history never names the key; no holding observation",
@@ -1350,7 +1353,7 @@
     "leaf": "unknown",
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note": "neither observation is established",
@@ -1372,7 +1375,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -1405,11 +1408,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": true}},
   {"now": 200,
    "note": "a live checkpoint, on another network than the context's",
@@ -1451,12 +1454,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -1499,12 +1502,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -1554,12 +1557,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -1608,12 +1611,12 @@
      "network": 0,
      "checkpointCredential": null}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -1663,7 +1666,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -1709,7 +1712,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -1757,11 +1760,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": true}},
   {"now": 200,
    "note":
@@ -1805,11 +1808,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": true}},
   {"now": 200,
    "note":
@@ -1847,11 +1850,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": true}},
   {"now": 200,
    "note":
@@ -1891,11 +1894,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": true}},
   {"now": 200,
    "note":
@@ -1935,11 +1938,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note":
@@ -1981,11 +1984,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note": "no holder here and a history that terminates the key twice",
@@ -2026,11 +2029,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note": "a history that registers the key again after terminating it",
@@ -2071,11 +2074,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note": "no holder here and a history with a fold that makes no change",
@@ -2115,11 +2118,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note":
@@ -2173,12 +2176,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -2242,11 +2245,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "request",
+    "custody": "termination-request",
     "admitsHolder": false}},
   {"now": 200,
    "note":
@@ -2296,12 +2299,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -2364,11 +2367,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "request",
+    "custody": "termination-request",
     "admitsHolder": false}},
   {"now": 200,
    "note":
@@ -2421,11 +2424,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": {"convicted": {"sn": 7, "epoch": 3}},
+    "custody": {"checkpoint-convicted": {"sn": 7, "epoch": 3}},
     "admitsHolder": false}},
   {"now": 200,
    "note":
@@ -2479,12 +2482,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -2546,12 +2549,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -2613,12 +2616,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -2678,12 +2681,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -2747,11 +2750,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "request",
+    "custody": "termination-request",
     "admitsHolder": false}},
   {"now": 200,
    "note":
@@ -2787,11 +2790,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": false}},
   {"now": 200,
    "note":
@@ -2841,12 +2844,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -2908,12 +2911,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -2975,11 +2978,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
-    "custody": "request",
+    "custody": "termination-request",
     "admitsHolder": false}},
   {"now": 200,
    "note": "two outputs hold the asset",
@@ -3035,7 +3038,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3081,7 +3084,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3127,7 +3130,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3173,7 +3176,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3219,7 +3222,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3263,7 +3266,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3309,15 +3312,14 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
     "custody": "inconsistent",
     "admitsHolder": true}},
   {"now": 200,
-   "note":
-   "the holder's datum is a pending-termination datum of another identifier",
+   "note": "the holder's datum is a convicted datum of another identifier",
    "id": "convicted-holder-of-another-identifier",
    "evidence":
    {"point": 7001,
@@ -3356,7 +3358,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3405,7 +3407,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3450,7 +3452,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3500,7 +3502,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3548,7 +3550,7 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": null,
     "holder": null,
     "eligible": null,
@@ -3609,12 +3611,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": "terminal",
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -3675,12 +3677,12 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": "unknown",
     "holder": null,
     "eligible": null,
     "custody":
-    {"live":
+    {"checkpoint-live":
      {"toppedUp": false,
       "sn": 7,
       "refundTo":
@@ -3745,11 +3747,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": "terminal",
     "holder": null,
     "eligible": null,
-    "custody": {"convicted": {"sn": 7, "epoch": 3}},
+    "custody": {"checkpoint-convicted": {"sn": 7, "epoch": 3}},
     "admitsHolder": false}},
   {"now": 200,
    "note": "the termination request against a history that terminates the key",
@@ -3808,11 +3810,11 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": "terminal",
     "holder": null,
     "eligible": null,
-    "custody": "request",
+    "custody": "termination-request",
     "admitsHolder": false}},
   {"now": 200,
    "note":
@@ -3852,15 +3854,15 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": "active",
     "holder": null,
     "eligible": null,
-    "custody": "absent",
+    "custody": "no-holder",
     "admitsHolder": true}},
   {"now": 200,
    "note":
-   "the history registers the key; no holding observation: live or pending is not decided",
+   "the history registers the key; no holding observation: checkpoint live or checkpoint convicted is not decided",
    "id": "registered-history-only",
    "evidence":
    {"point": 7001,
@@ -3890,11 +3892,1117 @@
      "checkpointCredential":
      "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
    "answer":
-   {"status": "unavailable",
+   {"status": "read-unavailable",
     "leaf": "active",
     "holder": null,
     "eligible": null,
     "custody": "not-established",
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "one checkpoint with an open claim holds the asset; no history",
+   "id": "checkpoint-claimed-holding-only",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "checkpoint-claimed",
+    "leaf": null,
+    "holder":
+    {"transactionId":
+     "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+     "outputIndex": 0},
+    "eligible": false,
+    "custody":
+    {"checkpoint-claimed":
+     {"toppedUp": false,
+      "sn": 7,
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": false,
+      "frozen": false,
+      "epoch": 3,
+      "claim":
+      {"suspender":
+       "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+       "stake": 2,
+       "sn": 9,
+       "openedAt": 150,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "bornAt": 100}},
+    "admitsHolder": true}},
+  {"now": 200,
+   "note":
+   "a claimed checkpoint its current keys have poisoned: claimed, and the consumer refuses it",
+   "id": "checkpoint-claimed-poisoned",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87a80d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "checkpoint-claimed",
+    "leaf": null,
+    "holder":
+    {"transactionId":
+     "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+     "outputIndex": 0},
+    "eligible": false,
+    "custody":
+    {"checkpoint-claimed":
+     {"toppedUp": false,
+      "sn": 7,
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": true,
+      "frozen": false,
+      "epoch": 3,
+      "claim":
+      {"suspender":
+       "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+       "stake": 2,
+       "sn": 9,
+       "openedAt": 150,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "bornAt": 100}},
+    "admitsHolder": true}},
+  {"now": 200,
+   "note":
+   "one claimed checkpoint holds the asset and the history registers the key",
+   "id": "checkpoint-claimed-with-history",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history":
+    {"registry":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "210c7af6430a3c3dac8dc1c5841dd79b88ada9ba96d9f55d22e4028ef8224494"},
+     "point": 7001,
+     "folds":
+     [[{"register":
+        "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"}],
+      [{"register":
+        "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"}]],
+     "complete": true},
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "checkpoint-claimed",
+    "leaf": "active",
+    "holder":
+    {"transactionId":
+     "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+     "outputIndex": 0},
+    "eligible": false,
+    "custody":
+    {"checkpoint-claimed":
+     {"toppedUp": false,
+      "sn": 7,
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": false,
+      "frozen": false,
+      "epoch": 3,
+      "claim":
+      {"suspender":
+       "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+       "stake": 2,
+       "sn": 9,
+       "openedAt": 150,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "bornAt": 100}},
+    "admitsHolder": true}},
+  {"now": 200,
+   "note":
+   "a claimed checkpoint and a history that misses the fold that registered the key: the holder decides alone",
+   "id": "checkpoint-claimed-incomplete-history",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history":
+    {"registry":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "210c7af6430a3c3dac8dc1c5841dd79b88ada9ba96d9f55d22e4028ef8224494"},
+     "point": 7001,
+     "folds":
+     [[{"register":
+        "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"}]],
+     "complete": false},
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "checkpoint-claimed",
+    "leaf": null,
+    "holder":
+    {"transactionId":
+     "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+     "outputIndex": 0},
+    "eligible": false,
+    "custody":
+    {"checkpoint-claimed":
+     {"toppedUp": false,
+      "sn": 7,
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": false,
+      "frozen": false,
+      "epoch": 3,
+      "claim":
+      {"suspender":
+       "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+       "stake": 2,
+       "sn": 9,
+       "openedAt": 150,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "bornAt": 100}},
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "a claimed checkpoint against a history that terminates the key",
+   "id": "claimed-holder-terminal-history",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history":
+    {"registry":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "210c7af6430a3c3dac8dc1c5841dd79b88ada9ba96d9f55d22e4028ef8224494"},
+     "point": 7001,
+     "folds":
+     [[{"register":
+        "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"}],
+      [{"register":
+        "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"}],
+      [{"register":
+        "42506265435445557a507a35554558344a394d6b384a535432625a56337068764351386857733064694d3134"},
+       {"terminate":
+        "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"}]],
+     "complete": true},
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": "terminal",
+    "holder": null,
+    "eligible": null,
+    "custody":
+    {"checkpoint-claimed":
+     {"toppedUp": false,
+      "sn": 7,
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": false,
+      "frozen": false,
+      "epoch": 3,
+      "claim":
+      {"suspender":
+       "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+       "stake": 2,
+       "sn": 9,
+       "openedAt": 150,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "bornAt": 100}},
+    "admitsHolder": false}},
+  {"now": 200,
+   "note": "the holder's datum is a claimed datum of another identifier",
+   "id": "claimed-holder-of-another-identifier",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": null,
+    "holder": null,
+    "eligible": null,
+    "custody": "inconsistent",
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "a claimed datum and the asset, not at the checkpoint credential",
+   "id": "claimed-holder-at-another-credential",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "777c81868b90959a9fa4a9aeb3b8bdc2c7ccd1d6dbe0e5eaeff4f9fe",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": null,
+    "holder": null,
+    "eligible": null,
+    "custody": "inconsistent",
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "the one claimed holder holds the asset twice",
+   "id": "claimed-holder-quantity-two",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 2,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": null,
+    "holder": null,
+    "eligible": null,
+    "custody": "inconsistent",
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "a claimed and a live checkpoint both hold the asset",
+   "id": "claimed-and-live-holders",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9e",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd8799fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f58390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a909582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2189602ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]},
+      {"reference":
+       {"transactionId":
+        "0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": null,
+    "holder": null,
+    "eligible": null,
+    "custody": "inconsistent",
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "one suspended checkpoint holds the asset; no history",
+   "id": "checkpoint-suspended-holding-only",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "checkpoint-suspended",
+    "leaf": null,
+    "holder":
+    {"transactionId":
+     "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+     "outputIndex": 0},
+    "eligible": false,
+    "custody":
+    {"checkpoint-suspended":
+     {"toppedUp": false,
+      "sn": 7,
+      "rotation":
+      {"sn": 9,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": false,
+      "frozen": false,
+      "epoch": 3,
+      "bornAt": 100}},
+    "admitsHolder": true}},
+  {"now": 200,
+   "note":
+   "a suspended checkpoint its current keys have poisoned: suspended, and the consumer refuses it",
+   "id": "checkpoint-suspended-poisoned",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87a80d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "checkpoint-suspended",
+    "leaf": null,
+    "holder":
+    {"transactionId":
+     "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+     "outputIndex": 0},
+    "eligible": false,
+    "custody":
+    {"checkpoint-suspended":
+     {"toppedUp": false,
+      "sn": 7,
+      "rotation":
+      {"sn": 9,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": true,
+      "frozen": false,
+      "epoch": 3,
+      "bornAt": 100}},
+    "admitsHolder": true}},
+  {"now": 200,
+   "note":
+   "one suspended checkpoint holds the asset and the history registers the key",
+   "id": "checkpoint-suspended-with-history",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history":
+    {"registry":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "210c7af6430a3c3dac8dc1c5841dd79b88ada9ba96d9f55d22e4028ef8224494"},
+     "point": 7001,
+     "folds":
+     [[{"register":
+        "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"}],
+      [{"register":
+        "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"}]],
+     "complete": true},
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "checkpoint-suspended",
+    "leaf": "active",
+    "holder":
+    {"transactionId":
+     "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+     "outputIndex": 0},
+    "eligible": false,
+    "custody":
+    {"checkpoint-suspended":
+     {"toppedUp": false,
+      "sn": 7,
+      "rotation":
+      {"sn": 9,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": false,
+      "frozen": false,
+      "epoch": 3,
+      "bornAt": 100}},
+    "admitsHolder": true}},
+  {"now": 200,
+   "note":
+   "a suspended checkpoint and a history that misses the fold that registered the key: the holder decides alone",
+   "id": "checkpoint-suspended-incomplete-history",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history":
+    {"registry":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "210c7af6430a3c3dac8dc1c5841dd79b88ada9ba96d9f55d22e4028ef8224494"},
+     "point": 7001,
+     "folds":
+     [[{"register":
+        "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"}]],
+     "complete": false},
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "checkpoint-suspended",
+    "leaf": null,
+    "holder":
+    {"transactionId":
+     "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+     "outputIndex": 0},
+    "eligible": false,
+    "custody":
+    {"checkpoint-suspended":
+     {"toppedUp": false,
+      "sn": 7,
+      "rotation":
+      {"sn": 9,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": false,
+      "frozen": false,
+      "epoch": 3,
+      "bornAt": 100}},
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "a suspended checkpoint against a history that terminates the key",
+   "id": "suspended-holder-terminal-history",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history":
+    {"registry":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "210c7af6430a3c3dac8dc1c5841dd79b88ada9ba96d9f55d22e4028ef8224494"},
+     "point": 7001,
+     "folds":
+     [[{"register":
+        "4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f"}],
+      [{"register":
+        "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"}],
+      [{"register":
+        "42506265435445557a507a35554558344a394d6b384a535432625a56337068764351386857733064694d3134"},
+       {"terminate":
+        "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"}]],
+     "complete": true},
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": "terminal",
+    "holder": null,
+    "eligible": null,
+    "custody":
+    {"checkpoint-suspended":
+     {"toppedUp": false,
+      "sn": 7,
+      "rotation":
+      {"sn": 9,
+       "digest":
+       "75787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2"},
+      "refundTo":
+      "0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9",
+      "poisoned": false,
+      "frozen": false,
+      "epoch": 3,
+      "bornAt": 100}},
+    "admitsHolder": false}},
+  {"now": 200,
+   "note": "the holder's datum is a suspended datum of another identifier",
+   "id": "suspended-holder-of-another-identifier",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c4545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f0703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": null,
+    "holder": null,
+    "eligible": null,
+    "custody": "inconsistent",
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "a suspended datum and the asset, not at the checkpoint credential",
+   "id": "suspended-holder-at-another-credential",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "777c81868b90959a9fa4a9aeb3b8bdc2c7ccd1d6dbe0e5eaeff4f9fe",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": null,
+    "holder": null,
+    "eligible": null,
+    "custody": "inconsistent",
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "the one suspended holder holds the asset twice",
+   "id": "suspended-holder-quantity-two",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 2,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": null,
+    "holder": null,
+    "eligible": null,
+    "custody": "inconsistent",
+    "admitsHolder": true}},
+  {"now": 200,
+   "note": "a suspended and a live checkpoint both hold the asset",
+   "id": "suspended-and-live-holders",
+   "evidence":
+   {"point": 7001,
+    "holding":
+    {"point": 7001,
+     "holders":
+     [{"reference":
+       {"transactionId":
+        "4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8ab",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87b9fd87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffd8799f09582075787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]},
+      {"reference":
+       {"transactionId":
+        "0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a",
+        "outputIndex": 0},
+       "lovelace": 5000000,
+       "datum":
+       {"application":
+        "d87a9fd8799f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500703d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff"},
+       "credential": "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb",
+       "assets":
+       [{"quantity": 1,
+         "policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+         "name":
+         "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}]}],
+     "asset":
+     {"policy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "name":
+      "84af4c4a63695fe11ee80b91b98661b75900ecbe2fca25c6971b5a1254cce51e"}},
+    "history": null,
+    "environment":
+    {"release":
+     {"stateProgram":
+      "33383d42474c51565b60656a6f74797e83888d92979ca1a6abb0b5ba",
+      "statePolicy": "70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4d9dee3e8edf2f7",
+      "applicationPolicy":
+      "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
+      "applicationCredential":
+      "22272c31363b40454a4f54595e63686d72777c81868b90959a9fa4a9"},
+     "network": 0,
+     "checkpointCredential":
+     "44494e53585d62676c71767b80858a8f94999ea3a8adb2b7bcc1c6cb"}},
+   "answer":
+   {"status": "read-unavailable",
+    "leaf": null,
+    "holder": null,
+    "eligible": null,
+    "custody": "inconsistent",
     "admitsHolder": true}}],
  "params": {"W": 10},
  "model": "lean/CardanoKeri/ReaderStatus.lean",
@@ -3912,13 +5020,13 @@
   "answer.eligible":
   "the consumer predicate on that holder at the row's slot, or null",
   "answer.custody":
-  "not-established, absent, live with the datum facts, convicted with the key state, request or inconsistent",
+  "not-established, no-holder, checkpoint-live with the datum facts, checkpoint-claimed with the datum facts and the claim, checkpoint-suspended with the datum facts and the settled rotation, checkpoint-convicted with the key state, termination-request or inconsistent",
   "answer.admitsHolder":
   "false when the history of the registry through the point refuses a holder: no members before its folds, none for a complete history, make them replay and leave the key active; true otherwise, and with no such history"},
  "identity":
  "lean/consumer-identity-vectors.json: state policy, seed and the representative asset of the identifier",
  "description":
- "Vectors of the reader's status: for one context, the evidence a reader holds at a chain point and the answer: one of five statuses, the custody read, the leaf replayed from the registry's history, the holder named and the consumer predicate's verdict on that holder.",
+ "Vectors of the reader's status: for one context, the evidence a reader holds at a chain point and the answer: one of seven statuses, the custody read, the leaf replayed from the registry's history, the holder named and the consumer predicate's verdict on that holder.",
  "derived":
  {"terminationApproval":
   {"policy": "11161b20252a2f34393e43484d52575c61666b70757a7f84898e9398",
@@ -3932,7 +5040,7 @@
   "key":
   "454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c4768723550"},
  "datums":
- "lean/checkpoint-datum-vectors.json: the version 2 checkpoint datum layout",
+ "lean/checkpoint-datum-vectors.json: the version 2 checkpoint datum layout; lean/checkpoint-suspension-datum-vectors.json: the claimed and suspended forms",
  "context":
  {"seed":
   {"transactionId":

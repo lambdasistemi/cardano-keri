@@ -779,7 +779,7 @@ depositOp evidence signatures =
                     "Deposit: the checkpoint is not live"
                     (rotatedLive (checkpointFacts input) successor)
             let successorFacts = case rotated of
-                    live@Live{} -> live{lvFrozen = False}
+                    live@CheckpointLive{} -> live{lvFrozen = False}
                     other -> other
             pure
                 ( successorFacts
@@ -916,14 +916,14 @@ buildConvictStoryTxAt base avoid budgets env checkpointRef enforcementRef reserv
               ]
                 <> avoid
             )
-    pendingFacts <-
+    convictedFacts <-
         requireJust
             "Convict: the checkpoint is not live"
             (convictedOf (checkpointFacts input))
     -- a checkpoint under a claim returns the stake to the claimant, in an output that names the spend; the pool the refund address
     -- receives is what the stake leaves
     claim <- case inlineDatumOf (snd (checkpointUtxo input)) >>= recordedDatumFromData of
-        Just (ClaimedDatum _ held) -> pure (Just held)
+        Just (CheckpointClaimedDatum _ held) -> pure (Just held)
         Just _ -> pure Nothing
         Nothing -> fail "Convict: the checkpoint holds no checkpoint datum"
     claimant <- case claim of
@@ -972,17 +972,17 @@ buildConvictStoryTxAt base avoid budgets env checkpointRef enforcementRef reserv
                 (keyAddress (cpoRecipientPkh (eepRefund plan)))
                 (inject (Coin (cpoLovelace (eepRefund plan))))
         convictorOutputIndex = base + 1
-        -- What the pending termination and the convictor do not take: the
+        -- What the convicted checkpoint and the convictor do not take: the
         -- bond (unless frozen) and the pool.
         refundLovelace =
             unCoin (snd (checkpointUtxo input) ^. coinTxOutL)
                 - checkpointMinAda
                 - registrationBond
                 - stakeHeld
-        -- The pending termination keeps the token at the checkpoint address and
+        -- The convicted checkpoint keeps the token at its address and
         -- holds the minimum ADA; the convictor receives the deposit; the bond
         -- and the pool go to the refund address the datum committed.
-        pendingOut =
+        convictedOut =
             mkStateOutput
                 env
                 Active
@@ -990,7 +990,7 @@ buildConvictStoryTxAt base avoid budgets env checkpointRef enforcementRef reserv
                     (Coin checkpointMinAda)
                     (let MaryValue _ assets = snd (checkpointUtxo input) ^. valueTxOutL in assets)
                 )
-                (asPlcData (V2 pendingFacts))
+                (asPlcData (V2 convictedFacts))
         -- every payment the conviction owes is made by an output that names the spent checkpoint, one output for each payee
         convictorOut = repaymentOutput (keyAddress convictor) registrationBond stateIn
         refundToOut = repaymentOutput (envRefund env) refundLovelace stateIn
@@ -1003,7 +1003,7 @@ buildConvictStoryTxAt base avoid budgets env checkpointRef enforcementRef reserv
             | Just held <- [claim]
             , Just address <- [claimant]
             ]
-        outputs = [refundOut, convictorOut, pendingOut, refundToOut] <> stakeOuts <> [changeOut]
+        outputs = [refundOut, convictorOut, convictedOut, refundToOut] <> stakeOuts <> [changeOut]
         observerRedeemer =
             ledgerData
                 ( convictObserverRedeemerData
@@ -1577,7 +1577,7 @@ assertConvictSettlement ::
 assertConvictSettlement env row input convictor convictTxId = do
     -- a checkpoint under a claim has its stake returned to the claimant, in a fifth output that names the spent output
     claim <- case inlineDatumOf (snd (checkpointUtxo input)) >>= recordedDatumFromData of
-        Just (ClaimedDatum _ held) -> pure (Just held)
+        Just (CheckpointClaimedDatum _ held) -> pure (Just held)
         _ -> pure Nothing
     let stakeHeld = maybe 0 scStake claim
         outputIndexes = [0, 1, 2, 3] <> [4 | Just _ <- [claim]]
@@ -1588,7 +1588,7 @@ assertConvictSettlement env row input convictor convictTxId = do
                 ]
         aidName = checkpointToken env (checkpointDatum input)
         sourceCoin = unCoin (snd (checkpointUtxo input) ^. coinTxOutL)
-    pending <-
+    convicted <-
         requireJust
             ("Convict " <> row <> " source is not live")
             (convictedOf (checkpointFacts input))
@@ -1614,7 +1614,7 @@ assertConvictSettlement env row input convictor convictTxId = do
                 ("Convict " <> row <> " output index " <> show index <> " is absent")
                 (Map.lookup (TxIn convictTxId (TxIx index)) outputs)
     -- #280: output zero is the reservation's deposit refund, so the convictor
-    -- payout, the pending termination and the refund sit after it.  Asserting
+    -- payout, the convicted output and the refund sit after it.  Asserting
     -- the refund from settled chain state is what proves the reveal returned
     -- exactly the applied deposit to exactly the committed beneficiary.
     refundOut <- outputAt 0
@@ -1634,19 +1634,19 @@ assertConvictSettlement env row input convictor convictTxId = do
     unless
         (isExactKeyPayout convictor registrationBond convictorOut && namesRepaid (fst (checkpointUtxo input)) convictorOut)
         (fail ("Convict " <> row <> " output 1 is not the exact convictor payout naming the spent checkpoint"))
-    -- The token stays: the pending termination holds the minimum ADA, the
+    -- The token stays: the convicted checkpoint holds the minimum ADA, the
     -- AID token and the datum the Lean conviction writes.
-    pendingOut <- outputAt 2
+    convictedOut <- outputAt 2
     unless
-        ( pendingOut ^. addrTxOutL == roleAddress env Active
-            && hasAsset (statePolicyId env) aidName pendingOut
-            && unCoin (pendingOut ^. coinTxOutL) == checkpointMinAda
+        ( convictedOut ^. addrTxOutL == roleAddress env Active
+            && hasAsset (statePolicyId env) aidName convictedOut
+            && unCoin (convictedOut ^. coinTxOutL) == checkpointMinAda
         )
-        (fail ("Convict " <> row <> " output 2 is not the pending termination holding the token"))
-    case extractDatum pendingOut of
+        (fail ("Convict " <> row <> " output 2 is not the convicted checkpoint holding the token"))
+    case extractDatum convictedOut of
         Just (V2 facts)
-            | facts == pending -> pure ()
-        _ -> fail ("Convict " <> row <> " pending output does not carry the termination pending datum")
+            | facts == convicted -> pure ()
+        _ -> fail ("Convict " <> row <> " convicted output does not carry the convicted datum")
     -- The bond (unless frozen) and the pool go to the committed refund
     -- address, with no token.
     refundToOut <- outputAt 3
@@ -1682,7 +1682,7 @@ assertConvictSettlement env row input convictor convictTxId = do
             <> show (fst (checkpointUtxo input))
             <> "; convictor-output=1:"
             <> show registrationBond
-            <> "; pending-output=2; refund-output=3:"
+            <> "; convicted-output=2; refund-output=3:"
             <> show (sourceCoin - checkpointMinAda - registrationBond - stakeHeld)
         )
 
@@ -2146,7 +2146,7 @@ and the identifier, epoch and sequence number its datum carries.
 convictionTargetOf ::
     CheckpointEnv -> String -> CheckpointInput -> IO ConvictionTarget
 convictionTargetOf env label input = case checkpointFacts input of
-    Live{lvAid, lvEpoch, lvSn} ->
+    CheckpointLive{lvAid, lvEpoch, lvSn} ->
         pure
             ConvictionTarget
                 { ctCheckpointPolicy = policyBytes (envCheckpointPolicy env)
@@ -2290,8 +2290,8 @@ checkpointToken env view =
     activeTokenName (registryIdentity env) (liveAid (liveOfKeyState "" 0 view))
   where
     liveAid = \case
-        Live{lvAid} -> lvAid
-        TerminationPending{} -> error "checkpointToken: a key state is live"
+        CheckpointLive{lvAid} -> lvAid
+        CheckpointConvicted{} -> error "checkpointToken: a key state is live"
 
 {- | The hash-proof mint of a registration fixture, paid to a party: the
 evidence the fold burns.

@@ -140,7 +140,7 @@ const mutants = [
     name: 'signers-are-the-new-keys',
     premise: 'the signers are the current keys of the rotation, not those of the spent state',
     edits: [
-      { file: REGISTER, from: 'expect Live { aid, frozen, born_at, refund_to, .. } = old', to: 'expect Live { aid, frozen, born_at, refund_to, keys: old_keys, .. } = old\n  expect Some(old_cur_raw) = qualified.key_payloads(old_keys.cur_keys)' },
+      { file: REGISTER, from: 'expect CheckpointLive { aid, frozen, born_at, refund_to, .. } = old', to: 'expect CheckpointLive { aid, frozen, born_at, refund_to, keys: old_keys, .. } = old\n  expect Some(old_cur_raw) = qualified.key_payloads(old_keys.cur_keys)' },
       { file: REGISTER, from: '        !new_frozen && deposit_authorized(\n          new_cur_raw,\n', to: '        !new_frozen && deposit_authorized(\n          old_cur_raw,\n' },
     ],
     killers: [...accepts, ...t(CONNECTED, 'deposit_signed_by_the_keys_of_the_spent_state_is_refused')],
@@ -249,7 +249,7 @@ const mutants = [
     name: 'rotation-is-later',
     premise: 'the rotation\'s sequence number is later than the spent checkpoint\'s (the change policy)',
     edits: [{ file: SPLIT, from: '    new.native_sn > spent.native_sn,\n', to: '    new.native_sn >= spent.native_sn,\n' }],
-    killers: t(CORPUS, 'cell_present_s3_sn2_e0', 'cell_present_s3_sn1_e0'),
+    killers: t(CORPUS, 'cell_checkpoint_live_s3_sn2_e0', 'cell_checkpoint_live_s3_sn1_e0'),
   },
   {
     name: 'observation-names-the-spent-output',

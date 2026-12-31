@@ -242,7 +242,7 @@ openedAt = (1_700_000_000 + 100) * 1_000
 windowPassedFrom :: Scene -> SlotNo
 windowPassedFrom s = SlotNo (fromInteger (1_100 + claimWindowMilliseconds (claimTermsOf s) `div` 1_000 + 1))
 
--- | The ordinary checkpoint of an identifier: its token, its live datum and a pool of three million lovelace beyond its floor.
+-- | The checkpoint with nothing recorded of an identifier: its token, its live datum and a pool of three million lovelace beyond its floor.
 planted :: Scene -> CheckpointDatumV2 -> TxIn -> (TxIn, TxOut ConwayEra)
 planted s live ref =
     ( ref
@@ -300,7 +300,7 @@ openClaim s spent facts rx = do
         move =
             CheckpointMove
                 { moveSpent = spent
-                , moveSuccessor = recordedDatumToData (ClaimedDatum facts claim)
+                , moveSuccessor = recordedDatumToData (CheckpointClaimedDatum facts claim)
                 , movePayload = advanceEvidenceData evidence
                 , movePayee = payerAddress (scenePayer s)
                 , moveOutgoingReceipts = []
@@ -334,7 +334,7 @@ paysTheStake s claim tx = donated == treasury && paid == [premium + scStake clai
 
 spec :: Spec
 spec = describe "the refutation of an open claim, on the protected scripts, evaluated by the ledger" $ do
-    it "refutes a claim on a rotation of reused keys by the first rotation with the roster's receipts, and refuses the same without them" $ do
+    it "refutes a claim on a rotation of reused keys by the first rotation with a quorum of the roster's receipts, and refuses the same without them" $ do
         s <- scene
         let key = 5
             icp = inceptionOfKey key
@@ -351,20 +351,18 @@ spec = describe "the refutation of an open claim, on the protected scripts, eval
         claimedOut <- claimedOutput claimTx
         let known = Map.fromList [tip, claimedOut]
         move <- planned s stream [icpBytes] claimedOut
-        length (moveOutgoingReceipts move) `shouldBe` length witnesses
-        -- the earlier rotation with the receipts of the roster: every purpose accepts, the stake is paid out
+        -- the planner keeps the least the registry asks of the five witnesses under a fault bound of one
+        length (moveOutgoingReceipts move) `shouldBe` 4
+        -- the earlier rotation with those receipts: every purpose accepts, the stake is paid out
         confirmed <- refuteEarlier s move
         accepts (answersOf s known confirmed) `shouldBe` True
         paysTheStake s claim confirmed `shouldBe` True
-        -- the same transaction without the receipts, and with fewer than the roster's quorum: the change policy alone refuses
+        -- the same transaction without the receipts, and with one fewer than that quorum: the change policy alone refuses
         forM_ [[], take 3 (moveOutgoingReceipts move)] $ \receipts -> do
             tx <- refuteEarlier s move{moveOutgoingReceipts = receipts}
             let answers = answersOf s known tx
             accepts answers `shouldBe` False
             refusedByChangePolicyAlone s tx answers (fst claimedOut) `shouldBe` True
-        -- a quorum of the roster is the least that is accepted
-        enough <- refuteEarlier s move{moveOutgoingReceipts = take 4 (moveOutgoingReceipts move)}
-        accepts (answersOf s known enough) `shouldBe` True
     it "refutes an honest claim by a fork at a lower sequence number that a colluding quorum receipted, as the model has it" $ do
         s <- scene
         let key = 6
@@ -432,7 +430,7 @@ spec = describe "the refutation of an open claim, on the protected scripts, eval
         offered <- refuteEarlier s unconfirmed{moveOutgoingReceipts = []}
         refusedByChangePolicyAlone s offered (answersOf s known offered) (fst claimedOut) `shouldBe` True
         -- the settlement before the window has passed is refused by the checkpoint, and after it accepted, paying the claimant the bond and the stake
-        let suspendedDatum = recordedDatumToData (SuspendedDatum facts (RecordedRotation (scSn claim) (scDigest claim)))
+        let suspendedDatum = recordedDatumToData (CheckpointSuspendedDatum facts (RecordedRotation (scSn claim) (scDigest claim)))
             settleMove =
                 CheckpointMove
                     { moveSpent = claimedOut

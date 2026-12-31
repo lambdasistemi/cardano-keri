@@ -22,7 +22,7 @@ import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, hashProofMintData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..), renderWriterMissing)
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), deploymentScripts, outputReferenceOf, payerAddress)
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
@@ -43,8 +43,10 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     suspends,
     worldOf,
  )
+import Cardano.KERI.Deployment.RegistryTestSupport (quoted)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (outputAt, walletOf)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), ExUnits (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
@@ -63,10 +65,11 @@ import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import KERI.CESR (aidDigest)
 import Lens.Micro ((%~), (&), (.~))
 import PlutusCore.Data qualified as PLC
@@ -104,7 +107,7 @@ attesting deployment claims tx =
 
 liveOf :: TxOut ConwayEra -> CheckpointDatumV2
 liveOf out = case inlineDatumOf out >>= checkpointDatumFromData of
-    Just (V2 live@Live{}) -> live
+    Just (V2 live@CheckpointLive{}) -> live
     _ -> error "a live datum"
 
 checkpointPolicyOf :: RegistryDeployment -> ByteString
@@ -142,6 +145,10 @@ absent = \case
     Left (WriterEvidenceAbsent _) -> True
     _ -> False
 
+-- | The walk could not go on: it says that the history cannot be followed, not that bytes it never looked for are absent.
+unfollowed :: Either WriterMissing a -> Bool
+unfollowed = either (("the history from the registration to the live checkpoint cannot be followed: " `isPrefixOf`) . renderWriterMissing) (const False)
+
 spec :: Spec
 spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound to the output and the claim" $ do
     describe "the rotation of an advance" $ do
@@ -175,7 +182,7 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             w <- worldOf "reference:I02"
             deployment <- attestedOf w
             let claim bytes = Claim 1 (checkpointPolicyOf deployment) (fst (wHolding w)) bytes 0
-            writerAfter w deployment [claim "one", claim "two"] >>= (`shouldSatisfy` absent)
+            writerAfter w deployment [claim "one", claim "two"] >>= (`shouldSatisfy` unfollowed)
             fmap (drop 1) <$> writerAfter w deployment [claim "one", claim "one"] `shouldReturn` Right ["one"]
         it "refuses an advance of a deployment that has no change attestation" $ do
             w <- worldOf "reference:I02"
@@ -184,7 +191,7 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
                 advance = advanceWith deployment [Claim 1 (checkpointPolicyOf deployment) (fst (wHolding w)) "x" 0] (wHolding w)
                 latest = outputAt advance 0
             writerOf bare (providerOf [latest] (shownBy w [wFold w, historical advance [wHolding w]] [wBooking w, wFold w])) identifier (fst latest)
-                >>= (`shouldSatisfy` absent)
+                >>= (`shouldSatisfy` unfollowed)
     describe "the installed writer through a claim" $ do
         let through steps = do
                 w <- worldOf "reference:I02"
@@ -206,13 +213,13 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"], Installs (resolvesBy 1) ["R2"]] >>= (`shouldBe` Right ["R1", "R2"]) . installed
         it "refuses an earlier refutation whose change attestation is absent or contradicts itself" $ do
             through [Keeps suspends, Keeps (refutesEarlierBy 1)] >>= (`shouldSatisfy` absent)
-            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1 but another"]] >>= (`shouldSatisfy` absent)
+            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1 but another"]] >>= (`shouldSatisfy` unfollowed)
             through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1"]] >>= (`shouldBe` Right ["R1"]) . installed
     describe "the fold" $
         it "must create the checkpoint output the walk reached, not another output of its own" $ do
             w <- worldOf "reference:I02"
             written <- writerOf (scRegistry (wScenario w)) (providerOf [wHolding w] (shownBy w [wFold w] [wBooking w, wFold w])) identifier (TxIn (historicalId (wFold w)) (TxIx 9))
-            written `shouldSatisfy` absent
+            written `shouldSatisfy` unfollowed
     describe "evidence that did not fit inline: explicit reliance on the hash proof the transaction spends" $ do
         let proofPolicy deployment = PolicyID (artifactScriptHash (observerHashProof (scriptsObservers (deploymentScripts deployment))))
             proofHolder = payerAddress (walletOf 0x44)
@@ -375,8 +382,8 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             -- the two references are different values, so each diagnostic role is tested on its own
             reached `shouldNotBe` fst (wHolding w)
             written `shouldSatisfy` refusalHas "cycle"
-            written `shouldSatisfy` refusalHas ("checkpoint " <> show (fst (wHolding w)) <> " stops")
-            written `shouldSatisfy` refusalHas ("stops at the output " <> show reached <> ":")
+            written `shouldSatisfy` refusalHas ("checkpoint " <> spelled (fst (wHolding w)) <> " stops")
+            written `shouldSatisfy` refusalHas ("stops at the output " <> spelled reached <> ":")
         it "accepts the same two transfers when the second spends the issuance and not the first: the control of the cycle" $ do
             w <- worldOf "reference:I02"
             deployment <- attestedOf w
@@ -387,6 +394,12 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             deployment <- attestedOf w
             (_, written, _) <- scenarioWith w deployment ProviderDown
             written `shouldSatisfy` either (\case WriterProviderDown inner -> "the provider is down" `isInfixOf` show inner; _ -> False) (const False)
+        it "says the provider could not be read, naming both outputs as TXID#N and nothing of the program, when the history of the consumed proof is lost after the checkpoint and the booking were read" $ do
+            w <- worldOf "reference:I02"
+            deployment <- attestedOf w
+            (_, written, reached) <- scenarioWith w deployment ProviderDown
+            either renderWriterMissing (const "written") written
+                `shouldBe` ("the provider could not be read: the proof lineage of checkpoint " <> spelled (fst (wHolding w)) <> " stops at the output " <> spelled reached <> ": the hash proof's history is not shown, so the lineage is incomplete: the read of the booking-evidence failed: the history could not be read; " <> quoted "the provider is down")
         forM_ [("after", OneDownAfter), ("before", OneDownBefore)] $ \(order, variation) ->
             it ("is recovered from the proof whose history is served when the history of another proof the booking spends is down, as it is when the other is served (the down one is " <> order <> ")") $ do
                 w <- worldOf "reference:I02"
@@ -425,9 +438,13 @@ data ProofCase = Honest | WrongOpening | Burning | UnshownMaker | MakerWithoutTh
 
 -- | A refusal that names the live checkpoint, the last output reached and says why.
 namingBoth :: World -> TxIn -> String -> Either WriterMissing [ByteString] -> Bool
-namingBoth w reached why = refusalHas why <&&> refusalHas ("checkpoint " <> show (fst (wHolding w)) <> " stops") <&&> refusalHas ("stops at the output " <> show reached <> ":")
+namingBoth w reached why = refusalHas why <&&> refusalHas ("checkpoint " <> spelled (fst (wHolding w)) <> " stops") <&&> refusalHas ("stops at the output " <> spelled reached <> ":")
   where
     (p <&&> q) x = p x && q x
+
+-- | An output as a person reads it: the transaction id, @#@ and the output's index.
+spelled :: TxIn -> String
+spelled (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
 -- | A refusal of the writer whose text holds the given words.
 refusalHas :: String -> Either WriterMissing [ByteString] -> Bool

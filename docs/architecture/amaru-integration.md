@@ -2,15 +2,16 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+    It is not a description of the released system:
+    [What the release does](../what-it-does.md) says what exists today.
 
 !!! note "Historical analysis"
     This page analyses a third party's July 2026 proposal against the earlier
     oracle-mediated identity model, as its warning below says. It describes
     neither the accepted design nor the version 1 programs. In the accepted
-    design an identity is **active** until it is convicted: there is no owner
-    exit, no parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, enters pending custody;
-    its associated Registry fold makes it **convicted** (terminal). Play the
+    design an identity's key is **active** until the Registry fold that consumes its booked
+    termination: there is no owner exit, no parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, leaves the checkpoint convicted;
+    the fold that consumes the booked termination makes its key **terminal**. Play the
     [checkpoint simulation](../simulator/index.html).
 
 

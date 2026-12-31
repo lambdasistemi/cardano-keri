@@ -12,9 +12,9 @@ below.
 !!! abstract "Where this page stands"
     Sections marked **version 1 (history)** describe the programs published on
     preprod in July 2026, whose validators are no longer in the source tree. The
-    rest describes cardano-keri 0.7.0 and the [model](follow-one-identity.md) it
-    follows, and says where the two differ. [What 0.7.0 does](../what-it-does.md)
-    lists the release's commands and limits.
+    rest describes the release and the [model](follow-one-identity.md) it
+    follows, and says where the two differ. [What the release does](../what-it-does.md)
+    lists its commands and limits.
 
 ## The identity plane
 
@@ -23,7 +23,7 @@ output) carrying one AID-derived token and an inline datum with its current key
 state. Registration must establish both valid initial state and uniqueness;
 these are separate guarantees.
 
-### Registration in 0.7.0
+### Registration in the release
 
 ```mermaid
 ---
@@ -59,8 +59,8 @@ A folder reads everything it needs from the chain: the holding address, the
 initial datum and the deposit are the request's own data. The model states
 this for Singular's fold of one request. The controller, who holds the inception event, shows it once, when
 booking. **A booking is repeatable; checkpoint uniqueness is enforced by
-registry admission.** There is no revival: an identity is alive until it is
-convicted.
+registry admission.** There is no revival: an identity is alive until its
+checkpoint is convicted.
 The [registration guarantees](follow-one-identity.md#what-registration-guarantees)
 explain the model boundaries and link the playable duplicate-registration case.
 
@@ -107,7 +107,7 @@ In that flow, the parts had deliberately narrow jobs:
 
 ## Stable identity, changing authority
 
-In version 1 the checkpoint token's asset name was derived from the qualified KERI AID; in 0.7.0 the checkpoint holds the registry's representative asset for the AID. That
+In version 1 the checkpoint token's asset name was derived from the qualified KERI AID; in the release the checkpoint holds the registry's representative asset for the AID. That
 policy ID and asset name form the stable Cardano handle. The datum changes as
 KERI rotates. In the earlier deployed design it was nine fields of pure key state:
 
@@ -149,20 +149,22 @@ In that design there was no conviction role: conviction burned the AID token and
 projection law — the chain never originates identity state, and no key event
 says "this AID is dead" for a validator to project.
 
-### In 0.7.0: the frozen bit, the age and the pending termination
+### In the release: the frozen bit, the age, a claim and the convicted checkpoint
 
 The three roles go. What replaces them is smaller and reads directly off the
 checkpoint a consumer already resolves:
 
 | Condition | How it is represented | Consumer result |
 |---|---|---|
-| poisoned | one bit in the datum, set by the current quorum: the owner's own lock on the checkpoint. In the model only: no validator of 0.7.0 sets it | reject |
+| poisoned | one bit in the datum, set by the current quorum: the owner's own lock on the checkpoint. In the model only: no validator of the release sets it | reject |
 | frozen | the frozen bit in the datum, set by a freeze that paid `B` to the payee it named, cleared by a depositing rotation | reject |
 | juvenile | `now − born_at < W` | reject |
-| pending termination | retained custody awaiting the matching Registry fold | reject |
-| convicted | retired by the matching fold; no output remains | no candidate alone does not tell it from never registered (the reader answers from a complete history) |
+| claimed | a datum of its own form, which records a [claim](../what-it-does.md#suspend-a-checkpoint) and its stake | reject the keys |
+| suspended | a datum of its own form, after a claim settled | reject |
+| checkpoint convicted | a datum of its own; the token stays with the convicted checkpoint until the termination is booked, then with the request until the fold | reject |
+| key terminal | made terminal by the matching fold; no output remains | no candidate alone does not tell it from never registered (the reader answers from a complete history) |
 
-Nothing there is a flag a caller can set: the poison and frozen bits change only by the validated steps, and the rest are facts about the output and when the checkpoint was born. The holding predicate is: authenticated context, output at the checkpoint credential, exactly one representative asset, a datum that names the expected AID, state present, unfrozen and unpoisoned, and `born_at + W ≤ now`. The payment's own signature is checked separately.
+Nothing there is a flag a caller can set: the poison and frozen bits and the claimed and suspended forms change only by the validated steps, and the rest are facts about the output and when the checkpoint was born. The holding predicate is: authenticated context, output at the checkpoint credential, exactly one representative asset, a datum that names the expected AID, state live, unfrozen and unpoisoned, in the ordinary form of the datum, which a claimed or suspended checkpoint does not have, and `born_at + W ≤ now`. The payment's own signature is checked separately.
 
 ## Uniqueness: the one shared object
 
@@ -171,13 +173,13 @@ candidate checkpoint can exist for an AID and a consumer cannot prove
 otherwise.
 
 The registry is the one shared structure, and confines it to the
-narrowest possible job: a **registry** mapping each AID to absent, active
-or permanently retired. A registration must prove absence before inserting,
-preventing a second first-registration of that AID. A live checkpoint keeps
-the token and the active key until it is convicted. Conviction first enters pending custody; only its
-associated consuming Registry fold burns the token and retires the key. See
+narrowest possible job: a **registry** mapping each AID to
+key unknown, key active or key terminal. A registration must prove absence before inserting,
+preventing a second first-registration of that AID. A checkpoint keeps
+the token and the active key while it is live. A conviction first leaves the checkpoint convicted, and the key stays active; only the
+Registry fold of its termination burns the token and makes the key terminal. See
 [the registration guarantee](follow-one-identity.md#what-registration-guarantees).
-Rotate, poison, freeze and top-up leave the key active, and consumers do not
+Rotate, poison, freeze, top-up and the steps of a claim leave the key active, and consumers do not
 use an active key alone as authority.
 
 It is a registry of 32-byte keys, not a record of events — the record tree and
@@ -192,7 +194,7 @@ forges nothing.
 
 ## Transaction architecture
 
-The checkpoint is intentionally small. In 0.7.0 the heavy KERI verification runs in two minting policies, the fact policy and the change policy: the checkpoint validator requires the change policy's attestation in the same transaction's mint field ([The identities of this generation](registry-identities.md)). In version 1 (history) it ran in operation-specific observer reference scripts:
+The checkpoint is intentionally small. In the release the heavy KERI verification runs in minting policies, not in the checkpoint validator: the fact policy and the change policy for an advance or a freeze, and the fact policy and the claim policy for a claim. The checkpoint validator requires the attestation in the same transaction's mint field ([The identities of this generation](registry-identities.md)). In version 1 (history) it ran in operation-specific observer reference scripts:
 
 ```mermaid
 ---
@@ -235,31 +237,34 @@ The application mint verifies the inception at the booking, through an attestati
 
 ## Permissionless does not mean unauthenticated
 
-In 0.7.0, advance and freeze may be submitted by anyone: the evidence they present is public, the key state a rotation installs is the one that evidence establishes, and the submitter names the payee; a rotation carries a deposit only when the owner's new keys have signed its intent. A top-up may be submitted by anyone with a clear top-up mark and at least `P`, with no evidence and no payee. A registration is booked by the controller or a benefactor and folded by the registry's folder, a role of Singular's registry that knows nothing of KERI (constitution, principle XII); the model names no signer for either step. In the model a poison needs the current key quorum's authorization (0.7.0 has no poison), and a conviction needs a commitment opened beforehand. The submitter cannot change the new keys, thresholds and witnesses: they come from the rotation evidence, which the model takes as a premise and requires only to be for a strictly greater sequence number.
+In the release, advance and freeze may be submitted by anyone: the evidence they present is public, the key state a rotation installs is the one that evidence establishes, and the submitter names the payee; a rotation carries a deposit only when the owner's new keys have signed its intent. So may the [claim, its refutation, its settlement and the lift](../what-it-does.md#suspend-a-checkpoint); a lift is a rotation whose submitter puts the freeze bond back, with no signature of the owner. A top-up may be submitted by anyone with a clear top-up mark and at least `P`, with no evidence and no payee. A registration is booked by the controller or a benefactor and folded by the registry's folder, a role of Singular's registry that knows nothing of KERI (constitution, principle XII); the model names no signer for either step. In the model a poison needs the current key quorum's authorization (the release has no poison), and a conviction needs a commitment opened beforehand. The submitter cannot change the new keys, thresholds and witnesses: they come from the rotation evidence, which the model takes as a premise and requires only to be for a strictly greater sequence number.
 
 Where authority *is* needed, it is a signature over exactly the thing being
 decided. In version 1, close bound the refund address in a message
 the current controllers signed; `ckeri` no longer offers that close.
 
-!!! note "In 0.7.0"
-    There is no owner exit: no close, no parking and no revival; a checkpoint
-    is alive until it is convicted
-    ([#493](https://github.com/lambdasistemi/cardano-keri/issues/493)). An
-    identity is active, pending termination after a conviction, or terminated
-    after the fold of its termination. A `deposit` is signed by the keys of
+!!! note "In the release"
+    There is no owner exit: no close, no parking and no revival; only a
+    conviction ends a checkpoint
+    ([#493](https://github.com/lambdasistemi/cardano-keri/issues/493)). A
+    checkpoint stays until a conviction leaves it convicted, and a claim or a
+    suspension does not end it; the fold of its termination makes the key
+    terminal. A `deposit` is signed by the keys of
     the epoch the rotation opens, so a relayer landing a public rotation can
     never unfreeze the owner. The refund address is chosen by whoever pays the
     registration and no step ever changes it. In the
     [model](follow-one-identity.md) the current keys keep one Cardano power,
-    the poison, which no validator of 0.7.0 implements.
+    the poison, which no validator of the release implements.
 
 ## Current boundary and future planes
 
-Release 0.7.0 runs the registry on a protocol-11 local test chain, and the
-registration of events over 1,024 bytes, including the GLEIF Root inception, has
-run on preprod on the scripts of the previous registry design. It does **not**
-show the model's whole machine on a public network (there is no poison spend,
-and no command builds the freeze, the top-up or the conviction), a production
+The release runs on a local test chain. Two parts have a record on the preprod
+test network, made with earlier builds: the registration of events over 1,024
+bytes, including the GLEIF Root inception, and a registration, an advance and a
+freshness attestation. It does **not** show the model's whole machine on a
+public network (there is no poison spend, and no command builds the freeze, the
+top-up, the claim, its settlement, its refutation by an earlier rotation, the
+conviction or the termination), a production
 deployment or mainnet service, a vLEI credential-chain verifier, a credential
 revocation mirror, or a wallet-to-Cardano authorization product.
 
@@ -269,10 +274,10 @@ input; they are not part of the identity story itself.
 
 ## Related pages
 
-- [What 0.7.0 does](../what-it-does.md) — the release, its commands and limits.
+- [What the release does](../what-it-does.md) — the release, its commands and limits.
 - [Roadmap](../roadmap.md) — what is planned.
-- [Identity operations](identity-ops.md) — exact operation behavior, in 0.7.0
-  and in version 1.
+- [Identity operations](identity-ops.md) — exact operation behavior, in the
+  release and in version 1.
 - [Observer architecture](observer-architecture.md) — version 1 (history):
   reference-script composition and measured budgets.
 - [Trust model](../design/trust-model.md) — guarantees, assumptions, and

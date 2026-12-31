@@ -1,8 +1,8 @@
 # Dated demo plays
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 The dates below are the original targets. A registration, an independent fold and an advance ran on preprod on 5 December 2026 ([Witnessed rotation on preprod](../preprod-rotation-demo.md), on the registry design before 0.7.0), and the registration of events over 1,024 bytes ran on preprod on 10 and 11 December 2026 ([preprod record](../architecture/chunk-certificate-preprod-record.md)). No page below is closed by those runs.
 

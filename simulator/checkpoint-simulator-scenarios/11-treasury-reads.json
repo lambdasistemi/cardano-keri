@@ -9,26 +9,26 @@
     "W": 10
   },
   "atoms": [
-    "11.present",
+    "11.checkpoint-live",
     "11.the-freeze-bond-held",
     "11.not-poisoned",
     "11.born-at-least-w-slots",
     "11.the-signature-on-the-payment",
     "11.later-when-validity-ships-within",
-    "11.on-absent",
+    "11.on-key-unknown",
     "11.frozen",
     "11.poisoned",
     "11.juvenile",
-    "11.convicted",
-    "11.pending-custody"
+    "11.key-terminal",
+    "11.checkpoint-convicted"
   ],
   "steps": [
     {
       "slot": 0,
       "who": "treasury",
-      "say": "Absent: the treasury fails closed.",
+      "say": "Key unknown: the treasury fails closed.",
       "expect": {
-        "verdict": "not-present"
+        "verdict": "not-checkpoint-live"
       }
     },
     {
@@ -54,7 +54,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 0,
                 "epoch": 0,
@@ -69,7 +69,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 0,
               "epoch": 0,
@@ -98,11 +98,11 @@
           "T6_refund_is_registration_address",
           "T7_step_iff_stepFn",
           "T7_trace_iff_replay",
-          "T8_absent_only_registers",
+          "T8_key_unknown_only_registers",
           "T9_juvenility_is_consumer_only",
           "at_most_one_topUp_between_rotations",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_retired",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
           "registration_pool_at_least_premium"
         ]
       }
@@ -155,7 +155,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 1,
                 "epoch": 1,
@@ -170,7 +170,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 1,
               "epoch": 1,
@@ -212,7 +212,7 @@
           "T5_keep_needs_no_intent",
           "T6_component_conservation",
           "T6_dreg_never_a_fee",
-          "T6_dreg_never_moves_between_present_states",
+          "T6_dreg_never_moves_between_checkpoint_live_states",
           "T6_refund_fixed",
           "T6_refund_fixed_along_trace",
           "T6_refund_is_registration_address",
@@ -222,10 +222,10 @@
           "T9_juvenility_is_consumer_only",
           "at_most_one_topUp_between_rotations",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_retired",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
           "rotation_clears_topped_up",
           "rotation_voids_commitment",
-          "step_from_present_keeps_refund",
+          "step_from_checkpoint_live_keeps_refund",
           "trace_poison_fold",
           "trace_sn_monotone_all"
         ]
@@ -270,7 +270,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 1,
                 "epoch": 1,
@@ -285,7 +285,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 1,
               "epoch": 1,
@@ -323,7 +323,7 @@
           "T5_freeze_enabled",
           "T6_component_conservation",
           "T6_dreg_never_a_fee",
-          "T6_dreg_never_moves_between_present_states",
+          "T6_dreg_never_moves_between_checkpoint_live_states",
           "T6_frozen_flips_only_by_rotation_or_freeze",
           "T6_refund_fixed",
           "T6_refund_fixed_along_trace",
@@ -335,8 +335,8 @@
           "at_most_one_topUp_between_rotations",
           "commitment_survives_freeze",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_retired",
-          "step_from_present_keeps_refund",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
+          "step_from_checkpoint_live_keeps_refund",
           "topped_up_kept_by_poison_and_freeze",
           "trace_poison_fold",
           "trace_sn_monotone_all"
@@ -365,7 +365,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 1,
                 "epoch": 1,
@@ -380,7 +380,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 1,
               "epoch": 1,
@@ -411,7 +411,7 @@
           "T3_epoch_local",
           "T6_component_conservation",
           "T6_dreg_never_a_fee",
-          "T6_dreg_never_moves_between_present_states",
+          "T6_dreg_never_moves_between_checkpoint_live_states",
           "T6_refund_fixed",
           "T6_refund_fixed_along_trace",
           "T6_refund_is_registration_address",
@@ -421,7 +421,7 @@
           "at_most_one_topUp_between_rotations",
           "commitment_survives_topUp",
           "consumableStateB_iff",
-          "step_from_present_keeps_refund",
+          "step_from_checkpoint_live_keeps_refund",
           "topUp_adds_at_least_premium",
           "topped_up_set_only_by_topUp",
           "trace_poison_fold",
@@ -467,7 +467,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 2,
                 "epoch": 2,
@@ -482,7 +482,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 2,
               "epoch": 2,
@@ -525,7 +525,7 @@
           "T6_component_conservation",
           "T6_deposit_requires_new_keys",
           "T6_dreg_never_a_fee",
-          "T6_dreg_never_moves_between_present_states",
+          "T6_dreg_never_moves_between_checkpoint_live_states",
           "T6_frozen_flips_only_by_rotation_or_freeze",
           "T6_refund_fixed",
           "T6_refund_fixed_along_trace",
@@ -535,10 +535,10 @@
           "T9_juvenility_is_consumer_only",
           "at_most_one_topUp_between_rotations",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_retired",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
           "rotation_clears_topped_up",
           "rotation_voids_commitment",
-          "step_from_present_keeps_refund",
+          "step_from_checkpoint_live_keeps_refund",
           "topped_up_cleared_only_by_rotation",
           "topped_up_moves_only_on_evidence",
           "trace_poison_fold",
@@ -581,7 +581,7 @@
             "convictor": null
           },
           "state": {
-            "present": {
+            "checkpointLive": {
               "l": {
                 "sn": 2,
                 "epoch": 2,
@@ -596,7 +596,7 @@
           }
         },
         "state": {
-          "present": {
+          "checkpointLive": {
             "l": {
               "sn": 2,
               "epoch": 2,
@@ -630,7 +630,7 @@
           "T5_poison_enabled",
           "T6_component_conservation",
           "T6_dreg_never_a_fee",
-          "T6_dreg_never_moves_between_present_states",
+          "T6_dreg_never_moves_between_checkpoint_live_states",
           "T6_refund_fixed",
           "T6_refund_fixed_along_trace",
           "T6_refund_is_registration_address",
@@ -640,8 +640,8 @@
           "at_most_one_topUp_between_rotations",
           "commitment_survives_poison",
           "consumableStateB_iff",
-          "local_progress_unless_pending_or_retired",
-          "step_from_present_keeps_refund",
+          "local_progress_unless_checkpoint_convicted_or_key_terminal",
+          "step_from_checkpoint_live_keeps_refund",
           "topped_up_kept_by_poison_and_freeze",
           "trace_poison_fold",
           "trace_sn_monotone_all"
@@ -659,7 +659,7 @@
     {
       "slot": 50,
       "who": "cora",
-      "say": "Conviction requests termination: pending custody fails closed. The connected exact-holding journey above continues through the matching consuming fold.",
+      "say": "Conviction leaves the checkpoint convicted, and a convicted checkpoint fails closed. The connected exact-holding journey above continues through the matching consuming fold.",
       "evidence": {
         "add": [
           {

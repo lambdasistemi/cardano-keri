@@ -267,10 +267,12 @@ bool = \case
 custodyOfWord :: Text -> Either String Custody
 custodyOfWord = \case
     "not-established" -> Right CustodyNotEstablished
-    "absent" -> Right CustodyAbsent
-    "live" -> Right CustodyLive
-    "convicted" -> Right CustodyConvicted
-    "request" -> Right CustodyRequest
+    "no-holder" -> Right CustodyNoHolder
+    "checkpoint-live" -> Right CustodyCheckpointLive
+    "checkpoint-claimed" -> Right CustodyCheckpointClaimed
+    "checkpoint-suspended" -> Right CustodyCheckpointSuspended
+    "checkpoint-convicted" -> Right CustodyCheckpointConvicted
+    "termination-request" -> Right CustodyTerminationRequest
     "inconsistent" -> Right CustodyInconsistent
     other -> Left ("custody word " <> T.unpack other)
 
@@ -286,11 +288,13 @@ leafOf = nullable $ \v -> do
 
 statusOf :: Text -> Either String Status
 statusOf = \case
-    "active" -> Right Active
-    "pending-termination" -> Right PendingTermination
-    "terminal" -> Right Terminal
+    "checkpoint-live" -> Right CheckpointLive
+    "checkpoint-claimed" -> Right CheckpointClaimed
+    "checkpoint-suspended" -> Right CheckpointSuspended
+    "checkpoint-convicted" -> Right CheckpointConvicted
+    "key-terminal" -> Right KeyTerminal
     "never-registered" -> Right NeverRegistered
-    "unavailable" -> Right Unavailable
+    "read-unavailable" -> Right ReadUnavailable
     other -> Left ("status word " <> T.unpack other)
 
 -- | The one row of this name.

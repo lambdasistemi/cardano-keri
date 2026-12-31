@@ -8,7 +8,7 @@ simulator/checkpoint-simulator-corpus.json. DO NOT EDIT.
 
 The same 150 top-up cells and 6 registration cells the Aiken module
 @checkpoint_register_topup_corpus_tests@ runs: parameters @P = 2@, @B = 5@,
-@D = 1000@, every live state (the top-up mark clear and set), the pending
+@D = 1000@, every live state (the top-up mark clear and set), the convicted
 state, a top-up of 1, 2 and 5 units, a first pool of 1, 2 and 7 units, under two
 oracles. Amounts and pools are in Lean units; the expected verdict is the Lean's.
 -}
@@ -23,8 +23,8 @@ module Cardano.KERI.AID.Checkpoint.TopUpCorpus (
 -- | One top-up cell.
 data CorpusTopUp = CorpusTopUp
     { tuName :: String
-    , tuPending :: Bool
-    -- ^ the state is a termination pending
+    , tuConvicted :: Bool
+    -- ^ the state is a convicted checkpoint
     , tuPoisoned :: Bool
     , tuFrozen :: Bool
     , tuToppedUp :: Bool
@@ -37,7 +37,7 @@ data CorpusTopUp = CorpusTopUp
     }
     deriving stock (Show, Eq)
 
--- | One registration cell, from the absent state.
+-- | One registration cell, from the keyUnknown state.
 data CorpusRegister = CorpusRegister
     { rgName :: String
     , rgPool0 :: Integer
@@ -53,8 +53,8 @@ corpusP = 2
 corpusTopUps :: [CorpusTopUp]
 corpusTopUps =
     [ CorpusTopUp
-        { tuName = "cell_topup_pending_s1_x5_e0"
-        , tuPending = True
+        { tuName = "cell_topup_checkpoint_convicted_s1_x5_e0"
+        , tuConvicted = True
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -63,8 +63,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_pending_s1_x5_e1"
-        , tuPending = True
+        { tuName = "cell_topup_checkpoint_convicted_s1_x5_e1"
+        , tuConvicted = True
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -73,8 +73,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_pending_s1_x1_e0"
-        , tuPending = True
+        { tuName = "cell_topup_checkpoint_convicted_s1_x1_e0"
+        , tuConvicted = True
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -83,8 +83,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_pending_s1_x1_e1"
-        , tuPending = True
+        { tuName = "cell_topup_checkpoint_convicted_s1_x1_e1"
+        , tuConvicted = True
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -93,8 +93,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_pending_s1_x2_e0"
-        , tuPending = True
+        { tuName = "cell_topup_checkpoint_convicted_s1_x2_e0"
+        , tuConvicted = True
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -103,8 +103,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_pending_s1_x2_e1"
-        , tuPending = True
+        { tuName = "cell_topup_checkpoint_convicted_s1_x2_e1"
+        , tuConvicted = True
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -113,8 +113,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s3_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s3_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -123,8 +123,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s3_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s3_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -133,8 +133,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s3_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s3_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -143,8 +143,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s3_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s3_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -153,18 +153,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s3_x2_e0"
-        , tuPending = False
-        , tuPoisoned = False
-        , tuFrozen = False
-        , tuToppedUp = False
-        , tuPool = 1
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s3_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s3_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -173,8 +163,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s4_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s3_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = False
+        , tuFrozen = False
+        , tuToppedUp = False
+        , tuPool = 1
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s4_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -183,8 +183,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s4_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s4_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -193,8 +193,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s4_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s4_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -203,8 +203,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s4_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s4_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -213,8 +213,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s4_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s4_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -223,8 +223,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s4_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s4_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -233,8 +233,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s5_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s5_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -243,8 +243,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s5_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s5_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -253,8 +253,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s5_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s5_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -263,8 +263,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s5_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s5_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -273,8 +273,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s5_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s5_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -283,8 +283,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s5_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s5_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = False
@@ -293,8 +293,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s6_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s6_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -303,8 +303,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s6_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s6_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -313,8 +313,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s6_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s6_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -323,8 +323,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s6_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s6_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -333,18 +333,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s6_x2_e0"
-        , tuPending = False
-        , tuPoisoned = False
-        , tuFrozen = True
-        , tuToppedUp = False
-        , tuPool = 1
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s6_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s6_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -353,8 +343,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s7_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s6_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = False
+        , tuFrozen = True
+        , tuToppedUp = False
+        , tuPool = 1
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s7_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -363,8 +363,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s7_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s7_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -373,8 +373,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s7_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s7_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -383,8 +383,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s7_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s7_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -393,18 +393,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s7_x2_e0"
-        , tuPending = False
-        , tuPoisoned = False
-        , tuFrozen = True
-        , tuToppedUp = False
-        , tuPool = 2
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s7_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s7_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -413,8 +403,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s8_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s7_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = False
+        , tuFrozen = True
+        , tuToppedUp = False
+        , tuPool = 2
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s8_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -423,8 +423,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s8_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s8_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -433,8 +433,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s8_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s8_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -443,8 +443,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s8_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s8_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -453,8 +453,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s8_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s8_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -463,8 +463,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s8_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s8_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = False
@@ -473,8 +473,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s9_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s9_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -483,8 +483,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s9_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s9_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -493,8 +493,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s9_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s9_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -503,8 +503,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s9_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s9_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -513,18 +513,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s9_x2_e0"
-        , tuPending = False
-        , tuPoisoned = True
-        , tuFrozen = False
-        , tuToppedUp = False
-        , tuPool = 1
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s9_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s9_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -533,8 +523,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s10_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s9_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = True
+        , tuFrozen = False
+        , tuToppedUp = False
+        , tuPool = 1
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s10_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -543,8 +543,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s10_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s10_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -553,8 +553,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s10_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s10_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -563,8 +563,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s10_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s10_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -573,18 +573,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s10_x2_e0"
-        , tuPending = False
-        , tuPoisoned = True
-        , tuFrozen = False
-        , tuToppedUp = False
-        , tuPool = 2
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s10_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s10_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -593,8 +583,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s11_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s10_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = True
+        , tuFrozen = False
+        , tuToppedUp = False
+        , tuPool = 2
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s11_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -603,8 +603,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s11_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s11_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -613,8 +613,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s11_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s11_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -623,8 +623,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s11_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s11_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -633,18 +633,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s11_x2_e0"
-        , tuPending = False
-        , tuPoisoned = True
-        , tuFrozen = False
-        , tuToppedUp = False
-        , tuPool = 3
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s11_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s11_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = False
@@ -653,8 +643,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s12_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s11_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = True
+        , tuFrozen = False
+        , tuToppedUp = False
+        , tuPool = 3
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s12_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -663,8 +663,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s12_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s12_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -673,8 +673,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s12_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s12_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -683,8 +683,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s12_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s12_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -693,18 +693,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s12_x2_e0"
-        , tuPending = False
-        , tuPoisoned = True
-        , tuFrozen = True
-        , tuToppedUp = False
-        , tuPool = 1
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s12_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s12_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -713,8 +703,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s13_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s12_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = True
+        , tuFrozen = True
+        , tuToppedUp = False
+        , tuPool = 1
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s13_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -723,8 +723,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s13_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s13_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -733,8 +733,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s13_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s13_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -743,8 +743,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s13_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s13_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -753,18 +753,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s13_x2_e0"
-        , tuPending = False
-        , tuPoisoned = True
-        , tuFrozen = True
-        , tuToppedUp = False
-        , tuPool = 2
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s13_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s13_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -773,8 +763,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s14_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s13_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = True
+        , tuFrozen = True
+        , tuToppedUp = False
+        , tuPool = 2
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s14_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -783,8 +783,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s14_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s14_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -793,8 +793,8 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s14_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s14_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -803,8 +803,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s14_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s14_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -813,18 +813,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s14_x2_e0"
-        , tuPending = False
-        , tuPoisoned = True
-        , tuFrozen = True
-        , tuToppedUp = False
-        , tuPool = 3
-        , tuAmount = 2
-        , tuAccepted = True
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s14_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s14_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = False
@@ -833,8 +823,18 @@ corpusTopUps =
         , tuAccepted = True
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s15_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s14_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = True
+        , tuFrozen = True
+        , tuToppedUp = False
+        , tuPool = 3
+        , tuAmount = 2
+        , tuAccepted = True
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s15_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -843,8 +843,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s15_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s15_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -853,8 +853,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s15_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s15_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -863,8 +863,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s15_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s15_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -873,8 +873,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s15_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s15_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -883,8 +883,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s15_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s15_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -893,8 +893,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s16_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s16_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -903,8 +903,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s16_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s16_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -913,8 +913,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s16_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s16_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -923,8 +923,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s16_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s16_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -933,8 +933,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s16_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s16_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -943,8 +943,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s16_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s16_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -953,8 +953,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s17_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s17_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -963,8 +963,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s17_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s17_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -973,8 +973,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s17_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s17_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -983,8 +983,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s17_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s17_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -993,8 +993,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s17_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s17_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -1003,8 +1003,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s17_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s17_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = False
         , tuToppedUp = True
@@ -1013,8 +1013,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s18_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s18_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1023,8 +1023,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s18_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s18_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1033,8 +1033,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s18_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s18_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1043,8 +1043,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s18_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s18_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1053,8 +1053,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s18_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s18_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1063,8 +1063,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s18_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s18_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1073,8 +1073,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s19_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s19_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1083,8 +1083,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s19_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s19_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1093,8 +1093,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s19_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s19_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1103,8 +1103,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s19_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s19_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1113,8 +1113,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s19_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s19_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1123,8 +1123,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s19_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s19_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1133,8 +1133,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s20_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s20_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1143,8 +1143,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s20_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s20_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1153,8 +1153,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s20_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s20_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1163,8 +1163,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s20_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s20_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1173,8 +1173,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s20_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s20_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1183,8 +1183,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s20_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s20_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = False
         , tuFrozen = True
         , tuToppedUp = True
@@ -1193,8 +1193,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s21_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s21_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1203,8 +1203,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s21_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s21_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1213,8 +1213,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s21_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s21_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1223,8 +1223,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s21_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s21_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1233,18 +1233,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s21_x2_e0"
-        , tuPending = False
-        , tuPoisoned = True
-        , tuFrozen = False
-        , tuToppedUp = True
-        , tuPool = 1
-        , tuAmount = 2
-        , tuAccepted = False
-        }
-    , CorpusTopUp
-        { tuName = "cell_topup_present_s21_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s21_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1253,8 +1243,18 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s22_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s21_x2_e1"
+        , tuConvicted = False
+        , tuPoisoned = True
+        , tuFrozen = False
+        , tuToppedUp = True
+        , tuPool = 1
+        , tuAmount = 2
+        , tuAccepted = False
+        }
+    , CorpusTopUp
+        { tuName = "cell_topup_checkpoint_live_s22_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1263,8 +1263,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s22_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s22_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1273,8 +1273,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s22_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s22_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1283,8 +1283,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s22_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s22_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1293,8 +1293,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s22_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s22_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1303,8 +1303,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s22_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s22_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1313,8 +1313,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s23_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s23_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1323,8 +1323,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s23_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s23_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1333,8 +1333,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s23_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s23_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1343,8 +1343,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s23_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s23_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1353,8 +1353,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s23_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s23_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1363,8 +1363,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s23_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s23_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = False
         , tuToppedUp = True
@@ -1373,8 +1373,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s24_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s24_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1383,8 +1383,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s24_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s24_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1393,8 +1393,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s24_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s24_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1403,8 +1403,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s24_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s24_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1413,8 +1413,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s24_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s24_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1423,8 +1423,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s24_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s24_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1433,8 +1433,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s25_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s25_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1443,8 +1443,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s25_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s25_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1453,8 +1453,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s25_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s25_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1463,8 +1463,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s25_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s25_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1473,8 +1473,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s25_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s25_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1483,8 +1483,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s25_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s25_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1493,8 +1493,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s26_x5_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s26_x5_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1503,8 +1503,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s26_x5_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s26_x5_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1513,8 +1513,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s26_x1_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s26_x1_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1523,8 +1523,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s26_x1_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s26_x1_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1533,8 +1533,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s26_x2_e0"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s26_x2_e0"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True
@@ -1543,8 +1543,8 @@ corpusTopUps =
         , tuAccepted = False
         }
     , CorpusTopUp
-        { tuName = "cell_topup_present_s26_x2_e1"
-        , tuPending = False
+        { tuName = "cell_topup_checkpoint_live_s26_x2_e1"
+        , tuConvicted = False
         , tuPoisoned = True
         , tuFrozen = True
         , tuToppedUp = True

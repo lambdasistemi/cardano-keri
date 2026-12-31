@@ -6,17 +6,17 @@ A theorem about an accepted transaction can depend on evidence that Lean treats 
 | --- | --- |
 | Booking attestation in the application and registry | The controller presents the inception event with signatures and receipts in the registration booking. The booking evidence policy checks these in the controller’s booking transaction. The application mint requires its +1 asset for the request index, initial datum and committed deposit before issuing the approval. The Singular folder reads that approval and the public holding instructions. |
 | `Application.Interpretation.hash`, `code`, `keyOf` | Genesis derives the registry identity from the deployer's seed. The application mint derives approval names during booking and their burns during processing or return. Each policy computes its names over the transaction's preimages. |
-| `decode`, `decodeConfiguration`, `decodeCheckpoint`, `refundTo` | The controller's booking mint decodes the request, referenced configuration and initial datum, including the refund address. At termination booking the booker spends the pending holding and the policy reads its key. The folder and returner spend public requests and the application verifies their outputs. |
-| `Registry.Params` and `Checkpoint.Params` | The release fixes the checkpoint amounts and waiting period. The registry creator writes the minimum tip in the configuration at genesis. Registration and termination bookings read that authenticated configuration by reference. The creator's deployment checks that the termination carrier plus this tip fits in the pending checkpoint before building genesis (`RegistryDeploy.refuseTerms`, `Registry.deriveFoundation`). Any later booker can check this funding premise from the configuration and the applied release amounts. No validator enforces the bound. The configuration mint does not receive the carrier amounts. The funded reap decomposition assumes the bound. |
+| `decode`, `decodeConfiguration`, `decodeCheckpoint`, `refundTo` | The controller's booking mint decodes the request, referenced configuration and initial datum, including the refund address. At termination booking the booker spends the convicted holding and the policy reads its key. The folder and returner spend public requests and the application verifies their outputs. |
+| `Registry.Params` and `Checkpoint.Params` | The release fixes the checkpoint amounts and waiting period. The registry creator writes the minimum tip in the configuration at genesis. Registration and termination bookings read that authenticated configuration by reference. The creator's deployment checks that the termination carrier plus this tip fits in the convicted checkpoint before building genesis (`RegistryDeploy.refuseTerms`, `Registry.deriveFoundation`). Any later booker can check this funding premise from the configuration and the applied release amounts. No validator enforces the bound. The configuration mint does not receive the carrier amounts. The funded reap decomposition assumes the bound. |
 | `SystemEnv`, local `rotationTo` | The party submitting a keep or deposit rotation, or a hunter submitting a freeze, supplies the later witnessed rotation for the identifier of the input. The advance policy checks the event, controller signatures and witness receipts in that spend. Keep and deposit require the same advance-kind asset for the spent output. Freeze requires the freeze kind under the same policy. Public witnesses are a source the submitting party may consult itself. |
 | `depositAuthorized`, `Observed`, `ReadsDeposit`, `Verify` | The scoped lifecycle lookup is a Boolean. Its concrete correspondence is a hypothesis of `ReadsDeposit`. At the deposit spend the successor keys sign the deposit intent. The checkpoint spending script verifies these signatures separately from the advance policy. A valid advance token alone cannot authorize a deposit. The checkpoint spending script derives the identifier, spent reference, network, policy, sequence, epoch and amount from the transaction and validates the indexed signatures. The transfer-refusal theorem requires an actual contributing signature and its stated threshold assumptions. |
 | `quorum` for poison | The scoped lifecycle lookup is a Boolean. In the modeled poison spend the controller presents the current-key quorum for the spent identifier. The current validator has no poison spend. |
-| Conviction enforcement and entitlement | The convictor supplies the signed rival and the mature commitment in the transaction spending the checkpoint. The enforcement policy verifies the rival and the entitlement policy verifies the reservation. The checkpoint requires +1 under each distinct policy, with the conviction kind, its relying script and the spent input reference. The custody history binds the decoded read for the indexed pending output to the actual spend's input, script and mint. |
+| Conviction enforcement and entitlement | The convictor supplies the signed rival and the mature commitment in the transaction spending the checkpoint. The enforcement policy verifies the rival. In a registry with a fault bound it is also meant to read the bound from the registry's configuration record and to check the rival's receipts of the predecessor's witnesses against the outgoing minimum, with neither the convictor nor the rival supplying the bound or that roster; no validator does this yet ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)). The entitlement policy verifies the reservation. The checkpoint requires +1 under each distinct policy, with the conviction kind, its relying script and the spent input reference. The custody history binds the decoded read for the indexed convicted output to the actual spend's input, script and mint. |
 | Commitment opening and reveal | The opener submits the marker, bounded opening interval, deposit and commitment. The commitment program checks the opening. The revealer supplies the opening data and nonce, signs and presents the commitment input, and the conviction transaction checks the applicable window and bindings. An expired commitment is spent by the sweeper. |
 | Application deployment and public transaction views | The deployer publishes the release, seed and configuration. The controller, folder or returner submits its own funding and transaction. The ledger supplies spent and referenced outputs, validity bounds, mint, fee, donation and signatures to the validators. For the fold income result, the folder's ordinary input and output destinations must actually satisfy the named routing hypotheses. |
 | Consumer context, interpretation and environment | At a consuming transaction the relying contract fixes the network, release, registry seed, AID and checkpoint credential, derives the asset and checks the reference output and decoded datum. For an independent read there is no transaction. The reader must authenticate the expected deployment, resolve its chain view and apply its own freshness requirement. |
 | Finite encoding, hash collision freedom, approval-preimage uniqueness, signature binding | The approval, conviction and consumer calculations check concrete names and signatures. No transaction establishes the cryptographic assumptions over all inputs in a theorem's domain. Faithful key, datum and registry mappings are obligations of the interpretation used by the proof. |
-| Realized checkpoint inputs and public history | The termination booker consumes the pending carrier. A theorem about what preceded it requires the reader to establish that the input belongs to the proved history. Receipt replay checks the supplied prefix and actual model steps. It cannot establish the completeness or freshness of a provider's ledger view. |
+| Realized checkpoint inputs and public history | The termination booker consumes the convicted carrier. A theorem about what preceded it requires the reader to establish that the input belongs to the proved history. Receipt replay checks the supplied prefix and actual model steps. It cannot establish the completeness or freshness of a provider's ledger view. |
 | Seal walk, TEL digest, delegation event digest and credential policy | In the statements models the presenter supplies the event and receipts for the consuming seal walk. A delegation certificate minter supplies the child event and the approval walk. At credential admission the presenter supplies the chain and seal walks, and the verifier supplies its root, schemas, link predicates, depth, witness floor and freshness policy. A relying-party read has no transaction and the reader establishes this context independently. |
 
 The booking evidence policy reads the signed inception and initial witness list from
@@ -97,7 +97,11 @@ establishment’s commitments. An interaction can be the immediate predecessor.
 
 The chain checks signatures against the pre-committed next keys and their
 threshold, the rotation’s own signing threshold, and receipts against the
-resulting witness set and threshold. The signatures and receipts cover the
+resulting witness set and threshold, and, for an advance in a registry with a
+fault bound, against the outgoing minimum of the preceding set. The same
+minimum of a rival is a duty of the conviction policy that no validator
+discharges yet: the checkpoint validator judges a rival without the registry's
+bound ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)). The signatures and receipts cover the
 signed value of `p`. An honest witness running keripy checks the link against
 its log before issuing a receipt. That external check stands in for the missing
 on-chain check only if the required receipts include such a witness. With a
@@ -150,7 +154,7 @@ convictor supplies the transaction consuming the live checkpoint.
 `Step`, `LocalEvent` and their system-history consequences use a decoded
 environment. Reading one of these as a ledger fact requires matching the
 selected input, its script and the observed mint to the executing spend. At
-conviction the selected pending output must also be the indexed output that
+conviction the selected convicted output must also be the indexed output that
 spend creates. The registry's economic conviction read requires the same
 correspondence. `AdvanceAt` takes the matching named input and advance
 correspondence as hypotheses. `CarrierHistory.spend` additionally relates a
@@ -168,7 +172,7 @@ updates one identifier per event.
 
 A transaction whose entire mint field is negative supplies no fresh claim.
 A top-up checks the pool contribution and the existing top-up flag regardless
-of evidence reads. Releasing a pending checkpoint still requires the
+of evidence reads. Releasing a convicted checkpoint still requires the
 termination approval. Burns under a distinct policy leave that check intact.
 A cleanup preserves the outputs of a checkpoint script when it consumes and
 creates none there. Burns may also accompany changes to checkpoints.
@@ -177,7 +181,7 @@ Each relying script is parameterized by its published attestation policy.
 The booking claim binds the application policy, output index in this
 transaction, initial datum and committed lovelace. The advance, freeze and
 conviction claims bind their kind, the relying checkpoint script and the
-reference of the input actually consumed. The pending output index selects the
+reference of the input actually consumed. The convicted output index selects the
 conviction transaction's observation. Including the creating transaction's
 own hash in a booking claim is unnecessary. The claim digest and the distinct
 policy identifiers belong to the deployment. `FaithfulNames` states the
@@ -195,7 +199,7 @@ entries of its policy without evidence. The earlier hash proof in a booking
 has its own lifetime.
 
 In the connected custody example, transaction 105 consumes 103#0 and creates
-the pending checkpoint at 105#0. Its mint contains both conviction attestations
+the convicted checkpoint at 105#0. Its mint contains both conviction attestations
 and both appear in ordinary change. This is a checked ledger observation inside
 Lean. Production policy execution, faithful bytes, the deployed scripts and a
 settled local-chain conviction remain implementation obligations. The
@@ -207,7 +211,7 @@ identity, output indices and UTxO changes at every observed step. A reader
 must establish the completeness of that history. The checkpoint spend reads
 its old holding and writes the new datum and active token
 (`validators/checkpoint_register.ak` 508–538). The termination booker spends
-the named pending input and places the approval at the request output
+the named convicted input and places the approval at the request output
 (`application/termination.ak` 76–92 and 107–144). Public registry history
 and the assumed finite encoding and collision freedom supply the one-token
 bound. Under these premises, `Custody.approval_spends_conviction_output`
@@ -215,7 +219,7 @@ identifies the minted approval's input and the exact checkpoint edge that
 created it. A bare economic registry replay records its decoded observations. A reader
 establishes the carrier history by following the active token through the ledger.
 
-The termination booker supplies the pending reference and the request index in
+The termination booker supplies the convicted reference and the request index in
 the mint transaction. The ledger identifies the transaction that created each
 output. `Transaction.bookingSpend` reads the request at that index, matches its
 reference and lovelace, and uses the configured checkpoint credential and the
@@ -223,13 +227,19 @@ named input to recover its native position. With the public registry history
 and the observed carrier history, `booking_receipt_provenance` identifies both
 the producing conviction and its authenticated live writer. The economic entry stores the input reference, identifier, epoch and sequence.
 
-At the checkpoint spend, the conviction mint reads the rival and the carried predecessor.
-The ledger assigns the transaction and index of its pending output.
+In the model, at the checkpoint spend, the conviction mint reads the rival and the carried predecessor.
+The local, the claimed and suspended, and the registry machine take the spent
+tip as it is given: its bound and its earlier roster are compared with the
+registry's record by the system machine only.
+For the outgoing minimum the conviction mint is also meant to read the
+predecessor's witnesses and the registry's bound, which it does not do yet
+([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
+The ledger assigns the transaction and index of its convicted output.
 `Env.convictionSpend` represents these reads together. The system retains
 the record as history, and the carrier path checks the index and creating
 transaction against its actual output. The booking certificate compares that
 record with the economic history of the same spend. The termination mint
-reads the pending input, and the Singular folder processes the admitted
+reads the convicted input, and the Singular folder processes the admitted
 request under its existing custody rule. See
 `Custody.booked_carrier_shares_observation` for the joined history.
 

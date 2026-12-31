@@ -1,4 +1,5 @@
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE TypeApplications #-}
 
@@ -15,7 +16,7 @@ What the retired record-file examples protected is held here, for each command's
 
 * a token the chain does not resolve is refused by name, @registry-unresolved@, before anything is built or spent;
 * a registry whose state policy the blueprint does not derive is refused by name, @registry-predates-attestation@, saying what the chain shows (the blueprint file,
-  the policy it derives and the token's) and the two possibilities, without telling the operator to redeploy as the only remedy;
+  the policy it derives and the token's) and the possibilities, without telling the operator to redeploy as the only remedy;
 * a published script that is missing is refused by name, @reference-missing@.
 -}
 module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, commandsRunning, Ran (..), ranSaid) where
@@ -23,7 +24,7 @@ module Cardano.KERI.Deployment.RegistryDerivationSpec (spec, commands, commandsR
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..), locatorDatumData)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.AID.Release (ClaimTerms (..), ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry.Chain (txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter, resolverOverAccess)
@@ -31,14 +32,14 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..),
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment, providerDerivationAccess)
+import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment, providerDerivationAccess, renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, testKeyFile, testProvider, unreadableProvider)
-import Cardano.KERI.Deployment.RegistryTokenFixture (holdsAsset, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
-import Cardano.KERI.Deployment.Script (Blueprint (..), Validator (..), loadBlueprint)
+import Cardano.KERI.Deployment.RegistryTokenFixture (holdsAsset, releaseWorld, releaseWorldWith, trapResolver, trapToken, worldDerivationAccess, worldToken)
+import Cardano.KERI.Deployment.Script (Blueprint (..), CheckpointTerms (..), Validator (..), loadBlueprint)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, datumTxOutL, valueTxOutL)
@@ -134,6 +135,7 @@ commandsRunning running =
                             , rgRegistry = worldToken world
                             , rgKliExport = export
                             , rgDeposit = Nothing
+                            , rgYes = False
                             }
                 )
                 work
@@ -377,6 +379,13 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             access <- worldDerivationAccess world
             derived <- deriveDeployment access blueprint (worldToken world)
             derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
+        it "a registry deployed from the same blueprint with a claim window of 40 seconds is refused by that name, and the sentence names other terms than the release's as a cause" $ do
+            world <- shortClaimWindowWorld
+            access <- worldDerivationAccess world
+            derived <- deriveDeployment access (worldBlueprint world) (worldToken world)
+            case derived of
+                Left refusal@(RegistryPredatesAttestation (Right _) Nothing _) -> renderDerivationRefusal refusal `shouldSatisfy` (otherTerms `isInfixOf`)
+                other -> expectationFailure ("not refused as predating: " <> show (fmap fst other))
     describe "each published script is checked on its own: reference-missing, per role, every other answer valid" $
         forM_ roleWorlds $ \(generation, newWorld', roles) ->
             forM_ roles $ \(role, pick) -> do
@@ -431,6 +440,8 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                     (said, said `isInfixOf` ranSaid ran) `shouldBe` (said, True)
                 -- what the blueprint cannot derive is not printed as if it were a policy: the ordinary shape's words are absent
                 ranSaid ran `shouldSatisfy` (not . ("derives checkpoint validator" `isInfixOf`))
+                -- a blueprint that builds no such registry at all could not have deployed one with any terms: that cause is not offered
+                ranSaid ran `shouldSatisfy` (not . (otherTerms `isInfixOf`))
                 ranSaid ran `shouldSatisfy` (not . ("deployed again" `isInfixOf`))
                 ranSaid ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
                 ranSaid ran `shouldSatisfy` (not . ("<blueprint-file>" `isInfixOf`))
@@ -458,6 +469,15 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 ranSaid ran `shouldSatisfy` (not . ("deployed again" `isInfixOf`))
                 ranSaid ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
                 ranOpened ran `shouldBe` 0
+            it (operation <> ": a registry deployed with a claim window of 40 seconds is refused by name, the sentence naming other terms than the release's as a cause") $ do
+                world <- shortClaimWindowWorld
+                access <- worldDerivationAccess world
+                path <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                ran <- run (resolverOverAccess access) world path
+                ranCode ran `shouldBe` exitCodeOf ClientRefusal
+                forM_ ["registry-predates-attestation", "derives checkpoint validator", "pass the matching one", otherTerms, "which this version does not act on", "Nothing was built or sent."] $ \said ->
+                    (said, said `isInfixOf` ranSaid ran) `shouldBe` (said, True)
+                ranOpened ran `shouldBe` 0
             it (operation <> ": a blueprint that cannot be read is refused by name before the chain is asked and with nothing spent") $ do
                 world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
                 ran <- run (trapResolver "the resolver was asked although the blueprint cannot be read") world "/nonexistent/plutus.json"
@@ -474,6 +494,16 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 if ranOpened ran == 1 then pure () else expectationFailure ("the provider was not asked for; the command said: " <> ranSaid ran)
                 ranSaid ran `shouldSatisfy` (not . ("registry-unresolved" `isInfixOf`))
                 ranSaid ran `shouldSatisfy` (not . ("registry-predates-attestation" `isInfixOf`))
+
+-- | What the refusal says of a registry deployed with other terms than the release's.
+otherTerms :: String
+otherTerms = "with checkpoint terms other than this release's (the claim window is one of them)"
+
+-- | A registry of the release's blueprint and terms, except that a suspension claim can be settled 40 seconds after it opens.
+shortClaimWindowWorld :: IO World
+shortClaimWindowWorld = releaseWorldWith shortened Nothing "KERI_ATTESTED_BLUEPRINT"
+  where
+    shortened terms = terms{termsClaim = (termsClaim terms){claimWindowMilliseconds = 40_000}}
 
 -- | The script hash a published reference names.
 scriptHashOf :: ScriptReference -> ScriptHash

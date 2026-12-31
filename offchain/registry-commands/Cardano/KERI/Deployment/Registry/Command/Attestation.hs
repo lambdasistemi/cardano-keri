@@ -29,6 +29,7 @@ module Cardano.KERI.Deployment.Registry.Command.Attestation (
 
 import Cardano.KERI.AID.Freshness (Attestation (..), Keys (..), PresentedAttestation (..))
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
+import Cardano.KERI.Deployment.Registry.Addresses (hidingAddresses)
 import Cardano.KERI.Deployment.Registry.Attestation (
     AttestationFailure (..),
     AttestationRefusal (..),
@@ -76,6 +77,7 @@ import Cardano.KERI.Deployment.Registry.Files (
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
+import Cardano.KERI.Deployment.Registry.SessionReads (readWords)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment, seedOf)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, refusedWithPlanned, textFields)
@@ -97,6 +99,7 @@ import Singular.Registry.Evidence (Evidenced (..))
 import Singular.Registry.LedgerProvider (Asset, Session (..), TipObservation (..))
 import Singular.Registry.ProviderAddress (ProviderAddress, shownAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import System.Environment (getArgs, getEnvironment)
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
 
@@ -311,7 +314,7 @@ runAttestationReadWith resolver open settings = do
                 ( \served -> do
                     let session = stoppingUnread served
                     tipObservation session >>= \case
-                        Left failure -> pure (Left ("tip-not-read: " <> show failure))
+                        Left failure -> pure (Left ("tip-not-read: " <> readWords failure))
                         Right Evidenced{value = tip} ->
                             either (Left . renderAttestationRefusal) Right
                                 <$> readAttestations
@@ -390,7 +393,9 @@ tokenNameOf spelled =
 
 -- | Stop a read by name with nothing spent: its refusal is a line on standard error and the status is 1.
 dieZero :: String -> IO a
-dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
+dieZero message = do
+    hidden <- hidingAddresses <$> getEnvironment <*> getArgs
+    hPutStrLn stderr ("ckeri: " <> hidden message) >> hPutStrLn stderr zeroSpend >> exitFailure
 
 {- | The class a stopped command ends in: node-unavailable when the provider was down and nothing had been sent, a client refusal otherwise. Each of these
 commands is one transaction: a down provider with a transaction already handed over is one of the failures that carry the attempt.

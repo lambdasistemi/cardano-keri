@@ -14,8 +14,8 @@ config:
   root: [203, 242, 156, 228, 132, 34, 35, 37]
 id: 12
 slug: cora-convicts-bob
-story: "Conviction becomes permanent through the consuming fold"
-narrative: "Conviction first leaves a pending carrier. Booking retains complete request custody; only its actual consuming fold burns and retires the key."
+story: "A convicted identifier's key becomes terminal through the consuming fold"
+narrative: "Conviction first leaves a convicted carrier. Booking retains complete request custody; only its actual consuming fold burns the token and makes the key terminal."
 params:
   D: 10
   Mc: 4
@@ -26,7 +26,7 @@ actors:
   7: "termination booker"
   42: "Alice, request refund address"
 env:
-  convictions: [{"comparison":{"tip":{"aid":11,"epoch":1,"sn":1,"keys":{"curKeys":[[11]],"curThreshold":{"count":{"required":1}},"nextKeys":[[11]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":11,"sn":0,"delegated":false,"nextKeys":[11],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[11],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/11/1"}},"rival":{"event":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/11/1"},"structureVerified":true,"signatures":[{"signer":11,"event":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/11/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":105}},{"comparison":{"tip":{"aid":12,"epoch":1,"sn":1,"keys":{"curKeys":[[12]],"curThreshold":{"count":{"required":1}},"nextKeys":[[12]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":12,"sn":0,"delegated":false,"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/12/1"}},"rival":{"event":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/12/1"},"structureVerified":true,"signatures":[{"signer":12,"event":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/12/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":106}},{"comparison":{"tip":{"aid":13,"epoch":1,"sn":1,"keys":{"curKeys":[[13]],"curThreshold":{"count":{"required":1}},"nextKeys":[[13]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":13,"sn":0,"delegated":false,"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/13/1"}},"rival":{"event":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[14],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/13/1"},"structureVerified":true,"signatures":[{"signer":13,"event":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[14],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/13/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":107}}]
+  convictions: [{"comparison":{"tip":{"profile":"abandoned","aid":11,"epoch":1,"sn":1,"keys":{"curKeys":[[11]],"curThreshold":{"count":{"required":1}},"nextKeys":[[11]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":11,"sn":0,"delegated":false,"nextKeys":[11],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[11],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/11/1"}},"rival":{"event":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/11/1"},"structureVerified":true,"signatures":[{"signer":11,"event":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/11/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":105}},{"comparison":{"tip":{"profile":"abandoned","aid":12,"epoch":1,"sn":1,"keys":{"curKeys":[[12]],"curThreshold":{"count":{"required":1}},"nextKeys":[[12]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":12,"sn":0,"delegated":false,"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/12/1"}},"rival":{"event":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/12/1"},"structureVerified":true,"signatures":[{"signer":12,"event":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/12/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":106}},{"comparison":{"tip":{"profile":"abandoned","aid":13,"epoch":1,"sn":1,"keys":{"curKeys":[[13]],"curThreshold":{"count":{"required":1}},"nextKeys":[[13]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":13,"sn":0,"delegated":false,"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/13/1"}},"rival":{"event":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[14],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/13/1"},"structureVerified":true,"signatures":[{"signer":13,"event":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[14],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/13/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":107}}]
   bookings: [{"identity":100,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}},{"identity":300,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}}]
   convictionTransactions: [{"output":{"index":0,"tx":105},"observation":{"input":{"tx":103,"index":0},"transaction":{"spent":[{"tx":103,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":54002556},1],[{"policy":53,"name":54002556},1]]}}},{"output":{"index":0,"tx":106},"observation":{"input":{"tx":104,"index":0},"transaction":{"spent":[{"tx":104,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":54526844},1],[{"policy":53,"name":54526844},1]]}}},{"output":{"index":0,"tx":107},"observation":{"input":{"tx":105,"index":0},"transaction":{"spent":[{"tx":105,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":55051132},1],[{"policy":53,"name":55051132},1]]}}}]
 step:
@@ -141,7 +141,7 @@ step:
         state:
           bindings:
             - [11, 0]
-          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
           config:
             activePolicy: 8
             applicationPolicy: 7
@@ -182,7 +182,7 @@ step:
         state:
           bindings:
             - [11, 0]
-          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
           config:
             activePolicy: 8
             applicationPolicy: 7
@@ -229,7 +229,7 @@ step:
           singularTags: [{"registryId":9,"token":{"name":11,"policy":8}}]
           submittedAt: null
         trieReadyTagsMinted: [{"name":"5600603241348410377","policy":9}]
-        pendingReference:
+        convictedReference:
           index: 0
           tx: 105
         position:
@@ -340,7 +340,7 @@ step:
 fork:
   id: control-6-key-exists
   at: 5
-  title: "Try registering the permanently retired AID again"
+  title: "Try registering the AID whose key is terminal again"
   expectFinal:
     bindings:
       - [11, 0]
@@ -473,7 +473,7 @@ fork:
   expectFinal:
     bindings:
       - [11, 0]
-    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
     config:
       activePolicy: 8
       applicationPolicy: 7
@@ -493,7 +493,7 @@ fork:
       - [11,{"known":{"s":"active"}}]
   step:
     env:
-      convictions: [{"comparison":{"rival":{"event":{"adds":[],"aid":11,"cuts":[],"extension":[99],"keys":[2],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"alternative"},"receipts":[{"event":{"adds":[],"aid":11,"cuts":[],"extension":[99],"keys":[2],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"alternative"},"signer":10,"verified":true}],"signatures":[{"event":{"adds":[],"aid":11,"cuts":[],"extension":[99],"keys":[2],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"alternative"},"signer":2,"verified":true}],"structureVerified":true},"tip":{"aid":11,"epoch":1,"keys":{"curKeys":[[1]],"curThreshold":{"count":{"required":1}},"nextKeys":[[4]],"nextThreshold":{"count":{"required":1}},"toad":1,"witnesses":[[10]]},"previous":{"aid":11,"delegated":false,"nextKeys":[1,2],"nextThreshold":{"count":{"required":1}},"sn":0,"witnesses":[10]},"sn":1,"writer":{"adds":[],"aid":11,"cuts":[],"extension":[],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"first"}}},"output":{"index":0,"tx":105}}]
+      convictions: [{"comparison":{"rival":{"event":{"adds":[],"aid":11,"cuts":[],"extension":[99],"keys":[2],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"alternative"},"receipts":[{"event":{"adds":[],"aid":11,"cuts":[],"extension":[99],"keys":[2],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"alternative"},"signer":10,"verified":true}],"signatures":[{"event":{"adds":[],"aid":11,"cuts":[],"extension":[99],"keys":[2],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"alternative"},"signer":2,"verified":true}],"structureVerified":true},"tip":{"profile":"abandoned","aid":11,"epoch":1,"keys":{"curKeys":[[1]],"curThreshold":{"count":{"required":1}},"nextKeys":[[4]],"nextThreshold":{"count":{"required":1}},"toad":1,"witnesses":[[10]]},"previous":{"aid":11,"delegated":false,"nextKeys":[1,2],"nextThreshold":{"count":{"required":1}},"sn":0,"witnesses":[10]},"sn":1,"writer":{"adds":[],"aid":11,"cuts":[],"extension":[],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"first"}}},"output":{"index":0,"tx":105}}]
       bookings: [{"identity":100,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}},{"identity":300,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}}]
       convictionTransactions: [{"output":{"index":0,"tx":105},"observation":{"input":{"tx":103,"index":0},"transaction":{"spent":[{"tx":103,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":54002556},1],[{"policy":53,"name":54002556},1]]}}}]
     now: 0
@@ -517,7 +517,7 @@ fork:
           state:
             bindings:
               - [11, 0]
-            carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+            carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -543,7 +543,7 @@ fork:
   expectFinal:
     bindings:
       - [11, 0]
-    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
     config:
       activePolicy: 8
       applicationPolicy: 7
@@ -563,7 +563,7 @@ fork:
       - [11,{"known":{"s":"active"}}]
   step:
     env:
-      convictions: [{"comparison":{"rival":{"event":{"adds":[11],"aid":11,"cuts":[10],"extension":[99],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"seals"},"receipts":[{"event":{"adds":[11],"aid":11,"cuts":[10],"extension":[99],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"seals"},"signer":11,"verified":true}],"signatures":[{"event":{"adds":[11],"aid":11,"cuts":[10],"extension":[99],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"seals"},"signer":1,"verified":true}],"structureVerified":true},"tip":{"aid":11,"epoch":1,"keys":{"curKeys":[[1]],"curThreshold":{"count":{"required":1}},"nextKeys":[[4]],"nextThreshold":{"count":{"required":1}},"toad":1,"witnesses":[[10]]},"previous":{"aid":11,"delegated":false,"nextKeys":[1,2],"nextThreshold":{"count":{"required":1}},"sn":0,"witnesses":[10]},"sn":1,"writer":{"adds":[],"aid":11,"cuts":[],"extension":[],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"first"}}},"output":{"index":0,"tx":105}}]
+      convictions: [{"comparison":{"rival":{"event":{"adds":[11],"aid":11,"cuts":[10],"extension":[99],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"seals"},"receipts":[{"event":{"adds":[11],"aid":11,"cuts":[10],"extension":[99],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"seals"},"signer":11,"verified":true}],"signatures":[{"event":{"adds":[11],"aid":11,"cuts":[10],"extension":[99],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"seals"},"signer":1,"verified":true}],"structureVerified":true},"tip":{"profile":"abandoned","aid":11,"epoch":1,"keys":{"curKeys":[[1]],"curThreshold":{"count":{"required":1}},"nextKeys":[[4]],"nextThreshold":{"count":{"required":1}},"toad":1,"witnesses":[[10]]},"previous":{"aid":11,"delegated":false,"nextKeys":[1,2],"nextThreshold":{"count":{"required":1}},"sn":0,"witnesses":[10]},"sn":1,"writer":{"adds":[],"aid":11,"cuts":[],"extension":[],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"first"}}},"output":{"index":0,"tx":105}}]
       bookings: [{"identity":100,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}},{"identity":300,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}}]
       convictionTransactions: [{"output":{"index":0,"tx":105},"observation":{"input":{"tx":103,"index":0},"transaction":{"spent":[{"tx":103,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":54002556},1],[{"policy":53,"name":54002556},1]]}}}]
     now: 0
@@ -587,7 +587,7 @@ fork:
           state:
             bindings:
               - [11, 0]
-            carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+            carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -613,7 +613,7 @@ fork:
   expectFinal:
     bindings:
       - [11, 0]
-    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+    carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
     config:
       activePolicy: 8
       applicationPolicy: 7
@@ -633,7 +633,7 @@ fork:
       - [11,{"known":{"s":"active"}}]
   step:
     env:
-      convictions: [{"comparison":{"rival":{"event":{"adds":[],"aid":11,"cuts":[],"extension":[1],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":2}},"witnessThreshold":1,"eventDigest":"exact-key-rival"},"receipts":[{"event":{"adds":[],"aid":11,"cuts":[],"extension":[1],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":2}},"witnessThreshold":1,"eventDigest":"exact-key-rival"},"signer":10,"verified":true}],"signatures":[{"event":{"adds":[],"aid":11,"cuts":[],"extension":[1],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":2}},"witnessThreshold":1,"eventDigest":"exact-key-rival"},"signer":1,"verified":true}],"structureVerified":true},"tip":{"aid":11,"epoch":1,"keys":{"curKeys":[[1]],"curThreshold":{"count":{"required":1}},"nextKeys":[[4]],"nextThreshold":{"count":{"required":1}},"toad":1,"witnesses":[[10]]},"previous":{"aid":11,"delegated":false,"nextKeys":[1,2],"nextThreshold":{"count":{"required":1}},"sn":0,"witnesses":[10]},"sn":1,"writer":{"adds":[],"aid":11,"cuts":[],"extension":[],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"first"}}},"output":{"index":0,"tx":105}}]
+      convictions: [{"comparison":{"rival":{"event":{"adds":[],"aid":11,"cuts":[],"extension":[1],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":2}},"witnessThreshold":1,"eventDigest":"exact-key-rival"},"receipts":[{"event":{"adds":[],"aid":11,"cuts":[],"extension":[1],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":2}},"witnessThreshold":1,"eventDigest":"exact-key-rival"},"signer":10,"verified":true}],"signatures":[{"event":{"adds":[],"aid":11,"cuts":[],"extension":[1],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":2}},"witnessThreshold":1,"eventDigest":"exact-key-rival"},"signer":1,"verified":true}],"structureVerified":true},"tip":{"profile":"abandoned","aid":11,"epoch":1,"keys":{"curKeys":[[1]],"curThreshold":{"count":{"required":1}},"nextKeys":[[4]],"nextThreshold":{"count":{"required":1}},"toad":1,"witnesses":[[10]]},"previous":{"aid":11,"delegated":false,"nextKeys":[1,2],"nextThreshold":{"count":{"required":1}},"sn":0,"witnesses":[10]},"sn":1,"writer":{"adds":[],"aid":11,"cuts":[],"extension":[],"keys":[1],"kind":"rotation","nextKeys":[4],"nextThreshold":{"count":{"required":1}},"priorDigest":50,"sn":1,"threshold":{"count":{"required":1}},"witnessThreshold":1,"eventDigest":"first"}}},"output":{"index":0,"tx":105}}]
       bookings: [{"identity":100,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}},{"identity":300,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}}]
       convictionTransactions: [{"output":{"index":0,"tx":105},"observation":{"input":{"tx":103,"index":0},"transaction":{"spent":[{"tx":103,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":54002556},1],[{"policy":53,"name":54002556},1]]}}}]
     now: 0

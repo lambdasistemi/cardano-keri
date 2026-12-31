@@ -87,7 +87,8 @@ write_fake() {
   local extra=${3:-}
 
   {
-    echo '#!/usr/bin/env bash'
+    # the running bash by its path, and "$BASH" "$0" below: the nix build sandbox has no /usr/bin/env
+    echo "#!$BASH"
     echo 'set -euo pipefail'
     printf 'top_commands=%q\n' "$top_commands"
     printf 'extra=%q\n' "$extra"
@@ -142,8 +143,8 @@ self_test() {
 
   check_no_loss "$good"
   check_no_leak "$good"
-  expect_failure "missing retained top-level capability 'checkpoint'" "$0" --no-loss "$loss"
-  expect_failure "excluded REPL affordance leaked as top-level command 'help'" "$0" --no-leak "$leak"
+  expect_failure "missing retained top-level capability 'checkpoint'" "$BASH" "$0" --no-loss "$loss"
+  expect_failure "excluded REPL affordance leaked as top-level command 'help'" "$BASH" "$0" --no-leak "$leak"
   echo "follower-capability self-test: PASS (no-loss and no-leak controls both rejected their mutation)"
 }
 

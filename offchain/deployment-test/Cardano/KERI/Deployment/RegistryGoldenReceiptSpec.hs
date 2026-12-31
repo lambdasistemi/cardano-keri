@@ -30,18 +30,18 @@ import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..))
 import Cardano.KERI.Deployment.Registry.Return (ReturnEvent (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), textFields)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, openerOver, runCaptured, withSetup)
+import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, liveProvider, openerOver, runCaptured, withSetup, writerReading)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, quoted, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider, withheldSentence)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (AssetName (..))
 import Cardano.Ledger.TxIn (TxId (..))
 import Control.Exception (throwIO)
-import Control.Monad (forM, unless)
+import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson (Value (..), eitherDecodeStrict', object, (.=))
 import Data.Aeson.Encode.Pretty (encodePretty)
 import Data.ByteString qualified as BS
@@ -51,14 +51,14 @@ import Data.Char (isSpace)
 import Data.Either (fromRight)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf)
-import Data.Maybe (fromJust)
+import Data.Maybe (fromJust, fromMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), ReadFailure (..), Session (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), ReadFailure (..), Session (..), WithheldText (..))
 import System.Directory (listDirectory, withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
@@ -141,7 +141,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 outcome <- withCurrentDirectory directory (ended (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory)))
                 golden "deploy-success" (actualOf [(directory, "<directory>")] outcome)
-        it "a deployment asked for no file: the content of both in the receipt and no file written, exit 0" $
+        it "a deployment asked for no file: the content of both in the receipt and only the settings file written, exit 0" $
             withSystemTempDirectory "golden-deploy-no-files" $ \directory -> do
                 blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
                 chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})
@@ -149,7 +149,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 outcome <- withCurrentDirectory directory (ended (runRegistryDeployWith (scriptedDeployWriter opener) settings))
                 golden "deploy-success-no-files" (actualOf [(directory, "<directory>")] outcome)
-                listDirectory directory `shouldReturn` []
+                listDirectory directory `shouldReturn` ["singular.json"]
         it "a blueprint that is not there: the receipt of a client refusal, exit 10" $
             withSystemTempDirectory "golden-deploy-refused" $ \directory -> do
                 chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})
@@ -164,7 +164,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 (registerOpener, _) <- openerOver noFaults world walletAddress
                 outcomes <- forM [single, single] $ \export ->
                     withCurrentDirectory (setupDirectory setup) $
-                        ended (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgKliExport = export})
+                        ended (runRegistryRegisterWith (worldResolver world) (writerReading (liveProvider world) registerOpener) (setupRegister setup){rgKliExport = export})
                 (firstCode, firstOut) <- maybe (fail "no booking was made") pure (case outcomes of o : _ -> Just o; [] -> Nothing)
                 golden "register-success" (actualOf [] (firstCode, firstOut))
                 booking <- printed "booking-output" firstOut
@@ -458,6 +458,32 @@ spec = describe "the receipt and the exit status of each registry command, succe
             (code, out) <- advanceOver (\session -> session{tokenPath = \(policy, _) checkpoints -> tokenPath session (policy, AssetName (SBS.toShort "no such token")) checkpoints})
             code `shouldBe` exitCodeOf ClientRefusal
             fmap ("no producing transaction found" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+        -- what a person is told: an unread provider and a refusing one, each in words, without the names of the program
+        let history failure session = session{tokenPath = \_ _ -> pure (Left failure)}
+            archive failure session = session{transactions = \_ -> pure (Left failure)}
+            unanswered = HistoryReadFailure (ProviderUnavailable (WithheldText "no route to https://host.invalid?token=ab12cd"))
+            internalNames = ["AtFoldTransaction", "AtBookingTransaction", "ProviderRefused", "ProviderUnreachable", "ProviderUnavailable", "HistoryReadFailure", "BackendReadFailure", "HistoryWalkRefused", "NoProducingTransaction", "WithheldText"]
+            saidTo tweak exit = do
+                (code, out) <- advanceOver tweak
+                code `shouldBe` exitCodeOf exit
+                let why = fromMaybe "" (receiptField "reason" out)
+                filter (`isInfixOf` why) internalNames `shouldBe` []
+                why `shouldSatisfy` (\text -> not ("ab12cd" `isInfixOf` text || "host.invalid" `isInfixOf` text))
+                -- an outage names no output either: a refusal keeps the header every advance refusal has
+                when (exit == NodeUnavailable) (why `shouldSatisfy` (not . ("TxIn" `isInfixOf`)))
+                pure why
+        forM_ [("of the checkpoint token", history unanswered, "fold-transaction"), ("of the booking", archive unanswered, "booking-transaction")] $ \(name, tweak, link) ->
+            it ("a provider that does not answer the history " <> name <> ": it could not be read, and no refusal is stated as a fact") $ do
+                why <- saidTo tweak NodeUnavailable
+                why
+                    `shouldBe` ("ckeri: registry advance stopped, the provider could not be read: the read of the " <> link <> " failed: " <> withheldSentence <> "\nnothing was submitted; nothing was spent\nthe live checkpoint output is where it was\n")
+        it "a history the provider's backend fails to give: it could not be read, with the backend's own words" $ do
+            why <- saidTo (history (HistoryReadFailure (BackendReadFailure "the provider is down"))) NodeUnavailable
+            why `shouldSatisfy` (("the provider could not be read: the read of the fold-transaction failed: the history could not be read; " <> quoted "the provider is down") `isInfixOf`)
+            why `shouldSatisfy` (not . ("refused" `isInfixOf`))
+        it "a history the provider refuses to walk: it refused the read, a client refusal" $ do
+            why <- saidTo (history (HistoryWalkRefused "the walk passed its ceiling")) ClientRefusal
+            why `shouldSatisfy` ("the provider refused the read of the fold-transaction: the walk of the token's history was refused; the history reader said: \"the walk passed its ceiling\"" `isInfixOf`)
     describe "the fields of a receipt are the pairs the renderers make" $ do
         let txId = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x2a))))
         it "a value that holds a colon and a space is kept whole under its own label" $

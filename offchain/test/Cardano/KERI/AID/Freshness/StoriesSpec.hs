@@ -56,11 +56,11 @@ unweighted1 = Constr 0 [I 1]
 keys :: Integer -> Keys
 keys n = Keys [key n] unweighted1
 
--- | The version 2 Live datum of a checkpoint at @sn@, holding @cur@ and @next@.
+-- | The version 2 live-checkpoint datum of a checkpoint at @sn@, holding @cur@ and @next@.
 checkpoint :: Integer -> Integer -> Integer -> Data
 checkpoint sn cur next =
     checkpointDatumToData . V2 $
-        Live
+        CheckpointLive
             { lvAid = aid
             , lvSn = sn
             , lvEpoch = 0
@@ -80,9 +80,9 @@ checkpoint sn cur next =
                     }
             }
 
--- | A termination-pending datum: a checkpoint that decodes as no Live checkpoint (Lean @checkpointState = none@).
-pendingCheckpoint :: Data
-pendingCheckpoint = checkpointDatumToData . V2 $ TerminationPending{tpAid = aid, tpSn = 3, tpEpoch = 0}
+-- | A convicted datum: a checkpoint that decodes as no live-checkpoint checkpoint (Lean @checkpointState = none@).
+convictedCheckpoint :: Data
+convictedCheckpoint = checkpointDatumToData . V2 $ CheckpointConvicted{tpAid = aid, tpSn = 3, tpEpoch = 0}
 
 {- | The attestation of the stories: latest event 4, establishment event @ee@, keys 11 and 12, oldest reply at
 1_000_000, three witnesses.
@@ -125,7 +125,7 @@ judge = fresh consumer
 -- ---------------------------------------------------------------------
 
 {- | The eight flags of Lean @fresh@: requirement present (otherwise accepted outright), attestation presented,
-minted, checkpoint decodes as Live, names the checkpoint, is the latest event, count suffices, not too old.
+minted, checkpoint decodes as CheckpointLive, names the checkpoint, is the latest event, count suffices, not too old.
 -}
 data Clauses = Clauses
     { required, presented, minted, decodes, names, latest, enough, young :: Bool
@@ -159,7 +159,7 @@ realise c =
         (LatestEvent 4 (Just (key (if latest c then 404 else 405))))
         (if young c then 1_060_000 else 1_060_001)
         (if presented c then Just p else Nothing)
-        (if decodes c then checkpoint (if names c then 3 else 2) 11 12 else pendingCheckpoint)
+        (if decodes c then checkpoint (if names c then 3 else 2) 11 12 else convictedCheckpoint)
         [heldToken p 0 False | minted c]
   where
     p = facts 3
@@ -206,7 +206,7 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
     describe "no requirement accepts" $
         it "Given no requirement, When presented nothing, a garbage checkpoint and no token, Then accepted" $ do
             judge Nothing Establishment 0 Nothing (I 7) [] `shouldBe` Right ()
-            judge Nothing (LatestEvent 9 Nothing) 999_999_999 (Just (facts 0)) pendingCheckpoint [] `shouldBe` Right ()
+            judge Nothing (LatestEvent 9 Nothing) 999_999_999 (Just (facts 0)) convictedCheckpoint [] `shouldBe` Right ()
     describe "one_attestation_two_maximum_ages" $
         it "Given one held attestation, When two consumers with different maximum ages judge it at one upper bound, Then the larger accepts and the smaller refuses as too old" $ do
             let p = facts 3
@@ -279,16 +279,16 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
             walletFresh consumer 5 1_200_000 (Just p) cp [heldToken single 0 False] `shouldBe` Left NotMinted
             walletFresh consumer 5 1_200_000 (Just single) cp [heldToken single 0 False] `shouldBe` Right ()
             judge (require 2 600_000) Establishment 1_200_000 (Just single) cp [heldToken single 0 False] `shouldBe` Left TooFewWitnesses
-    describe "the checkpoint is read as a Live datum, totally" $ do
+    describe "the checkpoint is read as a live-checkpoint datum, totally" $ do
         let p = facts 3
             held = [heldToken p 0 False]
             live = checkpoint 3 11 12
             liveFields = case live of
                 Constr 1 [Constr 0 fs] -> fs
-                _ -> error "not a Live datum"
+                _ -> error "not a live-checkpoint datum"
             replaceKeys k = case live of
                 Constr 1 [Constr 0 fs] -> Constr 1 [Constr 0 (take 8 fs <> [k])]
-                _ -> error "not a Live datum"
+                _ -> error "not a live-checkpoint datum"
             garbage =
                 [ I 7
                 , B (BS.pack [0xab, 0xcd])
@@ -298,18 +298,18 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
                 , Constr 1 [live, live]
                 , replaceKeys (I 99)
                 , Constr 0 [Constr 0 liveFields]
-                , pendingCheckpoint
+                , convictedCheckpoint
                 ]
-        it "Given a datum that is no version 2 Live datum or is malformed anywhere, When judged, Then no checkpoint state, never an abort" $ do
+        it "Given a datum that is no version 2 live-checkpoint datum or is malformed anywhere, When judged, Then no checkpoint state, never an abort" $ do
             [g | g <- garbage, judge (require 0 1_000_000_000) Establishment 1_000_000 (Just p) g held /= Left NotCheckpointState] `shouldBe` []
             judge (require 0 1_000_000_000) Establishment 1_000_000 (Just p) live held `shouldBe` Right ()
-        it "Given a termination-pending checkpoint at the attestation's own position and facts naming empty key sets, however the threshold is written, When judged with the token held, Then refused as not naming the checkpoint state" $ do
+        it "Given a convicted checkpoint at the attestation's own position and facts naming empty key sets, however the threshold is written, When judged with the token held, Then refused as not naming the checkpoint state" $ do
             let a = paAttestation p
                 degenerate threshold = p{paAttestation = a{atK = Keys [] threshold, atN = Keys [] threshold}}
                 thresholds = [I 0, I 1, Constr 0 [I 0], Constr 0 [I 1], List [], B BS.empty]
             [ threshold
               | threshold <- thresholds
-              , judge (require 0 1_000_000_000) Establishment 1_000_000 (Just (degenerate threshold)) pendingCheckpoint [heldToken (degenerate threshold) 0 False]
+              , judge (require 0 1_000_000_000) Establishment 1_000_000 (Just (degenerate threshold)) convictedCheckpoint [heldToken (degenerate threshold) 0 False]
                     /= Left NotCheckpointState
               ]
                 `shouldBe` []

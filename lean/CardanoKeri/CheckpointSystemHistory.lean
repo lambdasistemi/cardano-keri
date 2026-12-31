@@ -24,37 +24,37 @@ theorem reachable_has_system_history {p : Params} {env : SystemEnv} {s : Sys}
 
 /-- A conviction of this identifier and key state inside one system edge.
 The conviction transaction consumes the live input of this identifier, the local step enters
-pending at its key state, and the system consumes its open commitment. -/
+the convicted state at its key state, and the system consumes its open commitment. -/
 def ConvictionEdge (p : Params) (env : SystemEnv) (aid : AID) (key : KeyState)
     (before after : Sys) : Prop :=
   ∃ live now payee commitment flow,
-    before.states aid = .present live ∧ live.hash = key ∧
-    Step p (env aid) (.convict payee commitment) now (.present live) flow (.terminationPending key) ∧
+    before.states aid = .checkpointLive live ∧ live.hash = key ∧
+    Step p (env aid) (.convict payee commitment) now (.checkpointLive live) flow (.checkpointConvicted key) ∧
     (before.revealOpen aid (.convict payee commitment) ∧ before.comparisonMatchesWriter (env aid) aid = true) ∧
-    after = (before.set aid (.terminationPending key) none ((env aid).convictionSpend key.epoch key.sn)).retireRevealed (.convict payee commitment)
+    after = (before.set aid (.checkpointConvicted key) none ((env aid).convictionSpend key.epoch key.sn)).retireRevealed (.convict payee commitment)
 
-private theorem pending_step_origin {p : Params} {env : SystemEnv} {before after : Sys}
+private theorem checkpoint_convicted_step_origin {p : Params} {env : SystemEnv} {before after : Sys}
     {aid : AID} {key : KeyState} (step : SysStep p env before after)
-    (pending : after.states aid = .terminationPending key) :
-    (before.states aid = .terminationPending key ∧ after.convictions aid = before.convictions aid) ∨ ConvictionEdge p env aid key before after := by
+    (pending : after.states aid = .checkpointConvicted key) :
+    (before.states aid = .checkpointConvicted key ∧ after.convictions aid = before.convictions aid) ∨ ConvictionEdge p env aid key before after := by
   cases step with
   | register event =>
     obtain ⟨subject, now, refund, pool, flow, st, rp, re, cfg, receipt, booking, origin,
       _, _, registered, _, _, rfl⟩ := event
     by_cases same : aid = subject
     · subst subject
-      have target : st = .terminationPending key := by simpa [Sys.installOrigin, Sys.set] using pending
+      have target : st = .checkpointConvicted key := by simpa [Sys.installOrigin, Sys.set] using pending
       subst st
-      obtain ⟨_, _, _, _, impossible, _⟩ := pending_only_by_conviction _ _ registered
+      obtain ⟨_, _, _, _, impossible, _⟩ := checkpoint_convicted_only_by_conviction _ _ registered
       contradiction
     · exact Or.inl ⟨by simpa [Sys.installOrigin, Sys.set, same] using pending, by simp [Sys.installOrigin, Sys.set, same]⟩
   | «local» event =>
     obtain ⟨subject, action, now, flow, st, _, executed, opened, rfl⟩ := event
     by_cases same : aid = subject
     · subst subject
-      have target : st = .terminationPending key := by simpa [Sys.set] using pending
+      have target : st = .checkpointConvicted key := by simpa [Sys.set] using pending
       subst st
-      obtain ⟨l, payee, c, wasLive, rfl, _, _, atKey⟩ := pending_only_by_conviction _ _ executed
+      obtain ⟨l, payee, c, wasLive, rfl, _, _, atKey⟩ := checkpoint_convicted_only_by_conviction _ _ executed
       rw [wasLive] at executed
       exact Or.inr ⟨l, now, payee, c, flow, wasLive, atKey, executed, ⟨opened.1, by
         simpa [Sys.localWriter] using opened.2⟩, by simp [State.producingSpend]⟩
@@ -79,17 +79,17 @@ private theorem pending_step_origin {p : Params} {env : SystemEnv} {before after
     exact Or.inl ⟨pending, rfl⟩
 
 /-- Given an execution from system initialization, when an identifier is
-pending at a particular key state, then an edge of that very execution
+convicted at a particular key state, then an edge of that very execution
 convicted the same identifier's live checkpoint at that exact key state. -/
-theorem pending_spend_in_system_history {p : Params} {env : SystemEnv}
+theorem checkpoint_convicted_has_spend_in_system_history {p : Params} {env : SystemEnv}
     {d : Deployment} {edges : List (Sys × Sys)} {s : Sys} {aid : AID} {key : KeyState}
-    (history : SystemHistory p env d edges s) (pending : s.states aid = .terminationPending key) :
+    (history : SystemHistory p env d edges s) (pending : s.states aid = .checkpointConvicted key) :
     ∃ before after, (before, after) ∈ edges ∧ ConvictionEdge p env aid key before after ∧
       s.convictions aid = (env aid).convictionSpend key.epoch key.sn := by
   induction history with
   | init => cases pending
   | step previous step ih =>
-    rcases pending_step_origin step pending with inherited | produced
+    rcases checkpoint_convicted_step_origin step pending with inherited | produced
     · obtain ⟨before, after, mem, edge, same⟩ := ih inherited.1
       exact ⟨before, after, List.mem_cons_of_mem _ mem, edge, inherited.2.trans same⟩
     · refine ⟨_, _, List.mem_cons_self, produced, ?_⟩
@@ -97,11 +97,11 @@ theorem pending_spend_in_system_history {p : Params} {env : SystemEnv}
       simp [Sys.set]
 
 
-/-- Given a pending state on a system path, a conviction in that path produced it. -/
-theorem pending_conviction_in_system_history {p env d edges s aid key}
-    (history : SystemHistory p env d edges s) (pending : s.states aid = .terminationPending key) :
+/-- Given a convicted state on a system path, a conviction in that path produced it. -/
+theorem checkpoint_convicted_has_conviction_in_system_history {p env d edges s aid key}
+    (history : SystemHistory p env d edges s) (pending : s.states aid = .checkpointConvicted key) :
     ∃ before after, (before, after) ∈ edges ∧ ConvictionEdge p env aid key before after := by
-  obtain ⟨before, after, member, edge, _⟩ := pending_spend_in_system_history history pending
+  obtain ⟨before, after, member, edge, _⟩ := checkpoint_convicted_has_spend_in_system_history history pending
   exact ⟨before, after, member, edge⟩
 
 private theorem history_snapshots {p env d edges s} (history : SystemHistory p env d edges s) :
@@ -116,7 +116,7 @@ indexed output and the same full comparison, including the rival evidence. -/
 theorem booking_uses_producing_spend {p env d edges s next aid association}
     (history : SystemHistory p env d edges s) (book : BookingEvent s next)
     (empty : s.pending aid = none) (installed : next.pending aid = some association) :
-    s.states aid = .terminationPending association.keyState ∧
+    s.states aid = .checkpointConvicted association.keyState ∧
     ∃ observed before after,
       (before, after) ∈ edges ∧ ConvictionEdge p env aid association.keyState before after ∧
       (env aid).convictionSpend association.keyState.epoch association.keyState.sn = some observed ∧
@@ -134,7 +134,7 @@ theorem booking_uses_producing_spend {p env d edges s next aid association}
   cases same
   simp [Sys.associate] at installed
   subst association
-  obtain ⟨before, after, member, edge, read⟩ := pending_spend_in_system_history history pending
+  obtain ⟨before, after, member, edge, read⟩ := checkpoint_convicted_has_spend_in_system_history history pending
   refine ⟨pending, ?_⟩
   unfold bookingSharesConviction at shared
   cases found : s.convictions aid with
@@ -209,7 +209,7 @@ def RecordedConviction (p : Params) (env : SystemEnv) (edges : List (Sys × Sys)
       association.entry.payload.spend = ⟨observed.output, aid, association.keyState⟩ ∧
       CheckpointConviction.accepts observed.comparison.tip observed.comparison.rival = true
 
-/-- Given a system history and its matching executed retirement fold, when the
+/-- Given a system history and its matching executed terminating fold, when the
 registry consumes this identifier's request, the exact entry at the spent
 reference names the output, position and rival of a conviction in the same
 history. The fold removes the request and records the terminal leaf. -/
@@ -234,12 +234,13 @@ theorem terminal_fold_traces_to_conviction {p env d edges s aid} {association : 
   cases selected
   exact accepted
 
-/-- Given a system path and any next step that newly records conviction for
-an identifier, that very step completed an executed fold for the identifier.
-The consumed registry entry identifies its earlier accepted checkpoint spend. -/
-theorem newly_retired_leaf_has_recorded_fold {p env d edges s next aid}
+/-- Given a system path and any next step on which an identifier's key newly
+becomes terminal, that very step completed an executed fold for the identifier; the
+conviction it completes was recorded earlier. The consumed registry entry identifies
+its earlier accepted checkpoint spend. -/
+theorem newly_terminal_key_has_recorded_fold {p env d edges s next aid}
     (history : SystemHistory p env d edges s) (step : SysStep p env s next)
-    (wasLive : s.leaves aid ≠ .retired) (retired : next.leaves aid = .retired) :
+    (wasLive : s.leaves aid ≠ .keyTerminal) (retired : next.leaves aid = .keyTerminal) :
     ∃ (association : PendingAssociation)
       (receipt : Registry.FoldReceipt association.origin.parameters association.origin.environment
         association.origin.configuration),
@@ -250,15 +251,15 @@ theorem newly_retired_leaf_has_recorded_fold {p env d edges s next aid}
     induction history with
     | init profile => exact .init _ profile
     | step _ event ih => exact .step ih event
-  have prior : s.states aid ≠ .convicted := by
+  have prior : s.states aid ≠ .keyTerminal := by
     intro convicted
     exact wasLive ((T8_leaf_agrees_with_state p env reach aid).trans (by rw [convicted]; rfl))
   have terminal := (T8_leaf_states p env (.step reach step) aid).2 retired
   have localTarget {action time start flow state subject}
-      (executed : Step p (env subject) action time start flow state) : state ≠ .convicted := by
+      (executed : Step p (env subject) action time start flow state) : state ≠ .keyTerminal := by
     cases executed <;> simp
   have outside {subject st} :
-      (if aid = subject then st else s.states aid) = .convicted → st ≠ .convicted → False := by
+      (if aid = subject then st else s.states aid) = .keyTerminal → st ≠ .keyTerminal → False := by
     by_cases same : aid = subject <;> simp [same, prior]
   cases step with
   | register event =>
@@ -354,7 +355,7 @@ theorem reachable_writer_qualified {p : Params} {env : SystemEnv} {s : Sys}
       exact prior
     | complete completion =>
       obtain ⟨_, _, _, _, rfl⟩ := completion
-      exact set_writers_qualified (st := .convicted) prior (by simp)
+      exact set_writers_qualified (st := .keyTerminal) prior (by simp)
     | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior
     | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior
     | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior
@@ -365,16 +366,18 @@ theorem reachable_writer_authenticated {p : Params} {env : SystemEnv} {s : Sys}
     history.authenticated aid = true :=
   WitnessProfile.authenticated (reachable_writer_qualified reachable stored)
 
-/-- Given a reachable rotated writer and the datum bound to it, when one rival
-is presented, then the conviction comparison accepts exactly KERI duplicity
-at the spent position. The writer's earlier advance establishes its validity. -/
-theorem rotated_tip_accepts_iff_duplicity {p env s aid previous writer}
+/-- Given a reachable rotated writer, the datum bound to it and a tip carrying
+this registry's rule, when one rival is presented, then the conviction
+comparison accepts exactly a KERI duplicity at the spent position that this
+registry would have admitted as the advance. -/
+theorem rotated_tip_accepts_iff_duplicity_and_admissible {p env s aid previous writer}
     (reachable : SysReach p env s) (stored : s.writers aid = some (.rotation previous writer))
     {reads : KeyReads} {tip : CheckpointConviction.Tip}
     (bound : reads.matches aid (.rotation previous writer) tip = true)
-    (rival : Duplicity.SignedEvent) :
+    (ofRegistry : tip.profile = s.witnessProfile) (rival : Duplicity.SignedEvent) :
     CheckpointConviction.accepts tip rival = true ↔
-    Duplicity.duplicityAt tip.epoch tip.sn ⟨previous.epoch + 1, previous.predecessor, writer⟩ rival = true := by
+      Duplicity.duplicityAt tip.epoch tip.sn ⟨previous.epoch + 1, previous.predecessor, writer⟩ rival = true ∧
+      s.witnessProfile.rotation previous.predecessor rival = true := by
   obtain ⟨prior, content, _, named, epoch, sn⟩ := reads.matches_history bound
   have valid := (stored_rotation_valid (reachable_writer_authenticated reachable stored)).2
   rw [rotation_replaces_previous] at prior
@@ -382,29 +385,65 @@ theorem rotated_tip_accepts_iff_duplicity {p env s aid previous writer}
   change tip.epoch = previous.epoch + 1 at epoch
   change tip.sn = writer.event.sn at sn
   change tip.aid = writer.event.aid at named
-  rw [CheckpointConviction.accepts_iff, Duplicity.duplicityAt_iff]
+  rw [CheckpointConviction.accepts_iff, Duplicity.duplicityAt_iff, ofRegistry]
   simp only [prior, Option.some.injEq, exists_eq_left', content, epoch, sn, named, valid,
     true_and]
+  have sameAid (x : Duplicity.SignedEvent) (h : Duplicity.rotationValid previous.predecessor x = true) :
+      x.event.aid = previous.predecessor.aid := by
+    simp only [Duplicity.rotationValid, Bool.and_eq_true, beq_iff_eq] at h
+    exact h.1.1.1.2
   constructor
-  · rintro ⟨_, _, same, validity, conflict⟩
-    exact ⟨validity, same, conflict⟩
-  · rintro ⟨validity, same, conflict⟩
-    have sameAid (x : Duplicity.SignedEvent) (h : Duplicity.rotationValid previous.predecessor x = true) :
-        x.event.aid = previous.predecessor.aid := by
-      simp only [Duplicity.rotationValid, Bool.and_eq_true, beq_iff_eq] at h
-      exact h.1.1.1.2
-    exact ⟨Nat.succ_ne_zero _, (sameAid writer valid).trans (sameAid rival validity).symm, same, validity, conflict⟩
+  · rintro ⟨_, _, same, admitted, conflict⟩
+    exact ⟨⟨WitnessProfile.rotation_valid admitted, same, conflict⟩, admitted⟩
+  · rintro ⟨⟨_, same, conflict⟩, admitted⟩
+    exact ⟨Nat.succ_ne_zero _,
+      (sameAid writer valid).trans (sameAid rival (WitnessProfile.rotation_valid admitted)).symm,
+      same, admitted, conflict⟩
+
+/-- Given the same in a registry with a fault bound, then accepted exactly when
+the rival is a duplicity and carries the outgoing minimum of receipts. -/
+theorem bounded_registry_accepts_iff_duplicity_and_quorum {p env s aid previous writer policy}
+    (reachable : SysReach p env s) (stored : s.writers aid = some (.rotation previous writer))
+    {reads : KeyReads} {tip : CheckpointConviction.Tip}
+    (bound : reads.matches aid (.rotation previous writer) tip = true)
+    (ofRegistry : tip.profile = s.witnessProfile) (bounded : s.witnessProfile = .joint policy)
+    (rival : Duplicity.SignedEvent) :
+    CheckpointConviction.accepts tip rival = true ↔
+      Duplicity.duplicityAt tip.epoch tip.sn ⟨previous.epoch + 1, previous.predecessor, writer⟩ rival = true ∧
+      policy.required previous.predecessor.witnesses.length ≤
+        (JointWitnessRotation.outgoing previous.predecessor rival).length := by
+  rw [rotated_tip_accepts_iff_duplicity_and_admissible reachable stored bound ofRegistry rival, bounded]
+  simp only [WitnessProfile.rotation, JointWitnessRotation.accepts, Bool.and_eq_true, decide_eq_true_eq]
+  constructor
+  · rintro ⟨duplicity, _, quorum⟩
+    exact ⟨duplicity, quorum⟩
+  · rintro ⟨duplicity, quorum⟩
+    exact ⟨duplicity, ((Duplicity.duplicityAt_iff _ _ _ _).mp duplicity).2.2.2.1, quorum⟩
+
+/-- Given the same in a registry without a bound, then accepted exactly when
+the rival is a KERI duplicity at the spent position. -/
+theorem unbounded_registry_accepts_iff_duplicity {p env s aid previous writer}
+    (reachable : SysReach p env s) (stored : s.writers aid = some (.rotation previous writer))
+    {reads : KeyReads} {tip : CheckpointConviction.Tip}
+    (bound : reads.matches aid (.rotation previous writer) tip = true)
+    (ofRegistry : tip.profile = s.witnessProfile) (unbounded : s.witnessProfile = .abandoned)
+    (rival : Duplicity.SignedEvent) :
+    CheckpointConviction.accepts tip rival = true ↔
+      Duplicity.duplicityAt tip.epoch tip.sn ⟨previous.epoch + 1, previous.predecessor, writer⟩ rival = true := by
+  rw [rotated_tip_accepts_iff_duplicity_and_admissible reachable stored bound ofRegistry rival, unbounded]
+  exact ⟨And.left, fun duplicity =>
+    ⟨duplicity, ((Duplicity.duplicityAt_iff _ _ _ _).mp duplicity).2.2.2.1⟩⟩
 
 private def WriterAt (writer : Option EventHistory) (position : KeyState) : Prop :=
   ∃ history, writer = some history ∧ history.epoch = position.epoch ∧
     history.writer.event.sn = position.sn
 
 private def LiveWriters (s : Sys) : Prop :=
-  ∀ aid live, s.states aid = .present live → WriterAt (s.writers aid) live.hash
+  ∀ aid live, s.states aid = .checkpointLive live → WriterAt (s.writers aid) live.hash
 
 /-- Given matching writers at all live identifiers, when one state is updated with its matching writer, then all live identifiers still have matching writers. -/
 private theorem set_live_writers {s : Sys} {aid state writer} (old : LiveWriters s)
-    (here : ∀ live, state = .present live →
+    (here : ∀ live, state = .checkpointLive live →
       WriterAt (writer.orElse (fun _ => s.writers aid)) live.hash) :
     LiveWriters (s.set aid state writer) := by
   intro other live found
@@ -423,7 +462,7 @@ private theorem inception_position {env : Env} {aid datum history}
 
 /-- Given the live source, when its authenticated rotation history is found, then the writer advances one epoch and records the proposed native sequence. -/
 private theorem rotation_position {s : Sys} {env aid sn history live}
-    (present : s.states aid = .present live) (found : s.rotationHistory env aid sn = some history) :
+    (present : s.states aid = .checkpointLive live) (found : s.rotationHistory env aid sn = some history) :
     WriterAt (some history) ⟨live.epoch + 1, sn⟩ := by
   unfold Sys.rotationHistory at found
   rw [present] at found
@@ -440,7 +479,7 @@ private theorem local_position {p env s aid action now flow state} (old : LiveWr
     (ordinary : ∀ refund pool, action ≠ .register refund pool)
     (executed : Step p env action now (s.states aid) flow state)
     (writer : (s.localWriter env aid action).isSome = true) :
-    ∀ live, state = .present live →
+    ∀ live, state = .checkpointLive live →
       WriterAt ((s.localWriter env aid action).join.orElse (fun _ => s.writers aid)) live.hash := by
   generalize src : s.states aid = st at executed
   cases executed <;> intro live target
@@ -498,7 +537,7 @@ private theorem reachable_live_writers {p env s} (reach : SysReach p env s) : Li
 its stored writer exists, authenticates back to that identifier's inception,
 and has exactly the epoch and native sequence of this live output. -/
 theorem live_has_authenticated_writer {p env s aid live} (reach : SysReach p env s)
-    (present : s.states aid = .present live) :
+    (present : s.states aid = .checkpointLive live) :
     ∃ history, s.writers aid = some history ∧ history.authenticated aid = true ∧
       history.epoch = live.epoch ∧ history.writer.event.sn = live.sn := by
   obtain ⟨history, stored, epoch, sn⟩ := reachable_live_writers reach aid live present
@@ -568,21 +607,22 @@ theorem reachable_writer_datum {p env s} (reach : SysReach p env s) (aid : AID) 
       exact prior
     | complete event =>
       obtain ⟨_, _, _, _, rfl⟩ := event
-      exact set_data_matches (st := .convicted) (w := none) (spend := none) prior (by intro _ _ h; contradiction)
+      exact set_data_matches (st := .keyTerminal) (w := none) (spend := none) prior (by intro _ _ h; contradiction)
     | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior
     | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior
     | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior
 
-/-- Given the reachable writer and a valid sibling with a distinct own digest
-at its sequence, each faithful key encoding constructs a tip that matches the
-system datum and accepts the comparison. Actual presentation is a later premise. -/
+/-- Given the reachable writer and a sibling with a distinct own digest at its
+sequence that this registry would have admitted, each faithful key encoding
+constructs a tip of this registry that matches the system datum and accepts the
+comparison. Actual presentation is a later premise. -/
 theorem rotated_writer_accepts_with_encoding {p env s aid live previous writer rival}
-    (reach : SysReach p env s) (present : s.states aid = .present live)
+    (reach : SysReach p env s) (present : s.states aid = .checkpointLive live)
     (stored : s.writers aid = some (.rotation previous writer))
-    (valid : Duplicity.rotationValid previous.predecessor rival = true)
+    (admitted : s.witnessProfile.rotation previous.predecessor rival = true)
     (same : writer.event.sn = rival.event.sn) (conflict : writer.event.eventDigest ≠ rival.event.eventDigest)
     {reads : KeyReads} (encoding : KeyEncoding reads) :
-    let tip := (EventHistory.rotation previous writer).datum.tip encoding live.epoch
+    let tip := (EventHistory.rotation previous writer).datum.tip encoding live.epoch s.witnessProfile
     (s.writerData aid).any (fun d => reads.matchesDatum aid live.epoch d tip) = true ∧
       (CheckpointConviction.Comparison.mk tip rival).acceptsAt live.epoch live.sn = true := by
   obtain ⟨history, existsWriter, auth, epoch, sn⟩ := live_has_authenticated_writer reach present
@@ -592,39 +632,43 @@ theorem rotated_writer_accepts_with_encoding {p env s aid live previous writer r
   have idEq : h.datum.writer.aid = aid := by
     rw [EventHistory.datum_writer]
     exact EventHistory.authenticated_aid auth
-  have matched := h.datum.matches_tip encoding live.epoch
+  have matched := h.datum.matches_tip encoding live.epoch s.witnessProfile
   rw [idEq] at matched
   constructor
   · simpa [reachable_writer_datum reach aid, stored, h] using matched
-  · have bound : reads.matches aid h (h.datum.tip encoding live.epoch) = true := by
+  · have bound : reads.matches aid h (h.datum.tip encoding live.epoch s.witnessProfile) = true := by
       simpa only [KeyReads.matches, h, epoch] using matched
-    have dup := (rotated_duplicity_iff_rival_valid auth same conflict).mpr valid
-    have selected := (rotated_tip_accepts_iff_duplicity reach stored bound rival).mpr
-      (by simpa only [WriterDatum.tip, ← epoch] using dup)
+    have dup := (rotated_duplicity_iff_rival_valid auth same conflict).mpr
+      (WitnessProfile.rotation_valid admitted)
+    have selected := (rotated_tip_accepts_iff_duplicity_and_admissible reach stored bound rfl rival).mpr
+      ⟨by simpa only [WriterDatum.tip, ← epoch] using dup, admitted⟩
     exact (Bool.and_eq_true_iff.mpr ⟨by simp [WriterDatum.tip, ← sn, EventHistory.datum_writer], selected⟩)
 
-/-- For every reachable live rotated writer, a valid conflict at its position
-has a matching input accepted by the decoded comparison. The construction
-requires neither a supplied matching tip nor a transaction observation. -/
+/-- For every reachable live rotated writer, a conflict at its position that
+this registry would have admitted has a matching input of this registry's rule
+accepted by the decoded comparison. The construction requires neither a
+supplied matching tip nor a transaction observation. -/
 theorem reachable_conflict_has_accepted_comparison {p env s aid live previous writer rival}
-    (reach : SysReach p env s) (present : s.states aid = .present live)
+    (reach : SysReach p env s) (present : s.states aid = .checkpointLive live)
     (stored : s.writers aid = some (.rotation previous writer))
-    (valid : Duplicity.rotationValid previous.predecessor rival = true)
+    (admitted : s.witnessProfile.rotation previous.predecessor rival = true)
     (same : writer.event.sn = rival.event.sn) (conflict : writer.event.eventDigest ≠ rival.event.eventDigest) :
-    ∃ tip, (s.writerData aid).any (fun d => KeyReads.symbolic.matchesDatum aid live.epoch d tip) = true ∧
-      (CheckpointConviction.Comparison.mk tip rival).acceptsAt live.epoch live.sn = true :=
-  ⟨_, rotated_writer_accepts_with_encoding reach present stored valid same conflict KeyEncoding.symbolic⟩
+    ∃ tip, tip.profile = s.witnessProfile ∧
+      (s.writerData aid).any (fun d => KeyReads.symbolic.matchesDatum aid live.epoch d tip) = true ∧
+      (CheckpointConviction.Comparison.mk tip rival).acceptsAt live.epoch live.sn = true := by
+  exact ⟨(EventHistory.rotation previous writer).datum.tip KeyEncoding.symbolic live.epoch s.witnessProfile,
+    rfl, rotated_writer_accepts_with_encoding reach present stored admitted same conflict KeyEncoding.symbolic⟩
 
 /-- When the convictor presents the constructed comparison at the actual
 output and the environment attests that claim, both system evidence checks
 accept. Commitment, payout and time are separate conditions of the spend. -/
 theorem presented_conflict_passes_system_comparison {p env s aid live previous writer rival}
-    (reach : SysReach p env s) (present : s.states aid = .present live)
+    (reach : SysReach p env s) (present : s.states aid = .checkpointLive live)
     (stored : s.writers aid = some (.rotation previous writer))
-    (valid : Duplicity.rotationValid previous.predecessor rival = true)
+    (admitted : s.witnessProfile.rotation previous.predecessor rival = true)
     (same : writer.event.sn = rival.event.sn) (conflict : writer.event.eventDigest ≠ rival.event.eventDigest)
     (encoding : KeyEncoding (env aid).keyReads) (output : Singular.OutRef) :
-    let tip := (EventHistory.rotation previous writer).datum.tip encoding live.epoch
+    let tip := (EventHistory.rotation previous writer).datum.tip encoding live.epoch s.witnessProfile
     let observed : Registry.Conviction := ⟨output, ⟨tip, rival⟩⟩
     (env aid).presentedSpend live.epoch live.sn = some observed →
     (env aid).attestationMinted observed = true →
@@ -635,12 +679,16 @@ theorem presented_conflict_passes_system_comparison {p env s aid live previous w
     have read : (env aid).convictionSpend live.epoch live.sn = some observed :=
       Option.filter_eq_some_iff.mpr ⟨supplied, minted⟩
     simp only [Env.comparison, read, Option.map_some]
-  obtain ⟨bound, accepted⟩ := rotated_writer_accepts_with_encoding reach present stored valid same conflict encoding
+  obtain ⟨bound, accepted⟩ :=
+    rotated_writer_accepts_with_encoding reach present stored admitted same conflict encoding
   have actual := reachable_writer_datum reach aid
   rw [stored] at actual
   constructor
-  · simpa [Sys.comparisonMatchesWriter, present, actual, selected, observed, tip] using bound
-  · simpa [Env.acceptsRival, selected, observed, tip] using accepted
+  · simp only [Sys.comparisonMatchesWriter, actual, present, Option.map_some, selected, Option.getD_some]
+    refine Bool.and_eq_true_iff.mpr ⟨decide_eq_true rfl, ?_⟩
+    simpa only [actual, Option.map_some, Option.any_some] using bound
+  · simp only [Env.acceptsRival, selected, Option.map_some, Option.getD_some]
+    exact accepted
 
 /-- Given a reachable system and the conviction edge for one key state,
 when its live input is spent, then its stored writer authenticates under
@@ -661,12 +709,16 @@ theorem conviction_compares_authenticated_writer {p env before after aid key}
       (env aid).comparison key.epoch key.sn = some comparison ∧
       (env aid).keyReads.matches aid writer comparison.tip = true ∧
       comparison.tip.epoch = key.epoch ∧ comparison.tip.sn = key.sn ∧
-      CheckpointConviction.accepts comparison.tip comparison.rival = true := by
+      CheckpointConviction.accepts comparison.tip comparison.rival = true ∧
+      comparison.tip.profile = before.witnessProfile := by
   obtain ⟨writer, stored, authenticated, pos, _⟩ := conviction_spends_authenticated_writer reach edge
   obtain ⟨live, now, payee, c, flow, present, rfl, step, ⟨_, matched⟩, _⟩ := edge
   obtain ⟨comparison, selected, epoch, sn, accepted⟩ := conviction_has_spent_tip_comparison _ _ step
-  exact ⟨writer, comparison, stored, authenticated, selected,
-    by simpa [Sys.comparisonMatchesWriter, reachable_writer_datum reach, stored, present, selected, KeyReads.matches, pos] using matched, epoch, sn, accepted⟩
+  have both : comparison.tip.profile = before.witnessProfile ∧
+      (env aid).keyReads.matches aid writer comparison.tip = true := by
+    simpa [Sys.comparisonMatchesWriter, reachable_writer_datum reach, stored, present, selected,
+      KeyReads.matches, pos] using matched
+  exact ⟨writer, comparison, stored, authenticated, selected, both.2, epoch, sn, accepted, both.1⟩
 
 /-- Given an executed conviction of a rotated identifier in a reachable history,
 then the single rival selected by that spend establishes KERI duplicity at that
@@ -677,14 +729,79 @@ theorem rotated_conviction_is_duplicity {p env before after aid key previous wri
     (selected : (env aid).comparison key.epoch key.sn = some comparison) :
     Duplicity.duplicityAt key.epoch key.sn
       ⟨previous.epoch + 1, previous.predecessor, writer⟩ comparison.rival = true := by
-  obtain ⟨w, obs, hw, _, hs, bound, epoch, sn, accepted⟩ :=
+  obtain ⟨w, obs, hw, _, hs, bound, epoch, sn, accepted, profile⟩ :=
     conviction_compares_authenticated_writer reach edge
   rw [stored] at hw
   cases hw
   rw [selected] at hs
   cases hs
   rw [← epoch, ← sn]
-  exact (rotated_tip_accepts_iff_duplicity reach stored bound comparison.rival).mp accepted
+  exact ((rotated_tip_accepts_iff_duplicity_and_admissible reach stored bound profile
+    comparison.rival).mp accepted).1
+
+/-- Given a registry with a fault bound and an executed conviction in it, then
+the stored writer and the accepted rival share the receipts of more members of
+the previous roster than the bound. The roster has no repeated member, so the
+count is a count of witnesses. No premise speaks of the writer's receipts. -/
+theorem bounded_conviction_has_more_than_F_common_witnesses {p env before after aid key policy}
+    (reach : SysReach p env before) (bounded : before.witnessProfile = .joint policy)
+    (edge : ConvictionEdge p env aid key before after) :
+    ∃ previous writer comparison,
+      before.writers aid = some (.rotation previous writer) ∧
+      (env aid).comparison key.epoch key.sn = some comparison ∧
+      writer.event.eventDigest ≠ comparison.rival.event.eventDigest ∧
+      Duplicity.distinct previous.predecessor.witnesses = true ∧
+      policy.maxEquivocators <
+        (JointWitnessRotation.commonWitnesses previous.predecessor writer comparison.rival).length := by
+  obtain ⟨history, comparison, stored, _, selected, bound, _, _, accepted, profile⟩ :=
+    conviction_compares_authenticated_writer reach edge
+  obtain ⟨matchedPrevious, matchedWriter, _⟩ := (env aid).keyReads.matches_history bound
+  obtain ⟨prior, carried, _, _, _, ordinaryRival, differ⟩ :=
+    (CheckpointConviction.accepts_iff _ _).mp accepted
+  cases history with
+  | inception event witnesses =>
+    rw [inception_carries_no_previous] at matchedPrevious
+    rw [matchedPrevious] at carried
+    cases carried
+  | rotation previous writer =>
+    rw [rotation_replaces_previous] at matchedPrevious
+    rw [matchedPrevious, Option.some.injEq] at carried
+    subst carried
+    rw [profile, bounded] at ordinaryRival
+    have qualified := reachable_writer_qualified reach stored
+    rw [bounded] at qualified
+    have writerQuorum : JointWitnessRotation.accepts policy previous.predecessor writer = true :=
+      (Bool.and_eq_true_iff.mp qualified).2
+    have ordinary : Duplicity.rotationValid previous.predecessor writer = true :=
+      (Bool.and_eq_true_iff.mp writerQuorum).1
+    have distinctRoster : Duplicity.distinct previous.predecessor.witnesses = true := by
+      simp only [Duplicity.rotationValid, Duplicity.receiptsValid, Bool.and_eq_true] at ordinary
+      exact ordinary.2.1.1.1.1.1.1.1
+    refine ⟨previous, writer, comparison, stored, selected, ?_, distinctRoster,
+      JointWitnessRotation.quorums_share_more_than_F policy previous.predecessor writer comparison.rival
+        writerQuorum ordinaryRival⟩
+    rw [matchedWriter] at differ
+    exact differ
+
+/-- Given a registry with a fault bound and a stored rotated writer, when every
+comparison offered for a position shares the receipts of at most F members of
+the previous roster with the writer, then there is no conviction at that
+position. Nothing is assumed about who signs: the environment ranges over every
+evidence, that of a thief with all the controller's keys included. -/
+theorem bounded_registry_has_no_conviction_when_at_most_F_signed_both
+    {p env before aid key policy previous writer}
+    (reach : SysReach p env before) (bounded : before.witnessProfile = .joint policy)
+    (stored : before.writers aid = some (.rotation previous writer))
+    (few : ∀ comparison, (env aid).comparison key.epoch key.sn = some comparison →
+      (JointWitnessRotation.commonWitnesses previous.predecessor writer comparison.rival).length ≤
+        policy.maxEquivocators) :
+    ∀ after, ¬ ConvictionEdge p env aid key before after := by
+  intro after edge
+  obtain ⟨previous', writer', comparison, stored', selected, _, _, more⟩ :=
+    bounded_conviction_has_more_than_F_common_witnesses reach bounded edge
+  rw [stored] at stored'
+  cases stored'
+  exact Nat.not_lt.mpr (few comparison selected) more
 
 /-- Given an executed reachable conviction, when its input writer is inspected,
 it cannot be the inception. That datum has no preceding commitments. -/
@@ -728,5 +845,246 @@ theorem conviction_establishes_duplicity {p env before after aid key}
       simp only [Env.comparison, found, Option.map_some, Option.some.injEq] at selected
       subst comparison
       exact ⟨previous, writer, observed, stored, presented, minted, prior, judged⟩
+
+/-- Given any reachable system, when a conviction is executed on a comparison, then its rival is a
+rotation: a second inception of the identifier is shown by no conviction. -/
+theorem conviction_rival_is_never_an_inception {p env before after aid key comparison}
+    (reach : SysReach p env before) (edge : ConvictionEdge p env aid key before after)
+    (shown : (env aid).comparison key.epoch key.sn = some comparison) :
+    comparison.rival.event.kind = .rotation := by
+  obtain ⟨_, _, _, _, selected, _, _, _, accepted, _⟩ :=
+    conviction_compares_authenticated_writer reach edge
+  rw [shown] at selected
+  cases selected
+  unfold CheckpointConviction.accepts at accepted
+  split at accepted
+  · cases accepted
+  · simp only [Bool.and_eq_true] at accepted
+    have valid := WitnessProfile.rotation_valid accepted.1.2
+    simp only [Duplicity.rotationValid, Bool.and_eq_true, decide_eq_true_eq] at valid
+    exact valid.1.1.1.1.1.2
+
+/-! ## Identifiers that are keys
+
+The kind of an identifier is what its derivation code says. A key that cannot rotate (codes `B`,
+`1AAA`, `1AAC`, `1AAI`) promises no next key: a registry with a fault bound never takes it, and no
+reachable system convicts it. -/
+
+/-- Given a key that cannot rotate, when its opening is accepted, then the recorded history is an
+inception that promises no next key and names no witness. -/
+private theorem nontransferable_opening {env : Env} {aid datum history}
+    (kind : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some (.basic false))
+    (opened : env.initialHistory aid datum = some history) :
+    ∃ event witnesses, history = .inception event witnesses ∧ event.event.nextKeys = [] ∧
+      witnesses = [] := by
+  obtain ⟨_, _, e, k, _, _, _, read, _, bound, same⟩ := Env.initialHistory_opening opened
+  rw [kind] at read
+  cases read
+  simp only [Application.InceptionPrefix.OpeningReads.binding, Bool.false_or, Bool.and_eq_true,
+    List.isEmpty_iff] at bound
+  exact ⟨e.signed, e.witnesses, same, bound.2.1.1, bound.2.1.2⟩
+
+/-- Given a registry with a fault bound, when the inception of a key that cannot rotate is offered,
+then no history opens: the bound asks for witnesses and such a key names none. -/
+theorem nontransferable_never_opens_under_a_bound {s : Sys} {env : Env} {aid datum policy}
+    (bounded : s.witnessProfile = .joint policy)
+    (kind : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some (.basic false)) :
+    s.initialHistory env aid datum = none := by
+  cases found : s.initialHistory env aid datum with
+  | none => rfl
+  | some history =>
+    have allowed : s.witnessProfile.inception aid history = true := (Option.filter_eq_some_iff.mp found).2
+    obtain ⟨event, witnesses, rfl, _, unwitnessed⟩ :=
+      nontransferable_opening kind (Sys.initialHistory_opened found)
+    subst unwitnessed
+    simp [bounded, WitnessProfile.inception, JointWitnessRotation.witnessedInception] at allowed
+
+/-- Given a registry with a fault bound, when a registration runs, of whichever identifier, then the
+origin of a key that cannot rotate is what it was before. -/
+theorem registration_keeps_a_fixed_key_origin_under_a_bound {p env s s' aid policy}
+    (bounded : s.witnessProfile = .joint policy)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false))
+    (event : RegistrationEvent p env s s') : s'.origins aid = s.origins aid := by
+  obtain ⟨registered, _, _, _, _, st, _, _, _, _, b, origin, _, _, _, _, facts, rfl⟩ := event
+  by_cases same : aid = registered
+  · cases same
+    have refused := nontransferable_never_opens_under_a_bound (datum := b.request.datum) bounded kind
+    rw [refused] at facts
+    cases facts.2
+  · simp [Sys.installOrigin, Sys.set, same]
+
+private theorem local_writes_nothing {s : Sys} {env : Env} {aid action}
+    (absent : s.writers aid = none) : (s.localWriter env aid action).join = none := by
+  have refused : ∀ sn, s.rotationHistory env aid sn = none := fun sn => by
+    unfold Sys.rotationHistory
+    split <;> simp_all
+  cases action <;> simp [Sys.localWriter, refused]
+  all_goals (split <;> rfl)
+
+private theorem set_stays_absent {s : Sys} {subject aid : AID} {st : State}
+    {writer : Option EventHistory} {spend : Option Registry.Conviction}
+    (absent : s.origins aid = none ∧ s.writers aid = none) (nothing : subject = aid → writer = none) :
+    (s.set subject st writer spend).origins aid = none ∧ (s.set subject st writer spend).writers aid = none := by
+  by_cases same : aid = subject
+  · rw [nothing same.symm]; simpa [Sys.set, same] using absent
+  · simpa [Sys.set, same] using absent
+
+private theorem never_installed {p env s aid policy} (reach : SysReach p env s)
+    (bounded : s.witnessProfile = .joint policy)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false)) : s.origins aid = none ∧ s.writers aid = none := by
+  revert bounded
+  induction reach with
+  | init => intro _; exact ⟨rfl, rfl⟩
+  | step _ step prior =>
+    intro bounded
+    have earlier := (SysStep.registry_preserved step).2.symm.trans bounded
+    have absent := prior earlier
+    cases step with
+    | register registration =>
+      obtain ⟨subject, _, _, _, _, st, _, _, _, _, b, origin, _, _, _, _, facts, rfl⟩ := registration
+      have other : aid ≠ subject := by
+        intro same
+        cases same
+        have refused := nontransferable_never_opens_under_a_bound (datum := b.request.datum) earlier kind
+        rw [refused] at facts
+        cases facts.2
+      simpa [Sys.installOrigin, Sys.set, other] using absent
+    | «local» transition =>
+      obtain ⟨subject, action, _, _, st, _, _, _, rfl⟩ := transition
+      have kept := set_stays_absent (subject := subject) (st := st)
+        (spend := st.producingSpend (env subject)) absent
+        (fun same => show (Sys.localWriter _ (env subject) subject action).join = none from
+          local_writes_nothing (same ▸ absent.2))
+      unfold Sys.retireRevealed
+      cases action.revealed <;> exact kept
+    | book booking =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := booking
+      exact absent
+    | complete completion =>
+      obtain ⟨subject, _, _, _, rfl⟩ := completion
+      exact set_stays_absent (subject := subject) (st := .keyTerminal) (writer := none)
+        (spend := none) absent (fun _ => rfl)
+    | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact absent
+    | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact absent
+    | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact absent
+
+/-- Given any reachable system whose registry has a bound, then a key that cannot rotate has no origin
+there, and so no live checkpoint. -/
+theorem nontransferable_has_no_origin_under_a_bound {p env s aid policy}
+    (reach : SysReach p env s) (bounded : s.witnessProfile = .joint policy)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false)) : s.origins aid = none ∧ ∀ live, s.states aid ≠ .checkpointLive live := by
+  have absent := never_installed reach bounded kind
+  refine ⟨absent.1, fun live present => ?_⟩
+  obtain ⟨_, stored, _⟩ := live_has_authenticated_writer reach present
+  rw [absent.2] at stored
+  cases stored
+
+/-- Every history stored for this identifier is its inception, and promises no next key. -/
+private def OnlyItsInception (s : Sys) (aid : AID) : Prop :=
+  ∀ history, s.writers aid = some history →
+    ∃ event witnesses, history = .inception event witnesses ∧ event.event.nextKeys = []
+
+private theorem rotation_history_accepted {s : Sys} {env : Env} {aid sn history}
+    (accepted : s.rotationHistory env aid sn = some history) :
+    ∃ previous event, s.writers aid = some previous ∧
+      s.witnessProfile.rotation previous.datum.commitments event = true := by
+  unfold Sys.rotationHistory at accepted
+  split at accepted <;> try contradiction
+  split at accepted <;> try contradiction
+  split at accepted
+  · rename_i pass
+    simp only [Bool.and_eq_true] at pass
+    exact ⟨_, _, by assumption, pass.2⟩
+  · contradiction
+
+private theorem no_successor_of_an_empty_promise {s : Sys} {env : Env} {aid sn history}
+    (only : OnlyItsInception s aid) (accepted : s.rotationHistory env aid sn = some history) : False := by
+  obtain ⟨previous, event, written, pass⟩ := rotation_history_accepted accepted
+  obtain ⟨_, _, rfl, empty⟩ := only previous written
+  have valid := WitnessProfile.rotation_valid pass
+  simp [Duplicity.rotationValid, Duplicity.signingValid, EventHistory.datum_commitments,
+    EventHistory.predecessor, empty] at valid
+
+private theorem set_only_its_inception {s : Sys} {subject aid : AID} {st : State}
+    {writer : Option EventHistory} {spend : Option Registry.Conviction}
+    (prior : OnlyItsInception s aid)
+    (valid : subject = aid → ∀ history : EventHistory, writer = some history →
+      ∃ event witnesses, history = .inception event witnesses ∧ event.event.nextKeys = []) :
+    OnlyItsInception (s.set subject st writer spend) aid := by
+  intro history stored
+  by_cases same : aid = subject
+  · cases writer with
+    | none => exact prior history (by simpa [Sys.set, same] using stored)
+    | some written =>
+      simp [Sys.set, same] at stored
+      cases stored
+      exact valid same.symm _ rfl
+  · exact prior history (by simpa [Sys.set, same] using stored)
+
+private theorem local_only_its_inception {s : Sys} {env : Env} {subject aid action successor}
+    (same : subject = aid) (prior : OnlyItsInception s aid)
+    (stored : (s.localWriter env subject action).join = some successor) :
+    ∃ event witnesses, successor = .inception event witnesses ∧ event.event.nextKeys = [] := by
+  rw [same] at stored
+  cases action <;> simp [Sys.localWriter] at stored
+  case convict => split at stored <;> contradiction
+  case rotate sn _ _ =>
+    cases found : s.rotationHistory env aid sn <;> simp [found] at stored
+    exact (no_successor_of_an_empty_promise prior found).elim
+  case freeze sn _ =>
+    cases found : s.rotationHistory env aid sn <;> simp [found] at stored
+
+private theorem reachable_only_its_inception {p env s aid} (reach : SysReach p env s)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false)) : OnlyItsInception s aid := by
+  induction reach with
+  | init => intro history absent; cases absent
+  | step _ step prior =>
+    cases step with
+    | register registration =>
+      obtain ⟨subject, _, _, _, _, st, _, _, _, _, b, origin, _, _, _, _, facts, rfl⟩ := registration
+      intro history stored
+      refine set_only_its_inception (subject := subject) (st := st) (writer := some origin.inception)
+        (spend := none) prior ?_ history stored
+      intro same installed written
+      cases same
+      cases written
+      obtain ⟨event, witnesses, opened, empty, _⟩ :=
+        nontransferable_opening kind (Sys.initialHistory_opened facts.2)
+      exact ⟨event, witnesses, opened, empty⟩
+    | «local» transition =>
+      obtain ⟨subject, action, _, _, st, _, _, _, rfl⟩ := transition
+      have kept := set_only_its_inception (subject := subject) (st := st) (aid := aid)
+        (spend := st.producingSpend (env subject)) prior
+        (fun same _ written =>
+          local_only_its_inception (action := action) (env := env subject) same prior written)
+      unfold Sys.retireRevealed
+      cases action.revealed <;> exact kept
+    | book booking =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := booking
+      exact prior
+    | complete completion =>
+      obtain ⟨subject, _, _, _, rfl⟩ := completion
+      intro history stored
+      exact set_only_its_inception (subject := subject) (st := .keyTerminal) (writer := none)
+        (spend := none) prior (by simp) history stored
+    | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior
+    | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior
+    | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior
+
+/-- Given any reachable system, with a bound or without, then no conviction edge leaves it for a key
+that cannot rotate: its stored history is its inception, and an inception is never convicted. -/
+theorem nontransferable_is_never_convicted {p env before after aid key}
+    (reach : SysReach p env before)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic false)) :
+    ¬ ConvictionEdge p env aid key before after := by
+  intro edge
+  obtain ⟨writer, _, stored, _⟩ := conviction_compares_authenticated_writer reach edge
+  obtain ⟨_, _, rfl, _⟩ := reachable_only_its_inception reach kind writer stored
+  exact inception_conviction_refused reach stored edge
 
 end CardanoKeri.Checkpoint

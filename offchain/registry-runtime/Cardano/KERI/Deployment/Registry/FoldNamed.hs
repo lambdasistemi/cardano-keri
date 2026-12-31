@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (acquireWords, failureWords, providerOutage)
 import Control.Exception (throwIO, toException)
 
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), singularIdentity)
@@ -126,7 +126,7 @@ foldNamed provider magic runtime onAttempt input =
     -- a read that failed: the provider that cannot be used is told apart from every other failure of the read
     readFailed failure
         | Just said <- providerOutage failure = NamedProviderDown said
-        | otherwise = NamedReadFailed (show failure)
+        | otherwise = NamedReadFailed (failureWords failure)
 
     built loaded = do
         let deployment = loadedDeployment loaded
@@ -138,7 +138,7 @@ foldNamed provider magic runtime onAttempt input =
             Left failure -> pure (Left (readFailed failure))
             Right (Left failure)
                 | Just said <- providerOutage (toException failure) -> pure (Left (NamedProviderDown said))
-                | otherwise -> pure (Left (NamedNotAcquired (show failure)))
+                | otherwise -> pure (Left (NamedNotAcquired (acquireWords failure)))
             Right (Right (Left refusal)) ->
                 pure (Left (refusedStop refusal))
             Right (Right (Right result)) -> do

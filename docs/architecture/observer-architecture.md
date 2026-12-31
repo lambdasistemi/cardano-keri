@@ -2,7 +2,8 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+    It is not a description of the released system:
+    [What the release does](../what-it-does.md) says what exists today.
 
 The production transaction shape separates small state-machine checks from
 large KERI evidence checks. The checkpoint script stays **thin**; a separate
@@ -97,7 +98,7 @@ against the named old state and unique successor.
 ## Registration's premint fact token
 
 This section describes the **shipped V1 flow**. The
-[Registration in 0.7.0](overview.md#registration-in-070) shows, in the model, the
+[Registration in the release](overview.md#registration-in-the-release) shows, in the model, the
 inception evidence when the registration is booked, leaving registry absence and
 checkpoint creation at the registration fold. The existing hash-proof token
 below is not that full inception evidence.

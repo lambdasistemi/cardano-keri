@@ -24,6 +24,7 @@ import CardanoKeri.SingularBinding
 import CardanoKeri.CheckpointCompletionGoals
 import CardanoKeri.CheckpointSystemHistory
 import CardanoKeri.CheckpointLifecycleExamples
+import CardanoKeri.ConvictionQuorumExamples
 import CardanoKeri.CheckpointSystemFixtures
 import CardanoKeri.ConsumerIdentity
 import CardanoKeri.ConsumerGoals
@@ -52,7 +53,11 @@ import CardanoKeri.ReleaseEconomicsGoals
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.ApplicationCustodyHistory
 import CardanoKeri.ApplicationCustodyExample
+import CardanoKeri.ApplicationWholeAddress
+import CardanoKeri.ApplicationBookedHistory
 import CardanoKeri.ApplicationRotationRefusals
+import CardanoKeri.ApplicationSpendRefusals
+import CardanoKeri.ApplicationSpendAcceptance
 import CardanoKeri.ApplicationVectors
 import CardanoKeri.ApplicationCreationChecks
 import CardanoKeri.ReaderStatus

@@ -33,7 +33,7 @@ use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{Configuration, RegistrationData}
 use cardano_keri/application/registration.{registration_approval}
 use cardano_keri/application/row_vectors as rows
-use cardano_keri/checkpoint/datum.{Live}
+use cardano_keri/checkpoint/datum.{CheckpointLive}
 use cardano_keri/testing/keri_application_requests.{
   Booking, Fold, Return, Termination, active_of, app_address, application,
   approval_of, attestation_policy, booking, booking_tx, checkpoint_address,
@@ -1344,10 +1344,21 @@ test the_fields_the_approval_does_not_name_do_not_change_it() {
 /// The initial datum of the AID with another refund record: bytes of the ledger
 /// address the datum records for the request's refund.
 fn initial_datum_refunding_to(refund_to: ByteArray) -> Data {
-  expect Live { aid, sn, epoch, poisoned, frozen, born_at, topped_up, keys, .. }
+  expect  
+      CheckpointLive {
+        aid,
+        sn,
+        epoch,
+        poisoned,
+        frozen,
+        born_at,
+        topped_up,
+        keys,
+        ..
+      }
     = datum.read(rows.initial_datum(0))
   datum.write(
-    Live {
+    CheckpointLive {
       aid,
       sn,
       epoch,
@@ -1364,10 +1375,20 @@ fn initial_datum_refunding_to(refund_to: ByteArray) -> Data {
 /// The initial datum of the AID born at slot `born_at`.
 fn initial_datum_born_at(born_at: Int) -> Data {
   expect  
-      Live { aid, sn, epoch, poisoned, frozen, refund_to, topped_up, keys, .. }
+      CheckpointLive {
+        aid,
+        sn,
+        epoch,
+        poisoned,
+        frozen,
+        refund_to,
+        topped_up,
+        keys,
+        ..
+      }
     = datum.read(rows.initial_datum(0))
   datum.write(
-    Live {
+    CheckpointLive {
       aid,
       sn,
       epoch,

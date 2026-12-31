@@ -92,7 +92,7 @@ import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (async, cancel)
 import Control.Exception (finally)
 import Control.Monad (forM, forM_, unless, when)
-import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict')
+import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', toJSON)
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Bifunctor qualified as Bifunctor
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
@@ -359,7 +359,8 @@ signingKeyEnvelope key =
 testAddressText :: Addr -> Either String String
 testAddressText address = do
     hrp <- either (Left . show) Right (Bech32.humanReadablePartFromText "addr_test")
-    encoded <- either (Left . show) Right (Bech32.encode hrp (Bech32.dataPartFromBytes (serialiseAddr address)))
+    -- an address with a stake part is longer than the 90 characters the strict encoder allows
+    let encoded = Bech32.encodeLenient hrp (Bech32.dataPartFromBytes (serialiseAddr address))
     pure (Text.unpack encoded)
 
 -- | A directory of its own under the temporary directory.
@@ -628,8 +629,8 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     decoysAfter <- directoryTree (workDir </> "deploy")
     unless (decoysAfter == decoysBefore) $
         fail "the command touched where the first deployment keeps its manifests"
-    unless (listing == ["deploy", "reference-outputs.json", "release-identity.json"]) $
-        fail ("the command left more or less than its two files: " <> show listing)
+    unless (listing == ["deploy", "reference-outputs.json", "release-identity.json", "singular.json"]) $
+        fail ("the command left more or less than its two files and the settings file: " <> show listing)
     (identity, record) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     deployerAfter <- walletLovelace provider genesisAddr
@@ -700,7 +701,9 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
                 , envHashProofReference = Just hashProofRef
                 , envConfiguration = Just configurationOut
                 }
-    -- a second registry on the same chain: no credential is registered by either deployment
+    -- a second registry of the same wallet and terms on the same chain: no credential is registered by either deployment,
+    -- and what the first published is found, as the node holds it, and used. Only the two programs the second seed changes
+    -- are published
     let secondDir = scratch </> "second"
     Dir.createDirectory secondDir
     (secondCode, secondOut, secondErr) <- runCkeri secondDir
@@ -710,11 +713,26 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
         fail ("the second ckeri registry deploy failed: " <> show secondCode)
     when (any ("reward credential" `isInfixOf`) [out, secondOut]) $
         fail "a deployment speaks of a reward credential: the attestation policy has none to register"
-    (secondIdentity, _secondRecord) <-
+    (secondIdentity, secondRecord) <-
         Files.readDeploymentFiles (secondDir </> "release-identity.json") (secondDir </> "reference-outputs.json")
             >>= either (fail . show) pure
     unless (Rel.riSeed secondIdentity /= Rel.riSeed identity) $
         fail "the second registry was created from the first one's seed"
+    secondReceipt <- case eitherDecodeStrict' (B8.pack secondOut) of
+        Right (Object receipt) -> pure receipt
+        _ -> fail "the second deployment printed no receipt"
+    unless (KeyMap.lookup "steps" secondReceipt == Just (toJSON ["publish-change-policy", "publish-checkpoint-validator", "create-registry" :: String])) $
+        fail ("the second deployment did not publish only what its seed changes: " <> show (KeyMap.lookup "steps" secondReceipt))
+    let shared recorded =
+            [ Files.scriptOutput (Files.recordApplication recorded)
+            , Files.scriptOutput (Files.recordState recorded)
+            , Files.scriptOutput (Files.recordAttestation recorded)
+            , Files.scriptOutput (Files.recordHashProof recorded)
+            ]
+    unless (shared secondRecord == shared record) $
+        fail "the second registry's record does not name the outputs the first one published"
+    unless (Files.scriptOutput (Files.recordCheckpoint secondRecord) /= Files.scriptOutput (Files.recordCheckpoint record)) $
+        fail "the second registry's checkpoint validator is not one of its own"
     -- the payer wallet books, a distinct wallet folds
     fixture <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5.cesr" >>= BS.readFile >>= either fail pure . parseInceptionExport
     -- the premint of the hash proof comes first: the booking spends it

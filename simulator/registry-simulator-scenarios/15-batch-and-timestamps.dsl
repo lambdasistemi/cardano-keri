@@ -15,7 +15,7 @@ config:
 id: 15
 slug: batch-and-timestamps
 story: "Batch inputs, timestamps and independent custody"
-narrative: "Process a registration, try duplicate inputs and a backdated booking, or follow the mixed-custody branch: one identity retires while another remains pending through a new registration and refund."
+narrative: "Process a registration, try duplicate inputs and a backdated booking, or follow the mixed-custody branch: one identity's key becomes terminal while the other key is still active and its termination request stays pending through a new registration and refund."
 params:
   D: 10
   Mc: 4
@@ -26,7 +26,7 @@ actors:
   7: "termination booker"
   42: "Alice, request refund address"
 env:
-  convictions: [{"comparison":{"tip":{"aid":11,"epoch":1,"sn":1,"keys":{"curKeys":[[11]],"curThreshold":{"count":{"required":1}},"nextKeys":[[11]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":11,"sn":0,"delegated":false,"nextKeys":[11],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[11],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/11/1"}},"rival":{"event":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/11/1"},"structureVerified":true,"signatures":[{"signer":11,"event":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/11/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":105}},{"comparison":{"tip":{"aid":12,"epoch":1,"sn":1,"keys":{"curKeys":[[12]],"curThreshold":{"count":{"required":1}},"nextKeys":[[12]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":12,"sn":0,"delegated":false,"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/12/1"}},"rival":{"event":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/12/1"},"structureVerified":true,"signatures":[{"signer":12,"event":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/12/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":106}},{"comparison":{"tip":{"aid":13,"epoch":1,"sn":1,"keys":{"curKeys":[[13]],"curThreshold":{"count":{"required":1}},"nextKeys":[[13]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":13,"sn":0,"delegated":false,"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/13/1"}},"rival":{"event":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[14],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/13/1"},"structureVerified":true,"signatures":[{"signer":13,"event":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[14],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/13/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":107}}]
+  convictions: [{"comparison":{"tip":{"profile":"abandoned","aid":11,"epoch":1,"sn":1,"keys":{"curKeys":[[11]],"curThreshold":{"count":{"required":1}},"nextKeys":[[11]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":11,"sn":0,"delegated":false,"nextKeys":[11],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[11],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/11/1"}},"rival":{"event":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/11/1"},"structureVerified":true,"signatures":[{"signer":11,"event":{"aid":11,"sn":1,"kind":"rotation","priorDigest":0,"keys":[11],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/11/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":105}},{"comparison":{"tip":{"profile":"abandoned","aid":12,"epoch":1,"sn":1,"keys":{"curKeys":[[12]],"curThreshold":{"count":{"required":1}},"nextKeys":[[12]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":12,"sn":0,"delegated":false,"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[12],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/12/1"}},"rival":{"event":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/12/1"},"structureVerified":true,"signatures":[{"signer":12,"event":{"aid":12,"sn":1,"kind":"rotation","priorDigest":0,"keys":[12],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/12/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":106}},{"comparison":{"tip":{"profile":"abandoned","aid":13,"epoch":1,"sn":1,"keys":{"curKeys":[[13]],"curThreshold":{"count":{"required":1}},"nextKeys":[[13]],"nextThreshold":{"count":{"required":1}},"witnesses":[],"toad":0},"previous":{"aid":13,"sn":0,"delegated":false,"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"witnesses":[]},"writer":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[13],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"writer/13/1"}},"rival":{"event":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[14],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/13/1"},"structureVerified":true,"signatures":[{"signer":13,"event":{"aid":13,"sn":1,"kind":"rotation","priorDigest":0,"keys":[13],"threshold":{"count":{"required":1}},"nextKeys":[14],"nextThreshold":{"count":{"required":1}},"cuts":[],"adds":[],"witnessThreshold":0,"extension":[],"eventDigest":"sibling/13/1"},"verified":true}],"receipts":[]}},"output":{"index":0,"tx":107}}]
   bookings: [{"identity":100,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11929519872},1]],"invoked":[51]}},{"identity":101,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11946297088},1]],"invoked":[51]}},{"identity":102,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11963074304},1]],"invoked":[51]}},{"identity":103,"assets":{"spent":[],"outputs":[],"mint":[[{"policy":51,"name":11979851520},1]],"invoked":[51]}}]
   convictionTransactions: [{"output":{"index":0,"tx":105},"observation":{"input":{"tx":103,"index":0},"transaction":{"spent":[{"tx":103,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":54002556},1],[{"policy":53,"name":54002556},1]]}}},{"output":{"index":0,"tx":106},"observation":{"input":{"tx":104,"index":0},"transaction":{"spent":[{"tx":104,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":54526844},1],[{"policy":53,"name":54526844},1]]}}},{"output":{"index":0,"tx":107},"observation":{"input":{"tx":105,"index":0},"transaction":{"spent":[{"tx":105,"index":0}],"outputs":[],"invoked":[52,53],"mint":[[{"policy":52,"name":55051132},1],[{"policy":53,"name":55051132},1]]}}}]
 step:
@@ -141,7 +141,7 @@ step:
         state:
           bindings:
             - [11, 0]
-          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+          carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
           config:
             activePolicy: 8
             applicationPolicy: 7
@@ -291,7 +291,7 @@ fork:
       - [13, 2]
       - [12, 1]
       - [11, 0]
-    carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+    carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
     config:
       activePolicy: 8
       applicationPolicy: 7
@@ -491,7 +491,7 @@ fork:
             bindings:
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"pendingSpend":null,"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"convictedSpend":null,"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -534,7 +534,7 @@ fork:
             bindings:
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"pendingSpend":null,"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"convictedSpend":null,"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -553,7 +553,7 @@ fork:
             trie:
               - [12,{"known":{"s":"active"}}]
               - [11,{"known":{"s":"active"}}]
-    note: "Cora presents one conflicting rival. Alice’s checkpoint spend accepts the comparison with its spent tip and creates her pending termination output."
+    note: "Cora presents one conflicting rival. Alice’s checkpoint spend accepts the comparison with its spent tip and creates her convicted output."
   step:
     now: 0
     actor: anyone
@@ -577,7 +577,7 @@ fork:
             bindings:
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"pendingSpend":{"aid":12,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":106}},"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
+            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"convictedSpend":{"aid":12,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":106}},"token":1},{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":{"aid":11,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":105}},"token":0}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -596,7 +596,7 @@ fork:
             trie:
               - [12,{"known":{"s":"active"}}]
               - [11,{"known":{"s":"active"}}]
-    note: "Cora presents one conflicting rival. Bob’s checkpoint spend accepts the comparison with its spent tip and creates his pending termination output."
+    note: "Cora presents one conflicting rival. Bob’s checkpoint spend accepts the comparison with its spent tip and creates his convicted output."
   step:
     now: 0
     actor: anyone
@@ -625,7 +625,7 @@ fork:
             singularTags: [{"registryId":9,"token":{"name":11,"policy":8}}]
             submittedAt: null
           trieReadyTagsMinted: [{"name":"5600603241348410377","policy":9}]
-          pendingReference:
+          convictedReference:
             index: 0
             tx: 105
           position:
@@ -648,7 +648,7 @@ fork:
             bindings:
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"pendingSpend":{"aid":12,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":106}},"token":1}]
+            carriers: [{"aid":12,"minAda":4,"original":{"datum":712,"key":12,"kind":"active","output":112},"convictedSpend":{"aid":12,"position":{"epoch":1,"sn":1},"reference":{"index":0,"tx":106}},"token":1}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -667,7 +667,7 @@ fork:
             trie:
               - [12,{"known":{"s":"active"}}]
               - [11,{"known":{"s":"active"}}]
-    note: "Sam books Alice’s pending termination."
+    note: "Sam books the termination of Alice’s convicted checkpoint."
   step:
     now: 0
     actor: anyone
@@ -696,7 +696,7 @@ fork:
             singularTags: [{"registryId":9,"token":{"name":12,"policy":8}}]
             submittedAt: null
           trieReadyTagsMinted: [{"name":"2457363527023764289","policy":9}]
-          pendingReference:
+          convictedReference:
             index: 0
             tx: 106
           position:
@@ -738,7 +738,7 @@ fork:
             trie:
               - [12,{"known":{"s":"active"}}]
               - [11,{"known":{"s":"active"}}]
-    note: "Sam books Bob’s pending termination without changing Alice’s."
+    note: "Sam books the termination of Bob’s convicted checkpoint without changing Alice’s."
   step:
     now: 0
     actor: anyone
@@ -861,7 +861,7 @@ fork:
               - [13, 2]
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -929,7 +929,7 @@ fork:
               - [13, 2]
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -1005,7 +1005,7 @@ fork:
               - [13, 2]
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -1076,7 +1076,7 @@ fork:
               - [13, 2]
               - [12, 1]
               - [11, 0]
-            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"pendingSpend":null,"token":2}]
+            carriers: [{"aid":13,"minAda":4,"original":{"datum":713,"key":13,"kind":"active","output":113},"convictedSpend":null,"token":2}]
             config:
               activePolicy: 8
               applicationPolicy: 7
@@ -1100,7 +1100,7 @@ fork:
 expectFinal:
   bindings:
     - [11, 0]
-  carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"pendingSpend":null,"token":0}]
+  carriers: [{"aid":11,"minAda":4,"original":{"datum":711,"key":11,"kind":"active","output":111},"convictedSpend":null,"token":0}]
   config:
     activePolicy: 8
     applicationPolicy: 7

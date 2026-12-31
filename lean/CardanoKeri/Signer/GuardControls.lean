@@ -78,7 +78,7 @@ def convictionByAnother : Observation :=
 than the convictor does not make that payment a stranger's. -/
 theorem convictor_is_paid_what_the_flow_owes :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
-      (payerOf 8) advanced convictFlow (.terminationPending rotatedLive.hash)
+      (payerOf 8) advanced convictFlow (.checkpointConvicted rotatedLive.hash)
       convictionByAnother := by
   signer_decide
 
@@ -93,7 +93,7 @@ def openingStranger : Observation :=
 
 theorem opening_commitment_credential_is_binding :
     commitmentOpenAccepts commitmentTerms openSeed openingStranger = true ∧
-    ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingStranger := by
+    ¬ CommitmentOpenPaymentsAccepted commitmentTerms scripts isScript p42 openSeed openingStranger := by
   signer_decide
 
 /-- An opening the validator accepts places at the program's credential one output, and that

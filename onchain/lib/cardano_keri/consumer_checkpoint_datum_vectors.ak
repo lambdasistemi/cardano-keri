@@ -25,7 +25,7 @@
 
 use aiken/builtin
 use cardano_keri/consumer.{
-  DecodedDatum, Hash, Live, Present, TerminationPending,
+  CheckpointConvicted, CheckpointLive, DecodedDatum, Hash, Live,
 }
 use cardano_keri/consumer_checkpoint_datum_check.{
   DatumVector, decode_ok, verdict_ok,
@@ -39,7 +39,7 @@ pub fn vector_registered_funded() -> DatumVector {
     decoded: Some(
       DecodedDatum {
         aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-        state: Present(
+        state: CheckpointLive(
           Live {
             sn: 0,
             epoch: 0,
@@ -67,7 +67,7 @@ pub fn vector_registered_juvenile() -> DatumVector {
     decoded: Some(
       DecodedDatum {
         aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-        state: Present(
+        state: CheckpointLive(
           Live {
             sn: 0,
             epoch: 0,
@@ -95,7 +95,7 @@ pub fn vector_rotated() -> DatumVector {
     decoded: Some(
       DecodedDatum {
         aid: 4030465067034071911713418896312647339125366567457296955455447477061902105172521825427302520195871618057798,
-        state: Present(
+        state: CheckpointLive(
           Live {
             sn: 7,
             epoch: 3,
@@ -123,7 +123,7 @@ pub fn vector_topped_up() -> DatumVector {
     decoded: Some(
       DecodedDatum {
         aid: 4030465067034071911713418896312647339125366567457296955455447477061902105172521825427302520195871618057798,
-        state: Present(
+        state: CheckpointLive(
           Live {
             sn: 7,
             epoch: 3,
@@ -151,7 +151,7 @@ pub fn vector_poisoned() -> DatumVector {
     decoded: Some(
       DecodedDatum {
         aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-        state: Present(
+        state: CheckpointLive(
           Live {
             sn: 4,
             epoch: 2,
@@ -179,7 +179,7 @@ pub fn vector_frozen() -> DatumVector {
     decoded: Some(
       DecodedDatum {
         aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-        state: Present(
+        state: CheckpointLive(
           Live {
             sn: 4,
             epoch: 2,
@@ -199,15 +199,15 @@ pub fn vector_frozen() -> DatumVector {
   }
 }
 
-/// Vector `pending-termination`: a convicted checkpoint awaiting its terminating fold: decoded, refused by the consumer.
-pub fn vector_pending_termination() -> DatumVector {
+/// Vector `checkpoint-convicted`: a convicted checkpoint awaiting its terminating fold: decoded, refused by the consumer.
+pub fn vector_checkpoint_convicted() -> DatumVector {
   DatumVector {
     datum: #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402ffff",
     construction: None,
     decoded: Some(
       DecodedDatum {
         aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
-        state: TerminationPending(Hash { epoch: 2, sn: 4 }),
+        state: CheckpointConvicted(Hash { epoch: 2, sn: 4 }),
       },
     ),
     aid: 2910331432707532315737692472889708369526644234965979213661613385579557475798435655722156727757107933105734,
@@ -291,7 +291,7 @@ pub fn vector_large_numbers() -> DatumVector {
     decoded: Some(
       DecodedDatum {
         aid: 1906345622334168169010503300526089163187962564300049428185624842094268481199295137142068580904764394656067,
-        state: Present(
+        state: CheckpointLive(
           Live {
             sn: 18446744073709551621,
             epoch: 1180591620717411303424,
@@ -359,7 +359,7 @@ pub fn vector_version_two_fields() -> DatumVector {
   }
 }
 
-/// Vector `unknown-form`: a version 2 form that is neither live nor pending termination.
+/// Vector `unknown-form`: a version 2 form that is neither checkpoint live nor checkpoint convicted.
 pub fn vector_unknown_form() -> DatumVector {
   DatumVector {
     datum: #"d87a9fd87b9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d87980d87980186458390104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9d87980d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff",
@@ -407,8 +407,8 @@ pub fn vector_live_ten_fields() -> DatumVector {
   }
 }
 
-/// Vector `pending-with-keys`: a pending-termination datum carrying key material, the earlier four-field layout.
-pub fn vector_pending_with_keys() -> DatumVector {
+/// Vector `convicted-with-keys`: a convicted datum carrying key material, the earlier four-field layout.
+pub fn vector_convicted_with_keys() -> DatumVector {
   DatumVector {
     datum: #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500402d8799f9f58201f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ffd8799f01ff9f58203e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb02091017ffd8799f01ff8000ffffff",
     construction: None,
@@ -419,8 +419,8 @@ pub fn vector_pending_with_keys() -> DatumVector {
   }
 }
 
-/// Vector `pending-negative-epoch`: a pending-termination datum with a negative epoch.
-pub fn vector_pending_negative_epoch() -> DatumVector {
+/// Vector `convicted-negative-epoch`: a convicted datum with a negative epoch.
+pub fn vector_convicted_negative_epoch() -> DatumVector {
   DatumVector {
     datum: #"d87a9fd87a9f582c454d4d6351746f714f6b41434c767973774a54465855516d52625a68577434414c6a6a68587a4c47687235500421ffff",
     construction: None,
@@ -704,7 +704,7 @@ pub fn vectors() -> List<DatumVector> {
     vector_topped_up(),
     vector_poisoned(),
     vector_frozen(),
-    vector_pending_termination(),
+    vector_checkpoint_convicted(),
     vector_large_numbers(),
     vector_version_1(),
     vector_version_3(),
@@ -714,8 +714,8 @@ pub fn vectors() -> List<DatumVector> {
     vector_live_eight_fields(),
     vector_live_without_topped_up(),
     vector_live_ten_fields(),
-    vector_pending_with_keys(),
-    vector_pending_negative_epoch(),
+    vector_convicted_with_keys(),
+    vector_convicted_negative_epoch(),
     vector_aid_integer(),
     vector_sn_negative(),
     vector_epoch_bytes(),
@@ -802,13 +802,13 @@ test verdict_frozen() {
 }
 
 /// Lean `decodeData_datum`, `decode_written`: the decoder returns the row's result.
-test decode_pending_termination() {
-  decode_ok(vector_pending_termination())
+test decode_checkpoint_convicted() {
+  decode_ok(vector_checkpoint_convicted())
 }
 
 /// Lean `written_holding_iff`: the consumer's verdict on a genuine holding is the row's.
-test verdict_pending_termination() {
-  verdict_ok(vector_pending_termination())
+test verdict_checkpoint_convicted() {
+  verdict_ok(vector_checkpoint_convicted())
 }
 
 /// Lean `decodeData_datum`, `decode_written`: the decoder returns the row's result.
@@ -901,24 +901,24 @@ test verdict_live_ten_fields() {
   verdict_ok(vector_live_ten_fields())
 }
 
-/// Lean `pending_arity_refused`, `decode_accepts_only_written`: the decoder returns the row's result.
-test decode_pending_with_keys() {
-  decode_ok(vector_pending_with_keys())
+/// Lean `checkpoint_convicted_arity_refused`, `decode_accepts_only_written`: the decoder returns the row's result.
+test decode_convicted_with_keys() {
+  decode_ok(vector_convicted_with_keys())
 }
 
 /// Lean `malformed_datum_refused`: the consumer's verdict on a genuine holding is the row's.
-test verdict_pending_with_keys() {
-  verdict_ok(vector_pending_with_keys())
+test verdict_convicted_with_keys() {
+  verdict_ok(vector_convicted_with_keys())
 }
 
-/// Lean `pending_fields_typed`, `decode_accepts_only_written`: the decoder returns the row's result.
-test decode_pending_negative_epoch() {
-  decode_ok(vector_pending_negative_epoch())
+/// Lean `checkpoint_convicted_fields_typed`, `decode_accepts_only_written`: the decoder returns the row's result.
+test decode_convicted_negative_epoch() {
+  decode_ok(vector_convicted_negative_epoch())
 }
 
 /// Lean `malformed_datum_refused`: the consumer's verdict on a genuine holding is the row's.
-test verdict_pending_negative_epoch() {
-  verdict_ok(vector_pending_negative_epoch())
+test verdict_convicted_negative_epoch() {
+  verdict_ok(vector_convicted_negative_epoch())
 }
 
 /// Lean `live_fields_typed`, `decode_accepts_only_written`: the decoder returns the row's result.

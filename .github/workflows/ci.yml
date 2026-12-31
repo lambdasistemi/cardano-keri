@@ -615,11 +615,9 @@ jobs:
           echo "CONVICTION: $CONVICTION (wanted success)"
           test "$CONVICTION" = success
 
-  lean:
-    name: Lean (Checkpoint sole spec + retirement ledger)
+  lean-proofs:
+    name: Lean proofs and ledgers
     needs: lean-singular-dependency
-    # This existing status is required by main's branch protection. A failed
-    # dependency must fail it explicitly, rather than becoming a skipped job.
     if: always()
     runs-on: nixos
     steps:
@@ -647,9 +645,9 @@ jobs:
       - name: Checkpoint suspension mutants are killed by their named probes
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash checkpoint-suspension-mutants/run.sh
-      # The faults of the refutation by an earlier rotation, on the same machine and under
-      # the same kill rule.
-      - name: Earlier-refutation mutants are killed by their named theorems
+      # The faults of the refutation of an open claim, on the same machine and under the
+      # same kill rule.
+      - name: Refutation mutants are killed by their named theorems
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash earlier-refutation-mutants/run.sh
       # The faults of the guards on the successor of a rotation (its address and its value), on the
@@ -657,6 +655,22 @@ jobs:
       - name: Rotation-successor mutants are killed by their named theorems
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash rotation-successor-mutants/run.sh
+      # The places that read the address of a payment, in the application's check and in the signer's, on
+      # the same kill rule.
+      - name: Whole-address mutants are killed by their named theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash whole-address-mutants/run.sh
+      # The premises of the checkpoint spend checks, removed one at a time: each must break its named
+      # theorem. The rows run in eight parts side by side.
+      - name: Spend mutants are killed by their named theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash rotation-successor-mutants/run.sh spend-mutants 8
+      # The reader's status: every case of its campaign must be caught by the row it names
+      # and break the proof of each theorem it names. The count is stated here, so a case
+      # dropped from the manifest is refused; the cases run in six parts side by side.
+      - name: Reader status mutants are killed by their rows and theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command lake env node retained-parking/run-registry-mutants.mjs "$RUNNER_TEMP/reader-status-mutants" ReaderStatus --cases=70 --parts=6
       # The old-model theorems the registry layer imports are vendored from Singular at the
       # revision that still carried them; each file must equal upstream's under the module-prefix
       # rename, and the check refuses a one-byte mutant and a missing file.
@@ -670,6 +684,23 @@ jobs:
       # retired imports as unknown modules, and checks live axioms.
       - name: Retirement ledger gate
         run: nix shell nixpkgs#ripgrep nixpkgs#gawk nixpkgs#gnused nixpkgs#gnugrep nixpkgs#coreutils nixpkgs#diffutils nixpkgs#nodejs --command bash scripts/check-lean-traceability.sh
+
+      # A Lean file no library imports is not elaborated by `lake build`. Each one is compiled or run
+      # here, or has a row that says why not; a file with neither fails, and so does a stale row.
+      - name: Every Lean file is checked or named with its reason
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused --command bash check-standalone-files.sh
+
+      # The rule on a rival of a rotated checkpoint, changed one condition at a time: each change must
+      # turn its named observation over, from the outcome the row states to the other.
+      - name: Rival validity mutants change their named observations
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node retained-parking/rival-validity-mutants.mjs
+
+      # The outgoing witness minimum of a conviction, changed one condition at a time.
+      - name: Conviction quorum mutants change their named observations
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node retained-parking/conviction-quorum-mutants.mjs
 
       - name: Exact consumer model and simulator
         run: nix shell --no-write-lock-file path:./lean#lean nixpkgs#nodejs --command bash scripts/check-consumer-design.sh
@@ -705,6 +736,75 @@ jobs:
             singular-dependency-build.log
             singular-dependency-receipts/
           retention-days: 14
+
+  # A renaming is held to the model and the contracts it claims to keep. In a job of its own: no
+  # other job waits for it.
+  names:
+    name: Names
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # The comparison of two builds of the model under a map of names, on the model against itself
+      # and on differences planted in copies of it: each must be refused with its class and name.
+      - name: The names comparison refuses every planted difference
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command bash names/selftest.sh
+      - name: The contracts comparison refuses a changed constant
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command bash lean/names/contracts-selftest.sh
+      # HEAD^1 is the base: the first parent of the merge a pull request is checked out as, and of a
+      # commit on main. Without a change of lean/names/renaming.map nothing is compared.
+      - name: A renaming leaves the model and the contracts as they were
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command bash names/since-base.sh HEAD^1
+
+  simulator-gates:
+    name: Simulator gates
+    needs: lean-singular-dependency
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Build the Lean project
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command lake build
+      # The consumer page in a real browser, with the browser and Playwright of the pinned
+      # nixpkgs; the check also turns itself red with an empty corpus and with a page that
+      # lacks one query of the corpus.
+      - name: Consumer page browser check
+        run: nix shell --no-write-lock-file github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils --command bash simulator/check-browser.sh "$RUNNER_TEMP/consumer-browser"
+
+      # The simulator gates, each with its self-test; a red gate fails this job. Every gate
+      # compares what it ran with what it found.
+      - name: Simulator gates and their self-tests
+        run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command bash simulator/check-gates.sh
+
+  lean:
+    name: Lean (Checkpoint sole spec + retirement ledger)
+    needs: [lean-singular-dependency, lean-proofs, simulator-gates]
+    # This existing status is required by main's branch protection. A failed
+    # dependency must fail it explicitly, rather than becoming a skipped job.
+    if: always()
+    runs-on: nixos
+    steps:
+      - name: Every Lean job succeeded
+        env:
+          DEPENDENCY: ${{ needs.lean-singular-dependency.result }}
+          PROOFS: ${{ needs.lean-proofs.result }}
+          SIMULATOR: ${{ needs.simulator-gates.result }}
+        run: |
+          for job in DEPENDENCY PROOFS SIMULATOR; do
+            echo "$job: ${!job} (wanted success)"
+            test "${!job}" = success
+          done
 
   blake3-spike:
     name: BLAKE3 spike (Aiken 1.1.23)
@@ -939,6 +1039,9 @@ jobs:
           - { check: e2e-registry-external-advance, title: "registry external advance (#621)" }
           - { check: e2e-registry-attestation, title: "attestation commands (#731)" }
           - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
+          - { check: e2e-registry-signed-exports, title: "signed exports of the spellings keripy admits (#607)" }
+          - { check: e2e-registry-stake-refund, title: "return to an address with a stake part (#769)" }
+          - { check: e2e-registry-plain-refund, title: "return to an address without a stake part, the control (#769)" }
           - { check: e2e-suspension, title: "checkpoint suspension (#734)" }
           - { check: e2e-double-satisfaction-return, title: "refund double satisfaction, request return (#757)" }
           - { check: e2e-double-satisfaction-pair, title: "refund double satisfaction, two deployments (#757)" }
@@ -957,7 +1060,7 @@ jobs:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
   # #641: every example of the suite's own listing is in exactly one shard or in the named exclusion list. The check runs the shard programs with --dry-run (no devnet), and
-  # its controls make it red for a shard that lost a match, a shard that gained one, and a shard that selects an excluded example.
+  # its controls make it red for a shard that lost a match, a shard that gained one, and a shard that selects an excluded example. Before that it parses this file and asks that each shard has its row in the job above, and that the job is the one that builds the check of each row, on no condition.
   e2e-shard-coverage:
     name: E2E shard coverage
     needs: build-gate
@@ -968,7 +1071,7 @@ jobs:
         with:
           name: paolino
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: Every example of the suite is in one shard, or named in the exclusion list
+      - name: Every shard has a hosted job, and every example of the suite is in one shard or named in the exclusion list
         working-directory: offchain
         run: bash "$GITHUB_WORKSPACE/scripts/build-and-upload.sh" --quiet --no-write-lock-file -L .#checks.x86_64-linux.e2e-shard-coverage
         env:

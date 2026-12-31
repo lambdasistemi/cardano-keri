@@ -1,6 +1,7 @@
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.ApplicationCustodyHistory
 import CardanoKeri.CheckpointLifecycleExamples
+import CardanoKeri.CheckpointSuspensionScenarios
 
 /-! One complete observed booking, using the public registry's reachable worlds and
 the checkpoint lifecycle examples. The finite name and datum tables represent the
@@ -43,12 +44,19 @@ private def i : Interpretation where
       decide
     · simp [h700] at h
   decodeCheckpoint := fun raw => match raw with
-    | 777 => some ⟨11, (State.present live).datumFacts⟩
-    | 778 => some ⟨11, (State.present rotatedLive).datumFacts⟩
-    | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
+    | 777 => some ⟨11, (State.checkpointLive live).datumFacts⟩
+    | 778 => some ⟨11, (State.checkpointLive rotatedLive).datumFacts⟩
+    | 779 => some ⟨11, .checkpointConvicted rotatedLive.hash⟩
     | _ => none
-  refundTo := some
-  deployedAt := fun _ => none
+  addressOf := fun raw => if raw = 4277 then ⟨42, some 77⟩ else ⟨raw, none⟩
+  addressOf_plain := by intro raw; by_cases h : raw = 4277 <;> simp [h]
+  addressOf_credential := by intro raw; by_cases h : raw = 4277 <;> simp [h]
+  ledgerBytes := fun a => match a with
+    | ⟨c, none⟩ => if c = 4277 then none else some c
+    | ⟨c, some s⟩ => if c = 42 ∧ s = 77 then some 4277 else none
+  ledgerBytes_injective := by
+    rintro ⟨c, _ | s⟩ ⟨c', _ | s'⟩ bytes h h' <;> grind
+  deployedAt := fun c => if c = 111 then some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ else none
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩ else none
   repaymentDisjoint := by
@@ -103,21 +111,22 @@ private def bookedRequest : ObservedOutput :=
   ⟨termination.request.reference, 71, 3, .empty, [(active, 1), (terminationToken, 1)], none⟩
 
 private def observation (ins outs : List ObservedOutput) (mint : List (Singular.TokenId × Int))
+    (redeemers : Nat)
     (actions : List Application.Action := []) (references : List ObservedOutput := [])
     (invoked : List Nat := []) (interval : Singular.Interval := ⟨2, 3⟩) (donation := 0) :
     Observation :=
   { assets := ⟨ins.map (·.reference), outs.map (fun o => ⟨o.assets⟩), mint, invoked⟩,
     inputs := ins, outputs := outs, referenceInputs := references.map (·.reference),
-    referenceOutputs := references, interval, donation, actions }
+    referenceOutputs := references, interval, donation, redeemers, actions }
 
 private def seedOut := cash 90 0 42 4
 private def funds := cash 91 0 42 18
 private def pledgeFunds := cash 92 0 7 1
 private def bookingFeeFunds := cash 93 0 7 1
-private def openObs := observation [seedOut] [genesisState, record, locatorOut]
+private def openObs := observation (redeemers := 2) [seedOut] [genesisState, record, locatorOut]
   [(rid, 1), (locatorToken, 1), (configurationAsset i release rid, 1)]
   [.createConfiguration seed 1] [] [8]
-private def regObs := observation [funds]
+private def regObs := observation (redeemers := 3) [funds]
   [request, {cash 100 1 42 1 with assets := [(bookingAttestation, 1)]}]
   [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
   [record] [approval.policy, aenv.bookingPolicy.id] ⟨0, 1⟩
@@ -144,7 +153,7 @@ private def readsFor (code : String) (e : InceptionPrefix.Evidence)
   prefixCode := fun aid => if aid == 11 then some code else none
   deriveIdentifier := fun bytes => if bytes == [1] then digest else none
   openTip := fun raw bytes => if raw == data.initialDatum && bytes == [1]
-    then some ((WriterDatum.inception e.signed.event e.witnesses).tip KeyEncoding.symbolic 0)
+    then some ((WriterDatum.inception e.signed.event e.witnesses).tip KeyEncoding.symbolic 0 .abandoned)
     else none
   keys := KeyReads.symbolic
 
@@ -234,7 +243,7 @@ private def installed (reads : InceptionPrefix.Reads) :=
 #guard !prefixBooking {readsFor "B" basic with prefixCode := fun _ => none}
 #guard !prefixBooking {readsFor "B" basic with bytesAt := fun _ _ => none}
 #guard !prefixBooking {readsFor "B" basic with
-    openTip := fun _ _ => some ((WriterDatum.inception (prefixEvent [22]) []).tip KeyEncoding.symbolic 0)}
+    openTip := fun _ _ => some ((WriterDatum.inception (prefixEvent [22]) []).tip KeyEncoding.symbolic 0 .abandoned)}
 #guard !prefixBooking (readsFor "B" basic) {regObs with assets.mint := [(approval, 1)]}
 #guard !prefixBooking {readsFor "D" basic with
     bytesAt := fun _ index => if index == 1 then some [1] else none}
@@ -269,19 +278,19 @@ private def changeOnly := {regObs with outputs := [
 private def foldObs : FoldObservation :=
   let ins := [request, genesisState]
   let outs := [registry1.state, carrier, cash 102 2 6 1]
-  let view := (observation ins outs [(approval, -1), (active, 1)]).assets
+  let view := (observation ins outs [(approval, -1), (active, 1)] (redeemers := 4)).assets
   ⟨registry0, registry1, view, ins, outs, [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
-private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend .advance carrier.credential carrier.reference)
-private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
+private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) carrier.credential carrier.reference)
+private def advanceObs := observation (redeemers := 3) [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
-private def pledgeObs := observation [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
+private def pledgeObs := observation (redeemers := 1) [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
 private def convictionMint := Attestation.Fixtures.convictionMint advanced.reference
-private def convictionObs := observation [advanced, pledgeOut]
+private def convictionObs := observation (redeemers := 5) [advanced, pledgeOut]
   [convicted, {cash 105 1 42 6 with datum := .application 801},
    {cash 105 2 7 4 with datum := .application 801, assets := convictionMint.map fun entry => (entry.1, 1)}]
   convictionMint (invoked := [52, 53]) (interval := ⟨5, 6⟩)
-private def bookObs := observation [convicted, bookingFeeFunds] [bookedRequest, cash 200 1 7 1]
+private def bookObs := observation (redeemers := 2) [convicted, bookingFeeFunds] [bookedRequest, cash 200 1 7 1]
   [(terminationToken, 1)] [.bookTermination convicted.reference 0 rid 11] [record] [] ⟨6, 7⟩
 
 private def advanceWorld (w : CandidateWorld) (o : Observation) : CandidateWorld :=
@@ -294,7 +303,7 @@ private def genesisWorld := {advanceWorld initWorld openObs with
   domain := [.state seed release.applicationPolicy, .locator rid]
   genesisLog := [⟨seed, release.applicationPolicy, openObs.assets, openObs.outputs⟩]}
 private def requestWorld := advanceWorld genesisWorld regObs
-private def foldedObs := adapted foldObs record 2
+private def foldedObs := adapted foldObs record 2 4
 #guard delivered i data carrier foldedObs
 #guard InceptionPrefix.holdingKind i (readsFor "B" basic).prefixCode carrier == some (.basic false)
 #guard InceptionPrefix.holdingKind i (readsFor "D" basic).prefixCode carrier == some (.basic true)
@@ -392,12 +401,12 @@ private theorem namedApproval (preimage : Preimage)
 
 private abbrev startEdges := [(Sys.init deployment, registered, carrier)]
 private abbrev rotationEdges := (registered, rotated, advanced) :: startEdges
-private abbrev convictionEdges := (committed, pending, convicted) :: rotationEdges
+private abbrev convictionEdges := (committed, checkpointConvicted, convicted) :: rotationEdges
 
 /-- Given the accepted registration, when its fold delivers the new holding, then the carrier history starts at that indexed output. -/
 private theorem registeredPath : CarrierHistory p env i active 11 startEdges registered foldWorld carrier := by
   have installed : RegistrationEvent p env (Sys.init deployment) registered :=
-    ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .present live,
+    ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .checkpointLive live,
       rp, Registry.Examples.env, Registry.Examples.cfg, registrationReceipt, registration, origin,
       rfl, rfl, Step.register 1 42 5 (by decide), delivered_origin, ⟨by decide, by decide⟩, rfl⟩
   exact .register (.init deployment) installed rfl (origin := origin) rfl (live := live) rfl
@@ -406,16 +415,29 @@ private theorem registeredPath : CarrierHistory p env i active 11 startEdges reg
 /-- Given the registered holding, when the signed advance is paid, then its successor output is the next carrier in the history. -/
 private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced := by
   exact .spend registeredPath advanceTx (action := .rotate 1 .keep 6) (now := 3)
-    (state := .present rotatedLive) rfl ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩ ⟨rfl,rfl⟩
-    (by intro refund pool equal; cases equal)
-    (Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)) rfl (by decide) rfl
-    (by
-      intro a
-      by_cases h : a = 6
-      · subst h; decide
-      · have h' : ¬ (6 = a) := fun e => h e.symm
-        simp [flowOwed, flowPayments, h'])
-    (fun _ _ _ _ => by decide) (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)
+    (state := .checkpointLive rotatedLive)
+    { input := rfl
+      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl, rfl⟩, by intro key h; cases h⟩
+      datum := ⟨rfl,rfl⟩
+      ordinary := by intro refund pool equal; cases equal
+      executed := Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)
+      openMarker := rfl
+      writer := by decide
+      updated := rfl
+      paid := by
+        intro a
+        by_cases h : a = 6
+        · subst h; decide
+        · have h' : ¬ (6 = a) := fun e => h e.symm
+          simp [flowOwed, flowPayments, h']
+      spentDeployed := fun _ => ⟨_, rfl⟩
+      spentUnstaked := fun _ => rfl
+      atScript := fun _ _ => by decide
+      holdsState := fun _ => ⟨origin, rfl, by decide⟩
+      noMint := fun _ => by decide
+      tokenHolder := fun _ _ h => by cases h
+      scriptInput := fun _ h => by cases h
+      scriptOutput := fun _ h => by cases h }
 
 /-- **The honest rotation is a carrier history.** Given the registered holding, when the signed
 advance is paid and its successor is at the script of the spent output holding exactly what the
@@ -424,38 +446,51 @@ spend edge refuse faulty successors (`RotationRefusals`), not this one. -/
 theorem honest_rotation_is_a_carrier_history :
     CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced := rotatedPath
 
-/-- Given the rotated holding, when the commitment opens and its conviction spends the holding, then the carrier history ends at the pending output. -/
-private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges pending convictionWorld convicted := by
+/-- Given the rotated holding, when the commitment opens and its conviction spends the holding, then the carrier history ends at the convicted output. -/
+private theorem convictedPath : CarrierHistory p env i active 11 convictionEdges checkpointConvicted convictionWorld convicted := by
   have pledged := CarrierHistory.retain rotatedPath pledgeTx (by decide) committed_step (by rfl)
   exact .spend pledged convictionTx (action := .convict 7 commitment) (now := 5)
-    (state := .terminationPending rotatedLive.hash) rfl ⟨⟨rfl,rfl⟩, trivial, by intro key h; cases h; exact ⟨rfl, rfl, _, rfl, rfl, rfl⟩⟩ ⟨rfl,rfl⟩
-    (by intro refund pool equal; cases equal)
-    (Step.convict 5 7 commitment (by decide) (by decide)) (by rfl) rfl rfl
-    (by
-      intro a
-      by_cases h42 : a = 42
-      · subst h42; decide
-      · by_cases h7 : a = 7
-        · subst h7; decide
-        · have h42' : ¬ (42 = a) := fun e => h42 e.symm
-          have h7' : ¬ (7 = a) := fun e => h7 e.symm
-          simp [flowOwed, flowPayments, rotatedLive, Checkpoint.Examples.live, h42', h7'])
-    (fun _ _ _ h => by cases h) (fun _ _ _ h => by cases h)
+    (state := .checkpointConvicted rotatedLive.hash)
+    { input := rfl
+      created := ⟨⟨rfl,rfl⟩, trivial, by intro key h; cases h; exact ⟨rfl, rfl, _, rfl, rfl, rfl⟩⟩
+      datum := ⟨rfl,rfl⟩
+      ordinary := by intro refund pool equal; cases equal
+      executed := Step.convict 5 7 commitment (by decide) (by decide)
+      openMarker := by rfl
+      writer := rfl
+      updated := rfl
+      paid := by
+        intro a
+        by_cases h42 : a = 42
+        · subst h42; decide
+        · by_cases h7 : a = 7
+          · subst h7; decide
+          · have h42' : ¬ (42 = a) := fun e => h42 e.symm
+            have h7' : ¬ (7 = a) := fun e => h7 e.symm
+            simp [flowOwed, flowPayments, rotatedLive, Checkpoint.Examples.live, h42', h7']
+      spentDeployed := fun _ => ⟨_, rfl⟩
+      spentUnstaked := fun _ => rfl
+      atScript := fun _ _ => by decide
+      holdsState := fun _ => ⟨origin, rfl, by decide⟩
+      noMint := fun _ => by decide
+      tokenHolder := fun _ _ _ => by decide
+      scriptInput := fun _ h => by cases h
+      scriptOutput := fun _ h => by cases h }
 
 /-- Given the public genesis, registration, rotation, commitment and conviction
 above, when the application mints the termination approval, then it spends
 the output created by that conviction at the rotated position. -/
 theorem witnessed_termination_booking :
     namedInput bookObs convicted.reference = some convicted ∧
-    checkpointDatum i convicted = some ⟨11, .terminationPending rotatedLive.hash⟩ ∧
-    (committed, pending, convicted) ∈ convictionEdges ∧
-    ConvictionEdge p env 11 rotatedLive.hash committed pending := by
+    checkpointDatum i convicted = some ⟨11, .checkpointConvicted rotatedLive.hash⟩ ∧
+    (committed, checkpointConvicted, convicted) ∈ convictionEdges ∧
+    ConvictionEdge p env 11 rotatedLive.hash committed checkpointConvicted := by
   obtain ⟨_, key, before, after, _, spent, datum, member, edge⟩ :=
-    approval_spends_conviction_output registry1 release commit history pendingPath bookingTx aenv rp
+    approval_spends_conviction_output registry1 release commit history convictedPath bookingTx aenv rp
       (by decide) namedApproval (by decide)
   have position : key = rotatedLive.hash := by
     change some _ = some _ at datum
-    exact (State.terminationPending.inj (congrArg ConsumerIdentity.DecodedDatum.state (Option.some.inj datum))).symm
+    exact (State.checkpointConvicted.inj (congrArg ConsumerIdentity.DecodedDatum.state (Option.some.inj datum))).symm
   subst key
   simp only [convictionEdges, rotationEdges, startEdges, List.mem_cons, List.not_mem_nil,
     or_false] at member
@@ -473,26 +508,26 @@ theorem witnessed_termination_booking :
 #guard !accepted i aenv rp p release
   {bookObs with actions := [.bookTermination advanced.reference 0 rid 11]}
 
-private def nativeReceipt : PendingSpend := ⟨convicted.reference, 11, rotatedLive.hash⟩
+private def nativeReceipt : ConvictedSpend := ⟨convicted.reference, 11, rotatedLive.hash⟩
 
-/-- Given the registered carrier has rotated and entered pending termination,
+/-- Given the registered carrier has rotated and been convicted,
 when the booker pays the fee and places the economic request, then the
 application receipt reads the rotated position from the spent output. Both
 the economic booking and the mint succeed for this request reference. -/
 theorem economic_booking_reads_rotated_position :
-    Registry.bookTermination rp registryPending 11 7 bookingTx.fee termination =
+    Registry.bookTermination rp registryCheckpointConvicted 11 7 bookingTx.fee termination =
       .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, registryBooked) ∧
     bookingTx.bookingSpend i release rp rid termination convicted.reference = some nativeReceipt ∧
     ∃ request before after, bookingTx.creates request ∧ request.reference = termination.request.reference ∧
       namedInput bookObs nativeReceipt.reference = some convicted ∧
       nativeReceipt.reference = convicted.reference ∧ nativeReceipt.aid = termination.request.key ∧
-      checkpointDatum i convicted = some ⟨nativeReceipt.aid, .terminationPending nativeReceipt.position⟩ ∧
+      checkpointDatum i convicted = some ⟨nativeReceipt.aid, .checkpointConvicted nativeReceipt.position⟩ ∧
       (before, after, convicted) ∈ convictionEdges ∧
       ConvictionEdge p env nativeReceipt.aid nativeReceipt.position before after ∧
       ∃ writer, before.writers nativeReceipt.aid = some writer ∧ writer.authenticated nativeReceipt.aid = true ∧
         writer.epoch = nativeReceipt.position.epoch ∧ writer.writer.event.sn = nativeReceipt.position.sn := by
   refine ⟨registry_booked, rfl, ?_⟩
-  exact booking_receipt_provenance registry1 release commit termination history pendingPath bookingTx
+  exact booking_receipt_provenance registry1 release commit termination history convictedPath bookingTx
     aenv rp (by decide) (ref := convicted.reference) (receipt := nativeReceipt) rfl
 
 -- Changing the creating transaction while keeping the output index, or
@@ -507,36 +542,39 @@ example : ({bookingTx with identity := 201} : Transaction convictionWorld bookin
     i release rp rid termination convicted.reference = none := by decide
 
 /-- Given the public registration, rotation and conviction, when the observed
-mint books the economic request, its stored receipt is for the pending output
+mint books the economic request, its stored receipt is for the convicted output
 at 105#0 and the authenticated writer at epoch one and sequence one. -/
 theorem economic_entry_for_rotated_checkpoint :
     bookingTx.economicBooking i release rp rid termination convicted.reference = some termination ∧
     ∃ entry source target, Registry.pendingAt registryBooked termination.request.reference = some entry ∧
       entry.booking = termination.toTerminationBooking ∧ entry.payload.spend.reference = convicted.reference ∧
       entry.payload.spend.aid = 11 ∧
-      checkpointDatum i convicted = some ⟨entry.payload.spend.aid, .terminationPending entry.payload.spend.position⟩ ∧
+      checkpointDatum i convicted = some ⟨entry.payload.spend.aid, .checkpointConvicted entry.payload.spend.position⟩ ∧
       (source, target, convicted) ∈ convictionEdges ∧
       ConvictionEdge p env entry.payload.spend.aid entry.payload.spend.position source target := by
   refine ⟨rfl, ?_⟩
   exact economic_entry_traces_to_conviction registry1 release commit termination.toTerminationBooking history
-    pendingPath bookingTx aenv rp (by decide) (ref := convicted.reference) (localBooking := termination)
+    convictedPath bookingTx aenv rp (by decide) (ref := convicted.reference) (localBooking := termination)
     rfl registry_booked
 
 /-- Given the public history ending at the rotated checkpoint, when its
 conviction spends that state, then its accepted comparison uses the
-authenticated writer and native position of the produced pending carrier. -/
+authenticated writer and native position of the produced convicted carrier. -/
 theorem rotated_booking_compares_its_writer :
     ∃ writer comparison, committed.writers 11 = some writer ∧ writer.authenticated 11 = true ∧
       (env 11).comparison 1 1 = some comparison ∧
       (env 11).keyReads.matches 11 writer comparison.tip = true ∧
       comparison.tip.epoch = 1 ∧ comparison.tip.sn = 1 ∧
       CheckpointConviction.accepts comparison.tip comparison.rival = true := by
-  have reach : SysReach p env committed := .step (.step (.step (.init deployment) registered_step) rotated_step) committed_step
-  exact conviction_compares_authenticated_writer reach witnessed_termination_booking.2.2.2
+  have reach : SysReach p env committed :=
+    .step (.step (.step (.init deployment) registered_step) rotated_step) committed_step
+  obtain ⟨writer, comparison, stored, authenticated, selected, matched, epoch, sn, accepted, _⟩ :=
+    conviction_compares_authenticated_writer reach witnessed_termination_booking.2.2.2
+  exact ⟨writer, comparison, stored, authenticated, selected, matched, epoch, sn, accepted⟩
 
 /-- Given the public carrier after rotation, when the termination request is
 booked, the economic and checkpoint histories identify the same comparison
-and the same indexed pending output created by the earlier conviction. -/
+and the same indexed convicted output created by the earlier conviction. -/
 theorem witnessed_shared_conviction :
     ∃ observed before after, (before, after, convicted) ∈ convictionEdges ∧
       ConvictionEdge p env 11 association.keyState before after ∧
@@ -546,17 +584,17 @@ theorem witnessed_shared_conviction :
       Registry.ConvictionOrigin association.origin.parameters association.origin.environment
         association.origin.configuration 11 association.entry.payload.token
         (some association.entry.payload.spend) association.entry.payload.original :=
-  booked_carrier_shares_observation pendingPath booked_event rfl rfl
+  booked_carrier_shares_observation convictedPath booked_event rfl rfl
 
-/-- Given the registered, rotated and convicted AID 11, when the fold consumes
+/-- Given the registered and rotated AID 11 with a convicted checkpoint, when the fold consumes
 request 200#0, it records the terminal leaf and the consumed entry traces
-to the accepted comparison which produced pending output 105#0. -/
+to the accepted comparison which produced convicted output 105#0. -/
 theorem witnessed_terminal_fold :
     Registry.pendingAt completionReceipt.before association.reference = some association.entry ∧
     Singular.inputsContainReference completionReceipt.transaction.transaction.inputs association.reference = true ∧
     Registry.pendingAt completionReceipt.after association.reference = none ∧
     Singular.trieGet completionReceipt.after.trie 11 = .known .terminal ∧
-    ∃ observed source target, (source, target) ∈ [(pending, booked), (committed, pending),
+    ∃ observed source target, (source, target) ∈ [(checkpointConvicted, booked), (committed, checkpointConvicted),
       (rotated, committed), (registered, rotated), (Sys.init deployment, registered)] ∧
       ConvictionEdge p env 11 association.keyState source target ∧
       (env 11).convictionSpend association.keyState.epoch association.keyState.sn = some observed ∧
@@ -565,15 +603,15 @@ theorem witnessed_terminal_fold :
       CheckpointConviction.accepts observed.comparison.tip observed.comparison.rival = true := by
   exact terminal_fold_traces_to_conviction (aid := 11) (association := association)
     (.step (.step (.step (.step (.step .init registered_step) rotated_step)
-      committed_step) pending_step) booked_step) completionReceipt receipt_matches
+      committed_step) checkpoint_convicted_step) booked_step) completionReceipt receipt_matches
 
 -- The public journey also instantiates the universal leaf-change inversion.
 example : ∃ a r, ReceiptMatches booked 11 a r ∧ completed = booked.finish 11 ∧
-    RecordedConviction p env [(pending, booked), (committed, pending), (rotated, committed),
+    RecordedConviction p env [(checkpointConvicted, booked), (committed, checkpointConvicted), (rotated, committed),
       (registered, rotated), (Sys.init deployment, registered)] 11 a r := by
-  exact newly_retired_leaf_has_recorded_fold
+  exact newly_terminal_key_has_recorded_fold
     (.step (.step (.step (.step (.step .init registered_step) rotated_step)
-      committed_step) pending_step) booked_step) completed_step (by decide) rfl
+      committed_step) checkpoint_convicted_step) booked_step) completed_step (by decide) rfl
 
 -- The comparison still has its signatures. A next-key commitment which
 -- cannot be read as the writer's established identity loses the system spend.

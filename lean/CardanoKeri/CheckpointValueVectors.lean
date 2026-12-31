@@ -101,8 +101,8 @@ def table : Except String Json := do
       ("checkpoint", Json.mkObj [("D", natJson params.D), ("B", natJson params.B)]),
       ("registry", Json.mkObj [("Mc", natJson registry.Mc), ("D", natJson registry.D)])]),
     ("rules", Json.mkObj [
-      ("live", toJson "heldValue = Mc + D + (frozen ? 0 : B) + pool; valueFloor = Mc + D + (frozen ? 0 : B); the pool is lovelace - valueFloor"),
-      ("terminationPending", toJson "heldValue = valueFloor = Mc"),
+      ("checkpointLive", toJson "heldValue = Mc + D + (frozen ? 0 : B) + pool; valueFloor = Mc + D + (frozen ? 0 : B); the pool is lovelace - valueFloor"),
+      ("checkpointConvicted", toJson "heldValue = valueFloor = Mc"),
       ("registration", toJson "carrierAda >= Mc + registry D, registry D = D + B; pool0 = carrierAda - Mc - D - B")]),
     ("held", Json.arr (heldCases.map fun (id, s) => heldRow id s).toArray),
     ("registration", Json.arr (registrationCases.map registrationRow).toArray),

@@ -23,7 +23,8 @@ private def abandonment : Content :=
 
 private def abandoned : EventHistory := .rotation origin (signed abandonment)
 
-private def tip (history : EventHistory) := history.datum.tip KeyEncoding.symbolic history.epoch
+/-- A tip of a registry without a bound. -/
+private def tip (history : EventHistory) := history.datum.tip KeyEncoding.symbolic history.epoch .abandoned
 
 private def sibling := signed
   { abandonment with nextKeys := [33], nextThreshold := .count 1, eventDigest := "sibling" }

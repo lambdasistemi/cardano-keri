@@ -10,8 +10,8 @@ Both things put KERI data on Cardano. They answer different questions, and only
 one of them needs a blockchain at all.
 
 !!! abstract "Where this page stands"
-    The comparison with anchoring is about what cardano-keri 0.7.0 does: its
-    validators verify KERI cryptography ([What 0.7.0 does](what-it-does.md)). The list of what a checkpoint
+    The comparison with anchoring is about what the release does: its
+    validators verify KERI cryptography ([What the release does](what-it-does.md)). The list of what a checkpoint
     buys under **leg 1** describes the [accepted design](architecture/follow-one-identity.md)
     — the Lean machine proved in September 2026 — and says so item by item.
 
@@ -69,21 +69,28 @@ worth separating, because the first is available today and the second is not.
 This is the property most people miss, and it does not require anyone to build
 a credential layer or a wallet bridge first.
 
-Every move in the lifecycle may be submitted by anyone, and the submitter has
-**no discretion whatsoever**. "Anyone" does not mean "anyone may choose the
-next state"; it means anyone may pay the fee to relay public evidence whose
-result is **already determined**. Registration, rotation, the poison
+Every move in the lifecycle may be submitted by anyone, and the submitter
+**cannot choose the keys**. "Anyone" does not mean "anyone may choose the next
+state"; it means anyone may pay the fee to relay public evidence, and the
+evidence decides which keys the checkpoint holds next. What a submitter does
+choose is money: who receives a premium or a freeze bond, and, for whoever pays
+a registration, its refund address and its pool. Registration, rotation, the poison
 declaration (the owner's own lock on the checkpoint), the freeze, the top-up,
-and the conviction
+the claim and its settlement, and the conviction
 are each open to any submitter, and in each case the evidence decides the
-outcome — not the relayer, and not any operator. If one relayer refuses,
+key state — not the relayer, and not any operator. If one relayer refuses,
 anyone else may.
 
 ### What that is worth, item by item
 
 Each line below is a property of the [accepted design](architecture/follow-one-identity.md),
-proved in `lean/CardanoKeri/Checkpoint.lean`. None of them is shipped on
-`main` yet; the epics that build them are on the [roadmap](roadmap.md).
+stated in `lean/CardanoKeri/Checkpoint.lean`. The validators enforce them, with
+three differences: no validator has the poison; a conviction is judged by
+another rule than the model's
+([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)); and
+only the claimed rotation or an earlier one refutes a claim, where the model
+takes any rotation the registry would accept without the claim
+([issue 997](https://github.com/lambdasistemi/cardano-keri/issues/997)).
 
 - **A key compromise is visible.** The owner's current keys can sign one short
   declaration — the **poison** — and every consumer stops trusting the epoch
@@ -91,31 +98,41 @@ proved in `lean/CardanoKeri/Checkpoint.lean`. None of them is shipped on
   to convince. It covers the two cases KERI itself cannot signal: the window
   between noticing a theft and rotating, and the loss of the next keys, where
   no rotation will ever come.
-- **Proven duplicity is permanent.** Two witnessed rotations at one sequence
-  are a KERI verdict, not an opinion, so the chain makes it terminal: the
-  identity is `convicted`, the terminal state, has no way out, and its
-  conviction bond — the stake posted against exactly this proof — goes to
-  whoever proved it. KERI has no event that un-duplicates an identifier, so
-  the chain invents no recovery.
+- **Proven duplicity is permanent.** Two different valid witnessed rotations of
+  one identifier at one sequence number, against the same earlier commitments,
+  are a KERI verdict, not an opinion, and once the chain accepts the proof it is
+  final. A registry with a witness fault bound accepts it only when the earlier
+  witnesses signed both. An accepted
+  conviction leaves the checkpoint convicted with no way back and pays the
+  conviction bond — the stake posted against exactly this proof — to the payee
+  of the entitled commitment; the consuming fold that follows makes the
+  identity's key terminal. KERI has no event that un-duplicates an identifier,
+  so the chain invents no recovery.
 - **One incarnation, ever.** The registry holds one leaf per AID and a
   registration must prove absence before it inserts. There is no second
   candidate checkpoint for a consumer to disambiguate, and no stale-key holder
   can mint a rival one.
-- **Freshness is visible.** The checkpoint says when it was last bonded and
-  what its pool (the owner's advance funds) holds; a consumer refuses
+- **Freshness is visible.** The checkpoint says when it was booked, and its
+  output shows what its pool (the owner's advance funds) holds; a consumer refuses
   anything younger than the juvenility window `W`, the age a checkpoint must
-  reach before a consumer trusts it; and an identity whose pool has run dry
-  gets frozen by a hunter (anyone paid to land rotations, or to freeze a
+  reach before a consumer trusts it; and an identity whose pool has run dry,
+  with no claim open or settled on it, can be frozen by a hunter (anyone paid to land rotations, or to freeze a
   checkpoint that can no longer pay for one) rather than quietly drifting
   behind its KEL.
 - **It is consumable without an oracle.** The key state is in an inline datum.
   A validator reads it as a reference input and decides for itself. There is
   no service to be up, no writer to be honest, and no completeness claim for
   anyone to assert.
-- **Every move of value is fixed in advance.** The bonds and the pool leave
-  only to the refund address chosen by whoever paid the registration, and no
-  step changes it. A relayer landing the owner's public rotation cannot
-  unfreeze her or move the money.
+- **Every move of value is fixed in advance.** The premium of a
+  rotation goes to the payee its submitter names, the freeze bond to the payee
+  of a freeze or to the claimant of a settled claim, and the conviction bond to
+  the convictor. What a conviction leaves goes to the refund address chosen by
+  whoever paid the registration, and no step changes that address; the stake of
+  a claim still open is not part of it and goes back to the claimant. A relayer
+  landing the owner's public rotation cannot unfreeze her and takes no more of
+  her money than the premium. When that rotation also refutes a claim, the
+  relayer takes a share of the claimant's stake too, and the rest goes to the
+  treasury.
 - **There is no owner exit.** A checkpoint is alive until it is convicted,
   so a thief holding only the current keys cannot erase the identity and
   take the money.

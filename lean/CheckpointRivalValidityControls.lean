@@ -67,16 +67,16 @@ def setup : SystemEnv := fun aid => {env aid with
     decodeEvidence := fun bytes => if bytes == [1] then some ⟨inceptionEvent, [10]⟩ else none
     deriveIdentifier := fun bytes => if bytes == [1] then some 11 else none }
   rotationWriter := fun _ _ _ sn => some (if sn = 1 then first else second)}
-def atRegistration := (Sys.init deployment).installOrigin 11 (.present live) bookingOrigin
+def atRegistration := (Sys.init deployment).installOrigin 11 (.checkpointLive live) bookingOrigin
 def h1 := EventHistory.rotation bookingOrigin.inception first
-def atFirst := atRegistration.set 11 (.present rotatedLive) (some h1)
+def atFirst := atRegistration.set 11 (.checkpointLive rotatedLive) (some h1)
 def nextLive := rotatedLive.rotated p 2
 def h2 := EventHistory.rotation h1 second
-def atSecond := atFirst.set 11 (.present nextLive) (some h2)
+def atSecond := atFirst.set 11 (.checkpointLive nextLive) (some h2)
 
 theorem registrationReach : SysReach p setup atRegistration := by
   apply SysReach.step (.init deployment) (.register ?_)
-  exact ⟨11, 1, 42, 5, {dregIn := 3, bIn := 2, poolIn := 5}, .present live,
+  exact ⟨11, 1, 42, 5, {dregIn := 3, bIn := 2, poolIn := 5}, .checkpointLive live,
     Registry.Examples.p, Registry.Examples.env, Registry.Examples.cfg, registrationReceipt,
     Registry.Examples.registration, bookingOrigin, rfl, rfl, Step.register 1 42 5 (by decide),
     delivered_origin, ⟨by decide, by decide⟩, rfl⟩
@@ -84,7 +84,7 @@ theorem registrationReach : SysReach p setup atRegistration := by
 theorem firstReach : SysReach p setup atFirst := by
   apply SysReach.step registrationReach (.local ?_)
   refine ⟨11, .rotate 1 .keep 6, 3, {hunter := some {addr := 6, pool := 1}},
-    .present rotatedLive, ?_, Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide),
+    .checkpointLive rotatedLive, ?_, Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide),
     ⟨rfl, by decide⟩, rfl⟩
   intro _ _ h
   cases h
@@ -92,12 +92,13 @@ theorem firstReach : SysReach p setup atFirst := by
 theorem secondReach : SysReach p setup atSecond := by
   apply SysReach.step firstReach (.local ?_)
   refine ⟨11, .rotate 2 .keep 6, 4, {hunter := some {addr := 6, pool := 1}},
-    .present nextLive, ?_, Step.rotateKeepPaid 4 2 6 (by decide) (by decide) (by decide),
+    .checkpointLive nextLive, ?_, Step.rotateKeepPaid 4 2 6 (by decide) (by decide) (by decide),
     ⟨rfl, by decide⟩, rfl⟩
   intro _ _ h
   cases h
 
-def tip := h1.datum.tip KeyEncoding.symbolic 1
+/-- The tip of a registry without a bound. -/
+def tip := h1.datum.tip KeyEncoding.symbolic 1 .abandoned
 def alternative := signed {first.event with eventDigest := "alternative", keys := [2], extension := [99]} [2] [10]
 def seals := signed {first.event with eventDigest := "seals", extension := [99]} [1] [10]
 def obs : Registry.Conviction := ⟨⟨105,0⟩, ⟨tip, alternative⟩⟩
@@ -110,11 +111,11 @@ example := h1.datum_writer
 example := reachable_writer_datum secondReach 11
 example := stored_rotation_valid (aid := 11) (previous := bookingOrigin.inception) (event := first) (by decide)
 example := EventHistory.authenticated_aid (aid := 11) (history := h2) (by decide)
-example := h1.datum.matches_tip KeyEncoding.symbolic 1
+example := h1.datum.matches_tip KeyEncoding.symbolic 1 .abandoned
 example := KeyReads.symbolic.matches_history (aid := 11) (history := h1) (tip := tip) (by decide)
 example := accepts_iff tip alternative
-example := rotated_tip_accepts_iff_duplicity (aid := 11) (previous := bookingOrigin.inception)
-  (writer := first) firstReach rfl (reads := KeyReads.symbolic) (tip := tip) (by decide) alternative
+example := unbounded_registry_accepts_iff_duplicity (aid := 11) (previous := bookingOrigin.inception)
+  (writer := first) firstReach rfl (reads := KeyReads.symbolic) (tip := tip) (by decide) rfl rfl alternative
 example := reachable_conflict_has_accepted_comparison (aid := 11) (live := rotatedLive)
   (previous := bookingOrigin.inception) (writer := first) (rival := alternative)
   firstReach rfl rfl (by decide) rfl (by decide)
@@ -125,7 +126,7 @@ example := NestedWriter.reachable_nested_writer_accepts_sibling
 
 private theorem reachedCommit : SysReach p env committed :=
   .step (.step (.step (.init deployment) registered_step) rotated_step) committed_step
-private theorem paidEdge : ConvictionEdge p env 11 rotatedLive.hash committed pending :=
+private theorem paidEdge : ConvictionEdge p env 11 rotatedLive.hash committed checkpointConvicted :=
   Application.Custody.Examples.witnessed_termination_booking.2.2.2
 example := conviction_establishes_duplicity reachedCommit paidEdge
 example := rotated_conviction_is_duplicity (previous := origin.inception)
@@ -141,19 +142,19 @@ example := Application.Custody.Examples.rotated_journey_establishes_duplicity
 def nestedRule : Threshold := .weighted [[.group ⟨1,1⟩ [⟨1,1⟩]]]
 def grouped := signed {first.event with eventDigest := "grouped", threshold := nestedRule, nextThreshold := nestedRule} [1] [10]
 def hg := EventHistory.rotation bookingOrigin.inception grouped
-def nestedState := atRegistration.set 11 (.present rotatedLive) (some hg)
+def nestedState := atRegistration.set 11 (.checkpointLive rotatedLive) (some hg)
 def nestedEnv (aid : Nat) : Env := {setup aid with rotationWriter := fun _ _ _ _ => some grouped}
 
 theorem nestedReach : SysReach p nestedEnv nestedState := by
   have start : SysReach p nestedEnv atRegistration := by
     apply SysReach.step (.init deployment) (.register ?_)
-    exact ⟨11, 1, 42, 5, {dregIn := 3, bIn := 2, poolIn := 5}, .present live,
+    exact ⟨11, 1, 42, 5, {dregIn := 3, bIn := 2, poolIn := 5}, .checkpointLive live,
       Registry.Examples.p, Registry.Examples.env, Registry.Examples.cfg, registrationReceipt,
       Registry.Examples.registration, bookingOrigin, rfl, rfl, Step.register 1 42 5 (by decide),
       delivered_origin, ⟨by decide, by decide⟩, rfl⟩
   apply SysReach.step start (.local ?_)
   refine ⟨11, .rotate 1 .keep 6, 3, {hunter := some {addr := 6, pool := 1}},
-    .present rotatedLive, ?_, Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide),
+    .checkpointLive rotatedLive, ?_, Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide),
     ⟨rfl, by decide⟩, rfl⟩
   intro _ _ h
   cases h
@@ -172,14 +173,14 @@ def opened (r : SignedEvent) : Sys :=
 theorem openedReach (r : SignedEvent) : SysReach p (spendEnv r) (opened r) := by
   have reg : SysReach p (spendEnv r) atRegistration := by
     apply SysReach.step (.init deployment) (.register ?_)
-    exact ⟨11, 1, 42, 5, {dregIn := 3, bIn := 2, poolIn := 5}, .present live,
+    exact ⟨11, 1, 42, 5, {dregIn := 3, bIn := 2, poolIn := 5}, .checkpointLive live,
       Registry.Examples.p, Registry.Examples.env, Registry.Examples.cfg, registrationReceipt,
       Registry.Examples.registration, bookingOrigin, rfl, rfl, Step.register 1 42 5 (by decide),
       delivered_origin, ⟨by decide, rfl⟩, rfl⟩
   have rotated : SysReach p (spendEnv r) atFirst := by
     apply SysReach.step reg (.local ?_)
     refine ⟨11, .rotate 1 .keep 6, 3, {hunter := some {addr := 6, pool := 1}},
-      .present rotatedLive, ?_, Step.rotateKeepPaid (env := spendEnv r 11) (l := live) 3 1 6 (show (env 11).rotationTo live.epoch live.sn 1 = true from by decide) (by decide) (by decide),
+      .checkpointLive rotatedLive, ?_, Step.rotateKeepPaid (env := spendEnv r 11) (l := live) 3 1 6 (show (env 11).rotationTo live.epoch live.sn 1 = true from by decide) (by decide) (by decide),
       ⟨rfl, rfl⟩, rfl⟩
     intro _ _ h
     cases h
@@ -193,8 +194,8 @@ def spendReady (r : SignedEvent) : Bool :=
 
 def underSigned := signed {first.event with eventDigest := "undersigned", threshold := .count 2, extension := [2]} [1] [10]
 #guard spendReady alternative && spendReady underSigned
-#guard (stepFn p (spendEnv alternative 11) (.convict 7 (pledge alternative)) 5 (.present rotatedLive)).isSome
-#guard (stepFn p (spendEnv underSigned 11) (.convict 7 (pledge underSigned)) 5 (.present rotatedLive)).isNone
+#guard (stepFn p (spendEnv alternative 11) (.convict 7 (pledge alternative)) 5 (.checkpointLive rotatedLive)).isSome
+#guard (stepFn p (spendEnv underSigned 11) (.convict 7 (pledge underSigned)) 5 (.checkpointLive rotatedLive)).isNone
 example := presented_conflict_passes_system_comparison (aid := 11) (live := rotatedLive)
   (previous := bookingOrigin.inception) (writer := first) (rival := alternative)
   (openedReach alternative) rfl rfl (by decide) rfl (by decide) KeyEncoding.symbolic ⟨105,0⟩ rfl rfl
@@ -203,7 +204,7 @@ example := presented_conflict_passes_system_comparison (aid := 11) (live := rota
 -- commitment, signatures and receipt all name the presented event at sequence 0.
 def incRival := signed {first.event with eventDigest := "inc-rival", sn := 0, extension := [99]} [1] [10]
 def incClaim : Registry.Conviction :=
-  ⟨⟨105, 0⟩, ⟨bookingOrigin.inception.datum.tip KeyEncoding.symbolic 0, incRival⟩⟩
+  ⟨⟨105, 0⟩, ⟨bookingOrigin.inception.datum.tip KeyEncoding.symbolic 0 .abandoned, incRival⟩⟩
 def incEnv (aid : Nat) : Env := {setup aid with
   presentedSpend := fun _ _ => some incClaim
   convictionReads := CardanoKeri.Attestation.Fixtures.convictionReads incClaim.output ⟨102, 1⟩}
@@ -211,13 +212,13 @@ def incPledge := {pledge incRival with keyState := live.hash}
 def incOpened : Sys :=
   {atRegistration with commitments := fun k => if k = incPledge.marker then some incPledge else atRegistration.commitments k}
 def incAction := Action.convict 7 incPledge
-def incPending :=
-  (incOpened.set 11 (.terminationPending live.hash) none (some incClaim)).retireRevealed incAction
+def incCheckpointConvicted :=
+  (incOpened.set 11 (.checkpointConvicted live.hash) none (some incClaim)).retireRevealed incAction
 
-example : SysReach p incEnv incOpened ∧ ¬ConvictionEdge p incEnv 11 live.hash incOpened incPending := by
+example : SysReach p incEnv incOpened ∧ ¬ConvictionEdge p incEnv 11 live.hash incOpened incCheckpointConvicted := by
   have registered : SysReach p incEnv atRegistration := by
     apply SysReach.step (.init deployment) (.register ?_)
-    exact ⟨11, 1, 42, 5, {dregIn := 3, bIn := 2, poolIn := 5}, .present live,
+    exact ⟨11, 1, 42, 5, {dregIn := 3, bIn := 2, poolIn := 5}, .checkpointLive live,
       Registry.Examples.p, Registry.Examples.env, Registry.Examples.cfg, registrationReceipt,
       Registry.Examples.registration, bookingOrigin, rfl, rfl, Step.register 1 42 5 (by decide),
       delivered_origin, ⟨by decide, rfl⟩, rfl⟩
@@ -229,8 +230,8 @@ example : SysReach p incEnv incOpened ∧ ¬ConvictionEdge p incEnv 11 live.hash
 example : incPledge.entitles (incEnv 11) live 7 5 := by decide
 #guard (incEnv 11).convictionSpend 0 0 == some incClaim
 #guard incClaim.comparison.tip.previous.isNone && incClaim.comparison.rival.event.sn == 0
-#guard (stepFn p (incEnv 11) incAction 5 (.present live)).isNone
-#guard incPending.states 11 == .terminationPending live.hash && incPending.convictions 11 == some incClaim
-#guard (incPending.commitments incPledge.marker).isNone
+#guard (stepFn p (incEnv 11) incAction 5 (.checkpointLive live)).isNone
+#guard incCheckpointConvicted.states 11 == .checkpointConvicted live.hash && incCheckpointConvicted.convictions 11 == some incClaim
+#guard (incCheckpointConvicted.commitments incPledge.marker).isNone
 
 end CardanoKeri.Checkpoint.RivalControls

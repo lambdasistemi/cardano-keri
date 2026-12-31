@@ -41,36 +41,16 @@ theorem replay_rotation (registry : Registry) (aid : Nat) (previous : EventHisto
     replay registry aid (.rotation previous event) =
       (replay registry aid previous).bind (advance · event) := rfl
 
-/-- Given a roster and two signer sets, counting both sides counts at most
-one per member plus a second count for each member in their intersection. -/
-private theorem count_overlap (roster : List Nat) (a b : Nat → Bool) :
-    (roster.filter a).length + (roster.filter b).length ≤
-      roster.length + (roster.filter (fun w => a w && b w)).length := by
-  induction roster with
-  | nil => simp
-  | cons w ws ih =>
-    cases ha : a w <;> cases hb : b w <;> simp [ha, hb, List.filter] at * <;> omega
-
 /-- Given conflicting rotations at the same predecessor, when at most F old
 witnesses sign both, then the registry cannot accept both. For different
 event digests at the disputed position the common-signature bound is the
 historical non-equivocation assumption, including later witness-key exposure. -/
 theorem incompatible_quorums (policy : Policy) (prior : Predecessor) (a b : SignedEvent)
-    (bounded : (prior.witnesses.filter (fun w =>
-      (verifiedSigners a.event a.receipts).contains w &&
-      (verifiedSigners b.event b.receipts).contains w)).length ≤ policy.maxEquivocators)
+    (bounded : (commonWitnesses prior a b).length ≤ policy.maxEquivocators)
     (first : accepts policy prior a = true) : accepts policy prior b = false := by
   cases hb : accepts policy prior b with
   | false => rfl
-  | true =>
-    exfalso
-    simp only [accepts, Bool.and_eq_true, decide_eq_true_eq] at first hb
-    have overlap := count_overlap prior.witnesses
-      (verifiedSigners a.event a.receipts).contains (verifiedSigners b.event b.receipts).contains
-    have lower := (required_minimum policy prior.witnesses.length
-      (policy.required prior.witnesses.length)).mp (Nat.le_refl _)
-    unfold outgoing at first hb
-    omega
+  | true => exact absurd (quorums_share_more_than_F policy prior a b first hb) (Nat.not_lt.mpr bounded)
 
 /-- Given a purported history, replay returns exactly that history precisely
 when all its writer installations pass the fixed profile. -/
@@ -97,7 +77,7 @@ sequence, the system's rotation writer and live profile advance agree. -/
 theorem rotation_iff_advance (r : Registry) (s : Sys) (env : Env) (aid : AID)
     (tip : Tip r) (live : Live) (e : SignedEvent)
     (policy : s.witnessProfile = .joint r.policy)
-    (writer : s.writers aid = some tip.history) (state : s.states aid = .present live)
+    (writer : s.writers aid = some tip.history) (state : s.states aid = .checkpointLive live)
     (epoch : tip.history.epoch = live.epoch) (sn : tip.history.writer.event.sn = live.sn)
     (opened : env.rotationWriter aid live.epoch live.sn e.event.sn = some e) :
     s.rotationHistory env aid e.event.sn = some (.rotation tip.history e) ↔

@@ -81,7 +81,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     txInOfReference,
  )
 import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..))
-import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (
     AttestationContext (..),
     AttestationError (BuildRefused, CheckpointNotRead),
@@ -285,7 +285,7 @@ publishPolicy rt onAttempt request = do
         let script = scriptOfProgram (artifactProgram artifact)
         -- a publication whose window closed is built again from the tip, with a window of its own
         signed <-
-            ExceptT . rebuildingExpired rt "publication" $ \rt' -> runExceptT $ do
+            ExceptT . rebuildingStep rt "publication" $ \rt' -> runExceptT $ do
                 end <-
                     reading rt' (rtValidityEnd rt') >>= \case
                         EndNotSet -> pure Nothing
@@ -449,7 +449,7 @@ mintFromReplies rt onAttempt request = do
         redeemer <- either (throwE . AttestationRefused . BuilderRefused) pure (mintRequest (seedOf (mintDeployment request)) (mintAid request) (snd checkpoint) (mintReplies request))
         -- a mint whose window closed is built again from the tip, with a window and a verdict of its own
         (plan, facts, signed) <-
-            ExceptT . rebuildingExpired rt "mint" $ \rt' -> runExceptT $ do
+            ExceptT . rebuildingStep rt "mint" $ \rt' -> runExceptT $ do
                 plan <- validityFrom rt'
                 facts <-
                     either (throwE . AttestationRefused . PolicyRefused) pure $
@@ -610,7 +610,7 @@ burnHeld rt onAttempt request = do
         Prepared _ policy <- prepare rt (burnBlueprint request) (burnDeployment request) (burnRecord request)
         -- a burn whose window closed is built again from the tip, with a window of its own, from the wallet as it then is
         signed <-
-            ExceptT . rebuildingExpired rt "burn" $ \rt' -> runExceptT $ do
+            ExceptT . rebuildingStep rt "burn" $ \rt' -> runExceptT $ do
                 end <-
                     reading rt' (rtValidityEnd rt') >>= \case
                         EndNotSet -> pure Nothing

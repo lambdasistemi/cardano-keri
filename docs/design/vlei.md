@@ -1,8 +1,8 @@
 # vLEI Bridge: Legal Entity Identity on Cardano
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 ## What is vLEI?
 
@@ -111,7 +111,7 @@ This use case has a dedicated primer — [The Regulated DeFi Gate](defi-gate.md)
 
 ### 2. Non-censorable key history
 
-The transactions that create and spend an entity's checkpoint — its registration and each accepted rotation, poison, freeze, top-up and conviction — are recorded on chain in slot order; a KERI rotation reaches Cardano only when a transaction presenting it is accepted, and the checkpoint itself holds only the current key state. No operator, including GLEIF or the QVI, can alter an accepted transaction. An auditor reconstructs the entity's custody chain from the transactions it observes; completeness of that observation is the reader's premise (the model's reader answers from the history and holder observations it is given; it answers terminal or never registered from a complete history even when no holder is observed), not a property of the ledger alone.
+The transactions that create and spend an entity's checkpoint — its registration and each accepted rotation, poison, freeze, top-up and conviction — are recorded on chain in slot order; a KERI rotation reaches Cardano only when a transaction presenting it is accepted, and the checkpoint itself holds only the current key state. No operator, including GLEIF or the QVI, can alter an accepted transaction. An auditor reconstructs the entity's custody chain from the transactions it observes; completeness of that observation is the reader's premise (the model's reader answers from the history and holder observations it is given; it answers key terminal or never registered from a complete history even when no holder is observed), not a property of the ledger alone.
 
 This complements the KERI KEL: the on-chain record is a globally ordered, spend-linearized **projection of current authority** that a [hunter](super-watcher.md) — anyone who lands a rotation or freezes a checkpoint that cannot pay for one, the premium or the freeze bond going to the payee the submission names — **relays and evidences** — not a second, independently sovereign identity history. For a witnessed AID, a private Cardano-first branch is rejected because every advance needs threshold receipts; the checkpoint can still lag, and witnessless/colluding-witness cases are explicitly weaker. A [hunter](super-watcher.md) relays valid anchoring transitions ; a convictor, who has opened a commitment beforehand, submits fully receipted duplicity evidence rather than choosing between unsupported rival records.
 
@@ -119,7 +119,7 @@ This complements the KERI KEL: the on-chain record is a globally ordered, spend-
 
 On-chain governance protocols (CIP-1694-style or bespoke) can require vLEI-verified legal entity identity as a precondition for voting or proposal submission. The entity's **qualified AID** serves as its governance handle. Voting weight or eligibility thresholds can be encoded in cage leaves authorized by the keys meeting the AID's **current checkpoint threshold**.
 
-Entities can rotate their signing keys (for security) without losing their governance position — the **AID (and its checkpoint asset name) is stable**, while the checkpoint it locates advances to the new keys. An accepted poison makes the checkpoint unconsumable until a rotation clears it, and an accepted conviction makes it a pending termination that the matching fold then retires for good; a consumer that checks eligibility refuses the checkpoint in both cases. What that means for governance rights is the consuming protocol's own policy, not the checkpoint's.
+Entities can rotate their signing keys (for security) without losing their governance position — the **AID (and its checkpoint asset name) is stable**, while the checkpoint it locates advances to the new keys. An accepted poison makes the checkpoint unconsumable until a rotation clears it, and an accepted conviction leaves it convicted, and the booked termination and the matching fold then retire it for good; a consumer that checks eligibility refuses the checkpoint in both cases. What that means for governance rights is the consuming protocol's own policy, not the checkpoint's.
 
 ### 4. ACDC notarization on-chain
 

@@ -6,27 +6,29 @@
 //// and the premium pool are held in the output's value. Every function takes
 //// the amounts as arguments: `mc` the registry's minimum ADA, `d` the
 //// checkpoint deposit, `b` the freeze bond. A live output holds `mc + d`, the
-//// bond unless frozen, and its pool; a pending-termination output holds
+//// bond unless frozen, and its pool; a convicted output holds
 //// exactly `mc`.
 
-use cardano_keri/checkpoint/datum.{CheckpointDatumV2, Live, TerminationPending}
+use cardano_keri/checkpoint/datum.{
+  CheckpointConvicted, CheckpointDatumV2, CheckpointLive,
+}
 
 /// Lean `State.valueFloor`: the amount below which an output with these datum
 /// facts cannot hold the deposit and freeze bond its state says it holds.
 pub fn value_floor(mc: Int, d: Int, b: Int, facts: CheckpointDatumV2) -> Int {
   when facts is {
-    Live { frozen, .. } ->
+    CheckpointLive { frozen, .. } ->
       if frozen {
         mc + d
       } else {
         mc + d + b
       }
-    TerminationPending { .. } -> mc
+    CheckpointConvicted { .. } -> mc
   }
 }
 
-/// Lean `State.heldValue`: the lovelace the output holds. A pending
-/// termination holds the minimum ADA whatever pool is given.
+/// Lean `State.heldValue`: the lovelace the output holds. A convicted
+/// checkpoint holds the minimum ADA whatever pool is given.
 pub fn held_value(
   mc: Int,
   d: Int,
@@ -35,15 +37,15 @@ pub fn held_value(
   pool: Int,
 ) -> Int {
   when facts is {
-    Live { .. } -> value_floor(mc, d, b, facts) + pool
-    TerminationPending { .. } -> mc
+    CheckpointLive { .. } -> value_floor(mc, d, b, facts) + pool
+    CheckpointConvicted { .. } -> mc
   }
 }
 
 /// Lean `State.withValue`: the pool the datum facts and the lovelace
 /// determine. A live output's pool is what it holds above its floor; a
-/// pending termination holds exactly `mc` and reads as pool 0. `None` below
-/// the floor (live) or away from `mc` (pending).
+/// convicted checkpoint holds exactly `mc` and reads as pool 0. `None` below
+/// the floor (live) or away from `mc` (convicted).
 pub fn with_value(
   mc: Int,
   d: Int,
@@ -52,7 +54,7 @@ pub fn with_value(
   lovelace: Int,
 ) -> Option<Int> {
   when facts is {
-    Live { .. } -> {
+    CheckpointLive { .. } -> {
       let floor = value_floor(mc, d, b, facts)
       if floor <= lovelace {
         Some(lovelace - floor)
@@ -60,7 +62,7 @@ pub fn with_value(
         None
       }
     }
-    TerminationPending { .. } ->
+    CheckpointConvicted { .. } ->
       if lovelace == mc {
         Some(0)
       } else {

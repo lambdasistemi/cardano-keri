@@ -23,15 +23,15 @@ def AcceptsOnlyWritten : Prop :=
   ∀ (d : Data) (aid : AID) (s : SState), decodeRecorded d = some (aid, s) →
     ∃ k, suspensionDatum aid k s = some d ∧ datumFacts s = s
 
-/-- Given an ordinary checkpoint state; when its datum is written; then it is
+/-- Given a base checkpoint state; when its datum is written; then it is
 the version 2 datum, unchanged. -/
-def OrdinaryUnchanged : Prop :=
+def BaseUnchanged : Prop :=
   ∀ (aid : AID) (k : KeyMaterial) (s : State),
-    suspensionDatum aid k (.ordinary s) = datum aid k s
+    suspensionDatum aid k (.base s) = datum aid k s
 
 /-- Given the datum of any state; when a consumer reads keys with the version 2
-decoder; then its verdict is the model's: keys only from an ordinary
-checkpoint, and none while claimed or suspended. -/
+decoder; then its verdict is the model's: keys only from a base
+checkpoint state, and none while claimed or suspended. -/
 def KeysRead : Prop :=
   ∀ (p : SParams) (now : Slot) (aid : AID) (k : KeyMaterial) (s : SState) (d : Data),
     suspensionDatum aid k s = some d →
@@ -58,5 +58,13 @@ back. -/
 def WrittenBytewise : Prop :=
   ∀ (aid : AID) (k : KeyMaterial) (s : SState) (d : Data),
     suspensionDatum aid k s = some d → k.Bytewise → d.Bytewise
+
+/-- Given any datum, AID and ordinary state; when the recorded decoder and the
+version 2 decoder read the datum; then the first reads that ordinary state of
+the AID exactly when the second reads the AID in that state. No datum is both
+claimed or suspended for one and live for the other. -/
+def BaseAgrees : Prop :=
+  ∀ (d : Data) (aid : AID) (s : State),
+    decodeRecorded d = some (aid, .base s) ↔ decodeData d = some ⟨aid, s⟩
 
 end CardanoKeri.CheckpointSuspensionDatum

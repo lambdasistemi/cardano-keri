@@ -26,7 +26,7 @@ use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/application/held.{RegistrationData}
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/checkpoint/attest_support.{change_mint}
-use cardano_keri/checkpoint/datum.{CheckpointDatumV2, Live}
+use cardano_keri/checkpoint/datum.{CheckpointDatumV2, CheckpointLive}
 use cardano_keri/checkpoint/observer.{
   ObserverClaim, ObserverEnvelope, observe_advance, observe_register,
 }
@@ -37,9 +37,9 @@ use cardano_keri/testing/keri_application_connected.{
 }
 use cardano_keri/testing/keri_application_fixture.{creation, genesis, keri}
 use cardano_keri/testing/keri_application_requests.{
-  Booking, Fold, application, booking, booking_tx, checkpoint_hash, fold,
-  fold_tx, holding_output, pending_reference, reference, registry, return_tx,
-  returned, termination, termination_booking, termination_booking_tx,
+  Booking, Fold, application, booking, booking_tx, checkpoint_hash,
+  convicted_reference, fold, fold_tx, holding_output, reference, registry,
+  return_tx, returned, termination, termination_booking, termination_booking_tx,
   termination_tx,
 }
 use cardano_keri/testing/registry_fixture.{
@@ -167,7 +167,7 @@ test measure_release() {
     suspension_terms.claim_policy,
     None,
     builtin.constr_data(5, []),
-    pending_reference(),
+    convicted_reference(),
     termination_booking_tx(termination_booking()),
   )
 }
@@ -346,9 +346,8 @@ fn delivered_live(output: Output) -> CheckpointDatumV2 {
 /// withdrawal carries the claim the arm requires; the observer's own verdict
 /// is its own test.
 fn advance_of(output: Output) -> Bool {
-  expect Live { aid, sn, epoch, frozen, born_at, refund_to, keys, .. } = delivered_live(
-    output,
-  )
+  expect CheckpointLive { aid, sn, epoch, frozen, born_at, refund_to, keys, .. }
+    = delivered_live(output)
   let floor_unfrozen = checkpoint_min_ada + d_reg + freeze_bond
   let pool = lovelace_of(output.value) - floor_unfrozen
   let successor = Output {
@@ -357,7 +356,7 @@ fn advance_of(output: Output) -> Bool {
       |> merge(representative_of(output)),
     datum: InlineDatum(
       datum.write(
-        Live {
+        CheckpointLive {
           aid,
           sn: sn + 1,
           epoch: epoch + 1,
@@ -398,7 +397,18 @@ fn advance_of(output: Output) -> Bool {
 /// A TopUp of the checkpoint `output` by `amount`: the successor is the
 /// delivered datum with the top-up mark set, holding `amount` more.
 fn top_up_of(output: Output, amount: Int) -> Bool {
-  expect Live { aid, sn, epoch, poisoned, frozen, born_at, refund_to, keys, .. }
+  expect  
+      CheckpointLive {
+        aid,
+        sn,
+        epoch,
+        poisoned,
+        frozen,
+        born_at,
+        refund_to,
+        keys,
+        ..
+      }
     = delivered_live(output)
   let successor = Output {
     address: output.address,
@@ -406,7 +416,7 @@ fn top_up_of(output: Output, amount: Int) -> Bool {
       |> merge(representative_of(output)),
     datum: InlineDatum(
       datum.write(
-        Live {
+        CheckpointLive {
           aid,
           sn,
           epoch,
@@ -431,7 +441,7 @@ fn top_up_of(output: Output, amount: Int) -> Bool {
 
 /// The token the delivered output holds, so a successor can hold the same.
 fn representative_of(output: Output) -> Value {
-  expect Live { aid, .. } = delivered_live(output)
+  expect CheckpointLive { aid, .. } = delivered_live(output)
   from_asset(state_policy(), active_name_of_key(aid), 1)
 }
 

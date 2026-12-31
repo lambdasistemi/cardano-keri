@@ -878,7 +878,7 @@ spec = do
 -- | The facts a registration writes for an export: live at sequence number and epoch 0, born at the interval's bound.
 initialFacts :: InceptionExport -> Addr -> CheckpointDatumV2
 initialFacts export refund =
-    Live
+    CheckpointLive
         { lvAid = Text.encodeUtf8 (inceptionAid export)
         , lvSn = 0
         , lvEpoch = 0

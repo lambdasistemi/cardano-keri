@@ -197,13 +197,13 @@ spent state to the new sequence number, and the concrete reading of the
 deposit authorization. -/
 def Authorization.env (a : Authorization) : Env :=
   { convictionReads := ⟨Attestation.Fixtures.policies, fun _ => none⟩,
-    advanceReads := CardanoKeri.Attestation.Fixtures.advances (fun e sn sn' => e == a.base.state.epoch && sn == a.base.state.sn && sn' == a.base.newSn) (fun _ => a.base.observed.spentRef) a.base.observed.checkpointPolicy,
+    advanceReads := CardanoKeri.Attestation.Fixtures.advances 0 (fun e sn sn' => e == a.base.state.epoch && sn == a.base.state.sn && sn' == a.base.newSn) (fun _ => a.base.observed.spentRef) a.base.observed.checkpointPolicy,
     depositAuthorized := fun e =>
       e == a.base.state.epoch + 1 && a.evidence.authorizes idealVerify params a.base.state a.base.newSn,
     quorum := fun _ => false, convictionContext := fun _ _ => none, convictionRival := fun _ _ => none }
 
 def Authorization.step (a : Authorization) : Option (Flow × State) :=
-  stepFn params a.env (.rotate a.base.newSn .deposit 0) 200 (.present a.base.state)
+  stepFn params a.env (.rotate a.base.newSn .deposit 0) 200 (.checkpointLive a.base.state)
 
 /-! ## Rendering -/
 
@@ -222,7 +222,7 @@ def intentJson (i : DepositIntent) : Json := Json.mkObj [
   ("deposit", natJson i.deposit)]
 
 def inputJson (c : IntentCase) : Json := Json.mkObj [
-  ("spent", stateJson (.present c.state)), ("observed", observedJson c.observed), ("newSn", natJson c.newSn)]
+  ("spent", stateJson (.checkpointLive c.state)), ("observed", observedJson c.observed), ("newSn", natJson c.newSn)]
 
 def intentRow (c : IntentCase) : Json := Json.mkObj [
   ("id", toJson c.id), ("note", toJson c.note), ("input", inputJson c),

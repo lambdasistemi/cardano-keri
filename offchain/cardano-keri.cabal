@@ -242,6 +242,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Chain
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
+    Cardano.KERI.Deployment.Registry.Paid
     Cardano.KERI.Deployment.Registry.Rebuild
     Cardano.KERI.Deployment.Registry.Register
     Cardano.KERI.Deployment.Registry.Rehearsal
@@ -298,10 +299,12 @@ library registry-runtime
     Cardano.KERI.Deployment.Registry.Application
     Cardano.KERI.Deployment.Registry.Derivation
     Cardano.KERI.Deployment.Registry.FoldNamed
+    Cardano.KERI.Deployment.Registry.Pending
     Cardano.KERI.Deployment.Registry.ProviderRuntime
     Cardano.KERI.Deployment.Registry.Readback
     Cardano.KERI.Deployment.Registry.Replay
     Cardano.KERI.Deployment.Registry.SessionReads
+    Cardano.KERI.Deployment.Registry.Status
     Cardano.KERI.Deployment.Registry.Window
     Cardano.KERI.Deployment.SingularFunding
 
@@ -388,6 +391,7 @@ library registry-commands
   hs-source-dirs:   registry-commands
   build-depends:
     , aeson
+    , aeson-pretty
     , base                            >=4.18 && <5
     , bech32
     , bytestring                      >=0.11 && <0.13
@@ -424,8 +428,10 @@ library registry-commands
     , singular-registry:registry-cli
     , text
     , time
+    , unix
 
   exposed-modules:
+    Cardano.KERI.Deployment.Registry.Addresses
     Cardano.KERI.Deployment.Registry.Command.Advance
     Cardano.KERI.Deployment.Registry.Command.Attestation
     Cardano.KERI.Deployment.Registry.Command.Common
@@ -438,6 +444,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Command.RulesPackage
+    Cardano.KERI.Deployment.Registry.Command.Use
     Cardano.KERI.Deployment.Registry.LedgerRefusal
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
@@ -499,6 +506,8 @@ library cli
     , base
     , cardano-keri:registry-commands
     , opt-env-conf                    >=0.13 && <0.16
+    , safe-coloured-text              >=0.3  && <0.5
+    , singular-ledger-provider
     , singular-registry:registry-cli
     , text
     , yaml
@@ -518,7 +527,6 @@ executable ckeri
   build-depends:
     , base
     , cardano-keri:cli
-    , opt-env-conf      >=0.13 && <0.16
 
   ghc-options:      -threaded
 
@@ -561,6 +569,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.ReferenceInception
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
     Cardano.KERI.Deployment.RegistrationTraitsSpec
+    Cardano.KERI.Deployment.RegistryAdvanceClaimSpec
+    Cardano.KERI.Deployment.RegistryAdvanceEnoughSpec
     Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
     Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
     Cardano.KERI.Deployment.RegistryAdvanceSpec
@@ -607,6 +617,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryRebuildSpec
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
     Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec
+    Cardano.KERI.Deployment.RegistryRegisterReuseSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
     Cardano.KERI.Deployment.RegistryRepaymentFundingSpec
@@ -620,6 +631,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryShownAddressSpec
     Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
+    Cardano.KERI.Deployment.RegistryStatusSpec
     Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec
     Cardano.KERI.Deployment.RegistryTestSupport
     Cardano.KERI.Deployment.RegistryTokenFixture
@@ -764,6 +776,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
     Cardano.KERI.CLI.RegistryTerminalSpec
+    Cardano.KERI.CLI.StrayWordsSpec
     Cardano.KERI.CLI.WalletMountSpec
     Paths_cardano_keri
 
@@ -1112,6 +1125,7 @@ test-suite e2e-tests
     E2E.Checkpoint.Scenarios
     E2E.Checkpoint.TopUp
     E2E.Registry.Denominators
+    E2E.Registry.IdentifierStatus
     E2E.Registry.InstalledBookFold
     E2E.Registry.InstalledDeploy
     E2E.Registry.Library

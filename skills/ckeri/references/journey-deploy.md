@@ -2,7 +2,7 @@
 
 Sources: `docs/user/registry-journey.md` "Deploy"; `ckeri registry deploy --help`.
 
-**Signs and spends.** Publishes the registry's scripts and creates the registry: ten transactions (nine publications, then the registry) signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
+**Signs and spends.** Publishes the registry's scripts and creates the registry: ten transactions (nine publications, then the registry) signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"), fewer when a key file is used and the wallet already published some of the scripts ("Running it again", below). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
 
 ## Before
 
@@ -28,7 +28,36 @@ Meaning of the pieces: `--signing-key-vault FILE` with `--passphrase-fd N` signs
 
 ## Prints
 
-A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). The command writes no file unless asked (`--release-identity-out FILE`, `--reference-record-out FILE`); without them the receipt holds the release identity under `releaseIdentity` and the reference record under `referenceOutputs`, and nothing later reads either, so a second deploy in the same folder is not refused. A deploy staged for external signing (`--wallet-address` with `--bundle`) writes no file and its receipt holds neither key: it names the registry under `expected` (`expected.stateToken`, `expected.registry`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. Write it into `singular.json` as `state-token`: in the demo, `demo-settings --state-token <STATE_TOKEN>` writes it there (`references/demo-452.md`, step 2), when the file is absent or holds nothing but `{}` or one state token; a file with more in it is left as it is, and the key is added by hand (`refusals-and-exit-codes.md`); elsewhere, add the key by hand.
+A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). Beside the settings file (below), the command writes no file unless asked (`--release-identity-out FILE`, `--reference-record-out FILE`); without those the receipt holds the release identity under `releaseIdentity` and the reference record under `referenceOutputs`, and nothing later reads either, so a second deploy in the same folder is not refused. A deploy staged for external signing (`--wallet-address` with `--bundle`) writes no file and its receipt holds neither key: it names the registry under `expected` (`expected.stateToken`, `expected.registry`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. The deploy writes it into `singular.json` as `state-token` once the registry is on the chain (into the file `--config` or `SINGULAR_CONFIG` names, when one does), keeps the file's other keys, and says `state token recorded in …`. A file that names another registry, or that does not hold one JSON object, is left as it is: the deploy says so, prints the `ckeri registry use` line that records the token, and the receipt carries the line as `recordCommand`; the deploy itself ends as it would have. A deploy staged for external signing has put nothing on the chain yet: once `ckeri status` shows the registry, run the line in `recordCommand`.
+
+## When the deploy stops
+
+The receipt says in `registryCreation` whether the registry exists. At a terminal the same is said in words before the summary.
+
+| `registryCreation` | what it means | what to do |
+|---|---|---|
+| `created` | the registry's creation is on the chain: the registry exists and is complete. The receipt carries `stateToken` and `registry`, and the state token is written to `singular.json` as after a success | do not deploy again; use `stateToken` as from a run that succeeded |
+| `unknown` | nothing shows whether the creation is on the chain: it was sent and not seen, the run ended without saying whether it was sent, or it was built again after its window closed and the new body is not seen on the chain. The receipt carries `stateToken`, `registry` and `statusCommand` | before anything else run the line in `statusCommand`, with any KERI identifier in place of `AID` (and, when the line has `FILE`, the path of the file that holds your provider token). A `checkpoint` line in the answer: the registry exists, do not deploy again. `registry-unresolved`: the provider shows no usable registry under that token; a new one can take a few minutes to appear, so run the line again, and look on the chain for the transactions the run named, before any new deploy. Nothing was written to `singular.json`: once the line shows the registry, run the one in `recordCommand` |
+| `not-created` | this run created no registry. The receipt carries no `stateToken` | the publications that landed stay paid for; a run again with the same key file uses the scripts this wallet already published and publishes only the others (a vault run publishes everything anew) |
+
+A run from a vault that stops after building can carry an `expected` object in its receipt: it is what the run set out to make, not what exists.
+
+A refusal before the run starts (of the line, the blueprint or a file the deploy was asked to write) has no `registryCreation` field: nothing was sent.
+
+## Running it again
+
+With a key file (`--signing-key FILE`), `deploy` run again, after a stop or for a second registry, publishes only the scripts the paying wallet does not already carry. Before the first transaction is sent, the screen names each script it uses, then one sentence:
+
+```
+already on the chain, used: publish-application TXID#N
+keep these outputs unspent: every registry that uses one shares it, and if no other output on the chain carries that script, spending it to take its ada back stops them all
+```
+
+The receipt names the same outputs in `alreadyPublished` (`step`, `output`), with no fee for them. The money asked for covers only what is still to be published.
+
+**Outputs to leave unspent.** Registries of the same wallet and terms share their published scripts. If no other output on the chain carries a script, spending the output that does, to take its ada back, stops all of those registries until the script is published again. After a stopped deploy, leave also unspent the output the screen names in `leave TXID#N unspent: …`: the registry is created from it.
+
+With a vault (`--signing-key-vault`) or an external signer (`--wallet-address` with `--bundle`), nothing is reused: a second run publishes everything again and the wallet needs the whole amount again.
 
 ## Exit codes and refusals
 

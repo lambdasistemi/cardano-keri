@@ -40,6 +40,7 @@
       {
         "comparison": {
           "tip": {
+            "profile": "abandoned",
             "aid": 11,
             "epoch": 1,
             "sn": 1,
@@ -916,7 +917,7 @@
                     "kind": "active",
                     "output": 111
                   },
-                  "pendingSpend": null,
+                  "convictedSpend": null,
                   "token": 0
                 }
               ],
@@ -1070,7 +1071,7 @@
                     "kind": "active",
                     "output": 111
                   },
-                  "pendingSpend": null,
+                  "convictedSpend": null,
                   "token": 0
                 }
               ],
@@ -1519,7 +1520,7 @@
                     "kind": "active",
                     "output": 111
                   },
-                  "pendingSpend": null,
+                  "convictedSpend": null,
                   "token": 0
                 }
               ],
@@ -2027,7 +2028,7 @@
               "kind": "active",
               "output": 111
             },
-            "pendingSpend": null,
+            "convictedSpend": null,
             "token": 0
           }
         ],
@@ -2462,7 +2463,7 @@
               "kind": "active",
               "output": 111
             },
-            "pendingSpend": null,
+            "convictedSpend": null,
             "token": 0
           }
         ],
@@ -2581,7 +2582,7 @@
           "kind": "active",
           "output": 111
         },
-        "pendingSpend": null,
+        "convictedSpend": null,
         "token": 0
       }
     ],

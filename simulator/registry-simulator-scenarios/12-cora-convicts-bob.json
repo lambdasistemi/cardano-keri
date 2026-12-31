@@ -2,8 +2,8 @@
   "wireVersion": 3,
   "id": 12,
   "slug": "cora-convicts-bob",
-  "story": "Conviction becomes permanent through the consuming fold",
-  "narrative": "Conviction first leaves a pending carrier. Booking retains complete request custody; only its actual consuming fold burns and retires the key.",
+  "story": "A convicted identifier's key becomes terminal through the consuming fold",
+  "narrative": "Conviction first leaves a convicted carrier. Booking retains complete request custody; only its actual consuming fold burns the token and makes the key terminal.",
   "params": {
     "D": 10,
     "Mc": 4,
@@ -40,6 +40,7 @@
       {
         "comparison": {
           "tip": {
+            "profile": "abandoned",
             "aid": 11,
             "epoch": 1,
             "sn": 1,
@@ -182,6 +183,7 @@
       {
         "comparison": {
           "tip": {
+            "profile": "abandoned",
             "aid": 12,
             "epoch": 1,
             "sn": 1,
@@ -324,6 +326,7 @@
       {
         "comparison": {
           "tip": {
+            "profile": "abandoned",
             "aid": 13,
             "epoch": 1,
             "sn": 1,
@@ -1282,7 +1285,7 @@
                     "kind": "active",
                     "output": 111
                   },
-                  "pendingSpend": null,
+                  "convictedSpend": null,
                   "token": 0
                 }
               ],
@@ -1378,7 +1381,7 @@
                     "kind": "active",
                     "output": 111
                   },
-                  "pendingSpend": {
+                  "convictedSpend": {
                     "aid": 11,
                     "position": {
                       "epoch": 1,
@@ -1489,7 +1492,7 @@
                 "policy": 9
               }
             ],
-            "pendingReference": {
+            "convictedReference": {
               "index": 0,
               "tx": 105
             },
@@ -2104,7 +2107,7 @@
     {
       "id": "control-6-key-exists",
       "at": 5,
-      "title": "Try registering the permanently retired AID again",
+      "title": "Try registering the AID whose key is terminal again",
       "steps": [
         {
           "now": 0,
@@ -2907,7 +2910,7 @@
                         "kind": "active",
                         "output": 111
                       },
-                      "pendingSpend": {
+                      "convictedSpend": {
                         "aid": 11,
                         "position": {
                           "epoch": 1,
@@ -3068,6 +3071,7 @@
                     "structureVerified": true
                   },
                   "tip": {
+                    "profile": "abandoned",
                     "aid": 11,
                     "epoch": 1,
                     "keys": {
@@ -3254,7 +3258,7 @@
               "kind": "active",
               "output": 111
             },
-            "pendingSpend": {
+            "convictedSpend": {
               "aid": 11,
               "position": {
                 "epoch": 1,
@@ -3361,7 +3365,7 @@
                         "kind": "active",
                         "output": 111
                       },
-                      "pendingSpend": {
+                      "convictedSpend": {
                         "aid": 11,
                         "position": {
                           "epoch": 1,
@@ -3534,6 +3538,7 @@
                     "structureVerified": true
                   },
                   "tip": {
+                    "profile": "abandoned",
                     "aid": 11,
                     "epoch": 1,
                     "keys": {
@@ -3720,7 +3725,7 @@
               "kind": "active",
               "output": 111
             },
-            "pendingSpend": {
+            "convictedSpend": {
               "aid": 11,
               "position": {
                 "epoch": 1,
@@ -3900,6 +3905,7 @@
                     "structureVerified": true
                   },
                   "tip": {
+                    "profile": "abandoned",
                     "aid": 11,
                     "epoch": 1,
                     "keys": {
@@ -4086,7 +4092,7 @@
               "kind": "active",
               "output": 111
             },
-            "pendingSpend": null,
+            "convictedSpend": null,
             "token": 0
           }
         ],

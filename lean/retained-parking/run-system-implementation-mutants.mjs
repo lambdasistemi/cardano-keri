@@ -13,7 +13,7 @@ const cases=[
   {id:'own-request',before:'&&contains(receipt.transaction.transaction.inputs,association.reference)',after:''},
   {id:'stored-context',before:'const context=contextOf(row.origin),before=registryReplay(context,row.origin.registered,a.history);',after:'const context={...contextOf(row.origin),environment:{...row.origin.environment,convictions:[row.conviction]}},before=registryReplay(context,row.origin.registered,a.history);'},
   {id:'compared-rival',before:'E.equal(row.conviction, economicConviction)',after:'E.equal(row.conviction.output, economicConviction.output)'},
-  {id:'producing-output',before:'E.equal(row.conviction.output, pendingReference) &&\n      E.equal(row.conviction, economicConviction)',after:'E.equal(row.conviction.comparison, economicConviction.comparison)'},
+  {id:'producing-output',before:'E.equal(row.conviction.output, convictedReference) &&\n      E.equal(row.conviction, economicConviction)',after:'E.equal(row.conviction.comparison, economicConviction.comparison)'},
   {id:'booked-birth',before:'booking.submittedAt === BigInt(a.now)',after:'true'},
   {id:'booked-refund',before:'booking.refundAddress === BigInt(a.refund)',after:'true'},
   {id:'booked-pool',before:'booking.carrierAda === registry.Mc + registry.D + BigInt(a.pool)',after:'true'},

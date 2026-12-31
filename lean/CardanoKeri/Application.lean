@@ -41,16 +41,16 @@ fold or a return moves. This module states KERI's application `A_keri` against
   datum names the request (`paidToNaming`): an output that names another input does not count.
 * A fold's treasury donation is at least the registration costs of the
   requests it folds.
-* A conviction leaves the checkpoint's pending output at the checkpoint
-  validator's address: a pending-termination datum, exactly the registry's
+* A conviction leaves the checkpoint's convicted output at the checkpoint
+  validator's address: a convicted datum, exactly the registry's
   minimum ADA and the registry's active token. A termination booking, open to
   anyone, spends that output and mints exactly one termination approval of the
   registry and of the key of the datum's AID; it places the termination
   request at the application address with an empty datum, exactly the active
   token and the approval, holding the economic termination carrier `Mr` plus
   the registry's minimum tip. The booker keeps the rest of the minimum ADA.
-  The checkpoint validator releases a pending output only into such a booking
-  (`pendingReleased`).
+  The checkpoint validator releases a convicted output only into such a booking
+  (`convictedOutputReleased`).
 * A termination request has no deadline and is spent only by a fold that
   reads the configuration record by reference and burns its approval and its
   active token; the fold's treasury donation also covers the request's
@@ -67,7 +67,7 @@ fold or a return moves. This module states KERI's application `A_keri` against
 The application address holds configuration records and requests only. A
 delivered checkpoint lives at the checkpoint validator's address, whose own
 spends (advance, conviction, freeze, top-up) the checkpoint and economic models
-state, and whose pending output only a termination booking releases; the
+state, and whose convicted output only a termination booking releases; the
 application never spends a checkpoint.
 
 The network is not a field of any approval preimage: a Plutus address carries
@@ -112,7 +112,7 @@ request, initial datum and inception evidence. The mint derives names, decodes
 the configuration and checkpoint, and converts the refund address. The Singular
 folder burns approvals and delivers public holdings. A returner spends an
 expired request and pays its recorded refund. A termination booker spends the
-pending checkpoint and the application mint reads its identifier. -/
+convicted checkpoint and the application mint reads its identifier. -/
 structure Interpretation where
   hash : Hash
   code : Codec
@@ -127,7 +127,24 @@ structure Interpretation where
   the state (`CheckpointSuspensionDatum.datumFacts`): the pool is held in the value, not recorded. -/
   decodeRecorded : Nat →
     Option (CardanoKeri.Checkpoint.AID × CardanoKeri.Checkpoint.Suspension.SState)
-  refundTo : Nat → Option CardanoKeri.Checkpoint.Addr
+  /-- The whole address a request's refund address names: its payment credential and its stake part.
+  The request datum holds a whole Plutus address (`Registration.refund_address`), and the validators
+  compare a whole address with it. The reading is a function, so one refund address names one
+  payment credential with one stake part. A Plutus address carries no network. -/
+  addressOf : Nat → Address
+  /-- A refund address with no stake part is written as its payment credential is. -/
+  addressOf_plain : ∀ raw, (addressOf raw).stakingCredential = none →
+    (addressOf raw).paymentCredential = raw
+  /-- The payment credential a refund address names, written alone, is the address with that credential
+  and no stake part: no number is both a payment credential and an address with a stake part. -/
+  addressOf_credential : ∀ raw,
+    addressOf (addressOf raw).paymentCredential = ⟨(addressOf raw).paymentCredential, none⟩
+  /-- The form a checkpoint datum records an address in: its ledger bytes on the network the
+  checkpoint validator is applied to (`refund.ledger_bytes`); `none` for an address no payable
+  refund can equal (a pointer stake part). -/
+  ledgerBytes : Address → Option CardanoKeri.Checkpoint.Addr
+  /-- Two addresses with the same ledger bytes are one address, stake part included. -/
+  ledgerBytes_injective : ∀ a b bytes, ledgerBytes a = some bytes → ledgerBytes b = some bytes → a = b
   /-- The deployment of the checkpoint validator whose script credential this is: the parameters the
   validator was applied to. A credential is the hash of the script with its parameters, so it names them;
   a transaction that spends a checkpoint at this credential is read under them and chooses none of them.
@@ -149,7 +166,7 @@ structure Interpretation where
   input that check repays (`paidToNaming`), so one output cannot satisfy the checks of two inputs. -/
   decodeRepayment : Nat → Option OutRef
   /-- A repayment datum is a constructor of its own: it is never also a registration request, a
-  configuration record, an ordinary checkpoint datum or a recorded checkpoint of the suspended
+  configuration record, a checkpoint with nothing recorded datum or a recorded checkpoint of the suspended
   machine. This is the model's statement of what the datum types guarantee on chain, as
   `decodersDisjoint` is for the application's own datums. -/
   repaymentDisjoint : ∀ raw, decodeRepayment raw ≠ none →
@@ -214,7 +231,7 @@ inductive Action where
   | foldRegistration (input : OutRef) (holding : Nat)
   | returnRegistration (input : OutRef)
   | foldTermination (input : OutRef) (registry : TokenId) (key : Key)
-  | bookTermination (pending : OutRef) (index : Nat) (registry : TokenId) (key : Key)
+  | bookTermination (convicted : OutRef) (index : Nat) (registry : TokenId) (key : Key)
   deriving Repr, DecidableEq
 
 def Action.input? : Action → Option OutRef
@@ -230,6 +247,11 @@ structure Observation where
   referenceOutputs : List ObservedOutput
   interval : Interval
   donation : Nat
+  /-- How many redeemers the whole transaction carries, the fold's own included: `tx.redeemers` of
+  the script context, exactly one for each purpose a Plutus script validates (the ledger refuses a
+  missing one and an extra one). A fact of the transaction that the observation reports; the model
+  does not derive it from the inputs and the mint. -/
+  redeemers : Nat
   actions : List Action
 
 /-! ## The configuration record -/
@@ -297,6 +319,12 @@ def createConfiguration (i : Interpretation) (release : PublishedRelease)
 
 /-! ## The initial checkpoint state -/
 
+/-- The address a checkpoint datum records for a request's refund address: the ledger bytes of the
+whole address it names. -/
+def Interpretation.refundTo (i : Interpretation) (refundAddress : Nat) :
+    Option CardanoKeri.Checkpoint.Addr :=
+  i.ledgerBytes (i.addressOf refundAddress)
+
 /-- The pool a request's deposit leaves above the registry's minimum ADA, the
 checkpoint deposit and the freeze bond; `none` when the deposit does not
 cover them. -/
@@ -314,7 +342,7 @@ def initialState (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint
     Option CardanoKeri.Checkpoint.State :=
   match initialPool rp cp data with
   | some pool =>
-    if cp.P ≤ pool then some (.present ⟨0, 0, false, false, data.bookedAt, refund, pool, false⟩)
+    if cp.P ≤ pool then some (.checkpointLive ⟨0, 0, false, false, data.bookedAt, refund, pool, false⟩)
     else none
   | none => none
 
@@ -462,9 +490,9 @@ def spendTermination (i : Interpretation) (release : PublishedRelease) (o : Obse
 
 /-! ## Booking a termination -/
 
-/-- A checkpoint state that is a pending termination. -/
-def pendingState : CardanoKeri.Checkpoint.State → Bool
-  | .terminationPending _ => true
+/-- A checkpoint state that is convicted. -/
+def checkpointConvictedState : CardanoKeri.Checkpoint.State → Bool
+  | .checkpointConvicted _ => true
   | _ => false
 
 /-- The checkpoint datum of an output: its AID and the state facts it carries. -/
@@ -472,22 +500,22 @@ def checkpointDatum (i : Interpretation) (output : ObservedOutput) :
     Option CardanoKeri.ConsumerIdentity.DecodedDatum :=
   match output.datum with | .application raw => i.decodeCheckpoint raw | _ => none
 
-/-- The pending input admitted at booking. Read the native position from the
+/-- The convicted input admitted at booking. Read the native position from the
 named input after checking its credential, minimum ADA, active asset, key and
-pending datum. The application needs no conviction evidence at this mint. -/
-def readPendingSpend (i : Interpretation) (rp : Registry.Params) (c : Configuration)
-    (registry : TokenId) (key : Key) (input : ObservedOutput) : Option PendingSpend :=
+convicted datum. The application needs no conviction evidence at this mint. -/
+def readConvictedSpend (i : Interpretation) (rp : Registry.Params) (c : Configuration)
+    (registry : TokenId) (key : Key) (input : ObservedOutput) : Option ConvictedSpend :=
   match checkpointDatum i input with
-  | some ⟨aid, .terminationPending position⟩ =>
+  | some ⟨aid, .checkpointConvicted position⟩ =>
     if input.credential == c.checkpointCredential && input.lovelace == rp.Mc &&
         exactAssets input [(activeAsset i.hash i.code registry key, 1)] && i.keyOf aid == key then
       some ⟨input.reference, aid, position⟩
     else none
   | _ => none
 
-def convictedPending (i : Interpretation) (rp : Registry.Params) (c : Configuration)
+def convictedOutput (i : Interpretation) (rp : Registry.Params) (c : Configuration)
     (registry : TokenId) (key : Key) (input : ObservedOutput) : Bool :=
-  (readPendingSpend i rp c registry key input).isSome
+  (readConvictedSpend i rp c registry key input).isSome
 
 /-- The exact lovelace a termination request holds: the economic termination
 carrier `Mr` and the registry's minimum tip (`Registry.bookTermination`). -/
@@ -496,7 +524,7 @@ def terminationLovelace (rp : CardanoKeri.Registry.Params) (p : ApplicationParam
 
 /-- A termination booking, open to anyone. The configuration record of a
 registry whose state policy is `state(A_keri)` is read by reference; the spent
-input is the convicted checkpoint's pending output for the key; the placed
+input is the convicted checkpoint's convicted output for the key; the placed
 output is the termination request (`terminationShape`: the application
 address, an empty datum, exactly the active token and the termination
 approval) holding exactly `terminationLovelace`; exactly one termination
@@ -507,19 +535,19 @@ def bookTermination (i : Interpretation) (rp : CardanoKeri.Registry.Params)
   match configurationOf i release registry o with
   | some c =>
     registry.policy == release.statePolicy &&
-    convictedPending i rp c registry key input &&
+    convictedOutput i rp c registry key input &&
     terminationShape .none i.hash i.code release output registry key &&
     output.lovelace == terminationLovelace rp c.parameters &&
     SingularApplicationHeld.Assets.mintQty o.assets (terminationApproval i.hash i.code release registry key) == 1
   | none => false
 
-/-- The checkpoint validator's one spend of a pending output: the transaction
+/-- The checkpoint validator's one spend of a convicted output: the transaction
 mints exactly one termination approval of the registry and of the key of the
-pending datum's AID. The application policy checks the rest of the booking. -/
-def pendingReleased (i : Interpretation) (release : PublishedRelease) (registry : TokenId)
+convicted datum's AID. The application policy checks the rest of the booking. -/
+def convictedOutputReleased (i : Interpretation) (release : PublishedRelease) (registry : TokenId)
     (input : ObservedOutput) (o : Observation) : Bool :=
   match checkpointDatum i input with
-  | some d => pendingState d.state &&
+  | some d => checkpointConvictedState d.state &&
     SingularApplicationHeld.Assets.mintQty o.assets
       (terminationApproval i.hash i.code release registry (i.keyOf d.aid)) == 1
   | none => false
@@ -597,20 +625,23 @@ termination donations of the termination requests it folds. -/
 def requiredTreasury (i : Interpretation) (release : PublishedRelease) (o : Observation) : Nat :=
   (o.actions.filterMap (Action.treasuryDue i release o)).sum
 
-/-- The lovelace the transaction's outputs pay to `address`. -/
-def paidTo (outputs : List ObservedOutput) (address : Nat) : Nat :=
-  ((outputs.filter fun x => x.credential == address).map (·.lovelace)).sum
+/-- The lovelace the transaction's outputs pay to the refund address `address`: the whole address it
+names, its stake part included. -/
+def paidTo (i : Interpretation) (outputs : List ObservedOutput) (address : Nat) : Nat :=
+  ((outputs.filter fun x => x.address == i.addressOf address).map (·.lovelace)).sum
 
 /-- The output reference an output's repayment datum names; `none` for an output whose datum is
 not a repayment datum. -/
 def Interpretation.repays (i : Interpretation) (output : ObservedOutput) : Option OutRef :=
   match output.datum with | .application raw => i.decodeRepayment raw | _ => none
 
-/-- The lovelace the transaction's outputs pay to `address` in outputs whose repayment datum names
-`ref`: the payments one input's check may count. -/
+/-- The lovelace the transaction's outputs pay to the refund address `address` in outputs whose
+repayment datum names `ref`: the payments one input's check may count. An output is at the refund
+address only when its whole address is the one named, stake part included: the validator compares
+`output.address == address` (`paid_to_naming`, `application/spend.ak`). -/
 def paidToNaming (i : Interpretation) (outputs : List ObservedOutput) (address : Nat)
     (ref : OutRef) : Nat :=
-  ((outputs.filter fun x => x.credential == address && i.repays x == some ref).map (·.lovelace)).sum
+  ((outputs.filter fun x => x.address == i.addressOf address && i.repays x == some ref).map (·.lovelace)).sum
 
 /-- Refunds are paid in full: the returns of one request are paid, to the refund address that
 request names, at least what they owe together, and only outputs whose repayment datum names that
@@ -706,11 +737,14 @@ def accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
 it: the registry's configuration record read by reference, the treasury
 donation, and the application's redeemers, one per change of the registry's
 own redeemer and naming the same input and holding. Nothing else is added:
-the inputs, the outputs, the mint and the validity interval are the client's. -/
-def adapted (fold : FoldObservation) (record : ObservedOutput) (donation : Nat) : Observation :=
+the inputs, the outputs, the mint and the validity interval are the client's.
+The number of redeemers is that of the finished transaction, which whoever
+builds the observation states. -/
+def adapted (fold : FoldObservation) (record : ObservedOutput) (donation redeemers : Nat) :
+    Observation :=
   { assets := fold.assets, inputs := fold.spentOutputs, outputs := fold.outputs,
     referenceInputs := [record.reference], referenceOutputs := [record],
-    interval := fold.interval, donation,
+    interval := fold.interval, donation, redeemers,
     actions := fold.changes.map fun change => match change with
       | .register reference _ holding _ => .foldRegistration reference holding
       | .terminate reference key => .foldTermination reference fold.before.identity key }

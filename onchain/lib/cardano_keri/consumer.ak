@@ -83,10 +83,10 @@ pub type Live {
 
 /// Lean `Checkpoint.State`.
 pub type State {
-  Absent
-  Present(Live)
-  TerminationPending(Hash)
-  Convicted
+  KeyUnknown
+  CheckpointLive(Live)
+  CheckpointConvicted(Hash)
+  KeyTerminal
 }
 
 /// Lean `DecodedDatum`.
@@ -164,10 +164,10 @@ pub fn authenticated_context(c: Context, e: Environment) -> Bool {
 /// least `w` old.
 pub fn consumable_state(p: Params, now: Int, s: State) -> Bool {
   when s is {
-    Present(l) -> !l.frozen && !l.poisoned && l.born_at + p.w <= now
-    TerminationPending(_) -> False
-    Absent -> False
-    Convicted -> False
+    CheckpointLive(l) -> !l.frozen && !l.poisoned && l.born_at + p.w <= now
+    CheckpointConvicted(_) -> False
+    KeyUnknown -> False
+    KeyTerminal -> False
   }
 }
 

@@ -29,7 +29,13 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     scriptedDeployWriter,
     settleByScript,
     receiptField,
+    withheldSentence,
+    saysOnce,
     receiptList,
+    quotationMark,
+    librarySaid,
+    quoted,
+    namesNothingOfTheProgram,
 ) where
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
@@ -55,8 +61,10 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
+import Data.Char (isLower, isUpper)
 import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.List (isInfixOf, isPrefixOf, tails)
 import Data.Maybe (fromJust, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -75,6 +83,7 @@ import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey)
 import System.Directory (getTemporaryDirectory)
 import System.FilePath ((</>))
 import System.IO.Unsafe (unsafePerformIO)
+import Test.Hspec (Expectation, shouldBe)
 
 -- | The name of the state token of the registry a seed and an application create, for a seed a test knows to be an output.
 seedName :: OutputReference -> ByteString -> ByteString
@@ -217,6 +226,48 @@ scriptedDeployWriter script _tracer opened provider confirmTimeout token body = 
         body DeployRun{deployReconciled = Null, deployRuntime = settling, deployPayer = payer}
             >>= writeIORef answered . Just
     readIORef answered >>= maybe (failWith ClientRefusal "the script did not run the deployment") pure
+
+-- | What a person reads where the provider gives a read as unavailable and keeps its reason to itself.
+withheldSentence :: String
+withheldSentence = "the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: check the address, the key and the service; anything it said is <not published>"
+
+-- | The sentence is in what was said exactly once, and nothing printed holds a name of the program.
+saysOnce :: String -> String -> Expectation
+saysOnce said printed = do
+    length (filter (withheldSentence `isPrefixOf`) (tails said)) `shouldBe` 1
+    filter (`isInfixOf` (said <> printed)) ["ProviderUnavailable", "ProviderReadFailed", "ProviderNotAcquired", "AcquisitionReadFailure", "HistoryReadFailure", "WithheldText"] `shouldBe` []
+
+-- | How a text that the provider's library wrote is announced, up to the quotation mark that opens it.
+quotationMark :: String
+quotationMark = "the history reader said: \""
+
+-- | A text of the provider's library as a line quotes it.
+quoted :: String -> String
+quoted text = quotationMark <> text <> "\""
+
+-- | A text of the provider's library as a refusal outside the history quotes it.
+librarySaid :: String -> String
+librarySaid text = libraryMark <> text <> "\""
+
+libraryMark :: String
+libraryMark = "the provider's library said: \""
+
+{- | No line that gives a cause holds a name of the program, such as a constructor's, in the words of @ckeri@: outside a quotation that is
+announced, none holds a lower-case letter directly before a capital. What is quoted is the text of the provider's library.
+A word with a slash in it is a file's path, which is the user's and not @ckeri@'s: a temporary folder's random letters would else decide the verdict.
+-}
+namesNothingOfTheProgram :: [String] -> Expectation
+namesNothingOfTheProgram printed = filter joined (map (ours . T.pack) (filter givesACause printed)) `shouldBe` []
+  where
+    givesACause line = any (`isPrefixOf` line) ["reason: ", "checkpoint: ", "checkpoint-token: ", "fold-chain-point: ", "qualified-prefix: ", "ckeri: "]
+    joined line = any camel (filter (notElem '/') (words line))
+    camel word = or (zipWith (\a b -> isLower a && isUpper b) word (drop 1 word))
+    -- the line without the quotation: what comes before its announcement and after the mark that closes it
+    ours line = T.unpack (foldl' unquoted line [quotationMark, libraryMark])
+    unquoted line mark = case T.breakOn (T.pack mark) line of
+        (ahead, quotation)
+            | T.null quotation -> ahead
+            | otherwise -> ahead <> T.takeWhileEnd (/= '"') (T.drop (length mark) quotation)
 
 {- | The text a receipt printed gives under a label at its top: what a command that ends in Singular's receipt says of one value it made, as the labelled lines of the retired
 report said it.

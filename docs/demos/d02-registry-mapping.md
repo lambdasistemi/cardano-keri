@@ -1,13 +1,13 @@
 # Map the Singular registry to Cardano KERI
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 Compare the [upstream conformance inventory](https://lambdasistemi.github.io/singular/docs/consumer-conformance/) with the [KERI integration and dependency revision](../design/registry-as-mpfs.md).
 
 As a KERI integrator, I need to see which layer admits an identity, keeps its
-live carrier until conviction and completes permanent retirement. As a relying party, I must
+live carrier until conviction and reaches the permanent terminal key. As a relying party, I must
 not mistake an active registry key for a consumable checkpoint.
 
 This page maps the current Lean model and its simulators. It does not establish
@@ -19,8 +19,8 @@ baseline is a separate implementation. Start with
 ## Bound sources and acceptance boundary
 
 The public Singular dependency is commit
-`d69ab005c3b710aeebf033d3c5cd08c56feb5643`, tree
-`2979dcfc58b092313b0ce7fa0493722539b9ea65`. `Registry.lean` imports its economic
+`9607477bd9f70a24d04d847bb428f80e3c19f13b`, tree
+`7887796694dbe3617021e588dff27b8da5050a6a`. `Registry.lean` imports its economic
 booking and fold judgments; `RegistryAgreement.lean` binds the projection.
 `Checkpoint.lean` governs the funded lifecycle and associated system;
 `CheckpointCertificate.lean` executes the receipt interface.
@@ -39,9 +39,9 @@ flowchart LR
   Admission[KERI admission] --> Booking[Complete booking]
   Booking --> Fold[Imported accepted fold]
   Fold --> Carrier[Active carrier]
-  Carrier --> Conviction[Duplicity and pending custody]
+  Carrier --> Conviction[Duplicity and convicted custody]
   Conviction --> Request[Exact termination request]
-  Request --> Completion[Consuming fold: burn and retire]
+  Request --> Completion[Consuming fold: burn, key terminal]
 ```
 
 The Registry adapter uses actual imported transactions, including their inputs,
@@ -53,9 +53,9 @@ an accepted fold consumes the associated pending request.
 | Owner story | Model responsibility | Remaining implementation boundary |
 | --- | --- | --- |
 | Register once | Actual booking/fold plus KERI inception; unique permanent binding | Concrete inception/receipt verification and transaction mapping |
-| Convict | Concrete Checkpoint duplicity; pending state; exact booking association | Evidence codec and actual on-chain custody |
-| Complete retirement | Stored-context replay and exact consumed request; burn only at fold | Transaction construction and chain confirmation |
-| Read eligibility | Present, mature, unpoisoned, unfrozen checkpoint | Exact token/canonical registry and consuming transaction checks |
+| Convict | Concrete Checkpoint duplicity; convicted state; exact booking association | Evidence codec and actual on-chain custody |
+| Making the key terminal | Stored-context replay and exact consumed request; burn only at fold | Transaction construction and chain confirmation |
+| Read eligibility | Live, mature, unpoisoned, unfrozen checkpoint | Exact token/canonical registry and consuming transaction checks |
 | Recover a registration request | Imported generic recovery transaction | Broader KERI recovery obligations |
 
 ## Value and authorization

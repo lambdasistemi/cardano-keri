@@ -26,9 +26,11 @@ module Cardano.KERI.Deployment.Registry.Readback (
     TransitionKind (..),
     TransitionEvidence (..),
     readCheckpoint,
+    checkpointAt,
     writerOf,
     verifyInstalledWriter,
     signedDigest,
+    renderLink,
 ) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
@@ -55,12 +57,13 @@ import Cardano.KERI.AID.Checkpoint.Suspension (
  )
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
-import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..), renderWriterMissing)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (historyWords, providerOutage, readWords, spelledOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
@@ -91,6 +94,7 @@ import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import KERI.CESR (Primitive (..), aidDigest, parsePrimitive)
 import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
@@ -227,24 +231,43 @@ readCheckpoint deployment session identifier =
         Left failure -> pure (Left failure)
         Right Evidenced{value = held} -> case held of
             [] -> pure (Right Nothing)
-            [(out, txOut)] -> case recordedLive <$> (inlineDatumOf txOut >>= recordedDatumFromData) of
-                Just Live{lvAid, lvSn, lvKeys}
-                    | lvAid == identifier ->
-                        let stored = Readback lvAid (kmCurKeys lvKeys) lvSn (map qb64WitnessVerkey (kmWitnesses lvKeys)) (kmToad lvKeys) out
-                         in case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
-                                Left failure ->
-                                    pure (Right (Just (stored (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked"))))
-                                Right token -> do
-                                    links <- follow deployment session identifier out activeAsset
-                                    point <- foldPoint session links
-                                    pure (Right (Just (stored links (Right token) point)))
-                _ -> pure (Left (BackendReadFailure "the holder of the active token does not carry the live datum of the identifier"))
+            [holder] -> fmap Just <$> checkpointAt deployment session identifier holder
             _ -> pure (Left (BackendReadFailure "more than one output holds the active token"))
   where
-    activeAsset =
-        ( statePolicyId deployment
-        , AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) identifier))
-        )
+    activeAsset = activeAssetOf deployment identifier
+
+{- | The checkpoint one output, which the provider shows holding the active
+token of the identifier, records, with the evidence chain.
+-}
+checkpointAt ::
+    RegistryDeployment ->
+    Session w IO ->
+    -- | the identifier exactly as signed and booked
+    ByteString ->
+    (TxIn, TxOut ConwayEra) ->
+    IO (Either ReadFailure Readback)
+checkpointAt deployment session identifier (out, txOut) =
+    case recordedLive <$> (inlineDatumOf txOut >>= recordedDatumFromData) of
+        Just CheckpointLive{lvAid, lvSn, lvKeys}
+            | lvAid == identifier ->
+                let stored = Readback lvAid (kmCurKeys lvKeys) lvSn (map qb64WitnessVerkey (kmWitnesses lvKeys)) (kmToad lvKeys) out
+                 in case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
+                        Left failure ->
+                            pure (Right (stored (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked")))
+                        Right token -> do
+                            links <- follow deployment session identifier out activeAsset
+                            point <- foldPoint session links
+                            pure (Right (stored links (Right token) point))
+        _ -> pure (Left (BackendReadFailure "the holder of the active token does not carry the live datum of the identifier"))
+  where
+    activeAsset = activeAssetOf deployment identifier
+
+-- | The asset an identifier's checkpoint holds: the registry's state policy and the name derived from the identifier.
+activeAssetOf :: RegistryDeployment -> ByteString -> (PolicyID, AssetName)
+activeAssetOf deployment identifier =
+    ( statePolicyId deployment
+    , AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) identifier))
+    )
 
 {- | The policy and the name of the token of the registry's state policy that the output's own value holds, as it holds it, when that is exactly the identifier's
 registry-bound asset (the derived name, once): what the output shows is what is printed, and it is checked against what the identifier's registry-bound asset is.
@@ -261,7 +284,8 @@ foldPoint :: Session w IO -> Either (Link, LinkFailure) Linked -> IO (Either Str
 foldPoint _ (Left _) = pure (Left "the fold is not linked")
 foldPoint session (Right linked) =
     inclusion session [linkedFold linked] >>= \case
-        Left failure -> pure (Left ("the provider refused the read of the fold's place: " <> show failure))
+        Left failure@(BackendReadFailure _) -> pure (Left ("the read of the fold's place failed; " <> readWords failure))
+        Left failure -> pure (Left ("the provider refused the read of the fold's place: " <> readWords failure))
         Right Evidenced{value = [IncludedAt (At slot hash) _]} -> pure (Right (slot, hash))
         Right Evidenced{value = [IncludedAt Genesis _]} -> pure (Left "the provider places the fold at the genesis point")
         Right Evidenced{value = [NotOnChain]} -> pure (Left "the provider does not know the fold transaction")
@@ -330,9 +354,7 @@ bookingTransaction session bookingId =
         Right (NotHeldByArchive missing :| []) -> pure (Left (AtBookingTransaction, ProviderRefused AtBookingTransaction (notHeld missing)))
         Right _ -> pure (Left (AtBookingTransaction, ProviderRefused AtBookingTransaction "the provider answered for another number of transactions than the one asked"))
   where
-    refused failure
-        | Just said <- providerOutage (toException failure) = (AtBookingTransaction, ProviderUnreachable AtBookingTransaction said)
-        | otherwise = (AtBookingTransaction, ProviderRefused AtBookingTransaction (show failure))
+    refused = historyTrouble AtBookingTransaction
 
 {- | The booking transaction with the outputs it spends: each is read from the transaction that made it, by that transaction's id, as the archive of the provider holds it. An id the archive does not hold
 refuses the read and names the transaction.
@@ -351,9 +373,7 @@ withSpentOutputs session tx = case NE.nonEmpty (nub [made | TxIn made _ <- spent
                         Nothing -> Left (AtBookingEvidence, NotShown AtBookingEvidence)
                         Just spent -> Right tx{spentOutputs = spent}
   where
-    refused failure
-        | Just said <- providerOutage (toException failure) = (AtBookingEvidence, ProviderUnreachable AtBookingEvidence said)
-        | otherwise = (AtBookingEvidence, ProviderRefused AtBookingEvidence (show failure))
+    refused = historyTrouble AtBookingEvidence
     held made = \case
         HeldByArchive archived -> Right archived
         NotHeldByArchive _ -> Left made
@@ -377,7 +397,7 @@ historical archived spent =
 
 -- | The words of an id the archive does not hold.
 notHeld :: TxId -> String
-notHeld missing = "the archive of the provider does not hold the transaction " <> show missing <> "; that does not show it does not exist"
+notHeld missing = "the archive of the provider does not hold the transaction " <> T.unpack (renderTransactionId missing) <> "; that does not show it does not exist"
 
 -- | Every transaction on the path of a token that exists once, from its mint to the output holding it now, oldest first.
 transactionsOf ::
@@ -387,13 +407,26 @@ transactionsOf ::
     IO (Either (Link, LinkFailure) [HistoricalTransaction])
 transactionsOf session link asset =
     tokenPath session asset [] >>= \case
-        Left failure -> pure (Left (refused failure))
+        Left failure -> pure (Left (historyTrouble link failure))
         Right path -> pure (Right (pathSteps path))
+
+-- | A failed read of a history at a link: the provider could not be read when the failure is one of those 'providerOutage' names, and refused the read otherwise. It is said in the history's words.
+historyTrouble :: Link -> HistoryFailure -> (Link, LinkFailure)
+historyTrouble link failure
+    | isJust (providerOutage (toException failure)) = (link, ProviderUnreachable link said)
+    | otherwise = (link, ProviderRefused link said)
   where
-    refused :: HistoryFailure -> (Link, LinkFailure)
-    refused failure
-        | Just said <- providerOutage (toException failure) = (link, ProviderUnreachable link said)
-        | otherwise = (link, ProviderRefused link (show failure))
+    said = historyWords failure
+
+-- | The name a readback and a failure give a link.
+renderLink :: Link -> String
+renderLink = \case
+    AtFoldTransaction -> "fold-transaction"
+    AtPendingOutput -> "pending-output"
+    AtBookingTransaction -> "booking-transaction"
+    AtBookingEvidence -> "booking-evidence"
+    AtSignedIdentifier -> "signed-identifier"
+    AtCheckpointToken -> "checkpoint-token"
 
 {- | The signed bytes of the Issue evidence at an output index of a booking
 transaction: the redeemer of its attestation policy.
@@ -507,8 +540,8 @@ shownOf out = case inlineDatumOf out of
     Nothing -> Unavailable
     Just datum -> case recordedDatumFromData datum of
         Just recorded -> case recordedLive recorded of
-            Live{} -> Shown recorded
-            TerminationPending{} -> Unreadable "a pending-termination datum is no live checkpoint"
+            CheckpointLive{} -> Shown recorded
+            CheckpointConvicted{} -> Unreadable "the datum of a convicted checkpoint is no live checkpoint"
         Nothing -> Unreadable "the inline datum is not a checkpoint datum"
 
 {- | What the transaction did to the checkpoint, from the complete spend action of the checkpoint input (found in the
@@ -576,9 +609,9 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
                 Just "the Advance changes the identifier, the birth time or the refund address"
             | not (ordinary newRecord) -> Just "the Advance leaves the checkpoint under a claim or suspended"
             | otherwise -> case (bond, oldRecord) of
-                (BondDeposit, SuspendedDatum{}) -> Just "the Advance that lifts a suspension deposits a bond: the bond option is Keep"
-                (_, ClaimedDatum _ claim) | lvSn new /= scSn claim -> Just "the Advance of a claimed checkpoint does not reach the claimed sequence"
-                (_, SuspendedDatum _ rotation) | lvSn new /= rrSn rotation -> Just "the Advance of a suspended checkpoint does not reach the settled sequence"
+                (BondDeposit, CheckpointSuspendedDatum{}) -> Just "the Advance that lifts a suspension deposits a bond: the bond option is Keep"
+                (_, CheckpointClaimedDatum _ claim) | lvSn new /= scSn claim -> Just "the Advance of a claimed checkpoint does not reach the claimed sequence"
+                (_, CheckpointSuspendedDatum _ rotation) | lvSn new /= rrSn rotation -> Just "the Advance of a suspended checkpoint does not reach the settled sequence"
                 (BondKeep, _) | lvFrozen new /= lvFrozen old -> Just "the Advance under Keep changes the frozen flag"
                 (BondDeposit, _) | lvFrozen new -> Just "the Advance under Deposit leaves the checkpoint frozen"
                 _ -> Nothing
@@ -589,55 +622,55 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
             | new /= frozenOf old -> Just "the Freeze changes more than the frozen flag"
             | otherwise -> Nothing
         ActionTopUp _
-            | lvToppedUp old -> Just "the TopUp is of a checkpoint already marked"
-            | newRecord /= withLive (markedOf old) oldRecord -> Just "the TopUp changes more than the top-up mark"
+            | lvToppedUp old -> Just "the top-up is of a checkpoint already marked"
+            | newRecord /= withLive (markedOf old) oldRecord -> Just "the top-up changes more than the top-up mark"
             | otherwise -> Nothing
         ActionSuspend _ -> case (oldRecord, newRecord) of
-            (OrdinaryDatum _, ClaimedDatum _ claim)
+            (NoRecordDatum _, CheckpointClaimedDatum _ claim)
                 | lvFrozen old || lvPoisoned old -> Just "the Suspend is of a frozen or poisoned checkpoint"
                 | new /= old -> Just "the Suspend changes the facts of the checkpoint"
                 | scSn claim <= lvSn old -> Just "the Suspend claims a sequence that is not later than the checkpoint's"
                 | otherwise -> Nothing
             _ -> Just "the Suspend does not leave a claimed checkpoint of an ordinary one"
         ActionSettle _ -> case (oldRecord, newRecord) of
-            (ClaimedDatum _ claim, SuspendedDatum _ rotation)
+            (CheckpointClaimedDatum _ claim, CheckpointSuspendedDatum _ rotation)
                 | new /= old -> Just "the Settle changes the facts of the checkpoint"
                 | rotation /= RecordedRotation (scSn claim) (scDigest claim) -> Just "the Settle records another rotation than the claimed one"
                 | otherwise -> Nothing
             _ -> Just "the Settle does not leave a suspended checkpoint of a claimed one"
         ActionRefuteEarlier _ -> case oldRecord of
-            ClaimedDatum _ claim
-                | lvSn new >= scSn claim -> Just "the RefuteEarlier does not move to a sequence earlier than the claimed one"
-                | lvSn new <= lvSn old -> Just "the RefuteEarlier does not move to a later native sequence"
-                | lvEpoch new /= lvEpoch old + 1 -> Just "the RefuteEarlier does not move to the next epoch"
-                | lvPoisoned new || lvToppedUp new -> Just "the RefuteEarlier leaves the poison or the top-up mark set"
+            CheckpointClaimedDatum _ claim
+                | lvSn new >= scSn claim -> Just "the refutation by an earlier rotation does not move to a sequence earlier than the claimed one"
+                | lvSn new <= lvSn old -> Just "the refutation by an earlier rotation does not move to a later native sequence"
+                | lvEpoch new /= lvEpoch old + 1 -> Just "the refutation by an earlier rotation does not move to the next epoch"
+                | lvPoisoned new || lvToppedUp new -> Just "the refutation by an earlier rotation leaves the poison or the top-up mark set"
                 | lvAid new /= lvAid old || lvBornAt new /= lvBornAt old || lvRefundTo new /= lvRefundTo old ->
-                    Just "the RefuteEarlier changes the identifier, the birth time or the refund address"
-                | lvFrozen new /= lvFrozen old -> Just "the RefuteEarlier changes the frozen flag"
-                | not (ordinary newRecord) -> Just "the RefuteEarlier leaves the checkpoint under a claim or suspended"
+                    Just "the refutation by an earlier rotation changes the identifier, the birth time or the refund address"
+                | lvFrozen new /= lvFrozen old -> Just "the refutation by an earlier rotation changes the frozen flag"
+                | not (ordinary newRecord) -> Just "the refutation by an earlier rotation leaves the checkpoint under a claim or suspended"
                 | otherwise -> Nothing
-            _ -> Just "the RefuteEarlier is of a checkpoint that records no claim"
+            _ -> Just "the refutation by an earlier rotation is of a checkpoint that records no claim"
         ActionOther _ -> Nothing
       where
         old = recordedLive oldRecord
         new = recordedLive newRecord
         ordinary = \case
-            OrdinaryDatum _ -> True
+            NoRecordDatum _ -> True
             _ -> False
 
 -- | The record with other live facts: the claim or the settled rotation kept.
 withLive :: CheckpointDatumV2 -> RecordedDatum -> RecordedDatum
 withLive facts = \case
-    OrdinaryDatum _ -> OrdinaryDatum facts
-    ClaimedDatum _ claim -> ClaimedDatum facts claim
-    SuspendedDatum _ rotation -> SuspendedDatum facts rotation
+    NoRecordDatum _ -> NoRecordDatum facts
+    CheckpointClaimedDatum _ claim -> CheckpointClaimedDatum facts claim
+    CheckpointSuspendedDatum _ rotation -> CheckpointSuspendedDatum facts rotation
 
 -- | Bind replay evidence to the live genesis configuration, checkpoint datum and the transactions that wrote it.
 verifyInstalledWriter :: RegistryDeployment -> Session w IO -> TxIn -> Readback -> [ByteString] -> KeyStateView -> IO (Either String ())
 verifyInstalledWriter deployment session configuration readback claimed tip = runExceptT $ do
     let ref = readbackCheckpoint readback
         at input = do
-            found <- ExceptT (fmap (first show) (outputs session (AtTxIn input)))
+            found <- ExceptT (fmap (first unshown) (outputs session (AtTxIn input)))
             case value found of
                 [(actual, out)] | actual == input -> pure out
                 _ -> throwE "the provider did not return the named live output"
@@ -649,8 +682,12 @@ verifyInstalledWriter deployment session configuration readback claimed tip = ru
         throwE "the live checkpoint output does not hold the identifier's registry-bound token"
     unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (inlineDatumOf checkpoint >>= recordedDatumFromData >>= datumKeyState . V2 . recordedLive) == Just tip) $
         throwE "the replayed writer differs from the installed checkpoint datum"
-    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . readText) pure
+    installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . renderWriterMissing) pure
     unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")
+  where
+    unshown = \case
+        failure@(BackendReadFailure _) -> "the read of the live output failed; " <> readWords failure
+        failure -> readWords failure
 
 {- | The signed events that wrote a checkpoint output, oldest first, as the chain carries them: the walk of the
 readback, back from the producing transaction to the fold, the successor output carried at every step. The
@@ -682,22 +719,25 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
             Nothing -> pure (Left (NoProducingTransaction "the provider shows no transaction of the active token that produced the output"))
             Just tx -> case find isRequestOf (spentOutputs tx) of
                 Just (pendingIn, pendingOut) -> case registrationOfOutput pendingOut of
-                    Nothing -> pure (Left (WriterEvidenceAbsent "the request the fold consumed is not a registration"))
+                    Nothing -> pure (Left (WriterHistoryUnfollowed "the request the fold consumed is not a registration"))
                     Just _
                         | not (any (\(ref, out) -> ref == successor && holdsActive out) (createdOutputs tx)) ->
-                            pure (Left (WriterEvidenceAbsent "the fold that consumed the request does not create the checkpoint output the walk reached"))
+                            pure (Left (WriterHistoryUnfollowed "the fold that consumed the request does not create the checkpoint output the walk reached"))
                     Just _ -> fmap (: events) <$> bookingEvent pendingIn
                 Nothing -> case find (holdsActive . snd) (spentOutputs tx) of
-                    Just moved@(movedIn@(TxIn previous _), _) -> case classify (generationOf deployment) holdsActive tx moved successor of
-                        (AdvanceMove, _) -> installing history tx moved successor previous movedIn events
-                        -- the earlier rotation that refutes a claim installs its own event: the claimed one was never installed
-                        (RefuteEarlierMove, _) -> installing history tx moved successor previous movedIn events
-                        (FreezeMove, _) -> walk history previous movedIn events
-                        (TopUpMove, _) -> walk history previous movedIn events
-                        -- opening a claim and settling it keep the tip: no event is installed or removed
-                        (SuspendMove, _) -> walk history previous movedIn events
-                        (SettleMove, _) -> walk history previous movedIn events
-                        (kind, _) -> pure (Left (WriterEvidenceAbsent ("a move of the checkpoint is not classified: " <> show kind)))
+                    Just moved@(movedIn@(TxIn previous _), _) ->
+                        let moving = T.unpack (renderTransactionId (historicalId tx))
+                         in case classify (generationOf deployment) holdsActive tx moved successor of
+                                (AdvanceMove, _) -> installing history tx moved successor previous movedIn events
+                                -- the earlier rotation that refutes a claim installs its own event: the claimed one was never installed
+                                (RefuteEarlierMove, _) -> installing history tx moved successor previous movedIn events
+                                (FreezeMove, _) -> walk history previous movedIn events
+                                (TopUpMove, _) -> walk history previous movedIn events
+                                -- opening a claim and settling it keep the tip: no event is installed or removed
+                                (SuspendMove, _) -> walk history previous movedIn events
+                                (SettleMove, _) -> walk history previous movedIn events
+                                (OtherMove constructor, _) -> pure (Left (WriterHistoryUnfollowed ("transaction " <> moving <> " spends the checkpoint with a redeemer this version does not know (number " <> show constructor <> "), so the move is not classified")))
+                                (UnclassifiedMove why, _) -> pure (Left (WriterHistoryUnfollowed ("the move of the checkpoint by transaction " <> moving <> " is not classified: " <> why)))
                     Nothing -> pure (Left (NoProducingTransaction "the transaction spends neither the request nor a checkpoint of the identifier"))
     installing history tx moved successor previous movedIn events =
         rotationBytes tx moved successor >>= \case
@@ -733,7 +773,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                 [] -> pure (Left (WriterEvidenceAbsent "no claim of the advance is an Advance of the checkpoint validator that names the output spent and continues at the checkpoint's output"))
                 [bytes] | not (BS.null bytes) -> pure (Right bytes)
                 [_] -> either (Left . stopMissing) Right <$> proofOpeningOf tx
-                _ -> pure (Left (WriterEvidenceAbsent "the advance carries contradictory claims for the checkpoint's output"))
+                _ -> pure (Left (WriterHistoryUnfollowed "the advance carries contradictory claims for the checkpoint's output"))
     -- The protected issuance wraps each continued claim with its outgoing
     -- receipts. Only the format of this authenticated deployment is eligible.
     entryOf raw = case (registryMaxEquivocators (deploymentTerms deployment), raw) of
@@ -783,7 +823,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                         _ -> ProofAbsent why
             Right history -> pure (first ProofAbsent (lineage history name [] proofIn))
     -- every refusal of the lineage names the live checkpoint the walk serves and the last output reference it reached
-    lineageRefusal reached why = "the proof lineage of checkpoint " <> show checkpoint <> " stops at the output " <> show reached <> ": " <> why
+    lineageRefusal reached why = "the proof lineage of checkpoint " <> spelledOutput checkpoint <> " stops at the output " <> spelledOutput reached <> ": " <> why
     lineage history name visited proofIn@(TxIn proofTx _)
         | proofIn `elem` visited = Left (lineageRefusal proofIn "the lineage meets this output reference a second time, a cycle.")
         | otherwise = case find ((== proofTx) . historicalId) history of
@@ -828,12 +868,6 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
         _ -> False
     nubBytesText = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
 
--- | What a reader of the readback is told of a writer that is missing: an outage of the provider is said as the answer it replaces, as it was before the outage was told apart.
-readText :: WriterMissing -> String
-readText = \case
-    WriterProviderDown inner -> show inner
-    other -> show other
-
 -- | Why no opening was found in the history of a proof the booking spends: the provider could not give the history, or the history does not show an opening.
 data ProofStop = ProofDown String | ProofAbsent String
 
@@ -854,18 +888,17 @@ missingFor link failure = case failure of
     _ -> NoProducingTransaction (renderLinkTrouble link failure)
 
 renderLinkTrouble :: Link -> LinkFailure -> String
-renderLinkTrouble link failure = show link <> ": " <> show (asRefused failure)
-  where
-    -- an outage of the provider is worded as the refusal of the read, as every reader of this text has always had it
-    asRefused = \case
-        ProviderUnreachable at why -> ProviderRefused at why
-        other -> other
+renderLinkTrouble link = \case
+    NotShown at -> "the provider does not show the " <> renderLink at
+    ProviderRefused at why -> "the provider refused the read of the " <> renderLink at <> ": " <> why
+    ProviderUnreachable at why -> "the read of the " <> renderLink at <> " failed: " <> why
+    other -> "the read of the " <> renderLink link <> " failed: " <> show other
 
 -- | The datum with the frozen flag set, and with the top-up mark set: what a Freeze and a TopUp leave of a live datum.
 frozenOf, markedOf :: CheckpointDatumV2 -> CheckpointDatumV2
 frozenOf = \case
-    live@Live{} -> live{lvFrozen = True}
+    live@CheckpointLive{} -> live{lvFrozen = True}
     other -> other
 markedOf = \case
-    live@Live{} -> live{lvToppedUp = True}
+    live@CheckpointLive{} -> live{lvToppedUp = True}
     other -> other

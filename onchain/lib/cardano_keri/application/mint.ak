@@ -119,12 +119,12 @@ fn action_accepted(
         output_index,
         tx,
       )
-    BookTermination { pending, output_index, registry, key } ->
+    BookTermination { convicted, output_index, registry, key } ->
       book_termination(
         application_policy,
         checkpoint_minimum_ada,
         termination_carrier,
-        pending,
+        convicted,
         output_index,
         registry,
         key,

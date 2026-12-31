@@ -25,6 +25,7 @@ import Cardano.KERI.Deployment.Registry.Advance (
     WriterMissing (..),
     advanceRegistration,
     renderAdvanceRefusal,
+    renderWriterMissing,
  )
 import Cardano.KERI.Deployment.Registry.Chain (
     Boundary (..),
@@ -51,15 +52,17 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
+    inProviderWords,
  )
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (acquireWords, providerOutage)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, refusedWithPlanned, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Control.Exception (IOException, toException, try)
 import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -120,8 +123,8 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
                     , advanceWriter = \ref ->
                         latestSessionOf ledger (providerMagic (raProvider settings)) (\acquired -> writerOf deployment acquired identifier ref) >>= \case
                             Left failure
-                                | Just said <- providerOutage (toException failure) -> pure (Left (WriterProviderDown (NoProducingTransaction ("the provider could not be read: " <> said))))
-                                | otherwise -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
+                                | isJust (providerOutage (toException failure)) -> pure (Left (WriterProviderDown (NoProducingTransaction (acquireWords failure))))
+                                | otherwise -> pure (Left (NoProducingTransaction ("the provider refused a session for the history: " <> acquireWords failure)))
                             Right found -> pure found
                     , advancePayer = payer
                     , advancePayee = Nothing
@@ -157,6 +160,19 @@ advanceStopClass = \case
 
 renderAdvanceFailure :: AdvanceFailure -> [String]
 renderAdvanceFailure = \case
+    -- a transaction's stop is worded for the provider, as the other commands word theirs: what is marked as another's words is kept
+    failure@AdvanceTransaction{} -> map inProviderWords (advanceStopLines failure)
+    failure -> advanceStopLines failure
+
+-- | The lines of a stopped advance, before they are worded for the provider.
+advanceStopLines :: AdvanceFailure -> [String]
+advanceStopLines = \case
+    -- a provider that could not be read refused nothing, and the advance refused nothing: it stopped
+    AdvanceRefused (WriterEvidenceMissing _ down@WriterProviderDown{}) ->
+        ["ckeri: registry advance stopped, " <> renderWriterMissing down, zeroSpend, "the live checkpoint output is where it was"]
+    -- the deployment's refusal, in the words the other commands give it
+    AdvanceRefused (DeploymentRefused refusal) ->
+        ["ckeri: registry advance " <> phrase Command <> ": deployment-refused: " <> renderRefusal refusal, zeroSpend, "the live checkpoint output is where it was"]
     AdvanceRefused refusal ->
         ["ckeri: registry advance " <> phrase Command <> ": " <> renderAdvanceRefusal refusal, zeroSpend, "the live checkpoint output is where it was"]
     AdvanceTransaction (EvaluationFailed message) ->

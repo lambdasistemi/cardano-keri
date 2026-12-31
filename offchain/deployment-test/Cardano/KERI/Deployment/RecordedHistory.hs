@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.RecordedHistory (
     singularIdentityOf,
     touchesToken,
     withFoldRedeemer,
+    withMintRedeemer,
     terminatingFold,
 ) where
 
@@ -63,6 +64,7 @@ import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Lens.Micro ((&), (.~), (^.))
+import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider
 import Singular.Registry.TrieState qualified as Singular
@@ -208,6 +210,15 @@ withFoldRedeemer edit tx = tx & witsTxL . rdmrsTxWitsL .~ Redeemers (Map.map cha
     change (datum, units) = case decodeFoldRedeemer (getPlutusData datum) of
         Just (seed, application, changes) -> (Ledger.Data (foldRedeemer seed application (edit changes)), units)
         Nothing -> (datum, units)
+
+-- | The transaction with the data of each of its minting redeemers replaced, or the redeemer left out where none is given.
+withMintRedeemer :: Maybe PLC.Data -> ConwayTx -> ConwayTx
+withMintRedeemer replacement tx = tx & witsTxL . rdmrsTxWitsL .~ Redeemers (Map.mapMaybeWithKey change declared)
+  where
+    Redeemers declared = tx ^. witsTxL . rdmrsTxWitsL
+    change purpose kept@(_, units) = case purpose of
+        ConwayMinting _ -> fmap (\datum -> (Ledger.Data datum, units)) replacement
+        _ -> Just kept
 
 {- | A fold that terminates a key: it spends the state output, carries the fold redeemer with one
 Terminate change, and writes the state output again with the given root. Built in test code to give

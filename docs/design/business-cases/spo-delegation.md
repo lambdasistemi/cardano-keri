@@ -1,8 +1,8 @@
 # Case B — Identified SPO Delegation
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../../what-it-does.md) says what exists today.
 
 "Only delegate to legally identified pools" — an institution's stake may only
 ever back operators with a valid Legal Entity vLEI.
@@ -16,7 +16,7 @@ ever back operators with a valid Legal Entity vLEI.
     aid_asset_name)`), current weighted keys/threshold in the inline `CheckpointDatum`, read as
     a **CIP-31 reference input** and discovered by a **generic exact-asset `(policy_id,
     asset_name)` lookup** (candidate outref for liveness only, re-validated against the
-    ledger). "Active" means exactly one current eligible checkpoint (in version 1, at the **ACTIVE** role address). Frozen, poisoned, juvenile, pending-termination, convicted, missing, duplicated, and stale candidates fail closed (in version 1, ARMED and FROZEN); there is no separate shared freeze registry. A
+    ledger). "Active" means exactly one current eligible checkpoint (in version 1, at the **ACTIVE** role address). Frozen, poisoned, juvenile, convicted, missing, duplicated, and stale candidates fail closed (in version 1, ARMED and FROZEN), as does an identity whose key is terminal; there is no separate shared freeze registry. A
     `delta = 0` rotation (a later sequence number) **consumes** the checkpoint UTxO, so an owner signature
     made under the prior sequence is **stale** and must be **re-signed** by the current
     weighted keys over the fully bound message + current sequence, never merely re-pointed at

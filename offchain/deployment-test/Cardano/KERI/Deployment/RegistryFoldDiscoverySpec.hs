@@ -42,20 +42,30 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), providerOver, scriptedFoldWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), librarySaid, providerOver, receiptField, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Exception (IOException, finally, try)
 import Control.Monad (when)
+import Data.Aeson (Value (..), decodeStrict)
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
+import Data.Char (chr)
+import Data.Either (fromLeft)
+import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, isPrefixOf, tails)
+import Data.List (isInfixOf, isPrefixOf, stripPrefix, tails)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text qualified as T
+import Numeric (readHex)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
@@ -64,10 +74,13 @@ import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..))
 import Singular.State.Fold (Application (..), FoldFailure (..), SkipReason (..), SkippedHolder (..))
 import Singular.State.Refusal (Refusal (..))
 import System.Directory (createDirectory, withCurrentDirectory)
-import System.Environment (getEnv)
+import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
+import System.IO (hClose, hFlush, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
+import System.Posix.IO (closeFd, dup, dupTo, fdToHandle, stdOutput)
+import System.Posix.Terminal (openPseudoTerminal)
 import Test.Hspec
 
 -- | What a run of the command asked the provider for, what it exited with and what it printed.
@@ -154,8 +167,8 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
         runExit ran `shouldBe` exitCodeOf NodeUnavailable
         -- the failure is the provider's own typed read failure of the follow-up read (the protocol parameters the recorded session does not serve), named as a node read that could not be made
         runOutput ran `shouldSatisfy` ("the provider could not be read" `isInfixOf`)
-        runOutput ran `shouldSatisfy` ("BackendReadFailure" `isInfixOf`)
-        runOutput ran `shouldSatisfy` ("protocol parameters" `isInfixOf`)
+        -- the output is the receipt, which is JSON: the quotation is read through the reason it holds
+        fromMaybe "" (receiptField "reason" (runOutput ran)) `shouldSatisfy` (librarySaid "the recorded session serves no protocol parameters" `isInfixOf`)
         runOutput ran `shouldSatisfy` ("nothing was submitted; nothing was spent" `isInfixOf`)
         -- and it is neither the refusal of a missing --pending nor Singular's diagnostic of a completed, empty discovery, which is the devnet journey's own evidence
         runOutput ran `shouldSatisfy` (not . ("pending-missing" `isInfixOf`))
@@ -183,6 +196,27 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
             lined `shouldSatisfy` any ("KeyAlreadyRegistered" `isInfixOf`)
             lined `shouldSatisfy` (not . any ("there is nothing to fold yet" `isInfixOf`))
             last lined `shouldBe` "nothing was submitted; nothing was spent"
+    describe "what a fold says of its requests, through the fold command" $ do
+        it "names at a terminal each folded request with its identifier and each skipped one with its reason, no list as JSON; off a terminal the receipt is as it was, and it is the file the terminal names" $ do
+            ((offCode, printed, _), unfoldable, fresh) <- foldSelecting True runCaptured
+            ((code, screen, filed), unfoldable', fresh') <- foldSelecting True onATerminal
+            (offCode, code) `shouldBe` (ExitSuccess, ExitSuccess)
+            (unfoldable', fresh') `shouldBe` (unfoldable, fresh)
+            -- the receipt: one JSON document, its lists as they were, and the terminal's file holds the same bytes
+            filed `shouldBe` printed
+            identifier <- foldedIdentifier printed
+            (length identifier, take 1 identifier) `shouldSatisfy` (\(size, lead) -> size == 44 && lead `elem` ["B", "D", "E"])
+            let shownLines = lines (filter (/= '\r') screen)
+            filter ("folded:" `isPrefixOf`) shownLines `shouldBe` ["folded: " <> renderTxIn fresh <> " registration " <> identifier]
+            case (unfoldable, filter ("skipped:" `isPrefixOf`) shownLines) of
+                ([request], [said]) -> said `shouldSatisfy` (("skipped: " <> renderTxIn request <> " UnfoldableRequest (KeyAlreadyRegistered") `isPrefixOf`)
+                other -> expectationFailure ("not one skipped request and one line for it: " <> show other)
+            screen `shouldSatisfy` (not . ("[" `isInfixOf`))
+            shownLines `shouldSatisfy` elem "left: 0"
+        it "says at a terminal in a plain line that nothing was skipped" $ do
+            ((code, screen, _), _, _) <- foldSelecting False onATerminal
+            code `shouldBe` ExitSuccess
+            filter ("skipped:" `isPrefixOf`) (lines (filter (/= '\r') screen)) `shouldBe` ["skipped: none"]
     describe "a fold built against a registry state another fold has since spent, through the fold command" $ do
         it "is refused by the ledger at its one attempt, for the registry state input alone, and not retried" $ do
             (code, out, oldState, sent, sentAfter) <- secondFold True
@@ -249,6 +283,79 @@ behind the world is a folder that built its transaction before another fold land
 -}
 foldCommandOver :: FilePath -> FilePath -> World -> Chain -> [ConwayTx] -> Addr -> [TxIn] -> IO (ExitCode, String)
 foldCommandOver scratch blueprint world chain txs payer named = do
+    (code, out, _) <- foldCommandRunBy runCaptured scratch blueprint world chain txs payer named
+    pure (code, out)
+
+{- | A fold that discovers its requests, through the command, over a registry where a booking of an identity not yet registered waits, which it folds,
+and, when asked, a second booking of an identity already registered, which it cannot. The command is run by the given runner; the requests that cannot
+be folded and the one that can are returned with what the runner gives.
+-}
+foldSelecting :: Bool -> (IO () -> IO a) -> IO (a, [TxIn], TxIn)
+foldSelecting withDuplicate run = withSystemTempDirectory "fold-summary" $ \scratch -> do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    world <- newWorld 1_000
+    single <- loadExport "kli-export-single.cesr"
+    multi <- loadExport "kli-export-2-of-5.cesr"
+    unfoldable <-
+        if withDuplicate
+            then do
+                (first', _) <- bookDirectly world single
+                (second', _) <- bookDirectly world single
+                _ <- foldedOrFail world first'
+                pure [second']
+            else pure []
+    (fresh, _) <- bookDirectly world multi
+    txs <- accepted world
+    chain <- readIORef (worldChain world)
+    ran <- foldCommandRunBy run scratch blueprint world chain txs walletAddress []
+    pure (ran, unfoldable, fresh)
+
+{- | Run a command with a pseudo-terminal as its standard output, its receipts kept under a state directory of its own: what it exited with, what the
+terminal showed and the receipt file the terminal named.
+-}
+onATerminal :: IO () -> IO (ExitCode, String, String)
+onATerminal command = withSystemTempDirectory "fold-terminal" $ \state -> do
+    previous <- lookupEnv "XDG_STATE_HOME"
+    setEnv "XDG_STATE_HOME" state
+    (master, slave) <- openPseudoTerminal
+    hFlush stdout
+    saved <- dup stdOutput
+    _ <- dupTo slave stdOutput
+    let putBack = do
+            hFlush stdout
+            _ <- dupTo saved stdOutput
+            closeFd saved
+            closeFd slave
+            maybe (unsetEnv "XDG_STATE_HOME") (setEnv "XDG_STATE_HOME") previous
+    (ended, _) <- capturing stderr (try command) `finally` putBack
+    reading <- fdToHandle master
+    let drain read' =
+            try @IOException (BS.hGetSome reading 4096) >>= \case
+                Right chunk | not (BS.null chunk) -> drain (read' <> chunk)
+                _ -> pure read'
+    screen <- B8.unpack <$> drain BS.empty `finally` hClose reading
+    filed <- case [path | line <- lines (filter (/= '\r') screen), Just path <- [stripPrefix "receipt: " line]] of
+        [path] -> B8.unpack <$> BS.readFile path
+        _ -> fail ("the terminal names no receipt file: " <> screen)
+    pure (fromLeft ExitSuccess ended, screen, filed)
+
+-- | The identifier of the one request a printed receipt says it folded, from the bytes it gives in hexadecimal.
+foldedIdentifier :: String -> IO String
+foldedIdentifier printed = case decodeStrict (B8.pack printed) of
+    Just (Object receipt)
+        | Just (Array folded') <- KeyMap.lookup "folded" receipt
+        , [Object one] <- toList folded'
+        , Just (String key) <- KeyMap.lookup "key" one ->
+            pure (bytesOf (T.unpack key))
+    _ -> fail ("not a receipt of one folded request: " <> printed)
+  where
+    bytesOf = \case
+        high : low : rest | [(value, "")] <- readHex [high, low] -> chr value : bytesOf rest
+        _ -> ""
+
+-- | 'foldCommandOver', the command run by the given runner.
+foldCommandRunBy :: (IO () -> IO a) -> FilePath -> FilePath -> World -> Chain -> [ConwayTx] -> Addr -> [TxIn] -> IO a
+foldCommandRunBy run scratch blueprint world chain txs payer named = do
     let runtime = runtimeOf noFaults world
     session <- sessionOf runtime chain txs
     let provided = Provided runtime (providerOver session)
@@ -265,8 +372,7 @@ foldCommandOver scratch blueprint world chain txs payer named = do
                 }
         work = scratch </> "work"
     createDirectory work
-    (code, out, _) <- withCurrentDirectory work (runCaptured (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) settings))
-    pure (code, out)
+    withCurrentDirectory work (run (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) settings))
   where
     renderReference (TxIn txId (TxIx ix)) = T.pack (T.unpack (renderTransactionId txId) <> "#" <> show ix)
 

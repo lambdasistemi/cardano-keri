@@ -60,7 +60,7 @@ def interpretation : Interpretation := {
   keyOf := id
   economicsOf := economicsOf
   decode := fun release raw => if (release == context.release || release == immediateContext.release) && raw == 711 then
-    some ⟨11, .present ⟨0, 0, false, false, 1, 42, 3, false⟩⟩ else none }
+    some ⟨11, .checkpointLive ⟨0, 0, false, false, 1, 42, 3, false⟩⟩ else none }
 def abstractRegistry (r : Singular.TokenId) : Nat :=
   if r == registryAsset interpretation context then 9 else r.name + 100
 -- Finite witness interpretation only, not a cryptographic root implementation.

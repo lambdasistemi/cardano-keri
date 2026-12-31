@@ -15,6 +15,7 @@ of the hosted run.
 -}
 module RegistryDeployE2ESpec (spec) where
 
+import E2E.Registry.IdentifierStatus (identifierStatusJourney)
 import System.Environment (lookupEnv)
 import Test.Hspec
 
@@ -28,6 +29,8 @@ import CheckpointTxBuilder (
     registryExternalAdvanceJourney,
     registryExternalJourney,
     registryGroupJourney,
+    registryPlainRefundJourney,
+    registryStakeRefundJourney,
     spellingExportJourney,
     stagedFacadeDevnetStarted,
     walletMountGuardControl,
@@ -48,8 +51,12 @@ spec = do
             (stagedFacadeDevnetStarted True 600 attestedDeployJourney)
     describe "#351 ckeri registry register and fold, then return a request after its deadline, through the installed command" $
         it
-            "deploys, books the same identity twice with one wallet, folds the first with another and delivers the checkpoint, refuses the fold of the second booking, a key the registry already holds, refuses a third registration, refuses a return before the deadline, refuses a booking below the floor at the node's evaluation and accepts it at the floor, and after the deadline a third wallet returns the second booking: the refund address receives all but the tip and the returner keeps it"
+            "deploys, books the same identity twice with one wallet, folds the first with another and delivers the checkpoint, refuses the fold of the second booking, a key the registry already holds, refuses a third registration, refuses a return before the deadline, refuses a booking below the floor at the node's evaluation and accepts it at the floor, and after the deadline a third wallet returns the second booking: the refund address receives all but the tip and the returner keeps it; and two registrations that stopped part way, run again, send only what the chain lacks"
             (stagedFacadeDevnetStarted True 1_200 (registryBookingJourney FoldWithKeyFile))
+    describe "#239 ckeri status and ckeri checkpoint give one status for an identifier" $
+        it
+            "asked at each step of one identifier's story: never registered before its booking and while it waits, checkpoint live once folded and advanced, checkpoint convicted once convicted and once its termination is booked, key terminal once that is folded; an identifier nothing was booked for stays never registered"
+            (stagedFacadeDevnetStarted True 1_800 identifierStatusJourney)
     describe "#621 ckeri registry booking, fold and return through the external route: staged, inspected, signed offline, sent by Singular" $
         it
             "stages each command's bundle for the party's address with nothing sent, passes the pre-signing inspection and refuses its violated copies, signs from the party's vault offline, has Singular send it, and then finds the booking on the chain, the checkpoint delivered by the fold and the refund and tip of the return"
@@ -58,6 +65,14 @@ spec = do
         it
             "stages the advance of a registered key for the payer's address with nothing sent, passes the pre-signing inspection, signs offline, has Singular send it, and finds the successor the rotation writes at the active token of the rotated key state"
             (stagedFacadeDevnetStarted True 1_800 registryExternalAdvanceJourney)
+    describe "#769 a return to a refund address with a stake part, judged by the returner's wallet with the shipped rules" $
+        it
+            "returns a request to an address with a stake part: the shipped rules pass the return before it is signed, and the chain accepts it, paid at the whole address the booking named"
+            (stagedFacadeDevnetStarted True 1_800 registryStakeRefundJourney)
+    describe "#769 a return to a refund address without a stake part, judged the same way (the control)" $
+        it
+            "returns a request to an address without a stake part, losing the first window on purpose: the shipped rules judge both bundles, and the chain accepts the second, paid at the address the booking named"
+            (stagedFacadeDevnetStarted True 1_800 registryPlainRefundJourney)
     describe "#740 ckeri wallet send, sign and submit, through the mount of the installed command" $ do
         it
             "pays from a vault with send alone, then writes a bundle with send --bundle, signs it from the vault with sign and sends it with submit, and finds each payment on the chain, the second under the identity the bundle names"
@@ -79,7 +94,7 @@ spec = do
             (stagedFacadeDevnetStarted True 1_200 (registryBookingJourney FoldWithVault))
     describe "#607 the signed exports of the spellings keripy admits, through the entry points of a controller" $
         it
-            "books and folds six inceptions with the installed commands, reads each checkpoint from the node, submits the rotation of four exports with their signatures attached and reads the successor, refuses a second booking before the premint with nothing spent, and refuses a booking whose threshold spells 700 denominator digits before the premint with nothing spent"
+            "books and folds six inceptions with the installed commands, reads each checkpoint from the node, submits the rotation of four exports with their signatures attached and reads the successor, refuses a second booking before the premint with nothing spent, books an inception whose threshold spells 700 denominator digits, and refuses one of 800 digits before the premint with nothing spent"
             (stagedFacadeDevnetStarted True 1_800 spellingExportJourney)
     describe "#351 measurement: the registry deploy journey at preprod's timing" $
         it

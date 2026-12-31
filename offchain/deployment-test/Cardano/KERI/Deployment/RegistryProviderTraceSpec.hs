@@ -141,6 +141,7 @@ commands =
                         , rgRegistry = worldToken (rgWorld r)
                         , rgKliExport = work </> "export.cesr"
                         , rgDeposit = Nothing
+                        , rgYes = False
                         }
         )
     ,

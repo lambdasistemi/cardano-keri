@@ -93,7 +93,7 @@ theorem sum_single (rs : List OutRef) (nd : rs.Nodup) (b : Option OutRef) (v : N
 theorem naming_cons (i : Interpretation) (x : ObservedOutput) (t : List ObservedOutput)
     (address : Checkpoint.Addr) (ref : OutRef) :
     paidToAddressNaming i (x :: t) address ref =
-      (if i.refundTo x.credential == some address && i.repays x == some ref then x.lovelace else 0) +
+      (if i.ledgerBytes x.address == some address && i.repays x == some ref then x.lovelace else 0) +
         paidToAddressNaming i t address ref := by
   unfold paidToAddressNaming
   simp only [List.filter_cons]
@@ -102,7 +102,7 @@ theorem naming_cons (i : Interpretation) (x : ObservedOutput) (t : List Observed
 theorem paid_cons (i : Interpretation) (x : ObservedOutput) (t : List ObservedOutput)
     (address : Checkpoint.Addr) :
     paidToAddress i (x :: t) address =
-      (if i.refundTo x.credential == some address then x.lovelace else 0) +
+      (if i.ledgerBytes x.address == some address then x.lovelace else 0) +
         paidToAddress i t address := by
   unfold paidToAddress
   simp only [List.filter_cons]
@@ -120,18 +120,20 @@ theorem sum_naming_le (i : Interpretation) (address : Checkpoint.Addr) (rs : Lis
     simp [this]
   | cons x t ih =>
     have split : (rs.map (paidToAddressNaming i (x :: t) address)).sum =
-        (rs.map fun r => if i.refundTo x.credential == some address && i.repays x == some r
+        (rs.map fun r => if i.ledgerBytes x.address == some address && i.repays x == some r
           then x.lovelace else 0).sum + (rs.map (paidToAddressNaming i t address)).sum := by
       rw [List.map_congr_left (fun r _ => naming_cons i x t address r), sum_map_add]
-    have single : (rs.map fun r => if i.refundTo x.credential == some address &&
+    have single : (rs.map fun r => if i.ledgerBytes x.address == some address &&
           i.repays x == some r then x.lovelace else 0).sum ≤
-        (if i.refundTo x.credential == some address then x.lovelace else 0) := by
-      by_cases credential : (i.refundTo x.credential == some address) = true
+        (if i.ledgerBytes x.address == some address then x.lovelace else 0) := by
+      by_cases credential : (i.ledgerBytes x.address == some address) = true
       · have := sum_single rs nd (i.repays x) x.lovelace
-        simpa [credential] using this
-      · have zero : (rs.map fun r => if i.refundTo x.credential == some address &&
+        simp only [credential, Bool.true_and, if_true]
+        simpa using this
+      · have zero : (rs.map fun r => if i.ledgerBytes x.address == some address &&
             i.repays x == some r then x.lovelace else 0).sum = 0 :=
-          sum_zero_of _ _ fun r _ => by simp [credential]
+          sum_zero_of _ _ fun r _ => by
+            simp only [credential, Bool.false_and, Bool.false_eq_true, if_false]
         rw [zero]
         exact Nat.zero_le _
     rw [split, paid_cons]
@@ -288,7 +290,7 @@ theorem return_not_spend {i : Interpretation} {release : PublishedRelease} {w w'
   intro same
   obtain ⟨input, data, p, found⟩ := mem_requiredReturns member
   obtain ⟨named, decodes⟩ := spentRequest_inv found
-  have named' := s.input
+  have named' := s.edge.input
   have spentEq : s.old.reference = e.1 := same.symm
   rw [spentEq, named] at named'
   have equal : input = s.old := Option.some.inj named'
@@ -361,7 +363,7 @@ theorem composed_refunds_paid {i : Interpretation} {aenv : Application.Env} {rp 
     rw [List.map_map, List.map_map]
     apply sum_map_le
     intro s _
-    exact Nat.le_trans (Nat.le_of_eq (sflowOwed_step s.flow address)) (s.paid address)
+    exact Nat.le_trans (Nat.le_of_eq (sflowOwed_step s.flow address)) (s.edge.paid address)
   have suspensionsLe : ((suspensions.map CarriedSuspension.flow).map (sflowOwed · address)).sum ≤
       ((suspensions.map CarriedSuspension.spent).map
         (paidToAddressNaming i tx.observation.outputs address)).sum := by

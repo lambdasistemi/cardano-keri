@@ -58,6 +58,14 @@ _:ckeri_entitlement_observer a cardano:Identifier ;
   cardano:leafType "StakeScript" ;
   cardano:bytesHex "08080808080808080808080808080808080808080808080808080808" .
 
+:ckeri_bounty_commitment a cardano:Entity ;
+  rdfs:label "ckeri.bounty-commitment" ;
+  cardano:hasIdentifier _:ckeri_bounty_commitment .
+
+_:ckeri_bounty_commitment a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "09090909090909090909090909090909090909090909090909090909" .
+
 :ckeri_registry a cardano:Entity ;
   rdfs:label "ckeri.registry" ;
   cardano:hasIdentifier _:ckeri_registry .

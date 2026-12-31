@@ -10,7 +10,7 @@ marker is the burn every exit performs (`Sys.retire`). The conviction step
 requires the commitment it reveals to name the convicted output's key state, the
 evidence the conviction shows and the payee paid, and the conviction slot to lie
 in the commitment's window. The system step requires that commitment to be open
-and to name the convicted AID and the system's deployment, and burns it.
+and to name the convicted checkpoint's AID and the system's deployment, and burns it.
 
 A commitment names no checkpoint output. Every step that keeps the key state (a
 top-up, a freeze, a poison) therefore keeps it entitling, and a rotation, which
@@ -39,7 +39,7 @@ the environment shows at `l`'s key state and `payee`, and the slot lies in its
 window. -/
 theorem convict_requires_entitlement (p : Params) (env : Env) {payee : Addr} {c : Commitment}
     {t : Slot} {s s' : State} {f : Flow} (h : Step p env (.convict payee c) t s f s') :
-    ∃ l, s = .present l ∧ env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee t := by
+    ∃ l, s = .checkpointLive l ∧ env.acceptsRival l.epoch l.sn = true ∧ c.entitles env l payee t := by
   cases h with
   | convict _ _ _ hdup hent => exact ⟨_, rfl, hdup, hent⟩
 
@@ -50,8 +50,8 @@ When a conviction naming that payee and revealing that commitment is attempted.
 Then there is no step, and the executable step function refuses it. -/
 theorem convict_refused_without_entitlement (p : Params) (env : Env) {l : Live} {payee : Addr}
     {c : Commitment} {t : Slot} (hnot : ¬ c.entitles env l payee t) :
-    (∀ f s', ¬ Step p env (.convict payee c) t (.present l) f s') ∧
-      stepFn p env (.convict payee c) t (.present l) = none := by
+    (∀ f s', ¬ Step p env (.convict payee c) t (.checkpointLive l) f s') ∧
+      stepFn p env (.convict payee c) t (.checkpointLive l) = none := by
   refine ⟨fun f s' h => ?_, ?_⟩
   · obtain ⟨_, hl, _, hent⟩ := convict_requires_entitlement p env h
     cases hl
@@ -64,7 +64,7 @@ When the conviction is attempted on any live output at any slot.
 Then it is refused. -/
 theorem convict_refused_for_other_payee (p : Params) (env : Env) {l : Live} {payee : Addr}
     {c : Commitment} {t : Slot} (hother : c.payee ≠ payee) :
-    ∀ f s', ¬ Step p env (.convict payee c) t (.present l) f s' :=
+    ∀ f s', ¬ Step p env (.convict payee c) t (.checkpointLive l) f s' :=
   (convict_refused_without_entitlement p env (fun h => hother h.2.2.1)).1
 
 /-- **A commitment for one key state entitles no other.**
@@ -74,7 +74,7 @@ When the conviction is attempted with any payee at any slot.
 Then it is refused. -/
 theorem convict_refused_for_other_key_state (p : Params) (env : Env) {l : Live} {payee : Addr}
     {c : Commitment} {t : Slot} (hother : c.keyState ≠ l.hash) :
-    ∀ f s', ¬ Step p env (.convict payee c) t (.present l) f s' :=
+    ∀ f s', ¬ Step p env (.convict payee c) t (.checkpointLive l) f s' :=
   (convict_refused_without_entitlement p env (fun h => hother h.1)).1
 
 /-- **A commitment for one evidence entitles no other.**
@@ -84,7 +84,7 @@ When the conviction is attempted with any payee at any slot.
 Then it is refused. -/
 theorem convict_refused_for_other_evidence (p : Params) (env : Env) {l : Live} {payee : Addr}
     {c : Commitment} {t : Slot} (hother : env.evidenceAt c.aid l.epoch l.sn ≠ some c.evidence) :
-    ∀ f s', ¬ Step p env (.convict payee c) t (.present l) f s' :=
+    ∀ f s', ¬ Step p env (.convict payee c) t (.checkpointLive l) f s' :=
   (convict_refused_without_entitlement p env (fun h => hother h.2.1)).1
 
 /-- **An immature commitment is refused.**
@@ -93,7 +93,7 @@ When the conviction is attempted.
 Then it is refused. -/
 theorem convict_refused_before_eligible (p : Params) (env : Env) {l : Live} {payee : Addr}
     {c : Commitment} {t : Slot} (hearly : t < c.eligibleAfter) :
-    ∀ f s', ¬ Step p env (.convict payee c) t (.present l) f s' :=
+    ∀ f s', ¬ Step p env (.convict payee c) t (.checkpointLive l) f s' :=
   (convict_refused_without_entitlement p env (fun h => absurd h.2.2.2.1 (Nat.not_le.mpr hearly))).1
 
 /-- **An expired commitment is refused.**
@@ -102,7 +102,7 @@ When the conviction is attempted.
 Then it is refused. -/
 theorem convict_refused_after_expiry (p : Params) (env : Env) {l : Live} {payee : Addr}
     {c : Commitment} {t : Slot} (hlate : c.expiresAt < t) :
-    ∀ f s', ¬ Step p env (.convict payee c) t (.present l) f s' :=
+    ∀ f s', ¬ Step p env (.convict payee c) t (.checkpointLive l) f s' :=
   (convict_refused_without_entitlement p env (fun h => absurd h.2.2.2.2 (Nat.not_le.mpr hlate))).1
 
 /-- **A commitment is first eligible in the slot after its opening.**
@@ -124,7 +124,7 @@ When the conviction is attempted.
 Then it is refused. -/
 theorem convict_refused_in_opening_slot (p : Params) (env : Env) {l : Live} {payee : Addr}
     {c : Commitment} {t : Slot} (hformed : c.wellFormed) (hsame : t ≤ c.openedAt) :
-    ∀ f s', ¬ Step p env (.convict payee c) t (.present l) f s' :=
+    ∀ f s', ¬ Step p env (.convict payee c) t (.checkpointLive l) f s' :=
   convict_refused_before_eligible p env
     (Nat.not_le.mp fun h => Nat.not_lt.mpr hsame ((commitment_eligible_from_next_slot hformed t).mp h))
 
@@ -133,7 +133,7 @@ evidence is the very rival whose comparison the conviction mint accepts.
 The tip and the rival both name the commitment's identifier. -/
 theorem conviction_checks_committed_rival (p : Params) (env : Env) {payee : Addr}
     {c : Commitment} {t : Slot} {l : Live} {f : Flow} {s' : State}
-    (h : Step p env (.convict payee c) t (.present l) f s') :
+    (h : Step p env (.convict payee c) t (.checkpointLive l) f s') :
     ∃ comparison, env.comparison l.epoch l.sn = some comparison ∧
       comparison.tip.aid = c.aid ∧ comparison.tip.epoch = l.epoch ∧ comparison.tip.sn = l.sn ∧
       comparison.rival = c.evidence ∧ CheckpointConviction.accepts comparison.tip c.evidence = true := by
@@ -159,7 +159,7 @@ When their key states are compared.
 Then either the step is not a rotation (a poison, a freeze or a top-up) and the key
 state is the same, or it is a rotation and the epoch is one higher. -/
 theorem step_keeps_key_state_or_rotates (p : Params) (env : Env) {a : Action} {t : Slot}
-    {l l' : Live} {f : Flow} (h : Step p env a t (.present l) f (.present l')) :
+    {l l' : Live} {f : Flow} (h : Step p env a t (.checkpointLive l) f (.checkpointLive l')) :
     (a.isRotation = false ∧ l'.hash = l.hash) ∨ (a.isRotation = true ∧ l'.epoch = l.epoch + 1) := by
   cases h <;> simp [Action.isRotation, Live.hash]
 
@@ -184,8 +184,8 @@ conviction is accepted at one exactly when at the other. -/
 theorem conviction_same_key_state (p : Params) (env : Env) {l l' : Live} (hkey : l'.hash = l.hash)
     (c : Commitment) (payee : Addr) (now : Slot) :
     (c.entitles env l' payee now ↔ c.entitles env l payee now) ∧
-      ((∃ f s, Step p env (.convict payee c) now (.present l') f s) ↔
-        ∃ f s, Step p env (.convict payee c) now (.present l) f s) := by
+      ((∃ f s, Step p env (.convict payee c) now (.checkpointLive l') f s) ↔
+        ∃ f s, Step p env (.convict payee c) now (.checkpointLive l) f s) := by
   have he : l'.epoch = l.epoch := congrArg KeyState.epoch hkey
   have hs : l'.sn = l.sn := congrArg KeyState.sn hkey
   have hent := Commitment.entitles_same_key_state env c hkey payee now
@@ -207,11 +207,11 @@ When a conviction naming a payee and revealing a commitment is attempted at `l'`
 Then the commitment entitles that payee at `l'` exactly when it did at `l`, and
 the conviction is accepted at `l'` exactly when it was at `l`. -/
 theorem commitment_survives_topUp (p : Params) (env : Env) {x : Value} {t : Slot} {l l' : Live}
-    {f : Flow} (h : Step p env (.topUp x) t (.present l) f (.present l'))
+    {f : Flow} (h : Step p env (.topUp x) t (.checkpointLive l) f (.checkpointLive l'))
     (c : Commitment) (payee : Addr) (now : Slot) :
     (c.entitles env l' payee now ↔ c.entitles env l payee now) ∧
-      ((∃ f s, Step p env (.convict payee c) now (.present l') f s) ↔
-        ∃ f s, Step p env (.convict payee c) now (.present l) f s) := by
+      ((∃ f s, Step p env (.convict payee c) now (.checkpointLive l') f s) ↔
+        ∃ f s, Step p env (.convict payee c) now (.checkpointLive l) f s) := by
   apply conviction_same_key_state
   cases h; rfl
 
@@ -221,11 +221,11 @@ When a conviction naming a payee and revealing a commitment is attempted at `l'`
 Then the commitment entitles that payee at `l'` exactly when it did at `l`, and
 the conviction is accepted at `l'` exactly when it was at `l`. -/
 theorem commitment_survives_freeze (p : Params) (env : Env) {sn' : Seq} {hunter : Addr} {t : Slot}
-    {l l' : Live} {f : Flow} (h : Step p env (.freeze sn' hunter) t (.present l) f (.present l'))
+    {l l' : Live} {f : Flow} (h : Step p env (.freeze sn' hunter) t (.checkpointLive l) f (.checkpointLive l'))
     (c : Commitment) (payee : Addr) (now : Slot) :
     (c.entitles env l' payee now ↔ c.entitles env l payee now) ∧
-      ((∃ f s, Step p env (.convict payee c) now (.present l') f s) ↔
-        ∃ f s, Step p env (.convict payee c) now (.present l) f s) := by
+      ((∃ f s, Step p env (.convict payee c) now (.checkpointLive l') f s) ↔
+        ∃ f s, Step p env (.convict payee c) now (.checkpointLive l) f s) := by
   apply conviction_same_key_state
   cases h; rfl
 
@@ -235,11 +235,11 @@ When a conviction naming a payee and revealing a commitment is attempted at `l'`
 Then the commitment entitles that payee at `l'` exactly when it did at `l`, and
 the conviction is accepted at `l'` exactly when it was at `l`. -/
 theorem commitment_survives_poison (p : Params) (env : Env) {t : Slot} {l l' : Live} {f : Flow}
-    (h : Step p env .poison t (.present l) f (.present l'))
+    (h : Step p env .poison t (.checkpointLive l) f (.checkpointLive l'))
     (c : Commitment) (payee : Addr) (now : Slot) :
     (c.entitles env l' payee now ↔ c.entitles env l payee now) ∧
-      ((∃ f s, Step p env (.convict payee c) now (.present l') f s) ↔
-        ∃ f s, Step p env (.convict payee c) now (.present l) f s) := by
+      ((∃ f s, Step p env (.convict payee c) now (.checkpointLive l') f s) ↔
+        ∃ f s, Step p env (.convict payee c) now (.checkpointLive l) f s) := by
   apply conviction_same_key_state
   cases h; rfl
 
@@ -252,9 +252,9 @@ Then the commitment entitles nobody there, and the conviction is refused. Only t
 holder of the next keys can rotate. -/
 theorem rotation_voids_commitment (p : Params) (env : Env) {sn' : Seq} {op : BondOp}
     {hunter : Addr} {t : Slot} {l l' : Live} {f : Flow}
-    (h : Step p env (.rotate sn' op hunter) t (.present l) f (.present l'))
+    (h : Step p env (.rotate sn' op hunter) t (.checkpointLive l) f (.checkpointLive l'))
     {c : Commitment} (hc : c.keyState = l.hash) (payee : Addr) (now : Slot) :
-    ¬ c.entitles env l' payee now ∧ ∀ f s, ¬ Step p env (.convict payee c) now (.present l') f s := by
+    ¬ c.entitles env l' payee now ∧ ∀ f s, ¬ Step p env (.convict payee c) now (.checkpointLive l') f s := by
   have hnot : ¬ c.entitles env l' payee now := by
     intro hent
     rcases step_keeps_key_state_or_rotates p env h with ⟨hr, _⟩ | ⟨_, he⟩
@@ -274,7 +274,7 @@ Then if no action of the trace is a rotation the key state is the same, and if a
 is, the epoch of `l'` is strictly higher. -/
 theorem trace_key_state (p : Params) (env : Env) {t : Slot} {s s' : State}
     {es : List (Slot × Action)} (h : Trace p env t s es s') :
-    ∀ {l l' : Live}, s = .present l → s' = .present l' →
+    ∀ {l l' : Live}, s = .checkpointLive l → s' = .checkpointLive l' →
       (es.any (fun e => e.2.isRotation) = false → l'.hash = l.hash) ∧
       (es.any (fun e => e.2.isRotation) = true → l.epoch < l'.epoch) := by
   induction h with
@@ -283,7 +283,7 @@ theorem trace_key_state (p : Params) (env : Env) {t : Slot} {s s' : State}
     intro l l' hl hl'
     subst hl
     cases s₁ with
-    | present m =>
+    | checkpointLive m =>
       obtain ⟨ih₁, ih₂⟩ := ih rfl hl'
       have rest_le : m.epoch ≤ l'.epoch := by
         cases hr : rest.any (fun e => e.2.isRotation)
@@ -298,12 +298,12 @@ theorem trace_key_state (p : Params) (env : Env) {t : Slot} {s s' : State}
         calc l.epoch < l.epoch + 1 := Nat.lt_succ_self _
           _ = m.epoch := he.symm
           _ ≤ l'.epoch := rest_le
-    | terminationPending k =>
-      have := trace_from_pending p env htail
+    | checkpointConvicted k =>
+      have := trace_from_checkpoint_convicted p env htail
       subst this
       cases hl'
-    | absent => cases hs
-    | convicted => cases hs
+    | keyUnknown => cases hs
+    | keyTerminal => cases hs
 
 /-- **A commitment survives every trace without a rotation.**
 Given a trace from a live output `l` to a live output `l'` in which no action is a
@@ -312,11 +312,11 @@ When a conviction naming a payee and revealing a commitment is attempted at `l'`
 Then the commitment entitles that payee at `l'` exactly when it did at `l`, and
 the conviction is accepted at `l'` exactly when it was at `l`. -/
 theorem commitment_survives_without_rotation (p : Params) (env : Env) {t : Slot}
-    {es : List (Slot × Action)} {l l' : Live} (h : Trace p env t (.present l) es (.present l'))
+    {es : List (Slot × Action)} {l l' : Live} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l'))
     (hnone : es.any (fun e => e.2.isRotation) = false) (c : Commitment) (payee : Addr) (now : Slot) :
     (c.entitles env l' payee now ↔ c.entitles env l payee now) ∧
-      ((∃ f s, Step p env (.convict payee c) now (.present l') f s) ↔
-        ∃ f s, Step p env (.convict payee c) now (.present l) f s) :=
+      ((∃ f s, Step p env (.convict payee c) now (.checkpointLive l') f s) ↔
+        ∃ f s, Step p env (.convict payee c) now (.checkpointLive l) f s) :=
   conviction_same_key_state p env ((trace_key_state p env h rfl rfl).1 hnone) c payee now
 
 /-- **A commitment does not survive a rotation, whatever follows it.**
@@ -326,10 +326,10 @@ When a conviction naming any payee and revealing that commitment is attempted at
 `l'` at any slot.
 Then the commitment entitles nobody there, and the conviction is refused. -/
 theorem rotation_voids_commitment_along_trace (p : Params) (env : Env) {t : Slot}
-    {es : List (Slot × Action)} {l l' : Live} (h : Trace p env t (.present l) es (.present l'))
+    {es : List (Slot × Action)} {l l' : Live} (h : Trace p env t (.checkpointLive l) es (.checkpointLive l'))
     (hsome : es.any (fun e => e.2.isRotation) = true) {c : Commitment} (hc : c.keyState = l.hash)
     (payee : Addr) (now : Slot) :
-    ¬ c.entitles env l' payee now ∧ ∀ f s, ¬ Step p env (.convict payee c) now (.present l') f s := by
+    ¬ c.entitles env l' payee now ∧ ∀ f s, ¬ Step p env (.convict payee c) now (.checkpointLive l') f s := by
   have later := (trace_key_state p env h rfl rfl).2 hsome
   have hnot : ¬ c.entitles env l' payee now := fun hent =>
     Nat.ne_of_lt later (congrArg KeyState.epoch (hc.symm.trans hent.1))
@@ -455,7 +455,7 @@ theorem ClosingEvent.timing {p env s s' c event} (actual : ClosingEvent.Occurs e
 when that transaction spends the commitment, its own slot entitles its payee
 and lies strictly after that commitment's opening. -/
 theorem conviction_event_after_opening {p env s s' aid payee c now l}
-    (reach : SysReach p env s) (live : s.states aid = .present l)
+    (reach : SysReach p env s) (live : s.states aid = .checkpointLive l)
     (actual : (ClosingEvent.convict aid payee now).Occurs p env s s' c) :
     s.commitments c.marker = some c ∧ c.entitles (env aid) l payee now ∧ c.openedAt < now := by
   obtain ⟨_, _, _, step, checks, _⟩ := actual
@@ -466,12 +466,12 @@ theorem conviction_event_after_opening {p env s s' aid payee c now l}
   have formed := (ledger_well_formed p env reach c.marker c held).2
   exact ⟨held, entitled, (commitment_eligible_from_next_slot formed now).mp entitled.2.2.2.1⟩
 
-/-- Given a transition from live to pending, when its system rule is inverted,
+/-- Given a transition from live to convicted, when its system rule is inverted,
 the conviction command, spent marker, entitlement and successor belong to the
 same local transaction. -/
 private theorem conviction_closing_event (p : Params) (env : SystemEnv) {s s' : Sys}
     (h : SysStep p env s s') {aid : AID} {l : Live} {k : Hash}
-    (hlive : s.states aid = .present l) (hpending : s'.states aid = .terminationPending k) :
+    (hlive : s.states aid = .checkpointLive l) (hpending : s'.states aid = .checkpointConvicted k) :
     ∃ (payee : Addr) (c : Commitment) (now : Slot),
       s.commitments c.marker = some c ∧ c.aid = aid ∧ c.deployment = s.deployment ∧
       c.entitles (env aid) l payee now ∧ s'.commitments c.marker = none ∧ (ClosingEvent.convict aid payee now).Occurs p env s s' c := by
@@ -491,7 +491,7 @@ private theorem conviction_closing_event (p : Params) (env : SystemEnv) {s s' : 
       subst hpending
       have originalStep := step
       rw [hlive] at step
-      obtain ⟨l', payee, c, hl, rfl, _, hent, _⟩ := pending_only_by_conviction p _ step
+      obtain ⟨l', payee, c, hl, rfl, _, hent, _⟩ := checkpoint_convicted_only_by_conviction p _ step
       cases hl
       obtain ⟨hopen, haid, hdep⟩ := (Sys.revealOpen_iff _ _ _).mp opened.1 c rfl
       refine ⟨payee, c, now, hopen, haid, hdep, hent, ?_, _, _, ordinary, originalStep, opened, rfl⟩
@@ -518,8 +518,8 @@ private theorem conviction_closing_event (p : Params) (env : SystemEnv) {s s' : 
     simp [Sys.retire, hlive] at hpending
 
 /-- **A system conviction consumes an open, entitling commitment.**
-Given any system step after which an AID's live output `l` is a pending
-termination.
+Given any system step after which an AID's live output `l` is a convicted
+checkpoint.
 When the step is read.
 Then it is a conviction paying some `payee` at some slot that revealed a
 commitment `c`: before the step `c` was open under its marker and named that AID
@@ -528,7 +528,7 @@ and the system's deployment,
 longer open (its marker is burnt, so it entitles no second conviction). -/
 theorem sys_conviction_consumes_commitment (p : Params) (env : SystemEnv) {s s' : Sys}
     (h : SysStep p env s s') {aid : AID} {l : Live} {k : Hash}
-    (hlive : s.states aid = .present l) (hpending : s'.states aid = .terminationPending k) :
+    (hlive : s.states aid = .checkpointLive l) (hpending : s'.states aid = .checkpointConvicted k) :
     ∃ (payee : Addr) (c : Commitment) (now : Slot),
       s.commitments c.marker = some c ∧ c.aid = aid ∧ c.deployment = s.deployment ∧
       c.entitles (env aid) l payee now ∧ s'.commitments c.marker = none := by
@@ -541,16 +541,16 @@ occurs, its commitment was open under its marker. That commitment entitles the
 supplied payee at the supplied slot, which is strictly after the opening. -/
 theorem sys_conviction_after_opening_slot (p : Params) (env : SystemEnv) {s s' : Sys}
     (reach : SysReach p env s) {aid : AID} {l : Live} {payee : Addr} {c : Commitment} {now : Slot}
-    (live : s.states aid = .present l) (actual : (ClosingEvent.convict aid payee now).Occurs p env s s' c) :
+    (live : s.states aid = .checkpointLive l) (actual : (ClosingEvent.convict aid payee now).Occurs p env s s' c) :
     s.commitments c.marker = some c ∧ c.entitles (env aid) l payee now ∧ c.openedAt < now :=
   conviction_event_after_opening reach live actual
 
-/-- Given a reachable live checkpoint and a system step leaving it pending, there
+/-- Given a reachable live checkpoint and a system step leaving it convicted, there
 exists a conviction between those states, with an open commitment entitling its
 payee at a slot strictly after opening. The step leaves that slot existential. -/
-theorem exists_conviction_after_opening_of_pending (p : Params) (env : SystemEnv) {s s' : Sys}
+theorem exists_conviction_after_opening_of_checkpoint_convicted (p : Params) (env : SystemEnv) {s s' : Sys}
     (reach : SysReach p env s) (h : SysStep p env s s') {aid : AID} {l : Live} {k : Hash}
-    (hlive : s.states aid = .present l) (hpending : s'.states aid = .terminationPending k) :
+    (hlive : s.states aid = .checkpointLive l) (hpending : s'.states aid = .checkpointConvicted k) :
     ∃ (payee : Addr) (c : Commitment) (now : Slot),
       (ClosingEvent.convict aid payee now).Occurs p env s s' c ∧
       s.commitments c.marker = some c ∧ c.entitles (env aid) l payee now ∧ c.openedAt < now := by
@@ -692,7 +692,7 @@ after the step exactly when it held before, and `c` entitles a payee at `l'`
 exactly when it did at `l`. -/
 theorem sys_commitment_survives_key_state_step (p : Params) (env : SystemEnv) {s s' : Sys}
     (h : SysStep p env s s') {aid : AID} {l l' : Live}
-    (hlive : s.states aid = .present l) (hlive' : s'.states aid = .present l')
+    (hlive : s.states aid = .checkpointLive l) (hlive' : s'.states aid = .checkpointLive l')
     (hspent : l' ≠ l) (hkey : l'.hash = l.hash) (c : Commitment) (payee : Addr) (now : Slot) :
     s'.commitments = s.commitments ∧
       (s'.revealOpen aid (.convict payee c) ↔ s.revealOpen aid (.convict payee c)) ∧
@@ -753,14 +753,16 @@ and the revealed commitment is open there, naming that AID and that system's
 deployment), and a second system in which the same commitment is open and the same
 AID holds a live output carrying the key state the commitment names.
 When the same conviction is attempted in the second system.
-Then its checkpoint step convicts there too, and the second system accepts the
-conviction exactly when it is the same deployment as the first: at a checkpoint of
-another deployment with the same identifier and key state it is refused. -/
+Then its checkpoint step convicts there too, and the commitment is open there
+exactly when it is the same deployment as the first: at a checkpoint of another
+deployment with the same identifier and key state the conviction is refused. At the
+same deployment the second system still judges the comparison by its own
+registry's rule, so it may refuse too. -/
 theorem sys_conviction_only_at_commitment_deployment (p : Params) (env : Env) {s₁ s₂ : Sys}
     {aid : AID} {payee : Addr} {c : Commitment} {now : Slot} {f : Flow} {st : State} {l₂ : Live}
     (hstep : Step p env (.convict payee c) now (s₁.states aid) f st)
     (hopen₁ : s₁.revealOpen aid (.convict payee c))
-    (hlive₂ : s₂.states aid = .present l₂) (hkey : c.keyState = l₂.hash)
+    (hlive₂ : s₂.states aid = .checkpointLive l₂) (hkey : c.keyState = l₂.hash)
     (hopen₂ : s₂.commitments c.marker = some c) :
     (∃ f' st', Step p env (.convict payee c) now (s₂.states aid) f' st') ∧
       (s₂.revealOpen aid (.convict payee c) ↔ s₂.deployment = s₁.deployment) := by

@@ -4,14 +4,14 @@
 
 A treasury wants to pay Alice using the key state from its chosen registry.
 It must reject a convincing checkpoint from another registry, another AID or
-another network, as well as a checkpoint that is frozen, poisoned, too young
-or awaiting termination.
+another network, as well as a checkpoint that is claimed, suspended, frozen,
+poisoned, too young or awaiting termination.
 
 !!! note "Model rule; production conformance remains open"
     The reviewed consumer model and its executable simulator express this
     rule. They do not establish a deployed consumer, a Cardano datum decoder
     or a current-output observer.
-    No transaction of 0.7.0 sets the poisoned flag: the check stays, so a
+    No transaction of the release sets the poisoned flag: the check stays, so a
     consumer refuses such a datum when one exists.
     This code is not for mainnet.
 
@@ -53,8 +53,10 @@ executable predicate require all of the following:
    of quantity one count as two and fail.
 4. The same output has an application datum that the selected release decoder
    accepts for the intended AID.
-5. Its decoded state is present, unfrozen and unpoisoned, and the current slot
-   is at least its birth slot plus the juvenility window. Equality at that
+5. Its decoded state is live, unfrozen and unpoisoned, and the current slot
+   is at least its birth slot plus the juvenility window. A checkpoint under a
+   [claim](../what-it-does.md#suspend-a-checkpoint), or suspended, has a datum
+   of another form, which that decoder does not accept. Equality at that
    boundary is sufficient. A zero window permits consumption at birth.
 
 The representative name is derived from the complete registry identity and
@@ -64,7 +66,7 @@ It is not the raw AID, a human registry label or the allocated registration
 serial. See [Exact consumer identity](../design/consumer-identity.md) for the
 selected declarations and explicit encoding assumptions.
 
-A present model state holds the conviction bond; an unfrozen one holds the
+A live model state holds the conviction bond; an unfrozen one holds the
 freeze bond. Establishing that a real output's datum and lovelace represent
 those model values is an additional implementation obligation. A Boolean
 flag alone is not evidence of physical value.
@@ -73,11 +75,11 @@ flag alone is not evidence of physical value.
 
 Registration does not grant immediate consumption: juvenility still applies.
 Authorized rotations retain the same representative asset. There is no owner
-exit: no parking and no revival. Conviction retains
-ineligible pending custody until the matching recorded request is consumed
-by the actual terminal fold. Only that completion establishes retirement.
+exit: no parking and no revival. A convicted checkpoint is
+not eligible; its token is held until the matching recorded request is consumed
+by the actual terminal fold. Only that completion establishes that the key is terminal.
 
-After retirement, the same key cannot register again in that registry.
+Once the key is terminal, the same key cannot register again in that registry.
 Another registry can legitimately register the same AID; its token still
 fails this treasury's original context. This is not global AID uniqueness.
 
@@ -95,7 +97,7 @@ threshold. Neither immutable registration metadata nor the model's
 
 Reject zero or several eligible candidates. Missing tokens alone do not prove
 that an identity was never registered or is terminal. Unknown releases,
-network errors and provider failures must not become “identity absent”.
+network errors and provider failures must not become “key unknown”.
 The model has no checkpoint expiry field; booking intervals do not define
 consumer expiry or renewal.
 

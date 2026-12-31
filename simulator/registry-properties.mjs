@@ -3,14 +3,14 @@
  * not replace Reach proofs or establish implementation conformance. */
 import { equal, toInternal, toWire, singularTag } from './registry-economic-core.mjs';
 export const THEOREMS = [
-  { id: 'pending-conviction', title: 'Conviction retains custody pending termination', lean: 'Registry.local_conviction_retains' },
-  { id: 'booking-custody', title: 'Booking moves the whole carrier into pending custody', lean: 'Registry.bookTermination_iff, Registry.booking_keeps_active_supply' },
+  { id: 'convicted-custody', title: 'Conviction retains custody until the termination', lean: 'Registry.local_conviction_retains' },
+  { id: 'booking-custody', title: 'Booking moves the whole carrier into the termination request', lean: 'Registry.bookTermination_iff, Registry.booking_keeps_active_supply' },
   { id: 'pending-frame', title: 'Unconsumed pending entries remain whole', lean: 'Registry.pending_preserved_unless_consumed' },
   { id: 'local-frame', title: 'Local moves keep the registry and other identities', lean: 'Registry.local_actions_world, Registry.nonfold_frame' },
   { id: 'configuration', title: 'Configuration stays fixed; only folds advance generation', lean: 'Registry.config_and_generation_frame' },
   { id: 'binding-domain', title: 'Every registered key has its permanent token binding', lean: 'Registry.fold_binding_domain, Registry.fold_old_binding' },
-  { id: 'terminal', title: 'Retired keys never return or keep custody', lean: 'Registry.retired_preserved, Registry.terminal_no_custody' },
-  { id: 'fold-burn', title: 'Selected termination burns its exact token and retires its key', lean: 'Registry.fold_consumes_exact, Registry.booked_fold_token_effects' },
+  { id: 'terminal', title: 'Terminal keys never return or keep custody', lean: 'Registry.key_terminal_preserved, Registry.terminal_no_custody' },
+  { id: 'fold-burn', title: 'Selected termination burns its exact token and makes its key terminal', lean: 'Registry.fold_consumes_exact, Registry.booked_fold_token_effects' },
 ];
 const getLeaf = (s, aid) => s.trie.find(([key]) => key === aid)?.[1]?.known?.s ?? 'unknown';
 const carrier = (s, aid) => s.carriers.find(c => c.aid === aid);
@@ -24,19 +24,19 @@ export function properties(record) {
   const kind = Object.keys(action)[0], a = action[kind], before = carrier(s, a.aid), after = carrier(n, a.aid);
   const check = (id, premise, conclusion) => { if (premise) out[id] = { v: conclusion() ? 'holds' : 'fails' }; };
   const local = kind === 'convictCkpt';
-  check('pending-conviction', local && !!before, () => {
+  check('convicted-custody', local && !!before, () => {
     const read = env.convictions.find(r => r.comparison.tip.aid === a.aid);
     if (!read) return false;
     const {epoch, sn} = read.comparison.tip;
-    return equal(after, {...before, pendingSpend: {reference: read.output, aid: a.aid, position: {epoch, sn}}}) &&
+    return equal(after, {...before, convictedSpend: {reference: read.output, aid: a.aid, position: {epoch, sn}}}) &&
       getLeaf(n, a.aid) === 'active';
   });
-  check('booking-custody', kind === 'bookTermination' && !!before?.pendingSpend, () => {
+  check('booking-custody', kind === 'bookTermination' && !!before?.convictedSpend, () => {
     const e = entry(n, a.booking.request.reference);
-    const {pendingReference, position, ...booking} = a.booking;
+    const {convictedReference, position, ...booking} = a.booking;
     const requestAmount = p.Mr + s.config.maxFee;
-    const spend = {reference: pendingReference, aid: a.aid, position};
-    return equal(spend, before.pendingSpend) && !after && !!e && equal(e, { booking, payload: { spend, aid: a.aid, token: before.token, original: before.original, booker: a.booker, bookingFee: a.fee } }) &&
+    const spend = {reference: convictedReference, aid: a.aid, position};
+    return equal(spend, before.convictedSpend) && !after && !!e && equal(e, { booking, payload: { spend, aid: a.aid, token: before.token, original: before.original, booker: a.booker, bookingFee: a.fee } }) &&
       equal(f.premium, [a.booker, p.Mc > requestAmount ? p.Mc - requestAmount : 0n]) && f.intoRequest === requestAmount && f.bookingFee === a.fee && getLeaf(n, a.aid) === 'active';
   });
   const consumed = kind === 'fold' ? a.transaction.transaction.inputs.map(i => i.ref) : [];
@@ -46,8 +46,8 @@ export function properties(record) {
     equal(s.registrations, n.registrations) && equal(s.terminations, n.terminations) && equal(s.carriers.filter(c => c.aid !== a.aid), n.carriers.filter(c => c.aid !== a.aid)));
   check('configuration', true, () => equal(noRoot(s.config), noRoot(n.config)) && n.gen === s.gen + (kind === 'fold' ? 1n : 0n));
   check('binding-domain', true, () => n.trie.every(([key]) => n.bindings.filter(([aid]) => aid === key).length === 1) && n.bindings.every(([aid]) => n.trie.some(([key]) => aid === key)) && s.bindings.every(b => member(n.bindings, b)));
-  const retired = s.trie.filter(([, l]) => l.known?.s === 'terminal').map(([key]) => key);
-  check('terminal', retired.length > 0, () => retired.every(aid => getLeaf(n, aid) === 'terminal' && !carrier(n, aid) && !n.terminations.some(e => e.payload.aid === aid)));
+  const terminal = s.trie.filter(([, l]) => l.known?.s === 'terminal').map(([key]) => key);
+  check('terminal', terminal.length > 0, () => terminal.every(aid => getLeaf(n, aid) === 'terminal' && !carrier(n, aid) && !n.terminations.some(e => e.payload.aid === aid)));
   const selected = s.terminations.filter(e => member(consumed, e.booking.request.reference));
   check('fold-burn', kind === 'fold' && selected.length > 0, () => selected.every(e => {
     const aid = e.payload.aid, tag = singularTag(s.config, aid);

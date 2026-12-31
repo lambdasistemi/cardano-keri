@@ -15,6 +15,8 @@ module E2E.Registry.InstalledBookFold (
     walletMountJourney,
     walletMountGuardControl,
     registryGroupJourney,
+    registryPlainRefundJourney,
+    registryStakeRefundJourney,
     attestationCommandsJourney,
     bookingSettlementsJourney,
     bookingRefusedWithoutAttestationJourney,
@@ -26,6 +28,7 @@ import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData, configurationRecord)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
+import Cardano.KERI.AID.Checkpoint.BountyCommitment (CommitmentFamily (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), KeyStateView (..), datumKeyState, rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
@@ -54,10 +57,12 @@ import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
 import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (providerRuntimeOf)
+import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..), RegisterRequest (..), SettledCertificate (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Certificate (certificateName, certificatePolicyId, chunkCertificatesOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
@@ -114,8 +119,9 @@ import Cardano.Wallet.Tools.Vault.File (VaultRefusal (..), createVaultFile, rend
 import Cardano.Wallet.Tools.Vault.Passphrase (mkPassphrase)
 import Cardano.Wallet.Tools.Vault.Payload (PaymentSigningKey, VaultPayloadRefusal, parseSigningKeyEnvelope)
 import Cardano.Wallet.Tools.Vault.Scrypt (sealVault, vaultWorkFactorCap)
+import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
-import Control.Exception (IOException, SomeException, try)
+import Control.Exception (IOException, SomeException, throwIO, try)
 import Control.Monad (forM, forM_, unless, when, (>=>))
 import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', encode, object, (.=))
 import Data.Aeson.Key qualified as Key
@@ -127,9 +133,10 @@ import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight, isRight)
 import Data.Foldable (toList)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime, utcTimeToPOSIXSeconds)
@@ -384,7 +391,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
             unless (read deadline == upper + processTime params') $
                 fail (label <> ": the deadline is not the interval's upper bound and the processing time")
             unless (read left > (0 :: Integer)) $ fail (label <> ": no time left")
-            forM_ ["cannot see a terminal key or another pending booking", "the fold is where a duplicate is stopped"] $ \needle ->
+            forM_ ["the requests the provider shows pending for this identifier", "it cannot see a terminal key", "the fold is where a duplicate is stopped"] $ \needle ->
                 unless (needle `isInfixOf` out) $ fail (label <> ": the output does not say " <> show needle)
             ref <- lineValue "booking-output" out & requireJust (label <> ": no booking output printed") >>= outputReferenceText
             output <- read' ref
@@ -393,10 +400,13 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
                 fail (label <> ": the booked request is not the one the export and the interval name")
             unless (requestDeposit booking == registryInitialFloor terms) $
                 fail (label <> ": the deposit is not the registry's initial floor")
-            pure (ref, booking)
-    (firstRef, firstBooking) <- booked "first booking"
-    (secondRef, _) <- booked "second booking of the same identity"
+            pure (ref, booking, out)
+    (firstRef, firstBooking, _) <- booked "first booking"
+    (secondRef, _, secondOut) <- booked "second booking of the same identity"
     unless (firstRef /= secondRef) $ fail "the two bookings are one output"
+    -- the second run found the first booking on the chain and named it; with nobody at a terminal it went on
+    unless ("pending-requests" `isInfixOf` secondOut && requestText firstRef `isInfixOf` secondOut) $
+        fail "the second booking does not name the first one as pending"
     -- the first booking is folded by the other wallet, from the registry's public history
     foldOut <- succeeds "fold of the first booking" (foldArgs (requestText firstRef))
     unless (isJust (lineValue "fold-transaction" foldOut)) $ fail "the fold does not report its transaction"
@@ -512,7 +522,105 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         "return of a request that was returned"
         (returnArgs secondRef)
         ["request-unavailable", "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
+    -- a registration by key file that stopped part way, run again, sends only what the chain lacks: the first run is made through the library,
+    -- over the provider the command uses, and stops as soon as the step named has settled; what the run again sends is counted from the
+    -- provider's record of what it forwarded to the node
+    when (foldKey == FoldWithKeyFile) $ do
+        blueprint <- loadBlueprint blueprintPath >>= either fail pure
+        providerSettings <- facadeProviderSettings socket
+        (_, deployedRecord) <- Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
+        let deployment = deploymentOf env0
+        certificates <- requireJust "the registry has no chunk-certificate policy" (certificatePolicyId deployment)
+        let made name spec = do
+                let bytes = KelFixtures.stream [KelFixtures.inception spec]
+                    path = scratch </> name
+                BS.writeFile path bytes
+                export' <- either fail pure (parseInceptionExport bytes)
+                pure (path, export')
+            stoppedAfter label export' settled = do
+                ran <- withRegistryProvider providerSettings $ \ledger -> do
+                    base <- providerRuntimeOf 42 (SignerKeyFile payerKeyFile) Nothing ledger
+                    seen <- newIORef []
+                    let report event = do
+                            modifyIORef' seen (event :)
+                            when (settled event) $ throwIO (userError "the run stops here")
+                    _ <-
+                        try @SomeException $
+                            registerRegistration
+                                base{rtSettle = settledByNode provider ltxs}
+                                report
+                                (RegisterRequest blueprint identity deployedRecord export' genesisAddr Nothing True)
+                    reverse <$> readIORef seen
+                events <- either (fail . Text.unpack) pure ran
+                unless (any settled events) $ fail (label <> ": the first run did not reach the step it was to stop after")
+                pure events
+            runAgain label path = do
+                sentBefore <- submissionCount socket
+                (code, out, err) <- runCkeri label (registerArgsFor path)
+                sentAfter <- submissionCount socket
+                unless (code == ExitSuccess) $ fail (label <> " failed: " <> show code <> " " <> err)
+                requireReconciled label out
+                ref <- lineValue "booking-output" out & requireJust (label <> ": no booking output printed") >>= outputReferenceText
+                booking <- read' ref >>= requireJust (label <> ": the output is not a booked request") . registrationOfOutput
+                pure (sentAfter - sentBefore, out, err, ref, booking)
+            saysUsed label what held err =
+                unless (("already on the chain, used: " <> what <> ", output " <> requestText held) `isInfixOf` err) $
+                    fail (label <> ": the run does not name " <> what <> " it used: " <> err)
+            holdersOf certificate = do
+                outputs <- withinSecs 30 "query the payer" (queryUTxOs provider genesisAddr)
+                pure [ref | (ref, out) <- outputs, holds (certificateName certificate) out]
+            holds name out = case out ^. valueTxOutL of
+                MaryValue _ (MultiAsset assets) -> maybe False (>= 1) (Map.lookup certificates assets >>= Map.lookup (AssetName (SBS.toShort name)))
+        -- an event over 1,024 bytes, stopped after its first certificate: the other certificate, the premint and the booking are sent
+        (largePath, large) <-
+            made "run-again-large.cesr" (KelFixtures.Inception [51, 52, 53] (KelFixtures.Count 2) [54, 55, 56] (KelFixtures.Count 2) [60 .. 71] 9 [])
+        needed <- either (fail . show) pure (chunkCertificatesOf large)
+        unless (length needed == 2) $ fail ("the large event has " <> show (length needed) <> " chunks, not two")
+        stoppedLarge <- stoppedAfter "the large event" large (\case CertificateSettled{} -> True; _ -> False)
+        heldCertificate <- case [settledOutput settled | CertificateSettled settled <- stoppedLarge] of
+            [ref] -> pure ref
+            settled -> fail ("the first run of the large event settled " <> show (length settled) <> " certificates, not one")
+        do
+            let label = "the large event run again"
+            (count, out, err, _, booking) <- runAgain label largePath
+            unless (count == 3) $ fail (label <> " sent " <> show count <> " transactions, not the missing certificate, the premint and the booking")
+            saysUsed label "the certificate of chunk 0" heldCertificate err
+            unless (lineValue "certificate-0-held-output" out == Just (requestText heldCertificate)) $
+                fail (label <> ": the receipt does not name the certificate it used")
+            holders <- mapM holdersOf needed
+            unless (take 1 holders == [[heldCertificate]] && map length holders == [1, 1]) $
+                fail (label <> ": the payer does not hold one certificate of each chunk, the first run's for chunk 0: " <> show holders)
+            unless (requestKey booking == checkpointKey env0 large) $ fail (label <> ": the booked request is not the event's identity")
+        -- an event of one chunk, stopped after its premint: the booking is sent alone, over the hash proof the first run made, and folds
+        (smallPath, small) <-
+            made "run-again-small.cesr" (KelFixtures.Inception [81] (KelFixtures.Count 1) [82] (KelFixtures.Count 1) [20, 21, 22] 2 [])
+        stoppedSmall <- stoppedAfter "the event of one chunk" small (\case PremintSettledForBooking{} -> True; _ -> False)
+        proof <- case [eventProof event | event@PremintSettledForBooking{} <- stoppedSmall] of
+            [ref] -> pure ref
+            refs -> fail ("the first run of the event of one chunk made " <> show (length refs) <> " hash proofs, not one")
+        let label = "the event of one chunk run again"
+        (count, out, err, request, booking) <- runAgain label smallPath
+        unless (count == 1) $ fail (label <> " sent " <> show count <> " transactions, not the booking alone")
+        saysUsed label "the hash proof of this event" proof err
+        unless (lineValue "held-proof-output" out == Just (requestText proof) && isNothing (lineValue "premint-transaction" out)) $
+            fail (label <> ": the receipt does not name the hash proof it used, or names a premint")
+        unspent <- withinSecs 30 "query the held proof" (queryUTxOByTxIn provider (Set.singleton proof))
+        unless (Map.null unspent) $ fail (label <> ": the hash proof it used is still unspent")
+        heldFold <- succeeds "fold of the booking made over the held proof" (foldArgs (requestText request))
+        heldCheckpoint <- checkpointOutputOf env0 provider heldFold >>= read'
+        unless (inlineDatumOf heldCheckpoint == Just (requestInitialDatum booking)) $
+            fail "the fold of the booking made over the held proof did not deliver its checkpoint"
     Dir.removeDirectoryRecursive scratch
+
+{- | A transaction settled for a run made through the library: signed with the payer's key, submitted through the journey's node channel, and
+refused, not passed, unless its first output is seen on the node within the journey's usual wait.
+-}
+settledByNode :: Provider IO -> LTxSChannel -> Text.Text -> ConwayTx -> IO ConwayTx
+settledByNode provider ltxs label tx = do
+    let step = Text.unpack label
+    txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
+    seen <- pollOutput provider txId [0] (const True)
+    maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
 
 -- | Whether a text holds one of the passphrases of the vault journey.
 printsAPassphrase :: String -> Bool
@@ -824,13 +932,30 @@ externalStep ::
     [String] ->
     OfflineSigner ->
     IO [ConwayTx]
-externalStep run world lovelaceOf label args signer = do
+externalStep run world lovelaceOf = externalStepJudged run world lovelaceOf Nothing (\_ _ _ -> pure ())
+
+{- | 'externalStep' with a judgment of the caller's own over each staged bundle: it is given the attempt, the path the bundle was written to and its bodies, after the
+step's own inspection and before the window is judged for the signing, so nothing is signed that it did not pass. The slots, when given, are the loss of the first window that
+'windowLossVariable' asks for.
+-}
+externalStepJudged ::
+    (String -> [String] -> IO (ExitCode, String, String)) ->
+    ExternalWorld ->
+    (Addr -> IO Integer) ->
+    Maybe Integer ->
+    (Int -> FilePath -> [ConwayTx] -> IO ()) ->
+    String ->
+    [String] ->
+    OfflineSigner ->
+    IO [ConwayTx]
+externalStepJudged run world lovelaceOf lost judgment label args signer = do
     let stem = map (\c -> if c `elem` (" /:" :: String) then '-' else c) label
         witnessDir = worldWork world </> (stem <> ".witnesses")
     addressText <- either fail pure (testAddressText (offlineAddress signer))
     before <- lovelaceOf (offlineAddress signer)
     sentBefore <- worldSubmissions world
-    injected <- lookupEnv windowLossVariable >>= traverse (maybe (fail (windowLossVariable <> " is not a number of slots")) pure . readMaybe)
+    asked <- lookupEnv windowLossVariable >>= traverse (maybe (fail (windowLossVariable <> " is not a number of slots")) pure . readMaybe)
+    let injected = lost <|> asked
     let
         attemptLabel attempt = if attempt == 1 then label else label <> ", attempt " <> show (attempt :: Int)
         -- a part of a step, with the slots it took printed against its allowance, whether it passes or fails
@@ -883,6 +1008,7 @@ externalStep run world lovelaceOf label args signer = do
                     sentStaged <- worldSubmissions world
                     -- the check can fail: a copy of the bundle with one thing wrong is refused at the check it names, at the violated body and at no earlier one
                     forM_ ["fee-zero", "validity-expired", "input-invented", "payer-unknown"] $ \control -> refusedAtItsCheck world stepLabel bundlePath control
+                    judgment attempt bundlePath transactions
                     pure (report, sentStaged)
                 -- the loss of window the variable asks for, on the first staging only
                 forM_ injected $ \left -> when (attempt == 1) $ injectWindowLoss world stepLabel receiptValue left
@@ -983,6 +1109,8 @@ data ExternalSetup = ExternalSetup
     , setupRecord :: Files.ReferenceRecord
     -- ^ the record of the deployment: which of the scripts the deployment published it names
     , setupStep :: String -> [String] -> OfflineSigner -> IO [ConwayTx]
+    , setupJudgedStep :: Maybe Integer -> (Int -> FilePath -> [ConwayTx] -> IO ()) -> String -> [String] -> OfflineSigner -> IO [ConwayTx]
+    -- ^ the step with a judgment over each staged bundle before the signing, and with the slots of the loss of its first window, when it is to lose it
     , setupRun :: String -> [String] -> IO (ExitCode, String, String)
     -- ^ a command run as it is, in the journey's working directory and state root: its exit status, its standard output and its standard error with the receipt's reason
     , setupWorld :: ExternalWorld
@@ -1083,6 +1211,7 @@ externalSetup socket lsq ltxs = do
             , setupEnv = env0
             , setupRecord = deployedRecord
             , setupStep = externalStep runCkeri world (walletLovelace provider)
+            , setupJudgedStep = externalStepJudged runCkeri world (walletLovelace provider)
             , setupRun = runCkeri
             , setupWorld = world
             , setupPayer = OfflineSigner genesisAddr payerVaultFile
@@ -1172,6 +1301,125 @@ registryExternalJourney _startMs socket lsq ltxs = do
     unless (returnerAfter - returnerBefore == minimumTip params' - returnFee) $ fail "the returner did not gain exactly the tip less the fee"
     spentRequest <- withinSecs 30 "query the returned request" (queryUTxOByTxIn provider (Set.singleton secondRef))
     unless (Map.null spentRequest) $ fail "the returned request is still unspent"
+    Dir.removeDirectoryRecursive (setupScratch setup)
+
+{- | The return of a booked request after its deadline, judged before it is signed: the returner's wallet runs the rule package @ckeri registry rules-package@ writes for the registry over the staged bundle, with the
+returner's own overlay. The result takes a label, the loss of the first window when the step is to stage twice, the whole address the booking must name and the request; it returns the attempts the rules judged. The
+chain must hold the transaction the rules judged last, with one output at that whole address, and the address must gain exactly the request's lovelace less the tip.
+-}
+judgedReturns :: ExternalSetup -> IO (String -> Maybe Integer -> Addr -> (TxIn, RegistrationData) -> IO [Int])
+judgedReturns setup = do
+    let provider = setupProvider setup
+        params' = setupParameters setup
+        node = setupNode setup
+        files = setupFiles setup
+        work = worldWork (setupWorld setup)
+        returnArgs request = ["registry", "return"] <> node <> files <> ["--request", requestText request]
+        read' ref = do
+            found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
+            requireJust "the node holds no such output" (Map.lookup ref found)
+        wallet label args input = do
+            (code, out, err) <- withinSecs 600 label (Proc.readProcessWithExitCode "ckeri" ("wallet" : args) input)
+            dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+            pure (code, out, err)
+        wallet' label args input = do
+            (code, out, err) <- wallet label args input
+            unless (code == ExitSuccess) $ fail (label <> " exited " <> show code <> ": " <> take 900 err <> take 900 out)
+            pure out
+    let packagePath = work </> "step-package"
+        overlayPath = work </> "returner.overlay.ttl"
+    (packageCode, _, packageErr) <- setupRun setup "rules package" (["registry", "rules-package"] <> node <> files <> ["--package-out", packagePath])
+    unless (packageCode == ExitSuccess) $ fail ("the rules package is not written: " <> take 900 packageErr)
+    overlay <- wallet' "the returner's overlay" ["local-overlay", "--signing-key-vault", offlineVault (setupReturner setup), "--passphrase-fd", "0", "--network-magic", "42"] (externalPassphrase <> "\n")
+    writeFile overlayPath overlay
+    let settled label address = sum . map (unCoin . (^. coinTxOutL) . snd) <$> withinSecs 30 (label <> ": query the refund address") (queryUTxOs provider address)
+        -- LOST is the loss of the first window, when the step is to stage twice; the result is the attempts the rules judged
+        returned label lost address (ref, booking) = do
+            request <- read' ref
+            unless (requestRefundAddress booking == Tx.plutusAddressOf address) $ fail (label <> ": the booking does not name that refund address, stake part included")
+            before <- settled label address
+            awaitChainPastDeadline (setupWorld setup) ("return " <> label) (requestProcessDeadline booking)
+            judged <- newIORef []
+            let judgment attempt bundlePath transactions = do
+                    let name = "rules over the return " <> label <> ", attempt " <> show attempt
+                    (code, out, err) <- wallet name ["bundle", "check", bundlePath, "--rules", packagePath, "--local-overlay", overlayPath] ""
+                    unless (code == ExitSuccess) $ fail (name <> ": the rules refuse an honest return: " <> show code <> ": " <> take 3000 (out <> err))
+                    modifyIORef' judged ((attempt, map txIdTx transactions) :)
+            transactions <- setupJudgedStep setup lost judgment ("return " <> label) (returnArgs ref) (setupReturner setup)
+            one <- case transactions of
+                [single] -> pure single
+                found -> fail (label <> ": the return stages " <> show (length found) <> " transactions, not one")
+            after <- settled label address
+            unless (after - before == unCoin (request ^. coinTxOutL) - minimumTip params') $ fail (label <> ": the refund address did not gain exactly the request's lovelace less the tip")
+            refund <- case [TxIn (txIdTx one) (TxIx (fromIntegral ix)) | (ix, out) <- zip [0 :: Int ..] (toList (one ^. bodyTxL . outputsTxBodyL)), out ^. addrTxOutL == address] of
+                [output] -> pure output
+                found -> fail (label <> ": the return has " <> show (length found) <> " outputs at the whole address the booking named, not one")
+            -- the transaction the chain holds is the one the rules judged last, before it was signed; an earlier attempt's is another one
+            _ <- read' refund
+            attempts <- readIORef judged
+            let earlier = concatMap snd (drop 1 attempts)
+            unless (map snd (take 1 attempts) == [[txIdTx one]] && txIdTx one `notElem` earlier) $
+                fail (label <> ": the rules did not judge the transaction the chain holds last: judged, the latest first, " <> show attempts <> "; on the chain " <> show (txIdTx one))
+            pure (reverse (map fst attempts))
+    pure returned
+
+{- | The control of 'registryStakeRefundJourney': a request booked with an address without a stake part is returned after its deadline, judged by the package and an overlay written the same way. The return
+loses its first window on purpose, so that the rules are seen to judge the bundle that is signed and not the one that was given up.
+-}
+registryPlainRefundJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+registryPlainRefundJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+    returned <- judgedReturns setup
+    let payer = setupPayer setup
+        registerArgs = ["registry", "register"] <> setupNode setup <> setupFiles setup <> ["--kli-export", exportPath]
+    booking <- setupStep setup "booking without a stake part" registerArgs payer >>= bookedIn "without a stake part"
+    attempts <- returned "without a stake part" (Just 0) (offlineAddress payer) booking
+    unless (attempts == [1, 2]) $ fail ("the return that lost its first window was judged at the attempts " <> show attempts <> ", not at the first and the second")
+    Dir.removeDirectoryRecursive (setupScratch setup)
+
+{- | A request booked with a refund address that has a stake part is returned after its deadline, and the returner's wallet judges the return with the shipped rules before signing (issue 769). The chain accepts
+the return, which pays the whole address the booking named.
+-}
+registryStakeRefundJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+registryStakeRefundJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+    returned <- judgedReturns setup
+    let provider = setupProvider setup
+        stakedAddress = seedAddress (offlineAddress (setupPayer setup))
+        read' ref = do
+            found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
+            requireJust "the node holds no such output" (Map.lookup ref found)
+    -- the command of this release takes no wallet address with a stake part (Singular's issue 909), so the library books in the name of one
+    let record = setupRecord setup
+        resolveRef label reference = do
+            let ix = txInOfReference reference
+            out <- read' ix
+            dbg (label <> " at " <> show ix)
+            pure (ix, out)
+    applicationRef <- resolveRef "application" (Files.scriptOutput (Files.recordApplication record))
+    stateRef <- resolveRef "state" (Files.scriptOutput (Files.recordState record))
+    attestationRef <- resolveRef "booking attestation" (Files.scriptOutput (Files.recordAttestation record))
+    hashProofRef <- resolveRef "hash proof" (Files.scriptOutput (Files.recordHashProof record))
+    configurationOut <- resolveRef "configuration" (Files.recordConfiguration record)
+    let env =
+            (setupEnv setup)
+                { envRefund = stakedAddress
+                , envApplicationReference = Just applicationRef
+                , envStateReference = Just stateRef
+                , envAttestationReference = Just attestationRef
+                , envHashProofReference = Just hashProofRef
+                , envConfiguration = Just configurationOut
+                }
+    inception <- BS.readFile exportPath >>= either fail pure . parseInceptionExport
+    proof <- mintHashProof env (ownerParty env) inception
+    submission <- retryExpired "booking with a stake part" $ do
+        (validity, plannedAt) <- wideValidity env Nothing "booking with a stake part"
+        submitTwoPassPlanned (Just plannedAt) (ownerParty env) env "booking with a stake part" (bookingTx env inception proof (registrationRecord env inception validity) validity 0)
+    stakedBooking <- bookedIn "with a stake part" [submissionTx submission]
+    _ <- pollOutput provider (submissionId submission) [0] (const True) >>= requireJust "the booking with a stake part did not settle"
+    _ <- returned "with a stake part" Nothing stakedAddress stakedBooking
     Dir.removeDirectoryRecursive (setupScratch setup)
 
 {- | The advance of a registered key through the external route: an identity whose export holds its inception and its rotation is booked and folded
@@ -1703,17 +1951,11 @@ spellingExportJourney _startMs socket lsq ltxs = do
     -- register/fold/read operation on that historical identity.
     historicalBlueprint <- loadBlueprint blueprintPath >>= either fail pure
     providerSettings <- facadeProviderSettings socket
-    -- Test support, built by the Build Gate and run by no hosted job (the journey is excluded in flake.nix, issue 642): the commands write through Singular's submit core, and this journey deploys the witnessless
-    -- historical generation in process (the command deploys joint-witness registries only). Each transaction is signed with the payer's key, submitted
-    -- through the journey's node channel and refused, not passed, unless its first output is seen on the node within the journey's usual wait.
-    let settleOnDevnet label tx = do
-            let step = Text.unpack label
-            txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
-            seen <- pollOutput provider txId [0] (const True)
-            maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
+    -- Test support, run by the hosted job of this journey (the shard registry-signed-exports in flake.nix): the commands write through Singular's submit core, and this journey deploys the witnessless
+    -- historical generation in process (the command deploys joint-witness registries only).
     deployedOver <- withRegistryProvider providerSettings $ \ledger -> do
         base <- providerRuntimeOf 42 (SignerKeyFile payerKeyFile) Nothing ledger
-        Deploy.deployRegistry base{rtSettle = settleOnDevnet} (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing)
+        Deploy.deployRegistry base{rtSettle = settledByNode provider ltxs} (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing)
     deployed <- either (fail . Text.unpack) pure deployedOver >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
     tok <- either fail (pure . Text.unpack . renderStateToken) (registryToken (Deploy.deployedIdentity deployed))
@@ -1807,24 +2049,34 @@ spellingExportJourney _startMs socket lsq ltxs = do
         fail ("the refusal before the premint does not say what it is: " <> againErr)
     fundsAfterRefusal <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
     unless (fundsAfterRefusal == funds) $ fail "the payer's outputs changed on a refusal before the premint"
-    -- the booking that does not fit is refused before anything is sent: the threshold spells a denominator of 700 digits, the booking would
-    -- declare more memory than a transaction may hold, so no premint is made, no proof output exists and the payer's outputs stay
+    -- a threshold that spells a denominator of 700 digits is booked: what it needs is within the memory of a transaction, though not with the whole
+    -- margin a booking declares otherwise
     longPath <- getDataFileName "deployment-test/fixtures/long-denominator-inception.cesr"
-    (longCode, longOut, longErr) <- attempt "ckeri registry register of the long denominator" (registerArgsFor longPath)
-    unless (longCode /= ExitSuccess) $ fail "the booking of a denominator of 700 digits was not refused"
+    (fittingCode, fittingOut, fittingErr) <- attempt "ckeri registry register of the denominator of 700 digits" (registerArgsFor longPath)
+    unless (fittingCode == ExitSuccess) $ fail ("the booking of a denominator of 700 digits, which fits a transaction, was refused: " <> fittingErr)
+    when (null (lineValue "booking-transaction" fittingOut)) $ fail ("the booking of a denominator of 700 digits names no transaction: " <> fittingOut)
+    fundsBeforeLong <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
+    when (fundsBeforeLong == funds) $ fail "the payer's outputs did not change on a booking that was sent"
+    -- the booking that does not fit is refused before anything is sent: the threshold spells a denominator of 800 digits, the booking needs more
+    -- memory than a transaction may hold (760 digits were measured to fit), so no premint is made, no proof output exists and the payer's outputs stay
+    let tooLongPath = scratch </> "denominator-of-800-digits.cesr"
+        tooLong = KelFixtures.inception (KelFixtures.Inception [1, 2] (KelFixtures.Raw ("[\"1\",\"0/" <> B8.replicate 800 '9' <> "\"]")) [] (KelFixtures.Count 0) [] 0 [])
+    B8.writeFile tooLongPath (KelFixtures.madeMessage tooLong)
+    (longCode, longOut, longErr) <- attempt "ckeri registry register of the denominator of 800 digits" (registerArgsFor tooLongPath)
+    unless (longCode /= ExitSuccess) $ fail "the booking of a denominator of 800 digits was not refused"
     forM_ ["premint-transaction", "proof-output", "booking-output"] $ \label ->
         unless (null (lineValue label longOut)) $ fail (label <> " was printed for a booking refused before anything was sent: " <> longOut)
     let said needle = unless (needle `isInfixOf` longErr) $ fail ("the refusal does not say " <> show needle <> ": " <> longErr)
     said "budget-exceeded: the declared units are"
     said "over in memory"
     when ("over in memory and steps" `isInfixOf` longErr) $ fail "the refusal names steps, which are within the limit"
-    said "700 decimal digits as an integer"
-    said "702 bytes"
+    said "800 decimal digits as an integer"
+    said "802 bytes"
     said "above 673 denominator digits is stated as not fitting"
     said "the booking was not submitted"
     said "nothing was submitted; nothing was spent"
     fundsAfterLong <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
-    unless (fundsAfterLong == funds) $ fail "the payer's outputs changed on a booking refused before anything was sent"
+    unless (fundsAfterLong == fundsBeforeLong) $ fail "the payer's outputs changed on a booking refused before anything was sent"
     Dir.removeDirectoryRecursive scratch
 
 -- ---------------------------------------------------------------------
@@ -2075,6 +2327,8 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
     expected <-
         either fail pure $
             deriveFreshnessPolicy blueprint (AttestationContext (scriptHashBytes (envStateHash env0)) (scriptHashBytes (envApplicationHash env0)))
+    -- the commitment script both observers are applied to: the release's, held by no record of a registry
+    commitment <- either fail pure (DeploymentScript.deriveCommitmentFamily blueprint)
     let policyId = PolicyID (ScriptHash (fromMaybe (error "a 28-byte hash") (hashFromBytes policyRaw)))
         expectedPolicy = PolicyID (DeploymentScript.artifactScriptHash expected)
         carriesScript out = out ^. referenceScriptTxOutL /= SNothing
@@ -2204,6 +2458,7 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                         , ("ckeri.state-program", "PaymentScript", hashHex (envStateHash env0))
                         , ("ckeri.checkpoint", "PaymentScript", hashHex (envCheckpointHash env0))
                         , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
+                        , ("ckeri.bounty-commitment", "PaymentScript", hexOf (cfPolicy commitment))
                         ]
                             <> publishedEntries (setupRecord setup) (deploymentOf env0)
                             <> observerEntries (deploymentOf env0)
@@ -2226,19 +2481,31 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                     fail ("the burn is not one unit of the attestation burnt: " <> show burnedAssets)
                 -- the shipped rule, run by cq-rdf over the burn as it was signed: it passes under the overlay that chose this attestation, and under the overlay
                 -- that chose another it reports a violation, so the pass comes from the two naming the same asset
-                -- the rule on what lies outside the outputs is judged apart: the graph of a transaction alone does not say who paid its collateral, so that rule refuses this honest burn
-                -- here, whose collateral comes back, and for that alone; the wallet, which is given the producers, is where it passes
+                -- the rule on what lies outside the outputs and the rule on the scripts that run are judged apart: the graph of a transaction alone does not say who paid its collateral or
+                -- what guards an output it spends, so the two refuse this honest burn here, and for that alone; the wallet, which is given the producers, is where they pass
                 shipped <- requiredEnvironment "KERI_SIGNER_RULES"
                 let rules = scratch </> "rules-by-hand"
                     outsideRules = scratch </> "rule-outside-the-outputs"
                     outsideRule = "nothing-outside-the-outputs.shacl.ttl"
+                    scriptsRules = scratch </> "rule-scripts-that-run"
+                    scriptsRule = "only-the-deployments-scripts.shacl.ttl"
+                    folderOf file
+                        | file == outsideRule = outsideRules
+                        | file == scriptsRule = scriptsRules
+                        | otherwise = rules
                 shippedFiles <- filter (".shacl.ttl" `isSuffixOf`) <$> Dir.listDirectory shipped
-                unless (outsideRule `elem` shippedFiles) $ fail ("the shipped rules do not hold " <> outsideRule <> ": " <> show shippedFiles)
-                forM_ [rules, outsideRules] Dir.createDirectory
-                forM_ shippedFiles $ \file -> Dir.copyFile (shipped </> file) ((if file == outsideRule then outsideRules else rules) </> file)
+                forM_ [outsideRule, scriptsRule] $ \file -> unless (file `elem` shippedFiles) $ fail ("the shipped rules do not hold " <> file <> ": " <> show shippedFiles)
+                forM_ [rules, outsideRules, scriptsRules] Dir.createDirectory
+                forM_ shippedFiles $ \file -> Dir.copyFile (shipped </> file) (folderOf file </> file)
                 (outsideCode, outsideReport) <- signerRulesOn scratch outsideRules burnTx chosenOverlay
                 unless (outsideCode == ExitFailure 1 && "does not carry the transaction that made the collateral" `isInfixOf` outsideReport && length (filter (== "sh:resultMessage") (words outsideReport)) == 1) $
                     fail ("the rule on what lies outside the outputs does not refuse the burn for its untraced collateral alone: " <> show outsideCode <> " " <> take 1500 outsideReport)
+                (scriptsCode, scriptsReport) <- signerRulesOn scratch scriptsRules burnTx chosenOverlay
+                let spentByBurn = Set.size (burnTx ^. bodyTxL . inputsTxBodyL)
+                    said = length (filter (== "sh:resultMessage") (words scriptsReport))
+                    unread = length (filter ("nobody can tell what guards an output" `isInfixOf`) (lines scriptsReport))
+                unless (scriptsCode == ExitFailure 1 && said == unread && unread == spentByBurn) $
+                    fail ("the rule on the scripts that run does not refuse the burn for its " <> show spentByBurn <> " untraced inputs alone: " <> show scriptsCode <> " " <> take 1500 scriptsReport)
                 (chosenCode, chosenReport) <- signerRulesOn scratch rules burnTx chosenOverlay
                 unless (chosenCode == ExitSuccess) $ fail ("the rule refuses the burn of the chosen attestation: " <> take 1500 chosenReport)
                 (otherCode, otherReport) <- signerRulesOn scratch rules burnTx otherOverlay

@@ -91,6 +91,13 @@ assessed.push({
   rule: 'Project every consumer identity case into the Aiken suite.', tickets: [576, 569],
   main: projection('main'), january: projection('january'),
 });
+// Rules the model has and the validators do not: the report may never be silent about them.
+for (const required of [
+  'In a registry with a witness fault bound, a rival convicts',
+  'Any rotation the checkpoint would accept without the claim refutes it',
+]) {
+  if (!assessed.some(row => row.rule.startsWith(required))) throw Error('The conformance report must state this rule: ' + required);
+}
 function formatRow(row) {
   const gap = [row.main, row.january].some(cell => cell.coverage !== 'enforced');
   if (gap && !row.tickets.length && !row.noTicket) {
@@ -131,6 +138,7 @@ function fingerprint(tree) {
 const output = [
   '# Validator conformance', '', countLine('main', 'Main'), '', countLine('january', 'January'), '',
   'The December target is structural registration decoding and admission of key-derived identifiers. The first inventory covers registration, ordinary advance, conviction and the consumer-vector projection. Each cell links the Lean decision or premise and the Aiken decision that implements it or still needs to change. A source-level match describes that decision only. Transaction execution and budgets require separate evidence.', '',
+  '**The address of a payment.** The model writes an address as a payment credential and an optional stake part, and compares both, as the validators do (`Application.paidToNaming`, `Custody.paidToAddressNaming`). It leaves three things to the technical layer. A credential of the model stands for a key or a script and its hash: two credentials that differ only in that kind are different. `Interpretation.addressOf` stands for the Plutus `Address` in the datum of a request, and `Interpretation.ledgerBytes` for the bytes of an address on one network, which a checkpoint records; the laws of the model ask only that different addresses have different bytes, and the vectors give the encoding of the test network. A Plutus `Address` names no network, so neither the model nor the application validator compares the network of a refund; the ledger does, for every output of a transaction.', '',
   'Main is the checkout containing this report. January uses the reviewed source of the [prefix-model pull request](' + github + '/pull/592) at `' + january +
   '`. The freshness check compares that source with the published branch. Only the conformance report and the two revision records may differ.', '',
   '| Rule | Main model and enforcement | January model and enforcement | Tracking |', '| --- | --- | --- | --- |',

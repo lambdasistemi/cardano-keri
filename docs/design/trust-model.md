@@ -11,18 +11,21 @@ itself. It verifies the event evidence supplied in a transaction.
     Two sections, headed **Version 1 (history)**, describe the programs published
     on preprod on 2026-07-28, whose validators are no longer in the source tree.
     The rest describes the Lean model of `lean/CardanoKeri/Checkpoint.lean` and
-    says where cardano-keri 0.7.0 differs from it. The largest difference is the
+    says where the release differs from it. The largest difference is the
     conviction: the model judges a rival rotation under its own rules against the
-    previous commitments, and the checkpoint validator of 0.7.0 does not yet (see
-    [The projection law](#the-projection-law)).
+    previous commitments, and the checkpoint validator of the release does not yet
+    (see [The projection law](#the-projection-law)). The release also lets anyone
+    claim that a later rotation lacks its receipts, without checking it, and a claim
+    that nobody refutes can be settled, which suspends the checkpoint; this page
+    does not describe that:
+    [suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint).
 
 ## The projection law
 
 One rule sits above everything else on this page: **the chain projects the
 KEL and never originates identity state.** Every arrow points one way. The
 design is built only against what a controller and its witnesses already
-publish. A terminal conviction requires agreement with KERI duplicity. In the Lean model, an accepted conviction at a rotated checkpoint establishes
-KERI duplicity. Lean refuses conviction at a never-rotated checkpoint because
+publish. Every conviction, after which the consuming fold makes the key terminal, is a KERI duplicity: in the Lean model, an accepted conviction at a rotated checkpoint establishes it. The converse does not hold in a registry with a witness fault bound, which also asks for the witnesses in place before the rotation (see [why a duplicity may not convict](#why-a-duplicity-may-not-convict)). Lean refuses conviction at a never-rotated checkpoint because
 it has no preceding commitments. Evidence that the on-chain validator refuses
 that spend is still outstanding. See the [witness assumptions](#keri-witnesses). KERI describes where a verdict is formed in
 [validator roles and event locality](https://trustoverip.github.io/kswg-keri-specification/#validator-roles-and-event-locality).
@@ -37,19 +40,24 @@ Two consequences that shape the whole trust boundary:
   event that un-duplicates an identifier. What KERI leaves to each validator is
   the trust decision, which it may take either way (the
   [review's reading of the specification's own text](watcher-conformance.md#the-specification-has-a-trust-text-tension)).
-  **This project's selected policy is that conviction is terminal.** In the
+  **This project's selected policy is that a conviction is final: the consuming fold that follows makes the key terminal.** In the
   model, the conviction checks the rival under its own rules against the
   previous commitments carried by the live checkpoint, and every conviction in
-  a reachable modeled execution establishes a KERI duplicity. The checkpoint
-  validator of 0.7.0 does not yet apply that rule: it judges the rival against
-  the spent checkpoint's own key state (the same identifier and position, the
-  revealed keys, a quorum under the checkpoint's signing rule, receipts under
-  the checkpoint's witness rule, and a different next commitment). The
-  predicate that follows the model is in the on-chain library, tested against
-  the model's rows, and no validator calls it yet
+  a reachable modeled execution establishes a KERI duplicity. In a registry with
+  a witness fault bound the rival also needs receipts from the outgoing minimum
+  of the earlier witnesses, exactly as a rotation does there. The checkpoint
+  validator of the release does not yet apply that rule: it judges the rival
+  against the spent checkpoint's own key state (the same identifier and position,
+  the revealed keys, a quorum under the checkpoint's signing rule, receipts under
+  the checkpoint's witness rule, and a difference in at least one of the signing
+  threshold, the next keys, their threshold or the witness threshold). The
+  separate rival predicate is in the on-chain library. It does not yet follow the
+  model, among other things because it does not ask the outgoing witness
+  minimum, and no validator calls it
   ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)). A valid conflict at that
-  position has an accepted comparison. Spending also requires Cora’s open
-  commitment and its reveal window. Once the fold retires the leaf, it never
+  position that the registry would have accepted as the rotation has an accepted
+  comparison. Spending also requires Cora’s open
+  commitment and its reveal window. Once the fold makes the key terminal, it never
   reopens. These decisions
   are ours, not KERI's: a bond that could be recovered would not deter, and
   inventing a recovery event KERI lacks would be the chain originating identity
@@ -116,7 +124,7 @@ complete checkpoint value only to that address.
 
 !!! warning "Close is removed in the accepted design"
     In the accepted model there is no owner exit: no close, no parking and
-    no revival; a checkpoint is alive until it is convicted. That is what
+    no revival; only a conviction ends a checkpoint. That is what
     stops a thief holding only the current keys from erasing the owner's
     Cardano presence. See
     [Compromise of the current keys](key-compromise.md).
@@ -169,10 +177,12 @@ juvenility window (the age a checkpoint must reach before a consumer trusts it)
 
 The release fixes `W` at 5 minutes, 300,000 milliseconds, the same on every
 network, and every consumer applies it as a floor. The exposure it covers is a
-fact of the design. Advance accepts receipts from the rotation's own, incoming,
-witness set. If the chain lags behind a rotation whose revealed keys later leak,
-an attacker holding those keys can fork the identity with witnesses they
-control. `W` is the window in which anyone watching can present the genuine
+fact of the design. Advance asks for receipts from the rotation's own, incoming,
+witness set and from [enough of the former
+witnesses](joint-witness-confirmation.md). If the chain lags behind a rotation
+whose revealed keys later leak, an attacker holding those keys can fork the
+identity if that many former witnesses also sign the attacker's rotation.
+`W` is the window in which anyone watching can present the genuine
 rotation. If the KEL's witnesses are unreachable during that window, no hunter
 can present it, and the fork is convicted only once the KEL is available again.
 
@@ -201,11 +211,11 @@ Each item below is a theorem of the Lean machine defined in `lean/CardanoKeri/Ch
 | The keys move only by a rotation; the poison (the owner's own lock on the checkpoint) never moves them | a poison touches the poison bit and nothing else |
 | The poison is epoch-local | any witnessed rotation clears it, and only a poison sets it |
 | Poisoned checkpoints cannot authorize a consumer | the consumer rejects poison; a rotation clears it |
-| A present state whose top-up mark is clear has a step | a top-up of at least `P` is enabled while the mark is clear; a later rotation needs an advance attestation for the spent checkpoint, and a deposit also needs the new keys' signature on its intent |
-| One incarnation per AID in the chosen registry | registration requires an unknown key; a retired key cannot register again |
-| Only conviction is terminal | there is no owner exit: no close, no parking, no revival |
+| A live state whose top-up mark is clear has a step | a top-up of at least `P` is enabled while the mark is clear; a later rotation needs an advance attestation for the spent checkpoint, and a deposit also needs the new keys' signature on its intent |
+| One incarnation per AID in the chosen registry | registration requires an unknown key; a terminal key cannot register again |
+| Only a conviction leads to a terminal key | there is no owner exit: no close, no parking, no revival; the consuming fold after the conviction makes the key terminal |
 | `D_reg` is never a fee source | it leaves only at a conviction |
-| The pool never gates a rotation | an unpaid rotation is still a valid rotation; a pool below `P` is what allows a freeze, together with a later witnessed rotation and a freeze attestation for the spent checkpoint and a checkpoint that is neither frozen nor poisoned; a rotation pays `P` to the payee the submitter names only when the pool covers it; a top-up must add at least `P` whatever the pool holds; and the application's initial state needs a pool of at least `P` while the registry's own floor is `Mc + D` |
+| The pool never gates a rotation | an unpaid rotation is still a valid rotation; a pool below `P` is what allows a freeze, together with a later witnessed rotation and a freeze attestation for the spent checkpoint and a checkpoint that is neither frozen nor poisoned and has no claim open or settled; a rotation pays `P` to the payee the submitter names only when the pool covers it; a top-up must add at least `P` whatever the pool holds; and the application's initial state needs a pool of at least `P` while the registry's own floor is `Mc + D` |
 | A deposit needs the successor keys' authorization | the successor keys authorize the deposit by signing its bound intent; the submitter, who may be anyone, selects keep or the authorized deposit when the rotation premises hold. The successor threshold must accept the verified signer positions, and a positive signature count follows only when that threshold refuses the empty signer set |
 | A live checkpoint preserves the refund address named at registration | After any sequence of accepted steps from registration to a live checkpoint, conviction sends the freeze bond still held and the entire remaining pool to that address. |
 | A conviction pays only the payee of a commitment opened beforehand over this identifier, deployment, key state and evidence | see [Who a conviction pays](#who-a-conviction-pays) |
@@ -219,7 +229,7 @@ holding predicate requires matching validated network, release and checkpoint
 credential, the output at that checkpoint credential (the checkpoint
 validator's, not the application's), exactly one complete expected
 representative asset, and a decoded application
-datum for that AID. Its unchanged lifecycle condition then requires a present,
+datum for that AID. Its unchanged lifecycle condition then requires a live,
 unfrozen, unpoisoned state at least the juvenility window old.
 
 ```mermaid
@@ -236,12 +246,13 @@ Singular State/Active declarations, finite naming premises, registration
 bridge and model evidence. The [consumer checklist](../user/consumer-checklist.md)
 explains the complete integration rule.
 
-Pending conviction retains custody but refuses consumption; there is no
-parking and no revival. Permanent retirement requires
+A convicted checkpoint keeps the token until its termination is booked, which
+moves the token to the request, and is refused by consumers; there is no
+parking and no revival. A terminal key requires
 the matching actual terminal fold. Another registry may register the same AID;
 its holding still fails the original treasury's context.
 
-The model's present/unfrozen state represents full bonds. A real decoder and
+The model's live/unfrozen state represents full bonds. A real decoder and
 observer must establish that those fields correspond to the same output's
 physical value. The holding predicate and `realizesState` do not validate
 current unspentness. Network/release discovery, byte encodings and faithful
@@ -273,15 +284,19 @@ by policy.
 A colluding quorum at or above `toad` can receipt two rotations at one native
 sequence. KERI duplicity requires different content and two rotations valid
 against the same previous commitments, each with its own signing threshold
-and receipts from its derived witnesses. The exposure is bounded by `D_reg`
-and by the witness set the controller chose.
+and receipts from its derived witnesses. In a registry with a witness fault
+bound the model's conviction also asks the rival for the outgoing minimum of the
+earlier witnesses, so there more than F of them must have signed both; the
+checkpoint validator does not ask it yet
+([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)). The
+exposure is bounded by `D_reg` and by the witness set the controller chose.
 
 In the model, at the checkpoint spend the mint checks the rival’s signing threshold, the
 previous next-key threshold and receipts from witnesses derived by applying
 the rival’s cuts and additions. The whole event must differ from the
 authenticated writer, including seals. At inception Lean refuses the comparison
 because there is no previous establishment. Validator evidence for that refusal
-remains outstanding. The termination booker spends the pending output, and the
+remains outstanding. The termination booker spends the convicted checkpoint's output, and the
 folder processes the booked request.
 
 The readable input retains the writer’s authenticated content, its established
@@ -311,7 +326,7 @@ valid signatures, receipts, preimages, or conflicts, and they cannot install a k
 Permissionless submission gives other parties the ability to relay the same
 public truth. It does not guarantee inclusion against block-level censorship.
 
-A retired AID cannot register again in the same registry. A live checkpoint
+An AID whose key is terminal cannot register again in the same registry. A live checkpoint
 can still show an older key state if a later KERI rotation has yet to land.
 The juvenility check opens at the birth slot plus `W`, which the release fixes
 at 5 minutes for every consumer. Eligibility has no upper age limit, so age alone
@@ -357,7 +372,7 @@ sequenceDiagram
   Note over P: evidence and payee hidden behind a hash, opening transaction valid up to slot u
   C->>K: convict from slot u+1, revealing the commitment and the evidence
   K-->>C: D_reg to Cora, commitment marker burnt
-  K-->>K: bond and pool to the refund address, pending termination
+  K-->>K: bond and pool to the refund address, checkpoint convicted
   M->>K: same evidence, paying the copier
   K-->>M: refused: no open commitment names the copier
 ```
@@ -399,13 +414,14 @@ an earlier token in change supplies no evidence for a new spend.
 The convictor presents one signed rival in the checkpoint spend. In the
 connected Lean example, transaction 105 consumes checkpoint 103#0. Its mint
 field contains one enforcement token and one entitlement token, each named
-for the spent checkpoint and its script. Output 105#0 is the new pending
+for the spent checkpoint and its script. Output 105#0 is the new convicted
 checkpoint. The model treats policy verification of the rival and the
 commitment as premises of that spend.
 
 | A conviction is accepted only when | Where the model states it |
 |---|---|
 | the rival names the same identifier and sequence, satisfies the previous commitments and its own signing and receipt thresholds, and differs from the complete writer event | the checkpoint spend (`Env.acceptsRival`) |
+| in a registry with a witness fault bound, the rival has receipts from the outgoing minimum of the witnesses in place before it, as a rotation needs there | the checkpoint spend (`Env.acceptsRival`), with the bound of the registry (`Sys.comparisonMatchesWriter`) |
 | the spent position and key material match the authenticated writer for this identifier | the system step (`Sys.comparisonMatchesWriter`) |
 | the commitment names the key state this checkpoint output carries | the conviction step (`Commitment.entitles`) |
 | the commitment names the evidence the conviction shows | the conviction step |
@@ -462,6 +478,66 @@ slot is refused, a top-up keeps Cora's commitment, and a rotation voids it.
 Its associated-system panel runs the same journey in a second deployment,
 where the first deployment's commitment is refused.
 
+### Why a duplicity may not convict
+
+As the owner of an identifier, I want nobody to be able to end it with a key I
+have already rotated in and use every day, so that a theft costs me a rotation
+and not the identifier.
+
+The keys that sign a rival rotation are the ones the previous event promised. In
+an ordinary rotation of an identifier with one signing key, the promised key
+becomes the one that signs every day, so a thief who takes the key in daily use can sign a second version of the rotation
+that dismisses every old witness and asks for no receipt. If that were enough,
+the thief could end the identifier for good, and be paid for it.
+
+So a registry created with a
+[witness fault bound](joint-witness-confirmation.md) judges a rival as it judges
+a rotation: it needs receipts, over the rival's own bytes, from the outgoing
+minimum of the witnesses in place before it. In every conviction of such a
+registry more than F of those witnesses signed both versions.
+
+The KERI specification describes this theft, for "the case where the event's
+key state has only a single signing key and a single prior pre-rotated key that
+has been repurposed as the single signing key"
+([line 1640](https://github.com/trustoverip/kswg-keri-specification/blob/fbdd4a6155e48248873cccd5cf6f79b6b631a021/spec/spec-body.md)).
+An owner who keeps the promised keys apart from the keys in daily use is not
+open to it.
+
+**What this costs.** An identity KERI would condemn can survive in such a
+registry. If the earlier witnesses did not sign the second version, it does not
+convict the checkpoint, and it does not suspend it either, because a claim needs
+a later rotation. Whoever wants to act on such a duplicity has to watch for it
+outside the chain.
+
+**What the specification says.** One passage is against this choice: "An honest
+validator MUST trust when there is no evidence of duplicity and MUST NOT trust
+when there is any evidence of duplicity unless and until the duplicity has been
+reconciled"
+([line 53](https://github.com/trustoverip/kswg-keri-specification/blob/fbdd4a6155e48248873cccd5cf6f79b6b631a021/spec/spec-body.md)).
+Another leaves the choice to the validator, who may stop trusting the identifier
+or may "treat the validator’s copy of the key event history as authoritative
+(ignoring the exploited copy) and therefore continue trusting the identifier"
+([line 1844](https://github.com/trustoverip/kswg-keri-specification/blob/fbdd4a6155e48248873cccd5cf6f79b6b631a021/spec/spec-body.md)).
+The
+[review of these passages](watcher-conformance.md#the-specification-has-a-trust-text-tension)
+records the tension. This project follows the second for the registry's record.
+
+**What keripy does.** At
+[version 95c1ba6c](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/eventing.py),
+a different event at a position already filled, unless it is a recovery, is
+stored aside and an error is raised. The first accepted event stays and the
+state of the identifier does not change. The event is stored before its
+signatures are checked, so it is only "likely duplicitous". This was read in the
+source and not run.
+
+A registry created without a fault bound asks only for a rival valid under its
+own rules, so this theft is possible there. `ckeri registry deploy` creates no
+such registry.
+
+The released contracts do not apply this rule yet; it comes with
+[#573](https://github.com/lambdasistemi/cardano-keri/issues/573), for
+registries created after that.
+
 ### Indexers
 
 In the redesigned consumer, an indexer locates candidates for the independently
@@ -485,7 +561,8 @@ identifier it changes. Two checkpoints at the same sequence and epoch can
 have different authorizations. The modeled poison spend requires the current
 keys of that identifier. Rotations,
 poison, freezing, top-ups and conviction are local Checkpoint
-transitions. Pending custody remains until its recorded request is consumed
+transitions. The token stays with the convicted checkpoint until the termination is booked, then
+with the request until its recorded request is consumed
 by a matching fold. The consumer authenticates the holding against its fixed
 registry identity; it need not spend the registry state.
 
@@ -506,7 +583,7 @@ events.
 
 ## Threat summary
 
-The **State** column marks whether the response is that of the earlier deployed design (*shipped*) or of the accepted design (*designed*).
+The **State** column says whose response it is. *Shipped* is version 1, whose validators are no longer in the source tree. *Designed* is the accepted design, which the present validators enforce with three differences: they have no poison; they judge a rival rotation by another rule ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)); and they refute a claim only with the claimed rotation or an earlier one, where the design takes any rotation the registry would accept without the claim ([issue #997](https://github.com/lambdasistemi/cardano-keri/issues/997)).
 
 | Attempt | Response | State |
 |---|---|---|
@@ -518,7 +595,7 @@ The **State** column marks whether the response is that of the earlier deployed 
 | Authorize a value operation with stolen current keys | **No rejection is available** — those keys are the current authority | shipped |
 | Close the checkpoint with stolen current keys | **No rejection was available** — close was a current-controller operation | shipped (earlier deployed design) |
 | Close the checkpoint under the accepted design | No close exists: the model has no owner exit, so there is nothing to authorize | designed |
-| Register a second checkpoint for one AID | **No rejection is available today** | shipped |
+| Register a second checkpoint for one AID | **No rejection was available** | shipped |
 | Same, under the accepted design | Reject: the registry insert needs an absence proof | designed |
 | A relayer unfreezes the owner using her public rotation | Reject: the deposit is unsigned by the new keys | designed |
 | Anyone, the controllers included, moves the refund address after registration | Reject: no step changes the refund address | designed |
@@ -526,7 +603,8 @@ The **State** column marks whether the response is that of the earlier deployed 
 | Authorize a payment from a poisoned checkpoint | Reject: the consumer requires an unpoisoned state | designed |
 | Take `D_reg` without an accepted conviction | Reject: `D_reg` is never a fee source | designed |
 | Freeze an identity whose pool pays | Reject: the freeze requires `pool < P` | designed |
-| Convict without two valid witnessed rotations at one sequence | The mint refuses a rival that fails the previous commitments, falls short of its own signing threshold, lacks receipts from its derived witnesses, or repeats the writer’s content. Spending also requires an open, eligible commitment naming the payee, identifier and deployment. | designed |
+| Convict without two valid witnessed rotations at one sequence | The mint refuses a rival that fails the previous commitments, falls short of its own signing threshold, lacks receipts from its derived witnesses, or repeats the writer’s content. In a registry with a witness fault bound it also refuses a rival short of the outgoing minimum of the earlier witnesses. Spending also requires an open, eligible commitment naming the payee, identifier and deployment. | designed |
+| Take the keys in daily use, once they were the promised ones, and sign a rival that dismisses the old witnesses, to end the identity and collect `D_reg` | Reject in a registry with a witness fault bound: the rival lacks the outgoing minimum. Possible in a registry without one | designed |
 | Copy a conviction and pay yourself | Reject: `D_reg` goes only to the payee of a commitment opened beforehand over this identifier, deployment, key state and evidence | designed |
 | Open a commitment and use it in the same slot | Reject: a commitment is eligible only after the upper bound of its opening transaction's validity range, which is no earlier than the slot it was opened in | designed |
 | Top up, freeze or poison a checkpoint to void a hunter's commitment | No effect: the commitment names the key state, and these steps keep it | designed |

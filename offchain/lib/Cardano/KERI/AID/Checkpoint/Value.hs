@@ -28,23 +28,23 @@ and freeze bond its state says it holds.
 -}
 valueFloor :: Integer -> Integer -> Integer -> CheckpointDatumV2 -> Integer
 valueFloor mc d b = \case
-    Live{lvFrozen}
+    CheckpointLive{lvFrozen}
         | lvFrozen -> mc + d
         | otherwise -> mc + d + b
-    TerminationPending{} -> mc
+    CheckpointConvicted{} -> mc
 
-{- | The lovelace an output with these facts and this pool holds. A pending
-termination holds the minimum ADA whatever pool is given.
+{- | The lovelace an output with these facts and this pool holds. A convicted
+checkpoint holds the minimum ADA whatever pool is given.
 -}
 heldValue ::
     Integer -> Integer -> Integer -> CheckpointDatumV2 -> Integer -> Integer
 heldValue mc d b facts pool = case facts of
-    Live{} -> valueFloor mc d b facts + pool
-    TerminationPending{} -> mc
+    CheckpointLive{} -> valueFloor mc d b facts + pool
+    CheckpointConvicted{} -> mc
 
 {- | The pool the facts and the lovelace determine: what a live output holds
 above its floor. 'Nothing' below the floor (live) or away from the minimum
-ADA (pending).
+ADA (convicted).
 -}
 withValue ::
     Integer ->
@@ -54,12 +54,12 @@ withValue ::
     Integer ->
     Maybe Integer
 withValue mc d b facts lovelace = case facts of
-    Live{}
+    CheckpointLive{}
         | floor' <= lovelace -> Just (lovelace - floor')
         | otherwise -> Nothing
       where
         floor' = valueFloor mc d b facts
-    TerminationPending{}
+    CheckpointConvicted{}
         | lovelace == mc -> Just 0
         | otherwise -> Nothing
 
@@ -87,8 +87,8 @@ rotationSettlement ::
     Integer ->
     Maybe RotationSettlement
 rotationSettlement mc d b premium facts lovelace = case facts of
-    TerminationPending{} -> Nothing
-    Live{} -> do
+    CheckpointConvicted{} -> Nothing
+    CheckpointLive{} -> do
         pool <- withValue mc d b facts lovelace
         pure $
             if premium <= pool

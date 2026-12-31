@@ -174,8 +174,8 @@ theorem payerKeepsTheRest_of_balanced (payer : Address) (o : Observation) (fee d
 
 /-- **Protection, application steps.** If the signer accepts an application transaction on a
 balanced ledger, then every output that leaves the payer is placed by an action of the step
-holding exactly the amount the action places, or is a refund; refunds to others are exactly what
-is owed; the payer keeps exactly the rest; and only the deployment's scripts run. -/
+holding exactly the amount the action places, or is a refund; refunds to an address that is
+not the payer's (`owedToPayer`) are exactly what is owed; the payer keeps exactly the rest; and only the deployment's scripts run. -/
 theorem application_protection (i : Interpretation) (env : Application.Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
@@ -184,11 +184,11 @@ theorem application_protection (i : Interpretation) (env : Application.Env)
     (∀ index x, o.outputs[index]? = some x → returnsTo payer x = false →
       (∃ a ∈ o.actions, ∃ amount, placement i release genesis o index x a = some amount ∧
         x.lovelace = amount) ∨ isRefund i release o x = true) ∧
-    (∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →
+    (∀ entry ∈ requiredReturns i release o, owedToPayer i payer entry.2.1 = false →
       paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1) ∧
     PayerKeepsTheRest payer o fee (requiredTreasury i release o) ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  obtain ⟨_, ⟨hp1, hp2, hd⟩, hs⟩ := accepts
+  obtain ⟨⟨_, ⟨hp1, hp2, hd⟩, hs⟩, _⟩ := accepts
   obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer o fee _ hd balanced
   refine ⟨?_, hp2, k, k', hs⟩
   intro index x hx hret
@@ -284,11 +284,12 @@ theorem placed_protection (placed : ObservedOutput → Bool) (payer : Address) (
   · exact h
 
 /-- **Protection, opening a commitment.** The only output that leaves the payer is the one
-commitment output, holding exactly the marker and the deposit. -/
+commitment output, holding exactly the marker and the deposit. Whom it names is not asked here
+(`Signer/CommitmentPayee.lean`): the signer's whole acceptance implies this one. -/
 theorem commitmentOpen_protection (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (seed : OutRef) (o : Observation) (fee : Nat)
     (balanced : balancedB o fee = true)
-    (accepts : CommitmentOpenSignerAccepts t d script payer seed o) :
+    (accepts : CommitmentOpenPaymentsAccepted t d script payer seed o) :
     (∀ x ∈ placedAway payer o, ∃ facts, t.decode x.datum = some facts ∧
       placedCommitment t facts x = true) ∧
     PayerKeepsTheRest payer o fee 0 ∧ PayerKeepsTheTokens payer o ∧

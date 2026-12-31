@@ -3,7 +3,7 @@
 ////
 //// Every Lean row of KERI's application beyond the configuration record, run
 //// against the real validator: bookings, folds, returns, the delivered
-//// checkpoint's own spend, the pending termination, and the three approval
+//// checkpoint's own spend, the convicted checkpoint's termination, and the three approval
 //// rows. The scenario is built by `keri_application_requests` from the constants of
 //// `application/row_vectors`; the verdict of each test is the row's.
 ////
@@ -661,8 +661,8 @@ test row_booking_other_refund() {
   accepts_at(rows.initial_floor, Transaction { ..tx, mint }) == False
 }
 
-/// Lean row `booking-pending-termination`: the committed datum is a pending termination: refused.
-test row_booking_pending_termination() {
+/// Lean row `booking-convicted-checkpoint`: the committed datum is of a convicted checkpoint: refused.
+test row_booking_convicted_checkpoint() {
   let fixture = Booking { ..requests.booking(), data: rows.request_data(9018) }
   let tx = requests.booking_tx(fixture)
   let mint = row_mint(
@@ -1515,7 +1515,7 @@ test row_termination_return() {
   ) == False
 }
 
-/// Lean row `termination-booking`: anyone books the termination of a convicted checkpoint: the pending output (4 lovelace, the active token, a pending-termination datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted.
+/// Lean row `termination-booking`: anyone books the termination of a convicted checkpoint: the convicted checkpoint's output (4 lovelace, the active token, a convicted datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted.
 test row_termination_booking() {
   accepts(requests.termination_booking_tx(requests.termination_booking())) == True
 }
@@ -1526,25 +1526,25 @@ test row_termination_booking_live_checkpoint() {
     requests.termination_booking_tx(
       TerminationBooking {
         ..requests.termination_booking(),
-        pending_datum: rows.initial_datum(0),
+        convicted_datum: rows.initial_datum(0),
       },
     ),
   ) == False
 }
 
-/// Lean row `termination-booking-other-aid`: the pending datum is of another AID than the key booked: refused.
+/// Lean row `termination-booking-other-aid`: the convicted datum is of another AID than the key booked: refused.
 test row_termination_booking_other_aid() {
   accepts(
     requests.termination_booking_tx(
       TerminationBooking {
         ..requests.termination_booking(),
-        pending_datum: requests.pending_datum_of(rows.key_e2),
+        convicted_datum: requests.convicted_datum_of(rows.key_e2),
       },
     ),
   ) == False
 }
 
-/// Lean row `termination-booking-other-key`: the booking names another key than the pending output's, with the approval of that key: refused.
+/// Lean row `termination-booking-other-key`: the booking names another key than the convicted output's, with the approval of that key: refused.
 test row_termination_booking_other_key() {
   accepts(
     requests.termination_booking_tx(
@@ -1553,7 +1553,7 @@ test row_termination_booking_other_key() {
         key: rows.key_e2,
         actions: [
           BookTermination {
-            pending: requests.pending_reference(),
+            convicted: requests.convicted_reference(),
             output_index: 0,
             registry: requests.registry(),
             key: rows.key_e2,
@@ -1564,37 +1564,37 @@ test row_termination_booking_other_key() {
   ) == False
 }
 
-/// Lean row `termination-booking-at-other-address`: the pending output sits at another address than the checkpoint validator's: refused.
+/// Lean row `termination-booking-at-other-address`: the convicted output sits at another address than the checkpoint validator's: refused.
 test row_termination_booking_at_other_address() {
   accepts(
     requests.termination_booking_tx(
       TerminationBooking {
         ..requests.termination_booking(),
-        pending_address: rows.other_address,
+        convicted_address: rows.other_address,
       },
     ),
   ) == False
 }
 
-/// Lean row `termination-booking-pending-one-more`: the pending output holds the minimum ADA plus one: refused.
-test row_termination_booking_pending_one_more() {
+/// Lean row `termination-booking-convicted-one-more`: the convicted output holds the minimum ADA plus one: refused.
+test row_termination_booking_convicted_one_more() {
   accepts(
     requests.termination_booking_tx(
       TerminationBooking {
         ..requests.termination_booking(),
-        pending_lovelace: 5,
+        convicted_lovelace: 5,
       },
     ),
   ) == False
 }
 
-/// Lean row `termination-booking-without-active-token`: the pending output does not hold the active token: refused.
+/// Lean row `termination-booking-without-active-token`: the convicted output does not hold the active token: refused.
 test row_termination_booking_without_active_token() {
   accepts(
     requests.termination_booking_tx(
       TerminationBooking {
         ..requests.termination_booking(),
-        pending_holds_active: False,
+        convicted_holds_active: False,
       },
     ),
   ) == False
@@ -1654,7 +1654,7 @@ test row_termination_booking_foreign_registry() {
         registry: requests.foreign_registry(),
         actions: [
           BookTermination {
-            pending: requests.pending_reference(),
+            convicted: requests.convicted_reference(),
             output_index: 0,
             registry: requests.foreign_registry(),
             key: rows.key_e,
@@ -1685,13 +1685,13 @@ test row_termination_booked_twice() {
         mint: 2,
         actions: [
           BookTermination {
-            pending: requests.pending_reference(),
+            convicted: requests.convicted_reference(),
             output_index: 0,
             registry: requests.registry(),
             key: rows.key_e,
           },
           BookTermination {
-            pending: requests.pending_reference(),
+            convicted: requests.convicted_reference(),
             output_index: 1,
             registry: requests.registry(),
             key: rows.key_e,

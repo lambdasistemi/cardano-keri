@@ -17,7 +17,11 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (
     spec,
     boundSpec,
     attestedWorld,
+    aid,
+    base,
+    rotates,
     judgedMove,
+    moveTransaction,
     liveOfStream,
     outputWith,
     spentRef,
@@ -61,8 +65,9 @@ import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), acceptedAt, accep
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), RegistryRuntime (..), SubmitError (..), ValidityEnd (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
+import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
@@ -71,10 +76,12 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryD
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
+import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.KERI.Deployment.WrongCommitmentRotation (controllerPublics, witnessPublics, witnessSeeds, wrongCommitmentRotation)
+import Cardano.Ledger.Api.PParams (PParams)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
@@ -200,7 +207,7 @@ liveOfStream :: ByteString -> IO CheckpointDatumV2
 liveOfStream bytes = do
     inception' <- either fail pure (parseInceptionExport bytes)
     pure $ case liveOfInception (BS.replicate 29 0x11) 0 (inceptionDatum inception') (inceptionQualified inception') of
-        live@Live{} -> live
+        live@CheckpointLive{} -> live
         terminated -> terminated
 
 -- | The output of a live checkpoint: the active token of its identifier and the datum.
@@ -234,7 +241,7 @@ planOver world live writer export = planAdvance export writer walletAddress (spe
 -- | The live datum the move's successor is.
 successorOf :: CheckpointMove -> IO CheckpointDatumV2
 successorOf move = case checkpointDatumFromData (moveSuccessor move) of
-    Just (V2 live@Live{}) -> pure live
+    Just (V2 live@CheckpointLive{}) -> pure live
     other -> fail ("the successor is no live datum: " <> show other)
 
 -- | The refusal of a planning, or nothing.
@@ -460,7 +467,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                         , scOpenedAt = 1
                         , scStake = 22_000_000
                         }
-                claimedOutput = outputWith world live & datumTxOutL .~ mkInlineDatum (recordedDatumToData (ClaimedDatum live claim))
+                claimedOutput = outputWith world live & datumTxOutL .~ mkInlineDatum (recordedDatumToData (CheckpointClaimedDatum live claim))
                 plannedOver export = planAdvance export (writtenBy [base]) walletAddress (spentRef, claimedOutput)
             refusalOf (plannedOver (stream [base, rotates base 0 [0x20, 0x21] [0x20, 0x21] [0x30 .. 0x34]])) `shouldBe` Just (NoLaterRotation 0)
             refusalOf (plannedOver (stream [base])) `shouldBe` Just (NoLaterRotation 0)
@@ -611,9 +618,32 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
             outcome <- advanceRegistration (runtimeOf noFaults world) (\_ -> pure ()) (requestOf world (Right (writtenBy [base])) (stream [base, rotates base 1 [0x20, 0x55] [0x20, 0x55] [0x30 .. 0x34]]))
             case outcome of
                 Left failure@(AdvanceRefused refusal) -> do
-                    renderAdvanceRefusal refusal `shouldSatisfy` isInfixOf (show planted)
+                    renderAdvanceRefusal refusal `shouldSatisfy` isInfixOf (renderTxIn planted)
                     renderAdvanceFailure failure `shouldSatisfy` elem "nothing was submitted; nothing was spent"
+                    namesNothingOfTheProgram (renderAdvanceFailure failure)
                 other -> expectationFailure ("a refusal was expected: " <> show other)
+        it "words a stopped advance for the provider, leaving the provider's own words as they were and no mark in the report" $ do
+            let theirs = "the node refused by the ledger"
+                report failure = unlines (renderAdvanceFailure (AdvanceTransaction failure))
+                unmarked shown = filter (`elem` ("\xE000\xE001" :: String)) shown `shouldBe` ""
+            report (NodeFailed theirs) `shouldSatisfy` isInfixOf ("the provider could not be read: node-failed: " <> theirs <> "\n")
+            report (EvaluationFailed theirs) `shouldSatisfy` isInfixOf ("the local evaluation refused the advance: " <> theirs <> "\n")
+            unmarked (report (NodeFailed theirs))
+            unmarked (report (EvaluationFailed theirs))
+        it "names every output it refuses over by its transaction and index, and says a deployment that disagrees in words" $ do
+            world <- attestedWorld
+            planted <- liveOfStream (stream [base]) >>= plantLive world
+            let refusals =
+                    [ CheckpointReferenceMissing planted
+                    , CheckpointNotLive planted
+                    , NoValidityWindow planted
+                    , WriterEvidenceMissing planted (WriterEvidenceAbsent "no bytes")
+                    , DeploymentRefused (ReferenceOutputsMissing [planted])
+                    ]
+                lined = concatMap (take 1 . renderAdvanceFailure . AdvanceRefused) refusals
+            -- every refusal is asked before any is judged, so one run shows each that is wrong
+            filter (not . isInfixOf (renderTxIn planted)) lined `shouldBe` []
+            namesNothingOfTheProgram lined
     describe "the signing domain of the model: positive counts, weighted rules spanning the keys, positions in the predecessor's order" $ do
         it "refuses a rotation under a next rule of zero: the declaration is admitted at registration, and signs nothing" $ do
             world <- attestedWorld
@@ -772,7 +802,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                 sigs <- signaturesOf c
                 incepted <- either fail pure (inceptionFromEvent inceptionRaw [] [])
                 let live = case liveOfInception (BS.replicate 29 0x11) 0 (inceptionDatum incepted) (inceptionQualified incepted) of
-                        l@Live{} -> l
+                        l@CheckpointLive{} -> l
                         other -> error ("not live: " <> show other)
                 world <- attestedWorld
                 pure (refusalOf (planOver world live [inceptionRaw] (inceptionRaw <> counterOf "-V" 0 <> signedMessage rotationRaw sigs)))
@@ -954,6 +984,13 @@ purpose of it: the deployed registry's scripts and policies, published as refere
 -}
 judgedMove :: World -> CheckpointMove -> IO (ConwayTx, Evaluation.Answers, PolicyID, PolicyID)
 judgedMove world move = do
+    (params, chain, tx) <- moveTransaction world move
+    (factPolicy, changePolicy) <- attestedPolicyIds world
+    pure (tx, Evaluation.evaluated params chain tx, factPolicy, changePolicy)
+
+-- | The transaction the builder writes for a move over the registry of the world, and what it is judged against.
+moveTransaction :: World -> CheckpointMove -> IO (PParams ConwayEra, Map.Map TxIn (TxOut ConwayEra), ConwayTx)
+moveTransaction world move = do
     let deployed = worldDeployed world
     ledger <- readIORef (worldChain world)
     deployment <- either (fail . show) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity deployed) (deployedRecord deployed))
@@ -977,12 +1014,7 @@ judgedMove world move = do
                 Nothing
         chain = Map.fromList ([attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references, moveSpent move] <> toList configuration <> payerFunds payer)
     (tx, _) <- built (advanceAttested params deployment references payer move Keep Map.empty)
-    pure
-        ( tx
-        , Evaluation.evaluated params chain tx
-        , PolicyID (artifactScriptHash (attestationFact policies))
-        , PolicyID (artifactScriptHash (attestationChange policies))
-        )
+    pure (params, chain, tx)
 
 -- | The ids of the fact policy and of the change policy the registry of the world derives.
 attestedPolicyIds :: World -> IO (PolicyID, PolicyID)

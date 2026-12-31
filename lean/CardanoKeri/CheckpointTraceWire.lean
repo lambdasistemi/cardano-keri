@@ -81,6 +81,14 @@ def WriterTable.fixture (aid datum : Nat) (positions : List (Nat × Nat × Nat))
     rotations := positions.map fun (epoch, sn, target) =>
       ⟨aid, epoch, sn, CardanoKeri.Duplicity.writerFixture aid target .rotation⟩ }
 
+/-- A comparison a trace states at one position: what is presented there, and the context of the two events. -/
+structure StatedComparison where
+  epoch : Nat
+  sn : Nat
+  comparison : CardanoKeri.Registry.Conviction
+  context : CardanoKeri.Duplicity.Context
+  deriving Lean.ToJson, Lean.FromJson
+
 /-- Three primitive decision tables and selectors for concrete duplicity
 fixtures. A selector is a model scenario, not proof of real cryptography. -/
 structure EnvTable where
@@ -90,6 +98,8 @@ structure EnvTable where
   quorum : List Nat
   duplicityAt : List (Nat × Nat)
   writers : WriterTable := {}
+  /-- Comparisons the trace states itself. A registry with a bound has no other. -/
+  stated : List StatedComparison := []
 
 structure AdvanceObservation where
   kind : Attestation.Change
@@ -104,26 +114,36 @@ structure MintTable where
   convictions : List Attestation.Production
   deriving ToJson, FromJson
 
+/-- The recorded corpora hold no successor index and their successors are at
+output 0. This is a reading of these corpora, not a general reader of an
+attestation. -/
+private def recordedSuccessor : Nat := 0
+
 /-- Expand the scenario's finite evidence positions into explicit sample
 transactions. The interpreter can run against any supplied mint table. -/
 def EnvTable.sampleTransactions (t : EnvTable) (aid : Nat := 0) : MintTable :=
   let advances := t.rotationTo.flatMap fun (epoch, sn, next) =>
     [Attestation.Change.advance, .freeze].map fun kind =>
       let ref : Singular.OutRef := if epoch == 0 then ⟨102, 1⟩ else ⟨102 + epoch, 0⟩
-      (⟨kind, epoch, sn, next, Attestation.Fixtures.advanceSpend kind ref⟩ : AdvanceObservation)
+      (⟨kind, epoch, sn, next, (Attestation.Fixtures.advanceSpend kind ref recordedSuccessor).toSpend⟩ : AdvanceObservation)
   let convictions : List Attestation.Production := if t.duplicityAt.isEmpty then [] else
     [⟨⟨105 + (aid - 11), 0⟩, Attestation.Fixtures.convictionSpend ⟨103 + (aid - 11), 0⟩⟩]
   ⟨advances, convictions⟩
+
+/-- The comparison the table states at a position, if it states one. -/
+def EnvTable.statedAt (t : EnvTable) (e sn : Nat) : Option StatedComparison :=
+  t.stated.find? fun row => row.epoch == e && row.sn == sn
 
 def EnvTable.read (t : EnvTable) (mints : MintTable) (aid : Nat := 0) : Env where
   keyReads := ⟨(fun | [key] => some key | _ => none), (fun | [key] => some key | _ => none)⟩
   convictionReads := ⟨Attestation.Fixtures.policies, fun out =>
     (mints.convictions.find? (·.output == out)).map (·.observation)⟩
   presentedSpend := fun e sn => if t.duplicityAt.contains (e, sn) then
-    some ⟨⟨105 + (aid - 11), 0⟩, CardanoKeri.CheckpointConviction.Fixtures.comparison aid e sn⟩ else none
+    some (((t.statedAt e sn).map (·.comparison)).getD
+      ⟨⟨105 + (aid - 11), 0⟩, CardanoKeri.CheckpointConviction.Fixtures.comparison aid e sn⟩) else none
   advanceReads := ⟨111, Attestation.Fixtures.advancePolicy, fun kind e sn next =>
     (mints.advances.find? (fun row => decide (row.kind = kind) &&
-      row.epoch == e && row.sn == sn && row.next == next)).map (·.observation)⟩
+      row.epoch == e && row.sn == sn && row.next == next)).map (⟨·.observation, recordedSuccessor⟩)⟩
   depositAuthorized := fun e => t.depositAuthorized.contains e
   quorum := fun e => t.quorum.contains e
   -- Historical traces use synthetic transferable basic identifiers.
@@ -146,19 +166,33 @@ def EnvTable.read (t : EnvTable) (mints : MintTable) (aid : Nat := 0) : Env wher
       row.aid == aid && row.epoch == epoch && row.sn == sn && row.signed.event.sn == target
     return row.signed
   convictionContext := fun e sn =>
-    if t.duplicityAt.contains (e, sn) then some (CardanoKeri.Duplicity.fixture e sn).1 else none
+    if t.duplicityAt.contains (e, sn) then
+      some (((t.statedAt e sn).map (·.context)).getD (CardanoKeri.Duplicity.fixture e sn).1) else none
   convictionRival := fun e sn =>
-    if t.duplicityAt.contains (e, sn) then some (CardanoKeri.Duplicity.fixture e sn).2 else none
+    if t.duplicityAt.contains (e, sn) then
+      some (((t.statedAt e sn).map (·.comparison.comparison.rival)).getD (CardanoKeri.Duplicity.fixture e sn).2)
+    else none
 
 /-- Evaluate the explicit transactions constructed for a fixture. -/
 def EnvTable.toEnv (t : EnvTable) (aid : Nat := 0) : Env := t.read (t.sampleTransactions aid) aid
 
-def EnvTable.toWire (t : EnvTable) (aid : Nat := 0) : Json := Json.mkObj [
+def EnvTable.toWire (t : EnvTable) (aid : Nat := 0) : Json := Json.mkObj ([
     ("mintTransactions", toJson (t.sampleTransactions aid)),
     ("rotationTo", toJson (t.rotationTo.map fun (e, sn, sn') => [e, sn, sn'])),
     ("depositAuthorized", toJson (t.depositAuthorized.map fun e => [e])),
     ("quorum", toJson (t.quorum.map fun e => [e])),
-    ("duplicityAt", toJson (t.duplicityAt.map fun (e, sn) => [e, sn]))]
+    ("duplicityAt", toJson (t.duplicityAt.map fun (e, sn) => [e, sn]))] ++
+  if t.stated.isEmpty then [] else [("stated", toJson t.stated)])
+
+/-- Every comparison the table states is one of this registry, at a position the table presents. -/
+def EnvTable.statesRule (t : EnvTable) (rule : WitnessProfile) : Bool :=
+  t.stated.all fun row => decide (row.comparison.comparison.tip.profile = rule) &&
+    t.duplicityAt.contains (row.epoch, row.sn)
+
+/-- A system with a bound has no fixture comparison: each position it judges must be stated. -/
+def EnvTable.statesAll (t : EnvTable) (rule : WitnessProfile) : Bool :=
+  rule == .abandoned || t.duplicityAt.all fun position =>
+    t.stated.any fun row => (row.epoch, row.sn) == position
 
 instance : ToJson EnvTable := ⟨fun t => t.toWire⟩
 

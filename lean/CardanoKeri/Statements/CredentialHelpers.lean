@@ -563,7 +563,7 @@ theorem sealWalk_some_cover {p : Params} {env : TelEnv} {c : Checkpoint} {rid : 
   · exact (walkOn_some h).2.choose_spec.2.2.2.2.2
 
 /-- The cage invariant: every dependency of a final admission stands under
-its successor proof, on the present checkpoint of its issuer. -/
+its successor proof, on the live checkpoint of its issuer. -/
 def CageOk (s : Sys) : Prop :=
   ∀ key ad, s.cage key = some ad → ad.verdict = .final →
     ∀ d ∈ ad.deps, ∃ c e', s.ckpt d.issuer = some c ∧ d.anchor.verdict = .final ∧

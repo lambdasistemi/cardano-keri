@@ -21,13 +21,15 @@ module Cardano.KERI.Deployment.Registry.Claim (
     renderClaimRefusal,
 ) where
 
-import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
+import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..), eventBinding)
 import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
     KeyStateView (..),
     blake2b_256,
     datumKeyState,
+    keyMaterialOf,
+    qualifiedSpellingOf,
     rotatedLive,
  )
 import Cardano.KERI.AID.Checkpoint.Suspension (
@@ -222,6 +224,7 @@ claimPlan terms claimant spent@(spentIn, spentOut) = do
     unless (payable (termsNetwork checkpointTerms) claimant) $ Left (ClaimantNotPayable claimant)
     Right $ \export writer -> do
         (offered, receipts) <- first refused (claimedRotationOverWriter (registryMaxEquivocators terms) old writer export)
+        inRegistryForm facts offered
         stream <- first (refused . ExportUnreadable) (streamEvents export)
         event <- first refused (plannedEvent old stream offered)
         pure
@@ -238,6 +241,12 @@ claimPlan terms claimant spent@(spentIn, spentOut) = do
     notLive :: Either ClaimRefusal a
     notLive = Left (ClaimNotLive spentIn)
     refused = ClaimRotationRefused spentIn
+    -- the export's reader takes the event as JSON; the claim policy reads its bytes whole, by this rule
+    inRegistryForm facts offered =
+        first (const (refused (RotationMalformed "the rotation is not in the form the registry reads"))) $
+            eventBinding view (qualifiedSpellingOf (lvAid facts) (keyMaterialOf view)) (rotationEvidence offered)
+      where
+        view = rotationDatum offered
     unreceipted rotation =
         rotation
             { rotationEvidence = (rotationEvidence rotation){aeWitReceipts = []}

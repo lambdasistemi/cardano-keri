@@ -1,5 +1,6 @@
 import CardanoKeri.ReaderStatus
 import CardanoKeri.CheckpointDatumVectors
+import CardanoKeri.CheckpointSuspensionDatumProofs
 
 /-! Vectors of the reader's status (#353).
 
@@ -8,8 +9,9 @@ in its base registry) and, per row, the evidence a reader holds and the answer
 the Lean classifier gives: the status, the custody it read, the leaf it
 replayed from the registry's history, the holder it names and, for that
 holder, the consumer predicate's verdict. The
-interpretation is the concrete one: the identity bytes of #489 and the version
-2 datum decoder of #498, so outputs carry real asset names and datum bytes.
+interpretation is the concrete one: the identity bytes of #489, the version
+2 datum decoder of #498 and the recorded decoder of the claimed and suspended
+datums, so outputs carry real asset names and datum bytes.
 
 A chain point is an identity; rows use small numbers. The checks run the
 actual classifier; they are evidence over the listed rows, not a proof over
@@ -17,6 +19,7 @@ all evidence. -/
 namespace CardanoKeri.ReaderStatus.Vectors
 open Lean (Json toJson)
 open CardanoKeri.Checkpoint
+open CardanoKeri.Checkpoint.Suspension (SState Claim Rotation)
 open CardanoKeri.ConsumerIdentity
 open CardanoKeri.ConsumerIdentity.Bytes
 open CardanoKeri.ConsumerIdentity.Bytes.Vectors (toHex ofHex field str policyHex txHex aidE aidE2 aidB)
@@ -44,7 +47,19 @@ def contextFor (aid : String) : Except String Context := do
 
 def params : Params := { D := 3, B := 2, P := 1, W := 10, hD := by decide, hB := by decide }
 
-def i : IdentityInterpretation := CheckpointDatum.interpretation
+/-- The concrete interpretation. Its law is `baseAgrees_holds` on the
+`Data` both decoders read from the same bytes. -/
+def i : RecordedInterpretation where
+  toIdentityInterpretation := CheckpointDatum.interpretation
+  decodeRecorded _ r := (ofBytes? (unpack r)).bind CheckpointSuspensionDatum.decodeRecorded
+  base := by
+    intro release raw aid s
+    show (ofBytes? (unpack raw)).bind CheckpointSuspensionDatum.decodeRecorded =
+        some (aid, .base s) ↔
+      (ofBytes? (unpack raw)).bind CheckpointDatum.decodeData = some ⟨aid, s⟩
+    cases ofBytes? (unpack raw) with
+    | none => simp
+    | some d => exact CheckpointSuspensionDatum.baseAgrees_holds d aid s
 
 /-! ## Outputs and observations -/
 
@@ -59,6 +74,21 @@ def checkpointOutput (c : Context) (aid : AID) (state : State) (tx : Nat) :
   pure { reference := ⟨pack (txId tx), 0⟩, credential := c.checkpointCredential,
          lovelace := 5000000, datum := .application (raw d),
          assets := [(representativeAsset i c, 1)] }
+
+/-- A checkpoint output of `c` carrying the recorded datum of `state` written
+for `aid`, claimed and suspended forms included. -/
+def recordedOutput (c : Context) (aid : AID) (state : SState) (tx : Nat) :
+    Except String AH.ObservedOutput := do
+  let some d := CheckpointSuspensionDatum.suspensionDatum aid simpleKeys state
+    | throw "no datum for this state"
+  pure { reference := ⟨pack (txId tx), 0⟩, credential := c.checkpointCredential,
+         lovelace := 5000000, datum := .application (raw d),
+         assets := [(representativeAsset i c, 1)] }
+
+/-- The claimed rotation of the claimed and suspended rows. -/
+def claimedRotation : Rotation := ⟨9, pack (txId 9)⟩
+
+def claim : Claim := ⟨refund, claimedRotation, 150, 2⟩
 
 /-- The termination request of `c`'s key. -/
 def requestOutput (c : Context) (tx : Nat) : AH.ObservedOutput :=
@@ -107,6 +137,13 @@ def cases : Except String (List Case) := do
   let request := requestOutput c 3
   let foreignDatum ← checkpointOutput c other.aid (.checkpointLive mature) 1
   let foreignPending ← checkpointOutput c other.aid (.checkpointConvicted ⟨3, 7⟩) 2
+  let claimed ← recordedOutput c c.aid (.checkpointClaimed mature claim) 5
+  let suspended ← recordedOutput c c.aid (.checkpointSuspended mature claimedRotation) 6
+  let foreignClaimed ← recordedOutput c other.aid (.checkpointClaimed mature claim) 5
+  let foreignSuspended ← recordedOutput c other.aid (.checkpointSuspended mature claimedRotation) 6
+  let claimedPoisoned ← recordedOutput c c.aid (.checkpointClaimed { mature with poisoned := true } claim) 5
+  let suspendedPoisoned ← recordedOutput c c.aid
+    (.checkpointSuspended { mature with poisoned := true } claimedRotation) 6
   let k := i.keyOf c.aid
   let k2 := i.keyOf other.aid
   let k3 := i.keyOf third.aid
@@ -269,7 +306,43 @@ def cases : Except String (List Case) := do
     row "registered-history-and-no-holder" "the history registers the key and never terminates it, and no output holds the asset"
       (ev (held []) (told activeHistory)),
     row "registered-history-only" "the history registers the key; no holding observation: checkpoint live or checkpoint convicted is not decided"
-      (ev none (told activeHistory))]
+      (ev none (told activeHistory)),
+    row "checkpoint-claimed-holding-only" "one checkpoint with an open claim holds the asset; no history"
+      (ev (held [claimed]) none),
+    row "checkpoint-claimed-poisoned" "a claimed checkpoint its current keys have poisoned: claimed, and the consumer refuses it"
+      (ev (held [claimedPoisoned]) none),
+    row "checkpoint-claimed-with-history" "one claimed checkpoint holds the asset and the history registers the key"
+      (ev (held [claimed]) (told activeHistory)),
+    row "checkpoint-claimed-incomplete-history" "a claimed checkpoint and a history that misses the fold that registered the key: the holder decides alone"
+      (ev (held [claimed]) (part [[registers k2]])),
+    row "claimed-holder-terminal-history" "a claimed checkpoint against a history that terminates the key"
+      (ev (held [claimed]) (told terminalHistory)),
+    row "claimed-holder-of-another-identifier" "the holder's datum is a claimed datum of another identifier"
+      (ev (held [foreignClaimed]) none),
+    row "claimed-holder-at-another-credential" "a claimed datum and the asset, not at the checkpoint credential"
+      (ev (held [{ claimed with credential := pack (hash28 7) }]) none),
+    row "claimed-holder-quantity-two" "the one claimed holder holds the asset twice"
+      (ev (held [{ claimed with assets := [(representativeAsset i c, 2)] }]) none),
+    row "claimed-and-live-holders" "a claimed and a live checkpoint both hold the asset"
+      (ev (held [claimed, live]) none),
+    row "checkpoint-suspended-holding-only" "one suspended checkpoint holds the asset; no history"
+      (ev (held [suspended]) none),
+    row "checkpoint-suspended-poisoned" "a suspended checkpoint its current keys have poisoned: suspended, and the consumer refuses it"
+      (ev (held [suspendedPoisoned]) none),
+    row "checkpoint-suspended-with-history" "one suspended checkpoint holds the asset and the history registers the key"
+      (ev (held [suspended]) (told activeHistory)),
+    row "checkpoint-suspended-incomplete-history" "a suspended checkpoint and a history that misses the fold that registered the key: the holder decides alone"
+      (ev (held [suspended]) (part [[registers k2]])),
+    row "suspended-holder-terminal-history" "a suspended checkpoint against a history that terminates the key"
+      (ev (held [suspended]) (told terminalHistory)),
+    row "suspended-holder-of-another-identifier" "the holder's datum is a suspended datum of another identifier"
+      (ev (held [foreignSuspended]) none),
+    row "suspended-holder-at-another-credential" "a suspended datum and the asset, not at the checkpoint credential"
+      (ev (held [{ suspended with credential := pack (hash28 7) }]) none),
+    row "suspended-holder-quantity-two" "the one suspended holder holds the asset twice"
+      (ev (held [{ suspended with assets := [(representativeAsset i c, 2)] }]) none),
+    row "suspended-and-live-holders" "a suspended and a live checkpoint both hold the asset"
+      (ev (held [suspended, live]) none)]
 
 /-! ## Rendering -/
 
@@ -308,12 +381,22 @@ def leafJson : Singular.Leaf → Json
 
 def statusJson (status : Status) : Json := toJson status.word
 
+def liveFields (l : Live) : List (String × Json) := [("sn", natJson l.sn), ("epoch", natJson l.epoch),
+  ("poisoned", toJson l.poisoned), ("frozen", toJson l.frozen), ("bornAt", natJson l.bornAt),
+  ("refundTo", hexJson (unpack l.refundTo)), ("toppedUp", toJson l.toppedUp)]
+
+def rotationFields (r : Rotation) : List (String × Json) :=
+  [("sn", natJson r.sn), ("digest", hexJson (unpack r.digest))]
+
 def custodyJson : Custody → Json
   | .notEstablished => "not-established"
   | .noHolder => "no-holder"
-  | .checkpointLive l => Json.mkObj [("checkpoint-live", Json.mkObj [("sn", natJson l.sn), ("epoch", natJson l.epoch),
-      ("poisoned", toJson l.poisoned), ("frozen", toJson l.frozen), ("bornAt", natJson l.bornAt),
-      ("refundTo", hexJson (unpack l.refundTo)), ("toppedUp", toJson l.toppedUp)])]
+  | .checkpointLive l => Json.mkObj [("checkpoint-live", Json.mkObj (liveFields l))]
+  | .checkpointClaimed l k => Json.mkObj [("checkpoint-claimed", Json.mkObj (liveFields l ++ [("claim",
+      Json.mkObj ([("suspender", hexJson (unpack k.suspender))] ++ rotationFields k.rotation ++
+        [("openedAt", natJson k.openedAt), ("stake", natJson k.stake)]))]))]
+  | .checkpointSuspended l r => Json.mkObj [("checkpoint-suspended",
+      Json.mkObj (liveFields l ++ [("rotation", Json.mkObj (rotationFields r))]))]
   | .checkpointConvicted h => Json.mkObj [("checkpoint-convicted", Json.mkObj [("sn", natJson h.sn),
       ("epoch", natJson h.epoch)])]
   | .terminationRequest => "termination-request"
@@ -366,12 +449,12 @@ def table : Except String Json := do
   let rows := (← cases).map (rowJson c)
   pure (Json.mkObj [
     ("description", toJson ("Vectors of the reader's status: for one context, the evidence a reader " ++
-      "holds at a chain point and the answer: one of five statuses, the custody read, the leaf " ++
+      "holds at a chain point and the answer: one of seven statuses, the custody read, the leaf " ++
       "replayed from the registry's history, the holder named and the consumer predicate's verdict " ++
       "on that holder.")),
     ("model", toJson "lean/CardanoKeri/ReaderStatus.lean"),
     ("identity", toJson "lean/consumer-identity-vectors.json: state policy, seed and the representative asset of the identifier"),
-    ("datums", toJson "lean/checkpoint-datum-vectors.json: the version 2 checkpoint datum layout"),
+    ("datums", toJson "lean/checkpoint-datum-vectors.json: the version 2 checkpoint datum layout; lean/checkpoint-suspension-datum-vectors.json: the claimed and suspended forms"),
     ("singular", toJson "9607477bd9f70a24d04d847bb428f80e3c19f13b"),
     ("layout", Json.mkObj [
       ("point", toJson "the identity of a chain point; compared for equality only, never ordered or subtracted"),
@@ -380,7 +463,7 @@ def table : Except String Json := do
       ("answer.leaf", toJson "the leaf of the identifier's key replayed from a complete history: unknown, active or terminal; null when no leaf is established"),
       ("answer.admitsHolder", toJson "false when the history of the registry through the point refuses a holder: no members before its folds, none for a complete history, make them replay and leave the key active; true otherwise, and with no such history"),
       ("datum", toJson "empty, or the inline datum bytes of an application datum"),
-      ("answer.custody", toJson "not-established, no-holder, checkpoint-live with the datum facts, checkpoint-convicted with the key state, termination-request or inconsistent"),
+      ("answer.custody", toJson "not-established, no-holder, checkpoint-live with the datum facts, checkpoint-claimed with the datum facts and the claim, checkpoint-suspended with the datum facts and the settled rotation, checkpoint-convicted with the key state, termination-request or inconsistent"),
       ("answer.holder", toJson "the reference of the one recognised holder, or null"),
       ("answer.eligible", toJson "the consumer predicate on that holder at the row's slot, or null")]),
     ("context", contextJson aidE c),
@@ -391,7 +474,7 @@ def table : Except String Json := do
       ("terminationApproval", tokenJson (SingularApplicationHeld.terminationApproval i.hash i.code
         c.release (registryAsset i c) (i.keyOf c.aid)))]),
     ("params", Json.mkObj [("W", natJson params.W)]),
-    ("statuses", toJson ([Status.checkpointLive, .checkpointConvicted, .keyTerminal, .neverRegistered,
+    ("statuses", toJson ([Status.checkpointLive, .checkpointClaimed, .checkpointSuspended, .checkpointConvicted, .keyTerminal, .neverRegistered,
       .readUnavailable].map Status.word)),
     ("rows", Json.arr rows.toArray)])
 
@@ -516,13 +599,13 @@ def fieldControls (c : Context) (rs : Array Json) : Except String Nat := do
 
 /-- The rows of each status, which must each be at least one. -/
 def statusCounts (rs : Array Json) : Except String (List (String × Nat)) := do
-  let names := [Status.checkpointLive, .checkpointConvicted, .keyTerminal, .neverRegistered,
+  let names := [Status.checkpointLive, .checkpointClaimed, .checkpointSuspended, .checkpointConvicted, .keyTerminal, .neverRegistered,
     .readUnavailable].map Status.word
   let counted ← names.mapM fun name => do
     let n := (← rs.toList.filterM fun row => do pure ((← str row ["answer", "status"]) == name)).length
     if n == 0 then throw s!"no row is answered {name}"
     pure (name, n)
-  unless (counted.map (·.2)).sum == rs.size do throw "a row has a status outside the five"
+  unless (counted.map (·.2)).sum == rs.size do throw "a row has a status outside the seven"
   pure counted
 
 def checkTable (j : Json) : Except String (Nat × List (String × Nat) × Nat) := do

@@ -32,6 +32,9 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     withheldSentence,
     saysOnce,
     receiptList,
+    quotationMark,
+    quoted,
+    namesNothingOfTheProgram,
 ) where
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
@@ -57,6 +60,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
+import Data.Char (isLower, isUpper)
 import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf, tails)
@@ -231,6 +235,28 @@ saysOnce :: String -> String -> Expectation
 saysOnce said printed = do
     length (filter (withheldSentence `isPrefixOf`) (tails said)) `shouldBe` 1
     filter (`isInfixOf` (said <> printed)) ["ProviderUnavailable", "ProviderReadFailed", "ProviderNotAcquired", "AcquisitionReadFailure", "HistoryReadFailure", "WithheldText"] `shouldBe` []
+
+-- | How a text that the provider's library wrote is announced, up to the quotation mark that opens it.
+quotationMark :: String
+quotationMark = "the history reader said: \""
+
+-- | A text of the provider's library as a line quotes it.
+quoted :: String -> String
+quoted text = quotationMark <> text <> "\""
+
+{- | No line that gives a cause holds a name of the program, such as a constructor's, in the words of @ckeri@: outside a quotation that is
+announced, none holds a lower-case letter directly before a capital. What is quoted is the text of the provider's library.
+-}
+namesNothingOfTheProgram :: [String] -> Expectation
+namesNothingOfTheProgram printed = filter joined (map (ours . T.pack) (filter givesACause printed)) `shouldBe` []
+  where
+    givesACause line = any (`isPrefixOf` line) ["reason: ", "checkpoint: ", "checkpoint-token: ", "fold-chain-point: ", "qualified-prefix: ", "ckeri: "]
+    joined line = or (zipWith (\a b -> isLower a && isUpper b) line (drop 1 line))
+    -- the line without the quotation: what comes before its announcement and after the mark that closes it
+    ours line = case T.breakOn (T.pack quotationMark) line of
+        (ahead, quotation)
+            | T.null quotation -> T.unpack ahead
+            | otherwise -> T.unpack (ahead <> T.takeWhileEnd (/= '"') (T.drop (length quotationMark) quotation))
 
 {- | The text a receipt printed gives under a label at its top: what a command that ends in Singular's receipt says of one value it made, as the labelled lines of the retired
 report said it.

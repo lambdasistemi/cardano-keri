@@ -177,7 +177,7 @@ The signer's statements read a payment only from an output with no token, no sta
 ## Limits
 
 - This code is for test networks. It is not for mainnet.
-- `ckeri checkpoint` and `ckeri status` print the keys of a claimed or suspended checkpoint without saying that it is claimed or suspended, and that its keys are not to be relied on ([issue 239](https://github.com/lambdasistemi/cardano-keri/issues/239)).
+- `ckeri checkpoint` and `ckeri status` print the keys of a claimed or suspended checkpoint without saying that it is claimed or suspended, and that its keys are not to be relied on ([issue 239](https://github.com/lambdasistemi/cardano-keri/issues/239)). The code after 0.15.0 answers `checkpoint-claimed` or `checkpoint-suspended` and says, on a `keys:` line, not to rely on the keys it prints ([the status of an identifier](user/status-backends.md#the-status-of-an-identifier)).
 - No command builds the freeze, the top-up, the claim, its settlement, its refutation by an earlier rotation, the conviction or the termination. The advance refutes a claim or lifts a suspension without saying so ([above](#suspend-a-checkpoint)). No hunter service watches identifiers ([issue 325](https://github.com/lambdasistemi/cardano-keri/issues/325)).
 - The conviction does not yet follow the model's rule for a rival rotation (above).
 - The poison, the owner's own lock on a compromised epoch, is in the model only. No validator implements it.

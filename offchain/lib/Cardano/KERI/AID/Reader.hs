@@ -41,6 +41,7 @@ module Cardano.KERI.AID.Reader (
     RegistryLeaf (..),
     Determined (..),
     readerStatus,
+    statusWord,
 ) where
 
 import Cardano.KERI.AID.Application (
@@ -103,9 +104,11 @@ exactAssets held expected =
         sum [q | (p, n, q) <- held, (p, n) == asset]
             == sum [q | (a, q) <- expected, a == asset]
 
--- | The five outcomes of a read: the Lean @Status@.
+-- | The seven outcomes of a read: the Lean @Status@.
 data Status
     = CheckpointLive
+    | CheckpointClaimed
+    | CheckpointSuspended
     | CheckpointConvicted
     | KeyTerminal
     | NeverRegistered
@@ -113,8 +116,7 @@ data Status
     deriving stock (Eq, Show, Enum, Bounded)
 
 {- | What a holding observation establishes about custody: the Lean @Custody@,
-without the facts a live or a convicted checkpoint carries, which the table
-does not read.
+without the facts a checkpoint carries, which the table does not read.
 -}
 data Custody
     = -- | No holding observation for the asked point and the identifier's asset.
@@ -123,6 +125,10 @@ data Custody
       CustodyNoHolder
     | -- | One holder, a live checkpoint of the identifier.
       CustodyCheckpointLive
+    | -- | One holder, a checkpoint of the identifier with an open claim.
+      CustodyCheckpointClaimed
+    | -- | One holder, a checkpoint of the identifier whose claim has settled.
+      CustodyCheckpointSuspended
     | -- | One holder, the convicted checkpoint of the identifier.
       CustodyCheckpointConvicted
     | -- | One holder, the termination request of the identifier's key.
@@ -130,6 +136,17 @@ data Custody
     | -- | Two or more holders, or one the reader does not recognise.
       CustodyInconsistent
     deriving stock (Eq, Show, Enum, Bounded)
+
+-- | The word of a status, as the commands print it: the Lean @Status.word@.
+statusWord :: Status -> String
+statusWord = \case
+    CheckpointLive -> "checkpoint-live"
+    CheckpointClaimed -> "checkpoint-claimed"
+    CheckpointSuspended -> "checkpoint-suspended"
+    CheckpointConvicted -> "checkpoint-convicted"
+    KeyTerminal -> "key-terminal"
+    NeverRegistered -> "never-registered"
+    ReadUnavailable -> "read-unavailable"
 
 {- | A leaf of the registry the history can establish for the identifier's
 key: the Lean @Singular.Leaf@. A leaf that is not established is 'Nothing'
@@ -172,6 +189,8 @@ verdict :: Determined -> Status
 verdict Determined{dtCustody, dtHistoryAdmitsHolder, dtEstablishedLeaf} =
     case (dtCustody, dtHistoryAdmitsHolder, dtEstablishedLeaf) of
         (CustodyCheckpointLive, True, _) -> CheckpointLive
+        (CustodyCheckpointClaimed, True, _) -> CheckpointClaimed
+        (CustodyCheckpointSuspended, True, _) -> CheckpointSuspended
         (CustodyCheckpointConvicted, True, _) -> CheckpointConvicted
         (CustodyTerminationRequest, True, _) -> CheckpointConvicted
         (CustodyNotEstablished, _, Just LeafTerminal) -> KeyTerminal

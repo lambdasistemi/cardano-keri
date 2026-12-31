@@ -31,6 +31,7 @@ module E2E.Checkpoint.Devnet (
     assertLivePv11Boundary,
     policyBytes,
     deployReferenceScript,
+    deployCheckpointEnv,
     prepareWallet,
     Submission (..),
     submitTwoPassBy,

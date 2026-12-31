@@ -24,11 +24,19 @@ Optional: `--deposit LOVELACE` names a larger deposit than the default, which is
 
 ## A booking already pending
 
+Release 0.15.0 does not look for a booking that nobody has folded yet: `register` typed again books again and locks a second deposit, while at most one of the two can be folded. Before a second `register`, look at the paying wallet's address in the explorer for the first booking.
+
+### In a later build
+
 *(from the next release)*
 
 Before anything is signed or spent, `register` asks the provider for the bookings of this identifier that nobody has folded yet. For each it prints on standard error its output, its deposit and its deadline. Unless every one of them is known to be past its deadline, it says that a second booking locks another deposit until its deadline while at most one of them can be folded, and at a terminal it then asks once, `Book it a second time? [y/N]`: only `y`, `Y` or `yes` books, anything else ends with `not booked: …` (exit 10), nothing signed or spent. Not at a terminal it goes on and books. `--yes` answers the question beforehand. The command never answers it for the person: show them what is pending and ask them before you run it with `--yes` or without a terminal. A booking past its deadline (judged, as `registry return` judges it, from the start of the chain's tip slot) can no longer be folded and its deposit is still locked until it is returned: the command says so and names `ckeri registry return --request TXID#INDEX` (`journey-return.md`); no question is asked when every pending booking is known to be past its deadline. The receipt then carries `pending-requests` (`output`, `deposit-lovelace`, `deadline-ms` of each, and `past-deadline: true` on one that is past it), on a stop as on a success. When only the tip cannot be read, the bookings are listed with their deadlines and nothing is said of whether they passed. When the provider does not answer the read of the bookings, or not within 60 seconds, the command says so, books, and the receipt carries `pending-requests-read: failed`. A provider may leave a booking out: none shown is not none pending.
 
 ## Running it again after a stop
+
+In release 0.15.0 a second run sends the same transactions as a first one and pays for them again, however it signs: tell the person what was spent before they run it again, and look at the chain for a booking first.
+
+### In a later build
 
 *(from the next release)*
 
@@ -60,14 +68,14 @@ Sometimes the registration cannot be built on what was found, for example when a
 
 ## Prints
 
-A JSON receipt (`registry-journey.md`): `outcome` `success`, **`booking-output`** (`TXID#INDEX`, the request reference: keep it), `booking-transaction`, `booking-fee`, `premint-transaction`, `premint-fee`, `premint-evaluated-units` (none of these three when a hash proof was used from an earlier run *(from the next release)*; see "Running it again after a stop" for the fields that name what was used), `booking-evaluated-units`, `deadline-ms` (the instant the request's deadline is), `validity-interval-ms`, and a `note` of what the command checked: the registry's checkpoint address and the requests the provider shows pending for this identifier *(from the next release)*. It cannot see a terminal key, and the provider may omit a request; the fold is where a duplicate is stopped. A second booking of an identifier that is not yet registered is therefore possible, after the question above (that is how the demo's duplicate is made).
+A JSON receipt (`registry-journey.md`): `outcome` `success`, **`booking-output`** (`TXID#INDEX`, the request reference: keep it), `booking-transaction`, `booking-fee`, `premint-transaction`, `premint-fee`, `premint-evaluated-units`, `booking-evaluated-units`, `deadline-ms` (the instant the request's deadline is), `validity-interval-ms`, and a `note` of what the command checked: the registry's checkpoint address. A later build has none of the three `premint` fields when a hash proof from an earlier run was used ("Running it again after a stop" names the fields it has instead), and its note also names the requests the provider shows pending for this identifier. *(from the next release)* The command cannot see a terminal key, and the provider may omit a request; the fold is where a duplicate is stopped. A second booking of an identifier that is not yet registered is therefore possible (that is how the demo's duplicate is made). A later build asks first, as "A booking already pending" says. *(from the next release)*
 
 ## Exit codes and refusals
 
 - Registered already: `already registered in this registry: the active token of KEY stands at the checkpoint validator's address`, before any transaction, exit 10.
 - Deposit under the floor: `deposit-below-floor: the requested deposit of N lovelace is below the registry's initial floor of M lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent`, exit 10.
 - An export that cannot be read or lacks its receipts: `kli-export-invalid`.
-- No slot to book in yet: `no-interval-yet: the provider's forecast shows no slot to book in at the machine's clock (<UTC time>)`. It can come before the first transaction (`nothing was submitted; nothing was spent`: run again freely), after the chunk certificates of a long event settled (`the chunk certificates settled: …`), or after the premint settled (`the premint of the hash proof settled: …` and `the booking was not built`). In the last two, tell the person what was spent before they run it again: with a key file the second run pays only for what is missing, from a vault or an external signer it pays for the certificates and the premint again ("Running it again after a stop"). *(from the next release)* The table in `refusals-and-exit-codes.md` lists the stages.
+- No slot to book in yet: `no-interval-yet: the provider's forecast shows no slot to book in at the machine's clock (<UTC time>)`. It can come before the first transaction (`nothing was submitted; nothing was spent`: run again freely), after the chunk certificates of a long event settled (`the chunk certificates settled: …`), or after the premint settled (`the premint of the hash proof settled: …` and `the booking was not built`). In the last two, tell the person what was spent before they run it again: release 0.15.0 pays for the certificates and the premint again. A later build run with a key file pays only for what is missing ("Running it again after a stop"). *(from the next release)* The table in `refusals-and-exit-codes.md` lists the stages.
 - A registry whose booking width is shorter than a slot: `booking-width-below-slot-length: the registry's booking width 5 s is shorter than a slot of 6 s` (seconds or minutes), before any transaction, exit 10; running again changes nothing.
 - *(from the next release)* A booking already pending and the question not answered yes: `not booked: a booking is already pending for this identifier; nothing was signed or spent`, exit 10.
 Full list: `refusals-and-exit-codes.md`.

@@ -13,14 +13,22 @@ module Cardano.KERI.Deployment.RegistryLiftCommandSpec (spec) where
 
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..))
 import Cardano.KERI.Deployment.KelFixtures
+import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress, renderTxIn)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec hiding (spec)
 import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid)
-import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
+import Cardano.KERI.Deployment.RegistryBookingChain (World (..), submissionsMade)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.Ledger.Api.Tx.Out (coinTxOutL)
+import Cardano.Ledger.Coin (Coin (..))
+import Data.IORef (modifyIORef')
+import Data.Map.Strict qualified as Map
 import Data.Maybe (isNothing)
 import Data.Text qualified as T
+import Lens.Micro ((.~))
 import Singular.CLI.FlagGroup (Signer (..))
 import System.Exit (ExitCode (..))
 import Test.Hspec
@@ -75,6 +83,20 @@ spec = describe "the registry lift command" $ do
         it "is not lifted by a confirmed rotation of a lower number" $ do
             prepared <- prepare Suspended claimedSecond
             refusedUnbuilt liftCommand prepared [first'] (anotherRotation 2)
+        it "is lifted when its pool is below the premium: the receipt says nothing was paid and names nobody" $ do
+            prepared <- prepare Suspended claimedFirst
+            let world = preparedWorld prepared
+                (terms, _) = termsOf prepared
+                floorOnly = registryMinimumAda (deploymentTerms (preparedDeployment prepared)) + termsDeposit terms
+                (spent, _) = preparedSpent prepared
+            modifyIORef' (worldChain world) $ \chain ->
+                chain{chainOutputs = Map.adjust (coinTxOutL .~ Coin floorOnly) spent (chainOutputs chain)}
+            sent <- submissionsMade world
+            ran <- ranWith liftCommand plainly prepared [first']
+            ranCode ran `shouldBe` ExitSuccess
+            submissionsMade world `shouldReturn` (sent + 1)
+            map (\name -> receiptField name (ranOut ran)) ["freeze-bond-restored", "premium-paid", "premium-paid-to"]
+                `shouldBe` [Just (show (termsFreezeBond terms)), Just "0", Nothing]
         it "is lifted with a bundle for a signer outside" $ do
             prepared <- prepare Suspended claimedFirst
             ran <- ranWith liftCommand plainly{runSigner = SignerExternal (T.pack (renderAddress walletAddress)) "lift.bundle"} prepared [first']

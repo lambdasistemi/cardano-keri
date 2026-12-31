@@ -145,7 +145,7 @@ spec = describe "#621 the settings of each registry command, from the line the s
             helpSays
                 "lift"
                 [ "Lift a suspension with the rotation it was settled on, once that rotation has its receipts."
-                , "No other rotation can."
+                , "No other rotation can. The checkpoint moves to it and can be relied on again. The wallet that sends it"
                 , "puts the freeze bond (5 ADA on a release registry) back into the checkpoint, and is paid the premium when the checkpoint's pool holds it. Anyone can do it, at any time."
                 , "the identifier whose checkpoint is suspended"
                 , "a KERI export that holds the rotation and its witnesses' receipts"

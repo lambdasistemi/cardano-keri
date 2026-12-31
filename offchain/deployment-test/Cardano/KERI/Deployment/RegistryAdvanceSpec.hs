@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (
     aid,
     base,
     rotates,
+    interacts,
     judgedMove,
     attestedPolicyIds,
     moveTransaction,

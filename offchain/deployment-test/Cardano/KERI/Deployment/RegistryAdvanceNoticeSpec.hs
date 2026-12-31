@@ -15,6 +15,7 @@ import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec hiding (spec)
+import Cardano.KERI.Deployment.RegistryAdvanceSpec (base, interacts, rotates)
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
@@ -64,6 +65,16 @@ spec = describe "what the registry advance command says over an open claim" $ do
     it "says both for a bundle, which nothing has sent yet" $ do
         let outside = plainly{runSigner = SignerExternal (T.pack (renderAddress walletAddress)) "advance.bundle"}
         refutes claimant claimedFirst outside (notices claimant <> [signerAsked, advice])
+    it "refuses by name a rotation past the one claimed, after an interaction, and builds nothing" $ do
+        prepared <- prepare UnderClaim claimedFirst
+        -- the log holds an interaction at the number the claim names, and the rotation after it
+        let between = interacts base 1 [0x10 .. 0x14]
+            past = rotates between 2 [0x20, 0x21] [0x20, 0x21] [0x20 .. 0x24]
+        refusedUnbuilt
+            advanceCommand
+            prepared
+            [between, past]
+            "rotation-past-the-claim: a claim is open for the rotation to sequence number 1, and this registry accepts no rotation past it; yours is to 2"
     it "says nothing of a claim over a live checkpoint, and its receipt holds nothing of one" $ do
         prepared <- prepare Unclaimed claimedFirst
         ran <- ranWith advanceCommand plainly prepared [first', second']

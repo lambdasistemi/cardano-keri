@@ -100,12 +100,25 @@ While a claim is open, content the checkpoint anchors is judged as for the ordin
 
 Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) say how a claim ends and what each ending pays; a registry sets its own window and amounts, and [these are the release's](../design/checkpoint-freshness.md#the-suspension-claim-at-release-values). A claim can also be opened on a rotation that has all its receipts, because the contract does not check that they are missing; it still has to be answered.
 
-**While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on a settlement can land, and it suspends the checkpoint. Until one is on the chain you may still be in time.
+!!! warning "Use a `ckeri` that has `registry lift`"
+    The steps below are for a `ckeri` later than release 0.15.0. In 0.15.0 `ckeri registry advance` says nothing of a claim, and on a suspended checkpoint it lifts the suspension and takes the freeze bond from your wallet. A claim can settle between your read and your advance. So send with the program you read the status with, after `ckeri registry lift --help` has answered, and with the same provider, blueprint and registry. The variables in the commands are the ones [the journey page](registry-journey.md#prepare-a-test-chain-and-identity) sets.
 
-Advance with your confirmed rotation, the one that has the receipts of the outgoing witnesses and of the incoming ones, with [the settings of any advance](registry-journey.md#rotate-and-read-again):
+**While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on anyone can send a settlement, which suspends the checkpoint. Until one is on the chain you may still be in time.
+
+**First look at whose rotation is claimed.** If you control the identifier and the claimed rotation is not yours, somebody signed it with the keys your checkpoint commits as next. Treat those keys as compromised.
+
+With one signing key, the advance that refutes the claim makes that key your current one. You then need a second rotation and a second advance, and each rotation must commit a new key that was never used or committed before.
+
+- **There is time before `settle-from:`.** Have the second rotation confirmed by your witnesses before you send the first advance.
+- **A settlement is close, or already possible.** Send the first advance at once, and the second as soon as it is confirmed.
+
+[The key for your next rotation is stolen](../design/key-compromise.md#the-key-for-your-next-rotation-is-stolen) has all the steps. They are written for one key; with several, what a thief can do depends on how many of the committed keys they hold and which keys your rotation installs.
+
+**Then advance with your own confirmed rotation,** the one that has the receipts of the outgoing witnesses and of the incoming ones:
 
 ```
-ckeri registry advance --aid "$AID" --rotation-export rotation.cesr --signing-key-vault alice.vault
+"$ckeri" registry advance "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
+  --aid "$AID" --rotation-export rotation.cesr 3<"$ALICE_PASSPHRASE_FILE"
 ```
 
 It takes the first rotation after the checkpoint in the export. Before it signs, it says that it refutes the claim, how much of the stake is paid to the wallet that sends it and how much goes to the treasury.
@@ -117,21 +130,22 @@ It takes the first rotation after the checkpoint in the export. Before it signs,
 | has the claimed sequence number and is another event | refuses, `rotation-is-another` |
 | has a higher sequence number | refuses, `rotation-past-the-claim` |
 
-With a rotation of the last two rows you cannot end that claim: if it is false, it settles, and only the rotation it names could lift the suspension. [Issue 997](https://github.com/lambdasistemi/cardano-keri/issues/997) is about changing this in new registries.
+With a rotation of the last two rows you cannot end that claim. It stays open until somebody settles it, refutes it with a rotation of the first two rows, or convicts the checkpoint. Once it is settled, only the rotation it names could lift the suspension. [Issue 997](https://github.com/lambdasistemi/cardano-keri/issues/997) is about changing this in new registries.
 
-**If you control the identifier and the claim is not on your own rotation, somebody else signed that rotation with a key of yours.** A claim needs a rotation signed with the keys your checkpoint commits as next, and after this advance they are your current signing keys. You need a second rotation, confirmed by your witnesses, and a second `ckeri registry advance`. [The key for your next rotation is stolen](../design/key-compromise.md#the-key-for-your-next-rotation-is-stolen) says in which order, and when not to wait.
-
-**What this does not protect.** If your witnesses never saw your rotation, for example because you replaced them all, somebody with your old keys can have them confirm another one. That ends an honest claim and moves the checkpoint to their keys, as it can without a claim. Advance soon after every rotation.
+**What this does not protect.** If enough of your former witnesses never saw your rotation, for example because you replaced them, somebody who holds enough of the keys your checkpoint commits as next can have them confirm another one. That ends an honest claim and moves the checkpoint to their rotation, as it can without a claim. Advance soon after every rotation.
 
 **When the status is `checkpoint-suspended`,** `ckeri registry advance` refuses and names the other command. Only the settled rotation lifts the suspension, once it has its receipts; no other one can. There is no time limit, and anyone can do it. The wallet that sends it puts the freeze bond back into the checkpoint, and is paid the premium when the checkpoint's pool covers it.
 
+If you control the identifier and the settled rotation is not yours, do not lift: a lift makes that rotation's keys the keys of your checkpoint.
+
 ```
-ckeri registry lift --aid "$AID" --rotation-export rotation.cesr --signing-key-vault alice.vault
+"$ckeri" registry lift "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
+  --aid "$AID" --rotation-export rotation.cesr 3<"$ALICE_PASSPHRASE_FILE"
 ```
 
-A false claim that nobody answers before it settles suspends the checkpoint for good, unless the rotation it names is confirmed one day.
+Once a false claim is settled, no rotation of yours brings the checkpoint back. It stays suspended for good, unless the rotation the claim names is confirmed one day or the checkpoint is convicted.
 
-The repository's end-to-end tests run both commands against a claim and a suspension on a local test chain. There the chain is read from the node and not through a provider, and neither command has been run against a claim or a suspension on a public test network.
+The repository's end-to-end tests run the two commands on a local test chain, with a local Koios-compatible provider: `advance` over a claim, with a key file and with a vault, and `lift` over a suspension, staged and signed outside the run. Neither command has been run against a claim or a suspension on a public test network.
 
 If you check a transaction before you sign it, read [what the signer's checks do not cover](signer-rules.md#checks-that-wait-for-the-graph) for one that spends a claimed or suspended checkpoint.
 

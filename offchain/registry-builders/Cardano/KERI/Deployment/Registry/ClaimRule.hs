@@ -4,9 +4,9 @@
 Module      : Cardano.KERI.Deployment.Registry.ClaimRule
 Description : Which rotation refutes an open claim on the contracts of today
 
-The rule of the contracts of today, and narrower than the model's coming one, which lets every rotation the registry
-could follow without the claim refute it (https://github.com/lambdasistemi/cardano-keri/issues/997). It goes away,
-with its two refusals, with those contracts. Nothing else knows it.
+The rule of the contracts of today, and narrower than the model's, which lets every rotation the registry could follow
+without the claim refute it (https://github.com/lambdasistemi/cardano-keri/issues/997). It belongs, with its two
+refusals, to registries on today's contracts; a registry on later ones needs its own. Nothing else knows it.
 
 The checkpoint validator takes the ordinary advance over a claim only to the claimed sequence number, and the change
 policy asks the event at that number to have the claimed digest. The validator takes the earlier refutation only to a

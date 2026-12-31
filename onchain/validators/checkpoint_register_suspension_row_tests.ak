@@ -1104,13 +1104,36 @@ test row_40_reused_keys_refused_refute_differs_997_validator_refuses() fail {
   )
 }
 
-test row_40_reused_keys_refused_refute_differs_997_control_claimed_at_that_number_accepted() {
+test row_40_reused_keys_refused_refute_differs_997_control_claim_on_that_rotation_accepted() {
   run_spend(
     advance(1, False),
     from_slot(
       donating(
         spending(
           claimed(live(0, 0, False, False, False), claim(4, 3, 30, 2)),
+          mc + 118 * unit,
+          checkpoint_output(
+            no_record(live(3, 1, False, False, False)),
+            mc + 105 * unit,
+          ),
+          [paid(2, 6 * unit)],
+          rotation_attested(),
+          3,
+        ),
+        7 * unit,
+      ),
+      3,
+    ),
+  )
+}
+
+test row_40_reused_keys_refused_refute_differs_997_control_claim_number_alone_moved_accepted() {
+  run_spend(
+    advance(1, False),
+    from_slot(
+      donating(
+        spending(
+          claimed(live(0, 0, False, False, False), claim(4, 3, 20, 2)),
           mc + 118 * unit,
           checkpoint_output(
             no_record(live(3, 1, False, False, False)),
@@ -2008,7 +2031,30 @@ test row_72_any_number_advance_rotate_differs_997_validator_refuses() fail {
   )
 }
 
-test row_72_any_number_advance_rotate_differs_997_control_claimed_at_that_number_accepted() {
+test row_72_any_number_advance_rotate_differs_997_control_claim_on_that_rotation_accepted() {
+  run_spend(
+    advance(1, False),
+    from_slot(
+      donating(
+        spending(
+          claimed(live(0, 0, False, False, False), claim(4, 3, 30, 2)),
+          mc + 118 * unit,
+          checkpoint_output(
+            no_record(live(3, 1, False, False, False)),
+            mc + 105 * unit,
+          ),
+          [paid(2, 6 * unit)],
+          rotation_attested(),
+          3,
+        ),
+        7 * unit,
+      ),
+      3,
+    ),
+  )
+}
+
+test row_72_any_number_advance_rotate_differs_997_control_claim_number_alone_moved_accepted() {
   run_spend(
     advance(1, False),
     from_slot(

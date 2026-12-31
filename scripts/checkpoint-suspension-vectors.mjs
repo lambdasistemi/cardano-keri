@@ -154,12 +154,16 @@ const open997 = new Map([
   [73, { check: 'anyNumberAdvance', action: 'rotate', refusedBy: 'policy' }],
 ]);
 
-// The number and digest of the rotation a row presents on a claimed checkpoint. A plain rotation names no digest: it
-// is the claimed event when the receipts of the evidence are those of an earlier one, else the event of the evidence.
+// The number and digest of the rotation a row presents on a claimed checkpoint. A plain rotation names no digest: the
+// row says which confirmation its scenario has at the number it advances to. Where the scenario has none, the model
+// refuses whatever is presented, and the transaction presents the claimed event, so that only the confirmation is missing.
 const presentedBy = (row, claimed) => {
   const a = actionOf(row.action);
   if (a.rotation) return a.rotation;
-  return { sn: a["sn'"], digest: row.evidence.reused ? claimed.digest : row.evidence.digest };
+  assert(row.confirmed?.sn === a["sn'"], `an advance without its confirmation: ${JSON.stringify(row.action)}`);
+  if (row.confirmed.digest !== null) return { sn: a["sn'"], digest: row.confirmed.digest };
+  assert(row.result === null, `an advance accepted without a confirmation: ${JSON.stringify(row.action)}`);
+  return { sn: a["sn'"], digest: claimed.digest };
 };
 
 // The action as today's validator takes it: below the claimed number, the refutation by an earlier rotation.
@@ -353,9 +357,8 @@ const joint = (row, line, a, s, name) => {
   const e = row.evidence;
   assert(e.signature && e.commitment && e.following && !e.permissive, `row ${line}: a policy row whose rotation is not signed, committed, following`);
   const recorded = s.form === 'claimed' ? s.claim.rotation.digest : (s.form === 'suspended' ? s.rotation.digest : null);
-  // the rotation presented: a refutation or lift names it; a rotation on a claimed checkpoint is the claimed event when the
-  // receipts in the evidence are those of an earlier one (reused keys), and otherwise the event the evidence describes
-  const presented = a.rotation ? a.rotation.digest : (e.reused && recorded !== null ? recorded : e.digest);
+  // the rotation presented: a refutation or lift names it; for a plain rotation, the confirmation the row states
+  const presented = presentedBy(row, { digest: recorded ?? e.digest }).digest;
   const receipted = e.receipts !== null && e.receipts <= row.slot;
   const sameEvent = e.digest === presented;
   const matches = recorded === null || presented === recorded;
@@ -429,12 +432,19 @@ rows.forEach((row, index) => {
   const name = testName('row', line, row.check, a.name, verdict);
   const call = (minted) => `run_spend(${redeemer}, ${tx(minted)})`;
   if (by === 'validator') {
-    // the transaction the model accepts, and the validator refuses it; with the claim at the presented rotation
-    // instead, the same transaction is accepted, so that the number alone refuses it
+    // the transaction the model accepts, and the validator refuses it. Two controls accept it: with the claim on the
+    // presented rotation itself, and with only the claim's number moved to the presented one, so that the number alone
+    // refuses it (the validator reads no digest here)
     const difference = testName('row', line, row.check, a.name, 'differs_997');
-    const at = transaction(row, { ...s, claim: { ...s.claim, rotation: presentedBy(row, s.claim.rotation) } }, a);
+    const shown = presentedBy(row, s.claim.rotation);
     tests.push(`test ${difference}_validator_refuses() fail {\n  ${call(mint)}\n}`);
-    tests.push(`test ${difference}_control_claimed_at_that_number_accepted() {\n  run_spend(${at.redeemer}, ${at.tx(at.attestation)})\n}`);
+    for (const [control, rotation] of [
+      ['claim_on_that_rotation', shown],
+      ['claim_number_alone_moved', { ...s.claim.rotation, sn: shown.sn }],
+    ]) {
+      const at = transaction(row, { ...s, claim: { ...s.claim, rotation } }, a);
+      tests.push(`test ${difference}_control_${control}_accepted() {\n  run_spend(${at.redeemer}, ${at.tx(at.attestation)})\n}`);
+    }
     counts.differs += 1;
     return;
   }
@@ -559,14 +569,20 @@ rows.forEach((row, index) => {
 assert(policyRows.joint >= 4 && policyRows.tip >= 1 && policyRows.fact >= 3, `policy rows are missing: ${JSON.stringify(policyRows)}`);
 
 // Every row a policy refuses runs on that policy, and the forms of the checkpoint it runs on each have an honest control.
+// That is a row the model refuses with the validator's own conditions met, and a row of the open difference that only a
+// policy refuses, whatever the model says of it.
 rows.forEach((row, index) => {
-  if (row.kind !== 'step' || row.result !== null) return;
-  const a = validatorAction(row);
-  if (elsewhere[a.name]) return;
-  const s = formOf(row.state);
-  if (!decidedHere(s, a, row.slot, row.evidence)) return;
+  if (row.kind !== 'step') return;
+  if (open997.get(index + 1)?.refusedBy !== 'policy') {
+    if (row.result !== null) return;
+    const a = validatorAction(row);
+    if (elsewhere[a.name]) return;
+    if (!decidedHere(formOf(row.state), a, row.slot, row.evidence)) return;
+  }
   assert((decidedBy.get(index + 1) ?? []).length > 0, `row ${index + 1} is refused by a policy and no named test runs it there`);
 });
+// An omission the checks above did not refuse is itself a failure, and nothing is written.
+assert(withoutRow === null, `no policy test of row ${withoutRow} was missed: the omission went unnoticed`);
 for (const form of [...jointForms].sort()) {
   jointTests.push(heldTest(`joint_run_form_${form}_control_holds`, `joint_run(${form}, handover_receipts(), True, True)`));
 }

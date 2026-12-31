@@ -43,18 +43,13 @@ import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime, SubmitError, ren
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (CheckpointMove)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.Ledger.Address (Addr)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL)
-import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Api.Tx.Out (TxOut)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxId, TxIn)
 import Data.Bifunctor (bimap)
 import Data.ByteString (ByteString)
-import Data.Foldable (toList)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import Singular.State.Assemble (inlineDatumOf)
 
@@ -133,7 +128,7 @@ statusOf = T.pack . Reader.statusWord
 liftSuspension :: RegistryRuntime -> (LiftEvent -> IO ()) -> LiftRequest -> IO (Either LiftFailure Lifted)
 liftSuspension rt report request = do
     let plan = liftPlan (riMaxEquivocators (advanceIdentity request)) (advanceAid request) (advanceExport request)
-    spent <- spendByRotation LiftRefused plan rt report request
+    spent <- spendByRotation (\_ -> pure ()) LiftRefused plan rt report request
     pure $ case spent of
         Left (SpendRefused refusal) -> Left (LiftNotBuilt refusal)
         Left (SpendTransaction failure) -> Left (LiftTransaction failure)
@@ -147,17 +142,13 @@ liftSuspension rt report request = do
                 , liftedTransaction = advancedTransaction advanced
                 , liftedSuccessor = advancedSuccessor advanced
                 , liftedFreezeBond = bond
-                , liftedPremium = lovelaceOf (rotationSpentFrom settled) + bond - successorLovelace settled
+                , liftedPremium = advancedReleased advanced + bond
                 }
-    successorLovelace settled = case toList (rotationSpentBy settled ^. bodyTxL . outputsTxBodyL) of
-        successor : _ -> lovelaceOf successor
-        [] -> error "Registry.Lift: a lift without its successor output"
-    lovelaceOf out = let Coin lovelace = out ^. coinTxOutL in lovelace
 
 renderLiftRefusal :: LiftRefusal -> String
 renderLiftRefusal = \case
     NotSuspended aid status -> "not-suspended: there is nothing to lift: the status of " <> T.unpack aid <> " is " <> T.unpack status
-    ClaimOpen ref -> "claim-open: a claim is open on checkpoint " <> renderTxIn ref <> " and has not settled; ckeri registry advance refutes it"
+    ClaimOpen ref -> "claim-open: a claim is open on checkpoint " <> renderTxIn ref <> " and has not settled; ckeri registry advance can refute it"
     SettledRotationAbsent sn ->
         "rotation-is-another: the export does not hold the settled rotation, to sequence number "
             <> show sn

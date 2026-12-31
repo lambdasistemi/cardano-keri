@@ -104,18 +104,21 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (.
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..))
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr, decodeAddr)
-import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, valueTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
-import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE, withExceptT)
 import Data.Bifunctor (bimap, first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Either (isRight)
+import Data.Foldable (toList)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.List (find)
 import Data.Map.Strict qualified as Map
@@ -209,6 +212,8 @@ data AdvanceRefusal
 data AdvanceFailure
     = AdvanceRefused !AdvanceRefusal
     | AdvanceTransaction !SubmitError
+    | -- | an advance refused or stopped once it had read a claim on the checkpoint, which is then not a live one
+      AdvanceOverClaim !(Either AdvanceRefusal SubmitError)
     deriving stock (Eq, Show)
 
 -- | An advance that settled.
@@ -216,6 +221,8 @@ data Advanced = Advanced
     { advancedSpent :: !TxIn
     , advancedTransaction :: !TxId
     , advancedSuccessor :: !TxIn
+    , advancedReleased :: !Integer
+    -- ^ the lovelace the checkpoint spent held over what its successor holds; negative when the successor holds more
     }
     deriving stock (Eq, Show)
 
@@ -322,13 +329,23 @@ advanceRegistration ::
     (AdvanceEvent -> IO ()) ->
     AdvanceRequest ->
     IO (Either AdvanceFailure Advanced)
-advanceRegistration rt report request =
-    bimap failed rotationSpentAdvanced <$> spendByRotation id planned rt report request
+advanceRegistration rt report request = do
+    claimRead <- newIORef False
+    ran <- spendByRotation (writeIORef claimRead . underClaim) id planned rt report request
+    overClaim <- readIORef claimRead
+    pure (bimap (failed overClaim) rotationSpentAdvanced ran)
   where
     planned = advancePlan (riMaxEquivocators (advanceIdentity request)) (advanceExport request)
-    failed = \case
-        SpendRefused refusal -> AdvanceRefused refusal
-        SpendTransaction failure -> AdvanceTransaction failure
+    underClaim out = case inlineDatumOf out >>= recordedDatumFromData of
+        Just CheckpointClaimedDatum{} -> True
+        _ -> False
+    failed overClaim failure
+        | overClaim = AdvanceOverClaim stopped
+        | otherwise = either AdvanceRefused AdvanceTransaction stopped
+      where
+        stopped = case failure of
+            SpendRefused refusal -> Left refusal
+            SpendTransaction transaction -> Right transaction
 
 {- | What the checkpoint's datum says of an advance, before its history is read, and then the plan of the move: a
 suspended checkpoint is lifted and not advanced, and over a claim the rotation has to be one that refutes it.
@@ -360,28 +377,28 @@ data SpendFailure refusal
     | SpendTransaction !SubmitError
     deriving stock (Eq, Show)
 
--- | A spend that settled, with what it spent, the transaction and the terms of its registry.
+-- | A spend that settled, with the terms of its registry.
 data RotationSpent = RotationSpent
     { rotationSpentAdvanced :: !Advanced
-    , rotationSpentFrom :: !(TxOut ConwayEra)
-    , rotationSpentBy :: !ConwayTx
     , rotationSpentTerms :: !RegistryTerms
     }
 
 {- | Spend the checkpoint of the request's identifier by a rotation of its export: load the registry, find the
-checkpoint, plan the move, and submit it. The first argument says a refusal the run itself makes in the caller's words.
+checkpoint, plan the move, and submit it. The first argument is told of the output found, as soon as it is; the second
+says a refusal the run itself makes in the caller's words.
 -}
 spendByRotation ::
     (Show refusal) =>
+    (TxOut ConwayEra -> IO ()) ->
     (AdvanceRefusal -> refusal) ->
     RotationPlan refusal ->
     RegistryRuntime ->
     (AdvanceEvent -> IO ()) ->
     AdvanceRequest ->
     IO (Either (SpendFailure refusal) RotationSpent)
-spendByRotation refusing plan rt report request = do
+spendByRotation found refusing plan rt report request = do
     attemptRef <- newIORef Nothing
-    ran <- tryNode (spending attemptRef refusing plan rt report request)
+    ran <- tryNode (spending attemptRef found refusing plan rt report request)
     case ran of
         Right result -> pure result
         Left failure -> do
@@ -391,13 +408,14 @@ spendByRotation refusing plan rt report request = do
 spending ::
     (Show refusal) =>
     IORef (Maybe Attempt) ->
+    (TxOut ConwayEra -> IO ()) ->
     (AdvanceRefusal -> refusal) ->
     RotationPlan refusal ->
     RegistryRuntime ->
     (AdvanceEvent -> IO ()) ->
     AdvanceRequest ->
     IO (Either (SpendFailure refusal) RotationSpent)
-spending attemptRef refusing plan rt report request = runExceptT $ do
+spending attemptRef found refusing plan rt report request = runExceptT $ do
     let refuse = throwE . SpendRefused . refusing
         record = advanceRecord request
     loaded <- reading (loadDeployment rt (advanceBlueprint request) (advanceIdentity request) record) >>= either (refuse . DeploymentRefused) pure
@@ -410,6 +428,7 @@ spending attemptRef refusing plan rt report request = runExceptT $ do
     -- what the chain alone shows: the live checkpoint of the identifier at the checkpoint validator's address
     held <- reading (rtUtxosAt rt (checkpointAddress deployment))
     spent <- maybe (refuse (NoLiveCheckpoint (advanceAid request))) pure (find (holdsActive deployment key . snd) held)
+    liftIO (found (snd spent))
     let payee = fromMaybe (advancePayer request) (advancePayee request)
     planned <- either (throwE . SpendRefused) pure (plan spent)
     writer <- reading (advanceWriter request (fst spent)) >>= either (refuse . WriterEvidenceMissing (fst spent)) pure
@@ -442,12 +461,14 @@ spending attemptRef refusing plan rt report request = runExceptT $ do
                     spendBy end params deployment references payer move Keep budgets
     let txId = transactionId advanced
         successor = TxIn txId (TxIx 0)
+    -- the successor is the transaction's first output
+    released <- case toList (advanced ^. bodyTxL . outputsTxBodyL) of
+        successorOut : _ -> pure (lovelaceOf (snd spent) - lovelaceOf successorOut)
+        [] -> error "Registry.Advance: a move without its successor output"
     liftIO . report $ AdvanceSettled{eventTransaction = txId, eventSuccessor = successor, eventFee = feeOf advanced}
     pure
         RotationSpent
-            { rotationSpentAdvanced = Advanced{advancedSpent = fst spent, advancedTransaction = txId, advancedSuccessor = successor}
-            , rotationSpentFrom = snd spent
-            , rotationSpentBy = advanced
+            { rotationSpentAdvanced = Advanced{advancedSpent = fst spent, advancedTransaction = txId, advancedSuccessor = successor, advancedReleased = released}
             , rotationSpentTerms = deploymentTerms deployment
             }
   where
@@ -464,6 +485,7 @@ spending attemptRef refusing plan rt report request = runExceptT $ do
         claimant <- decodeAddr (scSuspender claim)
         let (donated, share) = refutedSplit (termsClaim (registryCheckpointTerms terms)) claim
         pure (Refuted (scSn claim) (scStake claim) donated share claimant)
+    lovelaceOf out = let Coin lovelace = out ^. coinTxOutL in lovelace
     sequenceOf (_, out) = maybe 0 cdNativeSn (inlineDatumOf out >>= recordedDatumFromData >>= datumKeyState . V2 . recordedLive)
 
 -- | Whether an output holds the active token of a key in the registry.

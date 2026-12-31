@@ -127,7 +127,7 @@ spec = describe "the registry lift command" $ do
                 [first']
                 ( "claim-open: a claim is open on checkpoint "
                     <> renderTxIn (fst (preparedSpent prepared))
-                    <> " and has not settled; ckeri registry advance refutes it"
+                    <> " and has not settled; ckeri registry advance can refute it"
                 )
         it "live: says its status in the words of the status command" $ do
             prepared <- prepare Unclaimed claimedFirst

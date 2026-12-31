@@ -155,7 +155,7 @@ spec = describe "#621 the settings of each registry command, from the line the s
         it "says that an open claim is refuted, who is paid, and what to use on a suspended checkpoint" $
             helpSays
                 "advance"
-                ["If a claim is open on the checkpoint, the advance refutes it, and the wallet that sends it is paid part of the claim's stake. On a suspended checkpoint use ckeri registry lift."]
+                ["If a claim is open on the checkpoint, an accepted advance refutes it, and the wallet that sends it is paid part of the claim's stake. On a suspended checkpoint use ckeri registry lift."]
     describe "registry fold" $
         it "collects every --pending in the order given, and none is an empty list: the fold then discovers the booked requests" $ do
             let line extra = ["registry", "fold"] <> signedBy <> files <> extra

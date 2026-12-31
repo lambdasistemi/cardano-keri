@@ -165,37 +165,38 @@ transactionStopClass = \case
     _ -> ClientRefusal
 
 {- | What is said of a refusal made before anything was built, in the command's words for it, with the refusal of the
-shared run where it is one. The last line says what is left on the chain.
+shared run where it is one. The last line says what is left on the chain. The second argument is said after the verb,
+for a reason that names no checkpoint of its own; it is empty where the reason does, or where the checkpoint is live.
 -}
-renderRefused :: String -> String -> String -> Maybe AdvanceRefusal -> [String]
-renderRefused verb left said = \case
+renderRefused :: String -> String -> String -> String -> Maybe AdvanceRefusal -> [String]
+renderRefused verb over left said = \case
     -- a provider that could not be read refused nothing, and the command refused nothing: it stopped
     Just (WriterEvidenceMissing _ down@WriterProviderDown{}) ->
-        ["ckeri: registry " <> verb <> " stopped, " <> renderWriterMissing down, zeroSpend, left]
+        ["ckeri: registry " <> verb <> over <> " stopped, " <> renderWriterMissing down, zeroSpend, left]
     -- the deployment's refusal, in the words the other commands give it
     Just (DeploymentRefused refusal) -> refusedSaying ("deployment-refused: " <> renderRefusal refusal)
     _ -> refusedSaying said
   where
-    refusedSaying told = ["ckeri: registry " <> verb <> " " <> phrase Command <> ": " <> told, zeroSpend, left]
+    refusedSaying told = ["ckeri: registry " <> verb <> over <> " " <> phrase Command <> ": " <> told, zeroSpend, left]
 
 {- | What is said of a spend that did not settle, worded for the provider as the other commands word theirs: what is
 marked as another's words is kept.
 -}
-renderTransactionStop :: String -> String -> SubmitError -> [String]
-renderTransactionStop verb left = map inProviderWords . transactionStopLines verb left
+renderTransactionStop :: String -> String -> String -> SubmitError -> [String]
+renderTransactionStop verb over left = map inProviderWords . transactionStopLines verb over left
 
 -- | The lines of a stopped spend, before they are worded for the provider.
-transactionStopLines :: String -> String -> SubmitError -> [String]
-transactionStopLines verb left = \case
+transactionStopLines :: String -> String -> String -> SubmitError -> [String]
+transactionStopLines verb over left = \case
     EvaluationFailed message ->
-        [ "ckeri: registry " <> verb <> " stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the " <> verb <> ": " <> evidence message
+        [ "ckeri: registry " <> verb <> over <> " stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the " <> verb <> ": " <> evidence message
         , zeroSpend
         , left
         ]
     failure@(SettledReportInterrupted _ message) ->
-        ["ckeri: registry " <> verb <> " settled; the command was cut short after that: " <> evidence message] <> failureRow verb failure
+        ["ckeri: registry " <> verb <> over <> " settled; the command was cut short after that: " <> evidence message] <> failureRow verb failure
     failure ->
-        renderSubmitFailure ("registry " <> verb) verb False failure <> [zeroSpend | knownNothingSpent failure]
+        renderSubmitFailure ("registry " <> verb <> over) verb False failure <> [zeroSpend | knownNothingSpent failure]
 
 -- | Whether nothing of the command reached the node: it was refused, failed before signing or was signed and never handed over.
 knownNothingSpent :: SubmitError -> Bool

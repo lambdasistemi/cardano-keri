@@ -81,9 +81,9 @@ liftStopClass = \case
 renderLiftFailure :: LiftFailure -> [String]
 renderLiftFailure = \case
     LiftNotBuilt refusal ->
-        renderRefused "lift" left (renderLiftRefusal refusal) $ case refusal of
+        renderRefused "lift" "" left (renderLiftRefusal refusal) $ case refusal of
             LiftRefused shared -> Just shared
             _ -> Nothing
-    LiftTransaction failure -> renderTransactionStop "lift" left failure
+    LiftTransaction failure -> renderTransactionStop "lift" "" left failure
   where
     left = "the checkpoint output is where it was"

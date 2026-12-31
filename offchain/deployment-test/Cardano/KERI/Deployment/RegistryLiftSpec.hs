@@ -111,7 +111,7 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
     it "says each refusal with its name" $ do
         renderLiftRefusal (NotSuspended "EAid" "checkpoint-live") `shouldBe` "not-suspended: there is nothing to lift: the status of EAid is checkpoint-live"
         renderLiftRefusal (ClaimOpen spentRef)
-            `shouldBe` ("claim-open: a claim is open on checkpoint " <> renderTxIn spentRef <> " and has not settled; ckeri registry advance refutes it")
+            `shouldBe` ("claim-open: a claim is open on checkpoint " <> renderTxIn spentRef <> " and has not settled; ckeri registry advance can refute it")
         renderLiftRefusal (SettledRotationAbsent 2)
             `shouldBe` "rotation-is-another: the export does not hold the settled rotation, to sequence number 2; no other rotation lifts the suspension"
     it "says of missing writer evidence that the checkpoint is the suspended one, not a live one" $ do

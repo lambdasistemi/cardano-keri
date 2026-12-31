@@ -984,7 +984,7 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
         _ -> args
 
 {- | What each write printed on a local chain, the names of the top-level fields of its receipt (recorded with the packaged command under a terminal), and what the runbook has a person keep
-from it: the keys the summary shows.
+from it: the keys the summary shows. The lift's names, and the four an advance adds over a claim, are those of the golden receipts of the two commands.
 -}
 recordedReceipts :: [(String, [String], [String])]
 recordedReceipts =
@@ -1045,8 +1045,13 @@ recordedReceipts =
         )
     ,
         ( "registry advance"
-        , ["advance-fee", "advance-transaction", "bundle", "checkpoint-output", "checkpoint-spent", "command", "outcome", "reconciled", "sequence", "submissions"]
-        , ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output"]
+        , ["advance-fee", "advance-transaction", "bundle", "checkpoint-output", "checkpoint-spent", "command", "outcome", "reconciled", "sequence", "submissions", "claim-refuted", "claim-stake-paid", "premium-paid", "treasury-donation"]
+        , ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output", "claim-refuted", "claim-stake-paid", "premium-paid", "treasury-donation"]
+        )
+    ,
+        ( "registry lift"
+        , ["checkpoint-output", "checkpoint-spent", "command", "freeze-bond-restored", "lift-fee", "lift-transaction", "outcome", "premium-paid", "premium-paid-to", "sequence"]
+        , ["lift-transaction", "lift-fee", "sequence", "checkpoint-spent", "checkpoint-output", "freeze-bond-restored", "premium-paid", "premium-paid-to"]
         )
     ]
 

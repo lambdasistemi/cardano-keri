@@ -534,7 +534,7 @@ ckeriProgram =
             <> ["--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."]
             <> ["Once the registry is on the chain its state token is written to the settings file (--config, else SINGULAR_CONFIG, else singular.json here), where the next commands read it; a file that names another registry is not changed." | verb == Deploy]
     described = \case
-        Advance -> ["If a claim is open on the checkpoint, the advance refutes it, and the wallet that sends it is", "paid part of the claim's stake. On a suspended checkpoint use ckeri registry lift."]
+        Advance -> ["If a claim is open on the checkpoint, an accepted advance refutes it, and the wallet that sends it is", "paid part of the claim's stake. On a suspended checkpoint use ckeri registry lift."]
         Lift ->
             [ "Lift a suspension with the rotation it was settled on, once that rotation has its receipts."
             , "No other rotation can. The checkpoint moves to it and can be relied on again. The wallet that"

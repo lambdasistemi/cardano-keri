@@ -7,7 +7,7 @@ Module      : Cardano.KERI.Deployment.Registry.Command.Advance
 Description : @ckeri registry advance@ advances a checkpoint
 
 The bodies and the rendering of @ckeri registry advance@. Over a checkpoint with an open claim the advance refutes the
-claim: the command says so before anything is signed, and what to do next after.
+claim: before anything is signed the command says so, and what a controller has to do if a key of theirs signed it.
 -}
 module Cardano.KERI.Deployment.Registry.Command.Advance (
     RegistryAdvanceSettings (..),
@@ -21,9 +21,12 @@ import Cardano.KERI.Deployment.Registry.Advance (
     AdvanceEvent (..),
     AdvanceFailure (..),
     AdvanceRefusal (..),
+    Advanced (..),
     Refuted (..),
+    WriterMissing (..),
     advanceRegistration,
     renderAdvanceRefusal,
+    renderMoveRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
@@ -43,11 +46,8 @@ import Cardano.KERI.Deployment.Registry.Command.Rotation (
     transactionStopClass,
  )
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, refusedWithPlanned, say, textFields)
-import Control.Exception (finally)
-import Control.Monad (when)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (dropWhileEnd)
-import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Singular.CLI.Receipt (OutcomeClass)
@@ -64,8 +64,6 @@ runRegistryAdvanceWith :: RegistryResolver -> RegistryWriter -> RegistryAdvanceS
 runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace settings) "registry advance" $ \tracer -> do
     reported <- newIORef []
     refutes <- newIORef Nothing
-    -- set once the refutation may be on its way to the chain: the advice is due from then on
-    adviceDue <- newIORef False
     let report event = do
             modifyIORef' reported (<> advanceEventFields event)
             case event of
@@ -78,32 +76,21 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
             fields <- textFields <$> readIORef reported
             claimed <- readIORef refutes
             case outcome of
-                Right _ -> do
-                    writeIORef adviceDue (isJust claimed)
-                    pure (fields <> textFields (foldMap refutedFields claimed))
-                Left failure -> do
-                    when (reachedTheNode failure) $ writeIORef adviceDue (isJust claimed)
-                    refusedWithPlanned (advanceStopClass failure) [] (unlines (renderAdvanceFailure failure)) fields
+                Right advanced -> pure (fields <> textFields (foldMap (refutedFields (advancedReleased advanced)) claimed))
+                Left failure -> refusedWithPlanned (advanceStopClass failure) [] (unlines (renderAdvanceFailure failure)) fields
     runByRotation resolver writer "advance" settings tracer move
-        `finally` (readIORef adviceDue >>= \due -> when due (say stderr rotateAgain))
-  where
-    reachedTheNode = \case
-        AdvanceTransaction failure -> not (knownNothingSpent failure)
-        AdvanceRefused _ -> False
 
--- | The claim an advance is about to refute, said before anything is signed.
+{- | The claim an advance is about to refute, said before anything is signed. Anyone may claim the owner's own rotation
+before it is advanced, so a claim alone says nothing of a key; a claim of a rotation that is not the owner's does.
+Anybody may relay a public export, so the wallet that pays need not control the identifier.
+-}
 claimNotices :: Refuted -> [String]
 claimNotices Refuted{..} =
     [ "ckeri: a claim is open on this checkpoint, for a rotation to sequence number " <> show refutedSequence
     , "ckeri: settled, it would pay " <> renderAddress refutedPayee <> ", the address written in the claim; that does not show who made it"
     , "ckeri: this advance refutes it: " <> ada refutedShare <> " of its stake are paid to you, " <> ada refutedDonation <> " go to the treasury"
+    , "ckeri: if you control this identifier and the rotation that claim names is not one of yours, somebody else signed it with a key of yours: after this advance, rotate again in KERI soon, and advance again"
     ]
-
-{- | What is said after a refutation, whoever the claim names. Anyone may claim the owner's own rotation before it is
-advanced, so a claim alone says nothing of a key; a claim of a rotation that is not the owner's does.
--}
-rotateAgain :: String
-rotateAgain = "ckeri: if the rotation that claim names is not one of yours, somebody holds a key of yours: rotate again in KERI soon, and advance again"
 
 -- | An amount of lovelace in ADA, with as many decimals as it has.
 ada :: Integer -> String
@@ -112,12 +99,15 @@ ada lovelace = show whole <> (if part == 0 then "" else '.' : decimals) <> " ADA
     (whole, part) = lovelace `divMod` 1_000_000
     decimals = dropWhileEnd (== '0') (drop 1 (show (1_000_000 + part)))
 
--- | What the receipt of an advance over a claim adds.
-refutedFields :: Refuted -> [(Text, Text)]
-refutedFields Refuted{..} =
+{- | What the receipt of an advance over a claim adds, given what the checkpoint released: everything paid. The part of
+the stake and the premium go to the wallet that sends, and the premium is 0 when the pool cannot pay it.
+-}
+refutedFields :: Integer -> Refuted -> [(Text, Text)]
+refutedFields released Refuted{..} =
     [ ("claim-refuted", "true")
+    , ("claim-stake-paid", T.pack (show refutedShare))
+    , ("premium-paid", T.pack (show (released - refutedStake)))
     , ("treasury-donation", T.pack (show refutedDonation))
-    , ("refuter-paid", T.pack (show refutedShare))
     ]
 
 -- | What an advance reports as it happens, as the fields of its receipt.
@@ -129,15 +119,29 @@ advanceStopClass :: AdvanceFailure -> OutcomeClass
 advanceStopClass = \case
     AdvanceTransaction failure -> transactionStopClass failure
     AdvanceRefused refusal -> refusalStopClass (Just refusal)
+    AdvanceOverClaim stopped -> either (refusalStopClass . Just) transactionStopClass stopped
 
 renderAdvanceFailure :: AdvanceFailure -> [String]
 renderAdvanceFailure = \case
-    AdvanceRefused refusal -> renderRefused "advance" (leftAfter refusal) (renderAdvanceRefusal refusal) (Just refusal)
-    AdvanceTransaction failure -> renderTransactionStop "advance" left failure
+    AdvanceRefused refusal -> renderRefused "advance" "" (leftAfter refusal) (renderAdvanceRefusal refusal) (Just refusal)
+    AdvanceTransaction failure -> renderTransactionStop "advance" "" live failure
+    AdvanceOverClaim (Left refusal) ->
+        renderRefused "advance" (unnamed refusal) left (renderMoveRefusal claimedCheckpoint "an advance" refusal) (Just refusal)
+    AdvanceOverClaim (Right failure) ->
+        let said = renderTransactionStop "advance" overClaim left failure
+         in -- where nothing reached the node the output is where it was, whatever stopped the transaction
+            said <> [left | knownNothingSpent failure, left `notElem` said]
   where
     -- a suspended or a claimed checkpoint is not a live one
     leftAfter = \case
-        CheckpointSuspended{} -> "the checkpoint output is where it was"
-        RefutationRefused{} -> "the checkpoint output is where it was"
-        _ -> left
-    left = "the live checkpoint output is where it was"
+        CheckpointSuspended{} -> left
+        _ -> live
+    live = "the live checkpoint output is where it was"
+    left = "the checkpoint output is where it was"
+    claimedCheckpoint = "claimed checkpoint"
+    overClaim = " of the " <> claimedCheckpoint
+    -- the reasons that name no checkpoint: the line says it after the verb
+    unnamed = \case
+        RefutationRefused{} -> overClaim
+        WriterEvidenceMissing _ WriterProviderDown{} -> overClaim
+        _ -> ""

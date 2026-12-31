@@ -155,12 +155,12 @@ readWords = \case
         SlotPastHorizon{} -> outside
         TimeBeforeHistory{} -> outside
         EraBeyondPinned{} -> outside
-        WindowPastLedgerHorizon{} -> tooShort
-        WindowTooShort{} -> tooShort
-        HorizonWaitTimedOut{} -> tooShort
+        WindowPastLedgerHorizon{} -> noTimeLeft
+        WindowTooShort{} -> noTimeLeft
+        HorizonWaitTimedOut{} -> "the chain's time does not reach far enough yet"
     unusable why = "the time data cannot be used: " <> why
     outside = "what was asked is outside what the time data covers"
-    tooShort = "the chain's time does not reach far enough yet"
+    noTimeLeft = "no usable time is left between the chain's present and the end of what was asked"
 
 -- | What a failed read of a history says, in the words of 'readWords' where a read is what failed.
 historyWords :: HistoryFailure -> String

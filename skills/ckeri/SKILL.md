@@ -60,7 +60,7 @@ Each page: the command and its flags, what it prints, its exit codes and refusal
 | return an expired request | `references/journey-return.md` |
 | read a checkpoint back, qualified or not | `references/journey-read.md` |
 | attest the freshness of a checkpoint (publish, mint, read, burn) | `references/journey-attestation.md` |
-| record the registry's state token in `singular.json` (`registry use`; a deploy does it itself) *(from the next release)* | `references/config.md` |
+| record the registry's state token in `singular.json` (`registry use`; a deploy does it itself) | `references/config.md` *(from the next release)* |
 | check a burn against the signer's rule before signing it (`registry overlay`, `cq-rdf shacl`), or have the wallet check every bundle against them (`registry rules-package`, `cwt bundle check --rules`) | `references/journey-attestation.md` |
 | sign outside the run (bundle, Singular `wallet sign`, `submit`) | `references/journey-external-signing.md` |
 | the 9 December demo, step by step | `references/demo-452.md` |

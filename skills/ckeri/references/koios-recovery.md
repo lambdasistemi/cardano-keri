@@ -13,6 +13,10 @@ For a bundle signed outside the run, running `ckeri wallet submit` again with th
 
 ## A deploy whose answer was lost
 
+In release 0.15.0 a deploy that stopped says at the terminal which transaction to look for on the chain. Look for it before resending, signing or deploying anything.
+
+### In a later build
+
 *(from the next release)*
 
 A `ckeri registry deploy` that stopped names what it knows of its registry in the receipt's `registryCreation`. With `unknown`, run the line in `statusCommand` before resending, signing or deploying anything: a `checkpoint` line in its answer means the registry exists (`journey-deploy.md`, "When the deploy stops").

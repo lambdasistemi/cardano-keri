@@ -10,6 +10,7 @@ ledger's judgement of what the run submits.
 -}
 module Cardano.KERI.Deployment.RegistrySettleSpec (spec) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), checkpointDatumToData, convictedOf)
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), SuspensionClaim (..), recordedDatumFromData, recordedDatumToData)
 import Cardano.KERI.AID.Release (ClaimTerms (..))
@@ -30,16 +31,23 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletA
 import Cardano.KERI.Deployment.RegistryLiftSpec (funded, holding, plant, suspendedOn, termsOf)
 import Cardano.KERI.Deployment.RegistryValidityEndSpec (atTip, longNetwork, timeOf)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
-import Cardano.Ledger.Address (serialiseAddr)
+import Cardano.Ledger.Address (Addr (..), serialiseAddr)
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL)
-import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
+import Cardano.Ledger.Hashes (KeyHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Control.Monad (forM_, unless, void)
 import Data.ByteString qualified as BS
+import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromJust)
+import Data.Set qualified as Set
 import Lens.Micro ((&), (.~), (^.))
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
@@ -118,7 +126,7 @@ spec = describe "#734 a claim nobody refuted is settled once the window has pass
                 said = renderSettleRefusal duration renderInstantUtc
             said (NoOpenClaim "EAid" "checkpoint-live") `shouldBe` "no-open-claim: there is nothing to settle: the status of EAid is checkpoint-live"
             said (WindowOpen 1_800_000_090_000 1_800_000_000_000)
-                `shouldBe` ("window-open: the claim can still be refuted for " <> duration 90_000 <> ", until " <> renderInstantUtc 1_800_000_090_000 <> "; run this again then")
+                `shouldBe` ("window-open: the claim cannot be settled before " <> renderInstantUtc 1_800_000_090_000 <> ", in " <> duration 90_000 <> "; until a settlement is on the chain it can be refuted; run this again then")
     describe "the time" $ do
         it "refuses a millisecond before the time a claim can be settled from, submitting nothing, and builds at it" $ do
             world <- newAttestedWorld 1_000
@@ -165,6 +173,24 @@ spec = describe "#734 a claim nobody refuted is settled once the window has pass
                     spending `shouldBe` SettleSpending spentRef 2 paid
                     (submitted, landed, output) `shouldBe` (settledTransaction settled, settledTransaction settled, settledSuccessor settled)
                 other -> expectationFailure ("the events of a settlement: " <> show other)
+        it "pays the claimant, and a payer who is another pays only the fee" $ do
+            world <- newAttestedWorld 1_000
+            window <- windowOf world
+            paid <- paidOf world
+            tip <- readIORef (worldTip world)
+            let other = Addr Testnet (KeyHashObj (KeyHash (fromJust (hashFromBytes (BS.replicate 28 0x44))))) StakeRefNull
+            _ <- plantClaimed world (claimAt (slotStart (worldSlotMs world) tip - window)){scSuspender = serialiseAddr other}
+            (kept, submitted) <- recording world (runtimeOf noFaults world)
+            _ <- settle kept world >>= either (fail . show) pure
+            submitted >>= \case
+                [(tx, utxo)] -> do
+                    let coinsOf out = unCoin (out ^. coinTxOutL)
+                        outputs = toList (tx ^. bodyTxL . outputsTxBodyL)
+                        given = sum [coinsOf out | ref <- Set.toList (tx ^. bodyTxL . inputsTxBodyL), ref /= spentRef, Just out <- [Map.lookup ref utxo]]
+                        returned = sum [coinsOf out | out <- outputs, out ^. addrTxOutL == walletAddress]
+                    [coinsOf out | out <- outputs, out ^. addrTxOutL == other] `shouldBe` [paid]
+                    given - returned `shouldBe` unCoin (tx ^. bodyTxL . feeTxBodyL)
+                made -> expectationFailure ("the settlement submitted " <> show (length made) <> " transactions")
         it "submits nothing when the question is answered no" $ do
             world <- newAttestedWorld 1_000
             window <- windowOf world

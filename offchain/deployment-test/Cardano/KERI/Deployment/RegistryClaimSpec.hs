@@ -18,7 +18,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (asPlcData)
 import Cardano.KERI.AID.Release (ClaimTerms (..), releaseClaimTerms)
 import Cardano.KERI.AID.SuspensionDatumVectors (SuspensionRow (..), suspensionRows)
 import Cardano.KERI.Deployment.KEL (ReceiptsFound (..), RotationExport (..), RotationRefusal (..), StreamEvent (..), renderRotationRefusal, streamEvents)
-import Cardano.KERI.Deployment.KelFixtures (Made (..), Rotation (..), Rule (..), rotation, stream)
+import Cardano.KERI.Deployment.KelFixtures (Interaction (..), Made (..), Rotation (..), Rule (..), interaction, rotation, rotationAnchoring, stream)
 import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), accepts, purposeOf, refusedAt)
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
@@ -87,12 +87,15 @@ import Test.Hspec
 thresholds, and the witnesses given receipt it.
 -}
 claimable :: [Word8] -> Made
-claimable receipted =
-    rotation
-        (rotationOver base 1 [0x20, 0x21, 0x22] [0x20, 0x21, 0x22] [0x30 .. 0x34])
-            { rotThreshold = Count 2
-            , rotWitnesses = receipted
-            }
+claimable = rotation . claimableRotation
+
+-- | What 'claimable' writes, before it is signed.
+claimableRotation :: [Word8] -> Rotation
+claimableRotation receipted =
+    (rotationOver base 1 [0x20, 0x21, 0x22] [0x20, 0x21, 0x22] [0x30 .. 0x34])
+        { rotThreshold = Count 2
+        , rotWitnesses = receipted
+        }
 
 unreceipted :: Made
 unreceipted = claimable []
@@ -316,6 +319,12 @@ planSpec = describe "the plan" $ do
             uncommitted = rotation (rotationOver base 1 [0x20, 0x55] [0x20, 0x55] [0x30 .. 0x34]){rotWitnesses = []}
         refused [base] `shouldBe` Just (ClaimRotationRefused spentRef (NoLaterRotation 0))
         refused [base, uncommitted] `shouldBe` Just (ClaimRotationRefused spentRef PriorQuorumUnsatisfied)
+    it "plans a claim over a history in which an interaction lies before the rotation" $ do
+        world <- attestedWorld'
+        let between = interaction Interaction{ixnAid = madeAid base, ixnSn = 1, ixnPrior = madeDigest base, ixnNext = madeNext base, ixnKeys = [0x10 .. 0x14], ixnSigners = [0x10, 0x11]}
+            later = rotation (claimableRotation []){rotSn = 2, rotPrior = madeDigest between}
+        plan <- planned world (stream [base, between, later])
+        cdNativeSn (rotationDatum (planRotation plan)) `shouldBe` 2
     it "takes the kli export of a rotation whose witnesses never answered" $ do
         world <- attestedWorld'
         terms <- termsOf world
@@ -384,6 +393,20 @@ runSpec = describe "the run" $ do
         outcome <- openClaim (runtimeOf noFaults world) (\_ -> fail "asked") (\_ -> pure ()) (unreceiptedRequest world){claimWriter = \_ -> fail "the history was read"}
         outcome `shouldBe` Left (ClaimNotBuilt (AlreadySuspended spentRef 2))
         submissionsMade world `shouldReturn` sent
+    forM_
+        [ ("an empty prior digest", rotation (claimableRotation []){rotPrior = ""})
+        , ("anchors that are no list", rotationAnchoring "{}" (claimableRotation []))
+        ]
+        $ \(what, event) ->
+            it ("asks nothing and submits nothing for a rotation with " <> what <> ", which the claim policy would refuse") $ do
+                world <- newAttestedWorld 1_000
+                _ <- plantLive world
+                sent <- submissionsMade world
+                asked <- newIORef (0 :: Int)
+                outcome <- openClaim (runtimeOf noFaults world) (\_ -> modifyIORef' asked (+ 1) >> pure True) (\_ -> pure ()) (unreceiptedRequest world){claimExport = stream [base, event]}
+                readIORef asked >>= (`shouldBe` 0)
+                submissionsMade world `shouldReturn` sent
+                outcome `shouldBe` Left (ClaimNotBuilt (ClaimRotationRefused spentRef (RotationMalformed "the rotation is not in the form the registry reads")))
     it "refuses an identifier with no checkpoint" $ do
         world <- newAttestedWorld 1_000
         outcome <- openClaim (runtimeOf noFaults world) (\_ -> fail "asked") (\_ -> pure ()) (unreceiptedRequest world)

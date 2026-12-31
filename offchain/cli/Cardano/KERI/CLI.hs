@@ -38,6 +38,7 @@ import Cardano.KERI.Deployment.Registry.Command.Deploy (
     runRegistryDeploy,
  )
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings, runRegistryFold)
+import Cardano.KERI.Deployment.Registry.Command.Lift (runRegistryLift)
 import Cardano.KERI.Deployment.Registry.Command.Line (
     RegistryRequest (..),
     RegistrySettings (..),
@@ -88,6 +89,7 @@ data Instructions
     | RegistryDeploy !RegistryDeploySettings
     | RegistryRegister !RegistryRegisterSettings
     | RegistryAdvance !RegistryAdvanceSettings
+    | RegistryLift !RegistryAdvanceSettings
     | RegistryFold !RegistryFoldSettings
     | RegistryReturn !RegistryReturnSettings
     | AttestationPublish !AttestationPublishSettings
@@ -145,6 +147,7 @@ runInstructionsWith opener resolver = \case
     RegistryDeploy settings -> runRegistryDeploy settings
     RegistryRegister settings -> runRegistryRegister settings
     RegistryAdvance settings -> runRegistryAdvance settings
+    RegistryLift settings -> runRegistryLift settings
     RegistryFold settings -> runRegistryFold settings
     RegistryReturn settings -> runRegistryReturn settings
     AttestationPublish settings -> runAttestationPublish settings

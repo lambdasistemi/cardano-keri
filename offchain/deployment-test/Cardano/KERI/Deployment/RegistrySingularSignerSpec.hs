@@ -176,7 +176,7 @@ registryArgs fx = ["--state-token", T.unpack (fxToken fx)]
 providerArgs :: [String]
 providerArgs = ["--koios-url", "http://koios.invalid", "--network-magic", "42"]
 
--- | One of the six call sites of the five commands.
+-- | One of the call sites of the registry commands.
 data Entry = Entry
     { entryName :: String
     , entryArgs :: Fixture -> [String]
@@ -194,6 +194,10 @@ entries =
         ["registry", "register", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--kli-export", fxKliExport fx]
     , Entry "registry advance" $ \fx ->
         ["registry", "advance", "--blueprint", fxBlueprint fx]
+            <> registryArgs fx
+            <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
+    , Entry "registry lift" $ \fx ->
+        ["registry", "lift", "--blueprint", fxBlueprint fx]
             <> registryArgs fx
             <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
     , Entry "registry fold (public history only)" $ \fx ->
@@ -228,6 +232,7 @@ signerParsed = \case
     RegistryDeploy settings -> Just (rdSigner settings)
     RegistryRegister settings -> Just (rgSigner settings)
     RegistryAdvance settings -> Just (raSigner settings)
+    RegistryLift settings -> Just (raSigner settings)
     RegistryFold settings -> Just (rfSigner settings)
     RegistryReturn settings -> Just (rnSigner settings)
     _ -> Nothing

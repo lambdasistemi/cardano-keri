@@ -29,6 +29,7 @@ import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (
 import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..))
 import Cardano.KERI.Deployment.Registry.Return (ReturnEvent (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), textFields)
+import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec qualified as Claim
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, liveProvider, openerOver, runCaptured, withSetup, writerReading)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
@@ -293,6 +294,19 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                     }
                 golden "advance-refused" (actualOf [] outcome)
                 readIORef touched `shouldReturn` 0
+    describe "advance over a claim or a suspension, and lift" $ do
+        let receipted command state log' name = do
+                prepared <- Claim.prepare state Claim.claimedFirst
+                ran <- Claim.ranWith command Claim.plainly prepared log'
+                golden name (actualOf [] (Claim.ranCode ran, Claim.ranOut ran))
+        it "advance over a claim: its receipt and exit 0" $
+            receipted Claim.advanceCommand Claim.UnderClaim [Claim.first', Claim.second'] "advance-claim-success"
+        it "advance over a suspended checkpoint: the receipt of a client refusal, exit 10" $
+            receipted Claim.advanceCommand Claim.Suspended [Claim.first', Claim.second'] "advance-suspended-refused"
+        it "lift: its receipt and exit 0" $
+            receipted Claim.liftCommand Claim.Suspended [Claim.first', Claim.second'] "lift-success"
+        it "lift over a live checkpoint: the receipt of a client refusal, exit 10" $
+            receipted Claim.liftCommand Claim.Unclaimed [Claim.first'] "lift-refused"
     describe "a provider that cannot be reached inside the write is node-unavailable, exit 12, with a receipt" $ do
         let down = BackendReadFailure "connection refused"
             unreachable runtime = runtime{rtUtxosAt = \_ -> throwIO down, rtOutputs = \_ -> throwIO down, rtObserve = throwIO down}

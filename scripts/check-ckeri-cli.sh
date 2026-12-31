@@ -118,7 +118,7 @@ silent 10 registry return "${read_line[@]:2}" --state-token "$some_token" --blue
 
 # An address is no settings file's name: every command that reads a settings file refuses it, named by the variable or
 # reached through a link, and a request for help or for the version is answered all the same.
-settings_readers=(status checkpoint 'registry deploy' 'registry register' 'registry advance' 'registry fold'
+settings_readers=(status checkpoint 'registry deploy' 'registry register' 'registry advance' 'registry lift' 'registry fold'
   'registry return' 'registry overlay' 'registry rules-package' 'registry use' 'attestation publish' 'attestation mint'
   'attestation read' 'attestation burn' wallet 'wallet seal' 'wallet sign-tx' 'wallet bundle' 'wallet create'
   'wallet address' 'wallet local-overlay' 'wallet sign' 'wallet submit' 'wallet send')
@@ -369,7 +369,7 @@ fi
 
 # the four commands that act on a registry
 registry_flags=(registry state-token)
-for verb in register fold return advance; do
+for verb in register fold return advance lift; do
   verb_usage="$(registry_usage "$verb")"
   require_flags "$verb" "$verb_usage" "${provider_and_signer_flags[@]}" "${registry_flags[@]}"
   refuse_flags "$verb" "$verb_usage" "#621: a registry is its state token; nothing of a deployment is read from a file" "${retired_flags[@]}"
@@ -377,7 +377,7 @@ for verb in register fold return advance; do
 done
 # register takes the controller's export; the fold takes none (the booking attested the inception) and is told the requests it folds
 require_flags register "$(registry_usage register)" kli-export yes
-for verb in deploy fold return advance; do
+for verb in deploy fold return advance lift; do
   refuse_flags "$verb" "$(registry_usage "$verb")" "#713: only a booking asks" yes
 done
 refuse_flags fold "$(registry_usage fold)" "the booking attested the inception: the fold takes no export" kli-export
@@ -386,11 +386,12 @@ require_flags fold "$(registry_usage fold)" pending
 require_flags return "$(registry_usage return)" request
 refuse_flags return "$(registry_usage return)" "#351: the request holds the refund address and the amounts" kli-export refund tip deposit
 require_flags advance "$(registry_usage advance)" aid rotation-export
+require_flags lift "$(registry_usage lift)" aid rotation-export
 
 # #546, #553: the registry commands run on Koios (a URL and an optional token file, whose bytes are read by the transport) and sign with a wallet
 # vault, the recommended way, beside the key file and the address with a bundle that stay accepted; the descriptor is a command-line option alone, no
 # variable of ours carries it, and none offers a token by value
-for verb in deploy register fold return advance; do
+for verb in deploy register fold return advance lift; do
   usage="$(registry_usage "$verb")"
   has_flag koios-url "$usage"; has_flag koios-token-file "$usage"; has_flag network-time "$usage"
   has_flag signing-key-vault "$usage"; has_flag vault-identity "$usage"; has_flag passphrase-fd "$usage"
@@ -427,7 +428,7 @@ registry_refusal() {
     fold) verb_arguments=(--pending "$(printf 'a%.0s' {1..64})#0") ;;
     register) verb_arguments=(--kli-export "$unreadable/export") ;;
     return) verb_arguments=(--request "$(printf 'a%.0s' {1..64})#0") ;;
-    advance) verb_arguments=(--aid "$(printf 'E%.0s' {1..44})" --rotation-export "$unreadable/rotation") ;;
+    advance | lift) verb_arguments=(--aid "$(printf 'E%.0s' {1..44})" --rotation-export "$unreadable/rotation") ;;
   esac
   refused="$(cd "$outside" && timeout "$provider_wait" "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" \
     --state-token "$state_token" "${verb_arguments[@]}" "$@" 2>&1 </dev/null)" || status=$?
@@ -447,7 +448,7 @@ registry_refusal() {
     exit 1
   fi
 }
-for verb in register fold return advance; do
+for verb in register fold return advance lift; do
   # no signer, two signers, no provider (a token file does not stand for one), a node socket, a token by value, a record file
   registry_refusal "$verb" "no signer" --koios-url http://koios.invalid/api/v1
   registry_refusal "$verb" "--signing-key-vault FILE (recommended)" --koios-url http://koios.invalid/api/v1
@@ -468,7 +469,7 @@ for verb in register fold return advance; do
 done
 # a line with no registry is refused for it, naming the flag, before any file is read (a line with no blueprint is not refused by the packaged command: the variable CKERI_BLUEPRINT
 # it exports names one; the refusal that names the option and the variable is the unwrapped command's, checked by the deployment tests)
-for verb in register fold return advance; do
+for verb in register fold return advance lift; do
   refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --signing-key "$unreadable/key" \
     --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
   grep -qF -- "missing --state-token" <<<"$refused"
@@ -492,7 +493,7 @@ registry_verdict() {
     echo recognised
   fi
 }
-for verb in deploy register fold return advance; do
+for verb in deploy register fold return advance lift; do
   [[ "$(registry_verdict registry "$verb")" == recognised ]]
 done
 [[ "$(registry_verdict registry book)" == unrecognised ]]

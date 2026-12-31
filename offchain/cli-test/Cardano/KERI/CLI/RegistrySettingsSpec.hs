@@ -43,6 +43,14 @@ files = ["--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 deployFlags :: [String]
 deployFlags = ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000", "--max-equivocators", "1"]
 
+-- | The help page of a registry command says each of these, however it wraps them.
+helpSays :: String -> [String] -> IO ()
+helpSays verb sentences =
+    parsed ["registry", verb, "--help"] >>= \case
+        Right (RegistryHelp page) ->
+            forM_ sentences $ \sentence -> unwords (words page) `shouldSatisfy` isInfixOf (unwords (words sentence))
+        _ -> expectationFailure "not a help page"
+
 parsed :: [String] -> IO (Either String Instructions)
 parsed args = either (Left . unlines . registryRefusalLines) Right <$> parseInstructionsFor args
 
@@ -125,6 +133,29 @@ spec = describe "#621 the settings of each registry command, from the line the s
                 _ -> expectationFailure "not an advance"
             refused (line ["--rotation-export", "rotation.cesr"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
             refused (line ["--aid", "Dexample"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --rotation-export")
+    describe "registry lift" $ do
+        it "gives the identifier and the rotation export, and refuses either missing" $ do
+            let line extra = ["registry", "lift"] <> signedBy <> files <> extra
+            parsed (line ["--aid", "Dexample", "--rotation-export", "rotation.cesr"]) >>= \case
+                Right (RegistryLift s) -> (raAid s, raRotationExport s) `shouldBe` ("Dexample", "rotation.cesr")
+                _ -> expectationFailure "not a lift"
+            refused (line ["--rotation-export", "rotation.cesr"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
+            refused (line ["--aid", "Dexample"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --rotation-export")
+        it "has a help page that says what it does, what each option is, and an example" $
+            helpSays
+                "lift"
+                [ "Lift a suspension with the rotation it was settled on, once that rotation has its receipts."
+                , "No other rotation can."
+                , "puts the freeze bond (5 ADA on a release registry) back into the checkpoint, and is paid the premium when the checkpoint's pool holds it. Anyone can do it, at any time."
+                , "the identifier whose checkpoint is suspended"
+                , "a KERI export that holds the rotation and its witnesses' receipts"
+                , "ckeri registry lift --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault"
+                ]
+    describe "what the help of registry advance says of a claim" $
+        it "says that an open claim is refuted, who is paid, and what to use on a suspended checkpoint" $
+            helpSays
+                "advance"
+                ["If a claim is open on the checkpoint, the advance refutes it, and the wallet that sends it is paid part of the claim's stake. On a suspended checkpoint use ckeri registry lift."]
     describe "registry fold" $
         it "collects every --pending in the order given, and none is an empty list: the fold then discovers the booked requests" $ do
             let line extra = ["registry", "fold"] <> signedBy <> files <> extra

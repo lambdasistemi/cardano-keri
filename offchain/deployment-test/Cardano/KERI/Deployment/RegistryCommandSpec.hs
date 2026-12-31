@@ -1504,7 +1504,7 @@ commandsReadingSettings =
     [(line, True) | line <- [["status"], ["checkpoint"]] <> [["registry", verb] | verb <- registryVerbs] <> [["attestation", verb] | verb <- ["publish", "mint", "read", "burn"]]]
         <> [(line, False) | line <- ["wallet"] : [["wallet", verb] | verb <- ["seal", "sign-tx", "bundle", "create", "address", "local-overlay", "sign", "submit", "send", "balance"]]]
   where
-    registryVerbs = ["deploy", "register", "advance", "fold", "return", "overlay", "rules-package", "use"]
+    registryVerbs = ["deploy", "register", "advance", "lift", "fold", "return", "overlay", "rules-package", "use"]
 
 -- | Where a settings file's name comes from: the line, the variable, or a link that leads to it.
 data NamePlace = ByFlag | ByVariable | ByLink | ByLinkFromVariable | ByDefaultLink | ByTwoLinks

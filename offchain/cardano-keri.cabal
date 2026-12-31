@@ -439,6 +439,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Common
     Cardano.KERI.Deployment.Registry.Command.Deploy
     Cardano.KERI.Deployment.Registry.Command.Fold
+    Cardano.KERI.Deployment.Registry.Command.Lift
     Cardano.KERI.Deployment.Registry.Command.Line
     Cardano.KERI.Deployment.Registry.Command.Overlay
     Cardano.KERI.Deployment.Registry.Command.Read
@@ -574,6 +575,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryAdvanceClaimSpec
     Cardano.KERI.Deployment.RegistryAdvanceEnoughSpec
     Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
+    Cardano.KERI.Deployment.RegistryAdvanceNoticeSpec
     Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
     Cardano.KERI.Deployment.RegistryAdvanceSpec
     Cardano.KERI.Deployment.RegistryApplicationSpec
@@ -608,6 +610,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryLedgerCommandSpec
     Cardano.KERI.Deployment.RegistryLedgerRefusalSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
+    Cardano.KERI.Deployment.RegistryLiftCommandSpec
     Cardano.KERI.Deployment.RegistryLiftSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec

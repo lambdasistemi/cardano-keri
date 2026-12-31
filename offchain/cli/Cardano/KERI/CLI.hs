@@ -128,7 +128,7 @@ instance Opt.HasParser Instructions where
                     (Opt.checkMapIO (\() -> pure (Left "ckeri wallet is run by the wallet library before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "registry"
-                    "Operate a registry: deploy, register, advance, fold, return, overlay, rules-package, use; each is read by Singular's reader, see ckeri registry <command>"
+                    "Operate a registry: deploy, register, advance, lift, fold, return, overlay, rules-package, use; each is read by Singular's reader, see ckeri registry <command>"
                     (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "attestation"
@@ -176,7 +176,7 @@ dieConcisely message = do
     exitFailure
 
 {- | The one entry that reads a command line into 'Instructions', shared by the shipped command and the tests. A line of
-the five registry commands (@registry deploy|register|advance|fold|return@) is read by Singular's reader with ckeri's
+the five registry commands (@registry deploy|register|advance|lift|fold|return@) is read by Singular's reader with ckeri's
 declaration, outside opt-env-conf: its refusal comes back as one error carrying the text the reader prints, behind the program
 name, with the usage and the hint. Every other line is read by 'readByOptEnvConf', a refusal ckeri says itself carried the same way.
 -}
@@ -387,6 +387,7 @@ registryInstructions environment args request = case request of
         DeploySettingsOf s -> RegistryDeploy s
         RegisterSettingsOf s -> RegistryRegister s
         AdvanceSettingsOf s -> RegistryAdvance s
+        LiftSettingsOf s -> RegistryLift s
         FoldSettingsOf s -> RegistryFold s
         ReturnSettingsOf s -> RegistryReturn s
         PublishSettingsOf s -> AttestationPublish s

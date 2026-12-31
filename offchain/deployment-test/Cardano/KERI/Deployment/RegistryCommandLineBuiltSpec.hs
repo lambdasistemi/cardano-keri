@@ -63,6 +63,7 @@ commands =
     [ Command "deploy" (\d -> signerIn d <> provider <> ["--blueprint", "b.json", "--registration-cost", "1", "--minimum-tip", "1", "--process-time", "1", "--booking-width", "1", "--max-equivocators", "1"])
     , Command "register" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--kli-export", "e.cesr"])
     , Command "advance" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--aid", "Dexample", "--rotation-export", "r.cesr"])
+    , Command "lift" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--aid", "Dexample", "--rotation-export", "r.cesr"])
     , foldCommand
     , Command "return" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--request", concat (replicate 32 "aa") <> "#0"])
     ]
@@ -81,6 +82,7 @@ verbOf command = case commandName command of
     "deploy" -> Deploy
     "register" -> Register
     "advance" -> Advance
+    "lift" -> Lift
     "fold" -> Fold
     _ -> Return
 

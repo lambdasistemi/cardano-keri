@@ -217,6 +217,7 @@ attemptRows kind attempt@(Attempt txId status) = case status of
   where
     receiptOutput = \case
         "fold" -> "checkpoint-output"
+        "lift" -> "checkpoint-output"
         "return" -> "refund-output"
         "booking" -> "booking-output"
         other -> other <> "-output"

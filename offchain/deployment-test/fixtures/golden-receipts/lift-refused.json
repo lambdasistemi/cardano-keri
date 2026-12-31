@@ -1,0 +1,8 @@
+{
+    "exit": 10,
+    "receipt": {
+        "command": "registry lift",
+        "outcome": "client-refusal",
+        "reason": "ckeri: registry lift refused by the command, before any transaction: not-suspended: there is nothing to lift: the status of EMLee-DkEc6z0aFQeWQtzfhQ0_sRsg-8QyZrOP2f0wwy is checkpoint-live\nnothing was submitted; nothing was spent\nthe checkpoint output is where it was\n"
+    }
+}

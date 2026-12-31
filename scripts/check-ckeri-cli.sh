@@ -333,7 +333,7 @@ done
 
 # #351, read by Singular's reader since #621: the registry group. A line that lacks something is refused for what it lacks and prints its usage, so the
 # usage of a verb is read from such a line: the flags it prints are the flags the reader takes. `registry deploy` names every option of the terms and of the
-# provider; the four commands that act on a registry name it by its state token or its address, and offer nothing that means a store, a manifest, a node
+# provider; the five commands that act on a registry name it by its state token or its address, and offer nothing that means a store, a manifest, a node
 # socket, a record file or cardano-cli.
 "$ckeri" --help | grep -q "registry"
 registry_usage() { "$ckeri" registry "$1" 2>&1 </dev/null || true; }
@@ -367,7 +367,7 @@ if grep -q 'CKERI_CARDANO_CLI\|CKERI_STORE\|CKERI_MANIFEST' <<<"$registry_deploy
   echo 'registry deploy usage offers a retired variable (#351)' >&2; exit 1
 fi
 
-# the four commands that act on a registry
+# the five commands that act on a registry
 registry_flags=(registry state-token)
 for verb in register fold return advance lift; do
   verb_usage="$(registry_usage "$verb")"

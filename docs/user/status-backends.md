@@ -101,15 +101,17 @@ While a claim is open, content the checkpoint anchors is judged as for the ordin
 Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) say how a claim ends and what each ending pays; a registry sets its own window and amounts, and [these are the release's](../design/checkpoint-freshness.md#the-suspension-claim-at-release-values). A claim can also be opened on a rotation that has all its receipts, because the contract does not check that they are missing; it still has to be answered.
 
 !!! warning "Use a `ckeri` that has `registry lift`"
-    The steps below are for a `ckeri` later than release 0.15.0. In 0.15.0 `ckeri registry advance` says nothing of a claim, and on a suspended checkpoint it lifts the suspension and takes the freeze bond from your wallet. A claim can settle between your read and your advance. So send with the program you read the status with, after `ckeri registry lift --help` has answered, and with the same provider, blueprint and registry. The variables in the commands are the ones [the journey page](registry-journey.md#prepare-a-test-chain-and-identity) sets.
+    The steps below are for a `ckeri` later than release 0.15.0. In 0.15.0 `ckeri registry advance` says nothing of a claim, and on a suspended checkpoint it lifts the suspension and takes the freeze bond from your wallet. A claim can settle between your read and your advance. So before you send anything run `"$ckeri" registry lift --help`, with the same `$ckeri` as in the commands below, and go on only when it prints the help of `registry lift` itself. Read the status with that program too, and keep the same provider, blueprint and registry. The variables in the commands are the ones [the journey page](registry-journey.md#prepare-a-test-chain-and-identity) sets.
 
 **While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on anyone can send a settlement, which suspends the checkpoint. Until one is on the chain you may still be in time.
 
-**First look at whose rotation is claimed.** If you control the identifier and the claimed rotation is not yours, somebody signed it with the keys your checkpoint commits as next. Treat those keys as compromised.
+**First look at whose rotation is claimed.** The status shows its sequence number only. If your own log has no rotation at that number, it is not yours. If it has one, the claim can still be on another event with the same number: `ckeri registry advance` compares them, and refuses with `rotation-is-another`.
 
-With one signing key, the advance that refutes the claim makes that key your current one. You then need a second rotation and a second advance, and each rotation must commit a new key that was never used or committed before.
+**The claimed rotation is yours,** or you relay somebody's confirmed rotation: one advance answers the claim. Send it now.
 
-- **There is time before `settle-from:`.** Have the second rotation confirmed by your witnesses before you send the first advance.
+**You control the identifier and the claimed rotation is not yours:** somebody signed it with the keys your checkpoint commits as next. Treat those keys as compromised. With one signing key, the advance that refutes the claim makes that key your current one, so you need a second rotation and a second advance. Each rotation must commit a new key that was never used or committed before. Collect the confirmations of the first rotation before anything else; the time left decides only whether you wait for those of the second:
+
+- **There is time before `settle-from:`.** Have both rotations confirmed, then send the first advance and after it the second.
 - **A settlement is close, or already possible.** Send the first advance at once, and the second as soon as it is confirmed.
 
 [The key for your next rotation is stolen](../design/key-compromise.md#the-key-for-your-next-rotation-is-stolen) has all the steps. They are written for one key; with several, what a thief can do depends on how many of the committed keys they hold and which keys your rotation installs.
@@ -136,14 +138,17 @@ With a rotation of the last two rows you cannot end that claim. It stays open un
 
 **When the status is `checkpoint-suspended`,** `ckeri registry advance` refuses and names the other command. Only the settled rotation lifts the suspension, once it has its receipts; no other one can. There is no time limit, and anyone can do it. The wallet that sends it puts the freeze bond back into the checkpoint, and is paid the premium when the checkpoint's pool covers it.
 
-If you control the identifier and the settled rotation is not yours, do not lift: a lift makes that rotation's keys the keys of your checkpoint.
+If you control the identifier, lift with an export of your own log: the command compares the settled rotation with it, number and event, and refuses when your log does not hold it. Do not go looking for a settled rotation you do not recognise: a lift makes its keys the keys of your checkpoint.
 
 ```
 "$ckeri" registry lift "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
   --aid "$AID" --rotation-export rotation.cesr 3<"$ALICE_PASSPHRASE_FILE"
 ```
 
-Once a false claim is settled, no rotation of yours brings the checkpoint back. It stays suspended for good, unless the rotation the claim names is confirmed one day or the checkpoint is convicted.
+What a settled claim means for you depends on the rotation it names:
+
+- **Your own rotation.** Once you have its receipts, you can lift at once, also when the claim was false because the receipts were there all along.
+- **A rotation that is not yours.** No different rotation lifts the suspension. The checkpoint stays suspended for good, unless the rotation the claim names is confirmed one day or the checkpoint is convicted.
 
 The repository's end-to-end tests run the two commands on a local test chain, with a local Koios-compatible provider: `advance` over a claim, with a key file and with a vault, and `lift` over a suspension, staged and signed outside the run. Neither command has been run against a claim or a suspension on a public test network.
 

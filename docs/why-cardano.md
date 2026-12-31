@@ -76,7 +76,7 @@ evidence decides which keys the checkpoint holds next. What a submitter does
 choose is money: who receives a premium or a freeze bond, and, for whoever pays
 a registration, its refund address and its pool. Registration, rotation, the poison
 declaration (the owner's own lock on the checkpoint), the freeze, the top-up,
-and the conviction
+the claim and its settlement, and the conviction
 are each open to any submitter, and in each case the evidence decides the
 key state — not the relayer, and not any operator. If one relayer refuses,
 anyone else may.

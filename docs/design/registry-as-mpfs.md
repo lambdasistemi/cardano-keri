@@ -206,7 +206,7 @@ generation are on [the identities of this generation](../architecture/registry-i
 
 The application address holds only configuration records and requests. A
 delivered checkpoint lives at the checkpoint validator's own address, where its
-lifecycle (advance, conviction, freeze, top-up in the source tree; the model adds poison, which has no spend arm yet) spends it as the
+lifecycle (advance, conviction, freeze, top-up and the steps of a claim in the source tree; the model adds poison, which has no spend arm yet) spends it as the
 checkpoint and economic models state; the application never spends it. The one
 exception is the convicted checkpoint's output, which a conviction leaves there: only a termination
 booking releases it, as the next section shows.
@@ -331,7 +331,7 @@ flowchart LR
   Book -->|by the deadline| Fold[Fold: delivers the committed holding, exactly the deposit; donation covers the registration cost]
   Book -->|from the deadline| Return[Return: refund address paid all but the tip]
   Fold --> Checkpoint[Genuine checkpoint at the checkpoint validator]
-  Checkpoint --> Lifecycle[Advance, conviction, freeze, top-up by the checkpoint validator; poison is modelled, no spend arm yet]
+  Checkpoint --> Lifecycle[Advance, conviction, freeze, top-up and a claim by the checkpoint validator; poison is modelled, no spend arm yet]
 ```
 
 ### Making a convicted checkpoint's key terminal

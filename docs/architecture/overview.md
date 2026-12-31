@@ -194,7 +194,7 @@ forges nothing.
 
 ## Transaction architecture
 
-The checkpoint is intentionally small. In the release the heavy KERI verification runs in minting policies, not in the checkpoint validator: the fact policy and the change policy for an advance or a freeze, and the claim policy for a claim. The checkpoint validator requires the attestation in the same transaction's mint field ([The identities of this generation](registry-identities.md)). In version 1 (history) it ran in operation-specific observer reference scripts:
+The checkpoint is intentionally small. In the release the heavy KERI verification runs in minting policies, not in the checkpoint validator: the fact policy and the change policy for an advance or a freeze, and the fact policy and the claim policy for a claim. The checkpoint validator requires the attestation in the same transaction's mint field ([The identities of this generation](registry-identities.md)). In version 1 (history) it ran in operation-specific observer reference scripts:
 
 ```mermaid
 ---

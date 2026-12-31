@@ -52,7 +52,7 @@ funds — are value, not fields. The version 2 datum is written by the validator
 | Operation | Version 1 (history) | In the release |
 |---|---|---|
 | Register | Creates a bonded checkpoint at sequence zero. No uniqueness rule | A registry request: absence proof, insert and checkpoint mint together; no second first-registration |
-| Advance | Applies one genuine witnessed rotation | The rotation selects a bond option. If the pool covers it, the premium `P` goes to the address the submitter names. Otherwise the rotation is unpaid. The refund address stays fixed. On a claimed or suspended checkpoint it also refutes the claim or lifts the suspension. |
+| Advance | Applies one genuine witnessed rotation | The rotation selects a bond option. If the pool covers it, the premium `P` goes to the address the submitter names. Otherwise no premium is paid. The refund address stays fixed. On a claimed or suspended checkpoint it also refutes the claim or lifts the suspension; a refutation pays that address the refuter's share of the stake, whatever the pool holds. |
 | Close | Current controllers burn the token and take the refund | **Gone.** There is no owner exit: a checkpoint is alive until it is convicted |
 | Freeze | Moves a lagging checkpoint to ARMED for the response window | With a short pool, a successful freeze pays `B` to the address named in the action. The datum sets only its frozen bit to true and keeps the old keys. |
 | ClaimFreeze / thaw | Pays the recorded hunter after the deadline; thaw re-posts `B` | **Gone.** A freeze takes `B` at once: no response window and no thaw |
@@ -178,7 +178,7 @@ A rotation advances the checkpoint when it is for a later sequence number, revea
   when the pool covers it. An unpaid rotation is still a valid rotation: no rotation requires the pool to cover the premium;
 - in the model, the **poison cleared**, unconditionally (the release has no poison).
 
-On a claimed or suspended checkpoint the same advance refutes the claim or lifts the suspension; whoever lifts puts the freeze bond back, with no signature of the owner ([suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint)).
+On a claimed or suspended checkpoint only certain rotations are accepted: the claimed rotation or an earlier one refutes the claim, and only the settled rotation, keeping the bond option, lifts the suspension; whoever lifts puts the freeze bond back, with no signature of the owner ([suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint), [the claim as the checkpoint enforces it](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it)).
 
 A `deposit` travels in **a message signed by the keys of the epoch the rotation
 opens**. A relayer landing the owner's public rotation therefore
@@ -285,7 +285,7 @@ Freeze survives, with a different job. It is not a punishment for lag — the
 party who can prove a later rotation, confirmed by enough of the former witnesses as a freeze requires, can simply **land** it, which leaves the checkpoint fresh and costs the owner at most the premium from the pool, so paying for the
 freeze instead would pay for the harmful move.
 
-Instead a hunter freezes only when the owner's **pool is short** and the checkpoint is neither frozen nor poisoned and carries no claim: the hunter presents a later witnessed rotation with a freeze attestation for the spent checkpoint, and `B` goes to the payee the freeze names. The datum changes only its frozen bit to true, so the old keys stay. A depositing rotation clears the bit and restores `B`. A freeze has no deadline and no thaw window: the owner comes back by
+Instead a hunter freezes only when the owner's **pool is short** and the checkpoint is neither frozen nor poisoned, with no claim open or settled on it: the hunter presents a later witnessed rotation with a freeze attestation for the spent checkpoint, and `B` goes to the payee the freeze names. The datum changes only its frozen bit to true, so the old keys stay. A depositing rotation clears the bit and restores `B`. A freeze has no deadline and no thaw window: the owner comes back by
 a rotation with `deposit`, which restores `B`.
 
 A freeze has no ARMED, no FROZEN role address, no recorded hunter in the datum, and

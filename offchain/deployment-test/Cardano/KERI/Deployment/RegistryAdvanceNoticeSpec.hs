@@ -12,7 +12,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceNoticeSpec (spec) where
 
 import Cardano.KERI.AID.Release (ClaimTerms (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec hiding (spec)
@@ -21,7 +21,9 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
 import Cardano.KERI.Deployment.RegistryVaultSpec (keyA, rightPassphrase, sealed, vaultFileIn)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Address (Addr)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text qualified as T
@@ -71,15 +73,25 @@ paysWhatItSays prepared premium = do
     movedPayee moved `shouldBe` (walletAddress, 8_800_000 + premium)
     movedDonation moved `shouldBe` 13_200_000
 
--- | An advance over a claim that did not settle: nothing of the claim is said after it.
-stopped :: (Prepared -> RegistryRuntime -> RegistryRuntime) -> IO ()
+{- | An advance over a claim that did not settle: nothing of the claim is said after it. Given back are the run and the
+number of transactions handed to the node, by which each example names the stop it injected.
+-}
+stopped :: (Prepared -> RegistryRuntime -> RegistryRuntime) -> IO (Ran, Int)
 stopped over = do
     prepared <- prepare UnderClaim claimedFirst
-    ran <- ranWith advanceCommand plainly{runOver = over prepared} prepared [first']
-    ranCode ran `shouldNotBe` ExitSuccess
+    handed <- newIORef 0
+    ran <- ranWith advanceCommand plainly{runOver = counting handed . over prepared} prepared [first']
     filter (/= signerAsked) (saidOf ran) `shouldBe` notices claimant
     -- the four lines are the last that speak of the claim or of a key
     filter ("rotate again" `isInfixOf`) (lines (ranSaid ran)) `shouldBe` drop 3 (notices claimant)
+    (,) ran <$> readIORef handed
+
+-- | The same runtime, counting the transactions it is handed to submit.
+counting :: IORef Int -> RegistryRuntime -> RegistryRuntime
+counting handed runtime =
+    runtime{rtTransactions = transactions{trSubmit = \tx -> modifyIORef' handed (+ 1) >> trSubmit transactions tx}}
+  where
+    transactions = rtTransactions runtime
 
 spec :: Spec
 spec = describe "what the registry advance command says over an open claim" $ do
@@ -93,10 +105,14 @@ spec = describe "what the registry advance command says over an open claim" $ do
             refutes claimant claimedFirst plainly{runSigner = SignerVault vault Nothing Nothing (Just (DevelopmentPassphrase rightPassphrase))}
     it "says the same before it writes a bundle for an outside signer" $
         refutes claimant claimedFirst plainly{runSigner = SignerExternal (T.pack (renderAddress walletAddress)) "advance.bundle"}
-    it "says nothing more after the evaluation refuses the advance" $
-        stopped evaluationRefusing
-    it "says nothing more after a submission whose outcome is not known" $
-        stopped (const submissionUnknown)
+    it "says nothing more after the evaluation refuses the advance, of which nothing is handed to the node" $ do
+        (ran, handed) <- stopped evaluationRefusing
+        (ranCode ran, handed) `shouldBe` (ExitFailure 10, 0)
+        ranSaid ran `shouldContain` "refused by the local evaluation of the transaction"
+    it "says nothing more after the node takes the advance and its confirmation is lost" $ do
+        (ran, handed) <- stopped (const confirmationLost)
+        (ranCode ran, handed) `shouldBe` (ExitFailure 15, 1)
+        ranSaid ran `shouldContain` "waiting for its confirmation failed"
     it "says in its receipt the part of the stake and the premium it is paid, which are the coin of the payee's output" $ do
         prepared <- prepare UnderClaim claimedFirst
         paysWhatItSays prepared 2_000_000

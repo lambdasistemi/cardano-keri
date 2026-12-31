@@ -37,7 +37,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (
     plainly,
     ranWith,
     evaluationRefusing,
-    submissionUnknown,
+    confirmationLost,
     drained,
     advanceCommand,
     liftCommand,
@@ -462,10 +462,10 @@ evaluationRefusing prepared runtime =
     transactions = rtTransactions runtime
     refusing = Map.map (const (Left (UnknownTxIn (fst (preparedSpent prepared)))))
 
--- | A runtime that is handed the transaction and never says what became of it.
-submissionUnknown :: RegistryRuntime -> RegistryRuntime
-submissionUnknown runtime =
-    runtime{rtTransactions = (rtTransactions runtime){trSubmit = \_ -> throwIO (userError "the connection was reset")}}
+-- | A runtime whose node takes the transaction and whose wait for its confirmation then fails.
+confirmationLost :: RegistryRuntime -> RegistryRuntime
+confirmationLost runtime =
+    runtime{rtTransactions = (rtTransactions runtime){trObserve = \_ -> throwIO (userError "the connection was reset")}}
 
 {- | The same checkpoint with a pool below the premium: the output found holds the floor, the stake and one ada over,
 where the registry's premium is two.

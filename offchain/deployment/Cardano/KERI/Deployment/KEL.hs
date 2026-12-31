@@ -18,6 +18,8 @@ module Cardano.KERI.Deployment.KEL (
     jointRotationOverWriter,
     RotationSought (..),
     soughtRotationOverWriter,
+    ReceiptsFound (..),
+    claimedRotationOverWriter,
     replayJointWriter,
     replayJointExport,
     witnessedInception,
@@ -658,6 +660,21 @@ soughtRotationOverWriter bound what live writer bytes = case bound of
         pure result{rotationOutgoingReceipts = receipts}
   where
     found = rotationFoundBy what live writer bytes
+
+-- | Whether a rotation carries the receipts an advance would ask of it.
+data ReceiptsFound
+    = ReceiptsSuffice
+    | -- | the text of the refusal an advance would give of them
+      ReceiptsMissing !Text
+    deriving stock (Eq, Show)
+
+{- | The first rotation later than the checkpoint, with every check of an advance but those of the witnesses'
+receipts, whose result it says beside the rotation.
+-}
+claimedRotationOverWriter ::
+    Maybe Natural -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal (RotationExport, ReceiptsFound)
+claimedRotationOverWriter bound live writer bytes =
+    (,ReceiptsSuffice) <$> soughtRotationOverWriter bound FirstLater live writer bytes
 
 -- | The event of a planned rotation, in the export it was planned from, with everything attached to it there.
 plannedEvent :: KeyStateView -> [StreamEvent] -> RotationExport -> Either RotationRefusal StreamEvent

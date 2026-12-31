@@ -25,6 +25,7 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec qualified as RegistryBoo
 import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpec
 import Cardano.KERI.Deployment.RegistryChunkCertificateSpec qualified as RegistryChunkCertificateSpec
 import Cardano.KERI.Deployment.RegistryClaimRuleSpec qualified as RegistryClaimRuleSpec
+import Cardano.KERI.Deployment.RegistryClaimSpec qualified as RegistryClaimSpec
 import Cardano.KERI.Deployment.RegistryClaimValueTraceSpec qualified as RegistryClaimValueTraceSpec
 import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryCollateralSpec
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
@@ -66,6 +67,7 @@ import Cardano.KERI.Deployment.RegistryReturnCommandSpec qualified as RegistryRe
 import Cardano.KERI.Deployment.RegistryReturnSpec qualified as RegistryReturnSpec
 import Cardano.KERI.Deployment.RegistryScriptsSpec qualified as RegistryScriptsSpec
 import Cardano.KERI.Deployment.RegistrySessionReadsSpec qualified as RegistrySessionReadsSpec
+import Cardano.KERI.Deployment.RegistrySettleSpec qualified as RegistrySettleSpec
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
 import Cardano.KERI.Deployment.RegistryShownAddressSpec qualified as RegistryShownAddressSpec
 import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistrySingularSignerSpec
@@ -116,6 +118,8 @@ suite = hspec $ do
     RegistryAdvanceEnoughSpec.spec
     RegistryClaimRuleSpec.spec
     RegistryLiftSpec.spec
+    RegistryClaimSpec.spec
+    RegistrySettleSpec.spec
     RegistryAdvanceSpec.spec
     RegistryAdvanceSpec.boundSpec
     GleifRootSpec.spec
@@ -129,6 +133,7 @@ suite = hspec $ do
     RegistryRecordedWalletSpec.spec
     RegistrySessionReadsSpec.spec
     RegistryValidityEndSpec.spec
+    RegistryValidityEndSpec.readsSpec
     RegistryVaultDeployExpirySpec.spec
     RegistryVaultRecoverySpec.spec
     RegistryLedgerRefusalSpec.spec

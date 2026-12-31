@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (
     base,
     requestOf,
     rotates,
+    rotationOver,
     writtenBy,
 ) where
 

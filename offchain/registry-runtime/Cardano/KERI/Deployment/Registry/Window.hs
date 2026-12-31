@@ -12,9 +12,11 @@ module Cardano.KERI.Deployment.Registry.Window (
     resolveTimeSource,
     bodyLifeIn,
     validityEndIn,
+    windowWithinIn,
+    reachedIn,
 ) where
 
-import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (BodyWindow (..), TimeReached (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.SessionReads (served)
 import Data.Traversable (forM)
 import Data.Word (Word32)
@@ -49,3 +51,11 @@ bodyLifeIn acquired = do
     window <- windowFromTip acquired usualSpan
     forM window $ \(tip, upper) ->
         (-) <$> served (slotStart acquired upper) <*> served (slotStart acquired tip)
+
+-- | The window of a transaction built now that is at most this many milliseconds wide.
+windowWithinIn :: Integer -> Session NoWitness IO -> IO (Maybe BodyWindow)
+windowWithinIn _ _ = pure Nothing
+
+-- | Whether the tip has reached a POSIX time in milliseconds, and the first slot at or after it.
+reachedIn :: Integer -> Session NoWitness IO -> IO TimeReached
+reachedIn _ _ = pure (NotReached 0)

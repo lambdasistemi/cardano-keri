@@ -15,6 +15,11 @@ export function protectedTrace(template, name, opening, roster, rotations, bound
   table.inceptions[0].signed = signedForBooking(opening);
   table.inceptions[0].witnesses = roster.map(swap);
   table.rotations = rotations.map((event, index) => ({...table.rotations[index], signed: signedForBooking(event)}));
+  // These journeys compare nothing, and a system with a bound takes no sample comparison.
+  for (const [, local] of env) {
+    local.duplicityAt = [];
+    delete local.stated;
+  }
   const cells = template.cells.slice(0, rotations.length + 1).map(cell => ({name: cell.name, command: cell.command, params: first.params, env}));
   return {name, deployment: template.deployment, maxEquivocators: bound, cells};
 }

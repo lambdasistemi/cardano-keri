@@ -23,7 +23,7 @@ def forged := {seals with signatures := first.signatures}
 def augmented := signed {first.event with eventDigest := "augmented", keys := [1,3], threshold := .count 2} [1,3] [10]
 def weighted := signed {first.event with keys := [1,3], threshold := .weighted [[.key ⟨1,2⟩, .key ⟨1,2⟩]]} [1] [10]
 def badStructure := {seals with structureVerified := false}
-def nestedTip := hg.datum.tip KeyEncoding.symbolic 1
+def nestedTip := hg.datum.tip KeyEncoding.symbolic 1 .abandoned
 def wrongOutput := {obs with output.index := 1}
 def selective := {setup 11 with
   presentedSpend := fun _ _ => some obs
@@ -60,8 +60,8 @@ predicate('WrongTipAid','tip.aid == rival.event.aid','true','SUBJECT {tip with a
 predicate('WrongPosition','tip.sn == rival.event.sn','true','SUBJECT tip wrongSn',false);
 predicate('Identical','decide (tip.writer.eventDigest ≠ rival.event.eventDigest)','true','SUBJECT tip first',false);
 predicate('Seals','decide (tip.writer.eventDigest ≠ rival.event.eventDigest)','decide (tip.writer.nextKeys ≠ rival.event.nextKeys)','SUBJECT tip seals',true);
-predicate('PartialKeys','Duplicity.rotationValid previous rival','decide (tip.writer.keys = rival.event.keys) && Duplicity.rotationValid previous rival','spendReady alternative && SUBJECT tip alternative',true);
-predicate('OwnValidity','Duplicity.rotationValid previous rival','true','spendReady underSigned && SUBJECT tip underSigned',false);
+predicate('PartialKeys','tip.profile.rotation previous rival','decide (tip.writer.keys = rival.event.keys) && tip.profile.rotation previous rival','spendReady alternative && SUBJECT tip alternative',true);
+predicate('OwnValidity','tip.profile.rotation previous rival','true','spendReady underSigned && SUBJECT tip underSigned',false);
 const prior='bookingOrigin.inception.predecessor';
 function rotation(id, name, old, next, event, expected) {
   check(id,'Duplicity',name,old,next,`SUBJECT ${prior} ${event}`,expected);
@@ -94,11 +94,11 @@ data('MatchSeals','KeyReads.matchesDatum','decide (tip.writer = event)','true','
 for(const [id,field] of [['NestedCurrent','curThreshold'],['NestedNext','nextThreshold']]) {
   const old=field==='curThreshold'?'encoding.key, e.threshold':'encoding.commitment,\n      e.nextThreshold';
   const next=old.replace(/e\.(nextThreshold|threshold)$/,'.count 1');
-  data(id,'WriterDatum.tip',old,next,'KeyReads.symbolic.matchesDatum 11 1 hg.datum (SUBJECT hg.datum KeyEncoding.symbolic 1)',true);
+  data(id,'WriterDatum.tip',old,next,'KeyReads.symbolic.matchesDatum 11 1 hg.datum (SUBJECT hg.datum KeyEncoding.symbolic 1 .abandoned)',true);
 }
 check('MintAtUse','Checkpoint','Env.convictionSpend','.filter env.attestationMinted','','(SUBJECT selective 1 1).isSome',false);
 check('PresentedOutput','Checkpoint','Env.convictionSpend','(env.presentedSpend epoch sn)','((env.presentedSpend epoch sn).map (fun o => {o with output.index := 1}))','decide (SUBJECT (env 11) 1 1 = some ⟨⟨105, 0⟩, Fixtures.comparison 11 1 1⟩)',true);
-predicate('AugmentedKeys','Duplicity.rotationValid previous rival','decide (rival.event.keys.length = tip.writer.keys.length) && Duplicity.rotationValid previous rival','spendReady augmented && SUBJECT tip augmented',true);
+predicate('AugmentedKeys','tip.profile.rotation previous rival','decide (rival.event.keys.length = tip.writer.keys.length) && tip.profile.rotation previous rival','spendReady augmented && SUBJECT tip augmented',true);
 rotation('WeightedQuorum','signingValid','signed.event.threshold.satisfied signed.event.keys signers','true','weighted',false);
 check('UnsoundSpend','Checkpoint','stepFn','env.acceptsRival l.epoch l.sn = true','(env.comparison l.epoch l.sn).isSome = true','(SUBJECT p (spendEnv underSigned 11) (.convict 7 (pledge underSigned)) 5 (.checkpointLive rotatedLive)).isSome',false);
 // A bad constructor alone would leave the existential free to choose another

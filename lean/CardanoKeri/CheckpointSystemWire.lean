@@ -76,9 +76,15 @@ def originJson (environment : CardanoKeri.Registry.TraceWire.EnvTable) (origin :
     ("token", toJson origin.token), ("registrationRef", toJson origin.registrationRef),
     ("carrierRef", toJson origin.carrierRef), ("inception", toJson origin.inception)]
 
+/-- The registry's bound, written only for a system that has one. -/
+def boundFields (machine : Machine) : List (String × Json) :=
+  match machine.certified.state.witnessProfile with
+  | .abandoned => []
+  | .joint policy => [("maxEquivocators", toJson policy.maxEquivocators)]
+
 def stateJson (machine : Machine) : Json :=
   let s := machine.certified.state
-  Json.mkObj [("deployment", toJson s.deployment),
+  Json.mkObj ([("deployment", toJson s.deployment),
     ("commitments", Json.arr (((machine.commitments.mergeSort (· ≤ ·)).filterMap s.commitments).map toJson).toArray),
     ("aids", Json.arr (machine.contexts.map fun (aid, environment) => Json.mkObj [
     ("aid", toJson aid), ("leaf", toJson (s.leaves aid)), ("state", toJson (s.states aid)),
@@ -90,14 +96,14 @@ def stateJson (machine : Machine) : Json :=
       | some association => Json.mkObj [
         ("origin", originJson environment association.origin), ("keyState", toJson association.keyState),
         ("reference", toJson association.reference), ("entry", toJson association.entry),
-        ("booked", toJson association.booked)])]).toArray)]
+        ("booked", toJson association.booked)])]).toArray)] ++ boundFields machine)
 
 /-- Each row supplies the evidence of one identifier. An unlisted identity has
 no witnessed rotation, deposit signature, poison quorum or conviction pair. -/
 abbrev EvidenceTable := List (AID × EnvTable)
 
 def evidenceFor (table : EvidenceTable) (aid : AID) : Env :=
-  ((table.lookup aid).getD ⟨[], [], [], [], {}⟩).toEnv aid
+  ((table.lookup aid).getD ⟨[], [], [], [], {}, []⟩).toEnv aid
 
 def cell (name : String) (p : Params) (table : EvidenceTable) (machine : Machine)
     (command : Command) : Json × Machine :=

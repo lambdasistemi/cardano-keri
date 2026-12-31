@@ -5,7 +5,7 @@ open CardanoKeri CardanoKeri.Checkpoint CardanoKeri.Checkpoint.TraceWire
 
 private def registered (codes : List (Nat × String)) (digests : List (Duplicity.Content × Nat)) :=
   let writers := {WriterTable.fixture 11 711 [] with prefixes := some ⟨codes, digests⟩}
-  let table : EnvTable := ⟨[], [], [], [], writers⟩
+  let table : EnvTable := ⟨[], [], [], [], writers, []⟩
   ((table.toEnv 11).initialHistory 11 (some 711)).isSome
 
 private def body := (Duplicity.writerFixture 11 0 .inception).event

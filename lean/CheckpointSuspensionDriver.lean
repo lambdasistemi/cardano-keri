@@ -7,7 +7,9 @@ and the consumers' predicates; the rows only choose the inputs.
 
 The first row carries the parameters. A `step` row attempts one action on the
 state its history replays to, and `result` is `null` when the machine refuses
-it. A `read` row observes the state at a slot. A `joint` row evaluates the
+it. A step that advances also says in `confirmed`
+the number it advances to and the digest of the confirmation its scenario has at
+that number, or null when the scenario has none. A `read` row observes the state at a slot. A `joint` row evaluates the
 receipt reading on its own. A `replay` row says whether a whole history is
 accepted.
 
@@ -61,49 +63,48 @@ def specs : List (String × Spec) :=
   rows "unsigned" [.step { signature := false } booked 2 (.suspend first 4)] ++
   rows "uncommitted" [.step { commitment := false } booked 2 (.suspend first 4)] ++
   rows "followingUnread" [.step { following := false } booked 2 (.suspend first 4)] ++
-  rows "earlierRefutation" [
+  rows "reusedKeysRefutation" [
     .step reusedKeys booked 2 (.suspend second 4),
     .step reusedKeys reusedClaim 3 (.refute second 2),
     .step reusedKeys reusedClaim 3 (.base (.rotate 4 .keep 2)),
-    .step reusedKeys reusedClaim 3 (.refuteEarlier first 2),
-    .step reusedKeys reusedClaim 8 (.refuteEarlier first 2),
-    .step reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2)]) 10 .settle,
-    .read reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2), (4, .suspend second 4),
+    .step reusedKeys reusedClaim 3 (.refute first 2),
+    .step reusedKeys reusedClaim 8 (.refute first 2),
+    .step reusedKeys (reusedClaim ++ [(3, .refute first 2)]) 10 .settle,
+    .read reusedKeys (reusedClaim ++ [(3, .refute first 2), (4, .suspend second 4),
       (7, .settle)]) 7] ++
-  rows "earlierRefused" [
-    .step { reused := true, receipts := none } reusedClaim 9 (.refuteEarlier first 2),
-    .step { reused := true, receipts := some 9 } reusedClaim 8 (.refuteEarlier first 2),
-    .step { reused := true, receipts := some 9 } reusedClaim 9 (.refuteEarlier first 2),
-    .step { reused := true, digest := 21 } reusedClaim 3 (.refuteEarlier first 2),
-    .step { reused := true, mint := false } reusedClaim 9 (.refuteEarlier first 2),
-    .step reusedKeys reusedClaim 3 (.refuteEarlier second 2),
-    .step healthy claimed 3 (.refuteEarlier rival 2),
-    .step reusedKeys booked 3 (.refuteEarlier first 2),
-    .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.refuteEarlier first 2),
-    -- After settlement the earlier rotation serves no other action either.
+  rows "reusedKeysRefused" [
+    .step { reused := true, receipts := none } reusedClaim 9 (.refute first 2),
+    .step { reused := true, receipts := some 9 } reusedClaim 8 (.refute first 2),
+    .step { reused := true, receipts := some 9 } reusedClaim 9 (.refute first 2),
+    .step { reused := true, digest := 21 } reusedClaim 3 (.refute first 2),
+    .step { reused := true, mint := false } reusedClaim 9 (.refute first 2),
+    .step reusedKeys reusedClaim 3 (.refute second 2),
+    .step healthy claimed 3 (.refute rival 2),
+    .step reusedKeys booked 3 (.refute first 2),
+    .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.refute first 2),
+    -- After settlement the unclaimed rotation serves no other action either.
     .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (rotate2 2),
     .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.lift first 2),
     .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.lift second 2),
-    -- The interval is strict at the tip, and closed to a confirmed rotation above the claim.
-    .step { permissive := true } claimed 3 (.refuteEarlier ⟨0, 20⟩ 2),
-    .step { permissive := true } claimed 3 (.refuteEarlier ⟨3, 30⟩ 2),
-    -- Without its quorum the earlier rotation leaves the reused claim to settle.
+    -- Refused at the tip's number; a confirmed rotation past the claimed one refutes.
+    .step { permissive := true } claimed 3 (.refute ⟨0, 20⟩ 2),
+    .step { permissive := true } claimed 3 (.refute ⟨3, 30⟩ 2),
+    -- Without its quorum the rotation at 2 leaves the reused claim to settle.
     .step { reused := true, receipts := none } reusedClaim 5 .settle,
-    -- At the claimed sequence number, with its own mint and confirmation.
-    .step { digest := 21 } claimed 3 (.refuteEarlier rival 2),
-    -- An unsigned and an uncommitted earlier event, everything else valid.
-    .step { reused := true, digest := 11 } reusedClaim 3 (.refuteEarlier unsignedAtOne 2),
-    .step { reused := true, digest := 12 } reusedClaim 3 (.refuteEarlier uncommittedAtOne 2)] ++
-  rows "earlierRefutation" [
-    .step { reused := true, digest := 10 } reusedClaim 3 (.refuteEarlier forkAtOne 2),
+    -- A confirmed sibling at the claimed number refutes it.
+    .step { digest := 21 } claimed 3 (.refute rival 2),
+    -- An unsigned and an uncommitted rotation, everything else valid.
+    .step { reused := true, digest := 11 } reusedClaim 3 (.refute unsignedAtOne 2),
+    .step { reused := true, digest := 12 } reusedClaim 3 (.refute uncommittedAtOne 2)] ++
+  rows "reusedKeysRefutation" [
+    .step { reused := true, digest := 10 } reusedClaim 3 (.refute forkAtOne 2),
     -- A colluding quorum receipts a fork below an honest claim: it takes the
-    -- stake, where a refutation and an advance with it are refused.
-    .step { digest := 10 } claimed 3 (.refuteEarlier forkAtOne 2),
+    -- stake, by a refutation or by an advance.
     .step { digest := 10 } claimed 3 (.refute forkAtOne 2),
     .step { digest := 10 } claimed 3 (.base (.rotate 1 .keep 2)),
     .step { digest := 10 } booked 3 (.base (.rotate 1 .keep 2))] ++
-  rows "earlierSelfRefutation" [
-    .step reusedKeys reusedClaim 3 (.refuteEarlier first 4),
+  rows "reusedKeysSelfRefutation" [
+    .step reusedKeys reusedClaim 3 (.refute first 4),
     .step reusedKeys booked 3 (rotate2 4)] ++
   rows "stake" [.read healthy claimed 2] ++
   rows "keys" [
@@ -118,9 +119,13 @@ def specs : List (String × Spec) :=
   rows "selfRefutation" [
     .step healthy claimed 3 (.refute first 4), .step healthy claimed 3 (rotate2 4),
     .step healthy booked 3 (rotate2 4)] ++
-  rows "wrongAdvance" [
+  rows "anyNumberAdvance" [
     .step healthy claimed 3 (.base (.rotate 3 .keep 2)),
     .step { digest := 21 } claimed 3 (rotate2 2)] ++
+  rows "wrongAdvance" [
+    .step { permissive := true } claimed 3 (.base (.rotate 0 .keep 2)),
+    .step missing claimed 9 (rotate2 2), .step { mint := false } claimed 9 (rotate2 2),
+    .step healthy claimed 3 (.base (.rotate 5 .keep 2))] ++
   rows "wrongRefutation" [
     .step healthy claimed 3 (.refute rival 2), .step { digest := 21 } claimed 3 (.refute first 2),
     .step missing claimed 9 (.refute first 2), .step { mint := false } claimed 9 (.refute first 2)] ++
@@ -165,7 +170,7 @@ def specs : List (String × Spec) :=
     .replay healthy (claimed ++ [(2, .refute first 2)])] ++
   rows "balance" [
     .step healthy booked 2 (.suspend first 4), .step healthy claimed 3 (.refute first 2),
-    .step reusedKeys reusedClaim 3 (.refuteEarlier first 2),
+    .step reusedKeys reusedClaim 3 (.refute first 2),
     .step missing claimed 5 .settle, .step late settled 9 (.lift first 3),
     .step healthy emptySettled 6 (.base (.convict 7 conviction)),
     .step healthy emptyClaim 5 (.base (.convict 7 conviction))]
@@ -186,6 +191,15 @@ def started (check : String) (table : EvidenceTable) (history : History) :
   | some s => pure s
   | none => throw s!"{check}: the history of a row is refused"
 
+/-- The confirmation the scenario has at the number an advance goes to. -/
+def confirmed (table : EvidenceTable) (s : SState) : SAction → List (String × Json)
+  | .base (.rotate target _ _) =>
+      let digest : Option Nat := match s.withoutClaim with
+        | .checkpointLive l => (table.read.confirmation l.epoch l.sn target).map Prod.fst
+        | _ => none
+      [("confirmed", Json.mkObj [("sn", toJson target), ("digest", toJson digest)])]
+  | _ => []
+
 def row (check : String) : Spec → Except String Json
   | .step table history slot action => do
       let s ← started check table history
@@ -197,7 +211,7 @@ def row (check : String) : Spec → Except String Json
       pure <| Json.mkObj
         ([("kind", Json.str "step"), ("check", toJson check), ("evidence", toJson table),
           ("history", toJson history), ("slot", toJson slot), ("action", toJson action),
-          ("result", result)] ++ observed slot s)
+          ("result", result)] ++ confirmed table s action ++ observed slot s)
   | .read table history slot => do
       let s ← started check table history
       pure <| Json.mkObj

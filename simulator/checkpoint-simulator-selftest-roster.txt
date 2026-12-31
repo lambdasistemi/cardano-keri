@@ -157,4 +157,5 @@ checkpoint-simulator-scenario-gate.mjs: loop «refusal reasons explained» hande
 checkpoint-simulator-scenario-gate.mjs: loop «theorem groups read for a statement and Lean names» handed nothing
 checkpoint-system-checks.mjs: loop «records before the closing step» handed nothing
 checkpoint-system-checks.mjs: loop «records before a changed writer» handed nothing
+checkpoint-system-checks.mjs: loop «planted comparisons» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «problems of the vacuous core sorted» handed nothing

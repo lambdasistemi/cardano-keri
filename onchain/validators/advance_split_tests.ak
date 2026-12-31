@@ -1503,151 +1503,179 @@ test row_10_base_rotate_joint_refused() fail {
   joint_run(2, [], True, True)
 }
 
-test row_21_earlier_refutation_refute_joint_refused() fail {
+test row_21_reused_keys_refutation_refute_joint_refused() fail {
   joint_run(0, receipts_over_another_event(), True, True)
 }
 
-test row_22_earlier_refutation_rotate_joint_refused() fail {
+test row_22_reused_keys_refutation_rotate_joint_refused() fail {
   joint_run(0, receipts_over_another_event(), True, True)
 }
 
-test row_38_earlier_refused_lift_joint_refused() fail {
-  joint_run(1, receipts_over_another_event(), True, True)
+test row_32_reused_keys_refused_refute_joint_refused() fail {
+  joint_run(0, receipts_over_another_event(), True, True)
 }
 
-test row_74_wrong_advance_rotate_joint_refused() fail {
-  joint_run(0, handover_receipts(), False, True)
-}
-
-test row_75_wrong_refutation_refute_joint_refused() fail {
+test row_33_reused_keys_refused_refute_joint_refused() fail {
   joint_run(0, receipts_over_another_event(), False, True)
 }
 
-test row_76_wrong_refutation_refute_joint_refused() fail {
-  joint_run(0, receipts_over_another_event(), True, True)
-}
-
-test row_77_wrong_refutation_refute_joint_refused() fail {
-  joint_run(0, [], True, True)
-}
-
-test row_78_wrong_refutation_refute_joint_refused() fail {
-  joint_run(0, handover_receipts(), True, False)
-}
-
-test row_89_late_lift_lift_joint_refused() fail {
-  joint_run(1, [], True, True)
-}
-
-test row_95_wrong_lift_lift_joint_refused() fail {
-  joint_run(1, handover_receipts(), False, True)
-}
-
-test row_96_wrong_lift_lift_joint_refused() fail {
-  joint_run(1, receipts_over_another_event(), False, True)
-}
-
-test row_97_wrong_lift_lift_joint_refused() fail {
+test row_38_reused_keys_refused_lift_joint_refused() fail {
   joint_run(1, receipts_over_another_event(), True, True)
 }
 
-test row_98_wrong_lift_lift_joint_refused() fail {
+test row_42_reused_keys_refused_refute_differs_997_policy_joint_refused() fail {
+  joint_run(0, handover_receipts(), False, True)
+}
+
+test row_73_any_number_advance_rotate_differs_997_policy_joint_refused() fail {
+  joint_run(0, handover_receipts(), False, True)
+}
+
+test row_75_wrong_advance_rotate_joint_refused() fail {
+  joint_run(0, [], True, True)
+}
+
+test row_76_wrong_advance_rotate_joint_refused() fail {
+  joint_run(0, handover_receipts(), True, False)
+}
+
+test row_78_wrong_refutation_refute_joint_refused() fail {
+  joint_run(0, receipts_over_another_event(), False, True)
+}
+
+test row_79_wrong_refutation_refute_joint_refused() fail {
+  joint_run(0, receipts_over_another_event(), True, True)
+}
+
+test row_80_wrong_refutation_refute_joint_refused() fail {
+  joint_run(0, [], True, True)
+}
+
+test row_81_wrong_refutation_refute_joint_refused() fail {
+  joint_run(0, handover_receipts(), True, False)
+}
+
+test row_92_late_lift_lift_joint_refused() fail {
   joint_run(1, [], True, True)
 }
 
-test row_109_refute_clock_refute_joint_refused() fail {
+test row_98_wrong_lift_lift_joint_refused() fail {
+  joint_run(1, handover_receipts(), False, True)
+}
+
+test row_99_wrong_lift_lift_joint_refused() fail {
+  joint_run(1, receipts_over_another_event(), False, True)
+}
+
+test row_100_wrong_lift_lift_joint_refused() fail {
+  joint_run(1, receipts_over_another_event(), True, True)
+}
+
+test row_101_wrong_lift_lift_joint_refused() fail {
+  joint_run(1, [], True, True)
+}
+
+test row_112_refute_clock_refute_joint_refused() fail {
   joint_run(0, [], True, True)
 }
 
-test row_113_advance_clock_rotate_joint_refused() fail {
+test row_116_advance_clock_rotate_joint_refused() fail {
   joint_run(0, [], True, True)
-}
-
-test row_84_confirmed_joint_refused() fail {
-  joint_row(False, True, True)
-}
-
-test row_85_confirmed_joint_holds() {
-  joint_row(True, True, True)
-}
-
-test row_86_confirmed_joint_holds() {
-  joint_row(True, True, True)
 }
 
 test row_87_confirmed_joint_refused() fail {
+  joint_row(False, True, True)
+}
+
+test row_88_confirmed_joint_holds() {
+  joint_row(True, True, True)
+}
+
+test row_89_confirmed_joint_holds() {
+  joint_row(True, True, True)
+}
+
+test row_90_confirmed_joint_refused() fail {
   joint_row(True, False, True)
 }
 
-test row_88_confirmed_joint_refused() fail {
+test row_91_confirmed_joint_refused() fail {
   joint_row(True, True, False)
 }
 
-test row_107_refute_clock_joint_refused() fail {
+test row_110_refute_clock_joint_refused() fail {
   joint_row(False, True, True)
 }
 
-test row_108_refute_clock_joint_holds() {
+test row_111_refute_clock_joint_holds() {
   joint_row(True, True, True)
 }
 
-test row_111_advance_clock_joint_refused() fail {
+test row_114_advance_clock_joint_refused() fail {
   joint_row(False, True, True)
 }
 
-test row_112_advance_clock_joint_holds() {
+test row_115_advance_clock_joint_holds() {
   joint_row(True, True, True)
 }
 
-test row_27_earlier_refused_refute_earlier_joint_refused() fail {
+test row_27_reused_keys_refused_refute_earlier_joint_refused() fail {
   joint_earlier([], True)
 }
 
-test row_28_earlier_refused_refute_earlier_joint_refused() fail {
+test row_28_reused_keys_refused_refute_earlier_joint_refused() fail {
   joint_earlier([], True)
 }
 
-test row_29_earlier_refused_refute_earlier_joint_holds() {
+test row_29_reused_keys_refused_refute_earlier_joint_holds() {
   joint_earlier(handover_receipts(), True)
 }
 
-test row_30_earlier_refused_refute_earlier_joint_refused() fail {
+test row_30_reused_keys_refused_refute_earlier_joint_refused() fail {
   joint_earlier(receipts_over_another_event(), True)
 }
 
-test row_31_earlier_refused_refute_earlier_joint_refused() fail {
+test row_31_reused_keys_refused_refute_earlier_joint_refused() fail {
   joint_earlier(handover_receipts(), False)
 }
 
-test row_39_earlier_refused_refute_earlier_tip_refused() {
+test row_39_reused_keys_refused_refute_earlier_tip_refused() {
   !joint_at(recorded_over(at_the_tip(), 0, 2, sv.two_key_fact_name))
 }
 
-test row_39_earlier_refused_refute_earlier_tip_one_above_holds() {
+test row_39_reused_keys_refused_refute_earlier_tip_one_above_holds() {
   joint_at(recorded_at(0, 2, sv.two_key_fact_name))
 }
 
-test row_43_earlier_refused_refute_earlier_fact_refused() {
+test row_74_wrong_advance_refute_earlier_tip_refused() {
+  !joint_at(recorded_over(at_the_tip(), 0, 2, sv.two_key_fact_name))
+}
+
+test row_74_wrong_advance_refute_earlier_tip_one_above_holds() {
+  joint_at(recorded_at(0, 2, sv.two_key_fact_name))
+}
+
+test row_43_reused_keys_refused_refute_earlier_fact_refused() {
   !earlier_fact(two_key(), flipped_signature)
 }
 
-test row_43_earlier_refused_refute_earlier_change_holds() {
+test row_43_reused_keys_refused_refute_earlier_change_holds() {
   earlier_change(two_key(), flipped_signature)
 }
 
-test row_44_earlier_refused_refute_earlier_fact_refused() {
+test row_44_reused_keys_refused_refute_earlier_fact_refused() {
   !earlier_fact(committing_to_unopened_keys(), revealing_unopened_keys)
 }
 
-test row_44_earlier_refused_refute_earlier_change_holds() {
+test row_44_reused_keys_refused_refute_earlier_change_holds() {
   earlier_change(committing_to_unopened_keys(), revealing_unopened_keys)
 }
 
-test row_45_earlier_refutation_refute_earlier_fact_holds() {
+test row_45_reused_keys_refutation_refute_earlier_fact_holds() {
   earlier_fact(two_key(), as_it_is)
 }
 
-test row_45_earlier_refutation_refute_earlier_change_holds() {
+test row_45_reused_keys_refutation_refute_earlier_change_holds() {
   earlier_change(two_key(), as_it_is)
 }
 

@@ -24,6 +24,7 @@ import CardanoKeri.SingularBinding
 import CardanoKeri.CheckpointCompletionGoals
 import CardanoKeri.CheckpointSystemHistory
 import CardanoKeri.CheckpointLifecycleExamples
+import CardanoKeri.ConvictionQuorumExamples
 import CardanoKeri.CheckpointSystemFixtures
 import CardanoKeri.ConsumerIdentity
 import CardanoKeri.ConsumerGoals

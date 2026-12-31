@@ -188,31 +188,31 @@ def checks : List (String × Bool) := [
     (some ({ stakeIn := 11 }, .checkpointClaimed tip bet))),
   -- Reused next keys: the claim on the rotation at 4 opens, and the confirmed
   -- rotation at 2 refutes it until it settles, after which it stays.
-  ("earlierRefutation", checkStep reusedKeys booked 2 (.suspend second 4)
+  ("reusedKeysRefutation", checkStep reusedKeys booked 2 (.suspend second 4)
       (some ({ stakeIn := 11 }, .checkpointClaimed tip reusedBet)) &&
     checkStep reusedKeys reusedClaim 3 (.refute second 2) none &&
     checkStep reusedKeys reusedClaim 3 (.base (.rotate 4 .keep 2)) none &&
-    checkStep reusedKeys reusedClaim 3 (.refuteEarlier first 2)
+    checkStep reusedKeys reusedClaim 3 (.refute first 2)
       (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved))) &&
-    checkStep reusedKeys reusedClaim 8 (.refuteEarlier first 2)
+    checkStep reusedKeys reusedClaim 8 (.refute first 2)
       (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved))) &&
-    checkStep reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2)]) 10 .settle none &&
-    run reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2), (4, .suspend second 4),
+    checkStep reusedKeys (reusedClaim ++ [(3, .refute first 2)]) 10 .settle none &&
+    run reusedKeys (reusedClaim ++ [(3, .refute first 2), (4, .suspend second 4),
       (7, .settle)]) == some (.checkpointSuspended moved second)),
-  ("earlierRefused",
-    checkStep { reused := true, receipts := none } reusedClaim 9 (.refuteEarlier first 2) none &&
-    checkStep { reused := true, receipts := some 9 } reusedClaim 8 (.refuteEarlier first 2) none &&
-    checkStep { reused := true, receipts := some 9 } reusedClaim 9 (.refuteEarlier first 2)
+  ("reusedKeysRefused",
+    checkStep { reused := true, receipts := none } reusedClaim 9 (.refute first 2) none &&
+    checkStep { reused := true, receipts := some 9 } reusedClaim 8 (.refute first 2) none &&
+    checkStep { reused := true, receipts := some 9 } reusedClaim 9 (.refute first 2)
       (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved))) &&
-    checkStep { reused := true, digest := 21 } reusedClaim 3 (.refuteEarlier first 2) none &&
-    checkStep { reused := true, mint := false } reusedClaim 9 (.refuteEarlier first 2) none &&
-    checkStep reusedKeys reusedClaim 3 (.refuteEarlier second 2) none &&
-    checkStep healthy claimed 3 (.refuteEarlier rival 2) none &&
-    checkStep reusedKeys booked 3 (.refuteEarlier first 2) none &&
-    checkStep reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.refuteEarlier first 2) none),
-  -- The claimant at 4 refutes its own claim with the earlier rotation.
-  ("earlierSelfRefutation", (run reusedKeys reusedClaim).any fun s =>
-    (stepFn p reusedKeys.read (.refuteEarlier first 4) 3 s).any fun (f, _) =>
+    checkStep { reused := true, digest := 21 } reusedClaim 3 (.refute first 2) none &&
+    checkStep { reused := true, mint := false } reusedClaim 9 (.refute first 2) none &&
+    checkStep reusedKeys reusedClaim 3 (.refute second 2) none &&
+    checkStep healthy claimed 3 (.refute rival 2) none &&
+    checkStep reusedKeys booked 3 (.refute first 2) none &&
+    checkStep reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.refute first 2) none),
+  -- The claimant at 4 refutes its own claim with the rotation at 2.
+  ("reusedKeysSelfRefutation", (run reusedKeys reusedClaim).any fun s =>
+    (stepFn p reusedKeys.read (.refute first 4) 3 s).any fun (f, _) =>
     (stepFn p reusedKeys.read (.base (.rotate 2 .keep 4)) 3 (.base (.checkpointLive tip))).any
       fun (plain, _) =>
       plain.receivedBy 4 == 2 && f.receivedBy 4 == plain.receivedBy 4 + (p.stake - p.treasuryAmount) &&
@@ -238,8 +238,16 @@ def checks : List (String × Bool) := [
       plain.receivedBy 4 == 2 && f.receivedBy 4 == plain.receivedBy 4 + (p.stake - p.treasuryAmount) &&
       plain.receivedBy 4 + p.stake == f.receivedBy 4 + p.treasuryAmount &&
       f.donation == 7 && (f.donate world).treasury == 9),
-  ("wrongAdvance", checkStep healthy claimed 3 (.base (.rotate 3 .keep 2)) none &&
-    checkStep { digest := 21 } claimed 3 (.base (.rotate 2 .keep 2)) none),
+  -- An advance of a claimed checkpoint refutes whatever number it goes to, and
+  -- the recorded digest is not compared.
+  ("anyNumberAdvance", checkStep healthy claimed 3 (.base (.rotate 3 .keep 2))
+      (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive { moved with sn := 3 }))) &&
+    checkStep { digest := 21 } claimed 3 (.base (.rotate 2 .keep 2))
+      (some (⟨premium, 0, some (2, 4), 7⟩, .base (.checkpointLive moved)))),
+  ("wrongAdvance", checkStep { permissive := true } claimed 3 (.base (.rotate 0 .keep 2)) none &&
+    checkStep missing claimed 9 (.base (.rotate 2 .keep 2)) none &&
+    checkStep { mint := false } claimed 9 (.base (.rotate 2 .keep 2)) none &&
+    checkStep healthy claimed 3 (.base (.rotate 5 .keep 2)) none),
   ("wrongRefutation", checkStep healthy claimed 3 (.refute rival 2) none &&
     checkStep { digest := 21 } claimed 3 (.refute first 2) none &&
     checkStep missing claimed 9 (.refute first 2) none &&
@@ -290,7 +298,7 @@ def checks : List (String × Bool) := [
   ("ordered", (run healthy (claimed ++ [(1, .refute first 2)])).isNone &&
     (run healthy (claimed ++ [(2, .refute first 2)])).isSome),
   ("balance", balances healthy booked 2 (.suspend first 4) &&
-    balances reusedKeys reusedClaim 3 (.refuteEarlier first 2) &&
+    balances reusedKeys reusedClaim 3 (.refute first 2) &&
     balances healthy claimed 3 (.refute first 2) && balances missing claimed 5 .settle &&
     balances late settled 9 (.lift first 3) &&
     balances healthy emptySettled 6 (.base (.convict 7 conviction)) &&

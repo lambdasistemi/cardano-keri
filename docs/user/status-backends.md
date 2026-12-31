@@ -19,9 +19,11 @@ ckeri: the checkpoint could not be read from the provider at HOST; this command 
 
 `attestation read` says `the attestations` instead of `the checkpoint`. Of the provider's address the line shows the host only. It says nothing about the identifier: run the command again.
 
-An answer is something else: it is printed, and it says the status of the identifier.
+An answer is something else: it is printed, and it says the status of the identifier. *(from the next release)*
 
 ## The status of an identifier
+
+*(from the next release)*
 
 `status` and `checkpoint` print the same lines. The status is on the line that begins `status:`; find it by that, not by its place. Which output holds the identifier's token decides it; when no output holds it, the history of the registry's state does, by the registry's key for the identifier, not a signing key.
 
@@ -102,7 +104,7 @@ Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-
 
 While the checkpoint is claimed, refute the claim at once: from the time on the `settle-from:` line a settlement can land. A settlement pays the freeze bond and the stake to the address on the `claimant:` line, and a refutation is accepted until a settlement lands. The claimed rotation refutes the claim when it is shown jointly confirmed, with the receipts of the outgoing witnesses and of the incoming ones. An earlier rotation can do it under the conditions in the [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it), and `ckeri` has no command for that. A different rotation at the claimed number refutes nothing: two rotations at one number are a question of duplicity, which the conviction path judges.
 
-`ckeri` has one command that acts here, [`ckeri registry advance`](registry-journey.md#rotate-and-read-again) with your export as `--rotation-export`. It takes the first rotation after the checkpoint in the export, which decides what it can do:
+`ckeri` has one command that acts here, [`ckeri registry advance`](registry-journey.md#rotate-and-read-again) with your export as `--rotation-export`. Release 0.15.0 has this command too, and refutes and lifts with it. It takes the first rotation after the checkpoint in the export, which decides what it can do:
 
 | the first rotation after the checkpoint | `checkpoint-claimed` | `checkpoint-suspended` |
 |---|---|---|
@@ -114,6 +116,8 @@ The table rests on tests that run the command's entry point over recorded data a
 Where `ckeri` cannot do it, the transaction still needs nobody's permission: someone who can build it can submit it. Tell the people who run your registry, before a settlement lands.
 
 ## Exit statuses of a read
+
+*(from the next release)*
 
 | exit | when |
 |---|---|

@@ -13,6 +13,8 @@ For a bundle signed outside the run, running `ckeri wallet submit` again with th
 
 ## A deploy whose answer was lost
 
+*(from the next release)*
+
 A `ckeri registry deploy` that stopped names what it knows of its registry in the receipt's `registryCreation`. With `unknown`, run the line in `statusCommand` before resending, signing or deploying anything: a `checkpoint` line in its answer means the registry exists (`journey-deploy.md`, "When the deploy stops").
 
 ## A write signed in the run from a vault

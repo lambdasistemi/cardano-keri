@@ -12,8 +12,8 @@ flowchart LR
   Checkpoint -->|settlement: freeze bond and stake| Claimant
   Checkpoint -->|conviction: checkpoint deposit| Convictor([Convictor])
   Checkpoint -->|conviction: freeze bond and pool| Refund
-  Checkpoint -->|conviction| Pending[Pending termination]
-  Pending -->|termination booking| Termination[Termination request]
+  Checkpoint -->|conviction| Convicted[Convicted checkpoint]
+  Convicted -->|termination booking| Termination[Termination request]
   Termination -->|terminating fold| Treasury([Cardano treasury])
 ```
 
@@ -55,8 +55,8 @@ The **output** column says what the validator asks of the output that receives t
 | Freeze | checkpoint's freeze bond | may be kept by whoever submits; may be paid to any address | at least 5 ADA, only when the pool is below one premium | repayment datum | `validate_freeze`; `Step.freeze_iff` |
 | Restored bond (rotation that deposits) | submitter's wallet, with a signature of the new keys | stays in the checkpoint | 5 ADA when frozen; nothing when not frozen | the checkpoint's datum | `validate_advance`; `Step.rotateDepositPaid_iff`, `deposit_step_moves_named_amount` |
 | Claim of a suspension | claimant's wallet | stays in the checkpoint | stake, 22 ADA, exactly | the checkpoint's datum with the claim | `validate_suspend`; `suspend_iff` |
-| Refutation | claim's stake | Cardano treasury | 13.2 ADA, exactly | the transaction's donation field | `validate_advance`; `refute_iff`, `refuteEarlier_iff` |
-| Refutation | claim's stake and the pool | may be kept by whoever submits; may be paid to any address | at least the rest of the stake, 8.8 ADA, plus the premium when the pool holds it, in one output | repayment datum | `validate_advance`; `refute_iff`, `refuteEarlier_iff` |
+| Refutation | claim's stake | Cardano treasury | 13.2 ADA, exactly | the transaction's donation field | `validate_advance`; `refute_iff` |
+| Refutation | claim's stake and the pool | may be kept by whoever submits; may be paid to any address | at least the rest of the stake, 8.8 ADA, plus the premium when the pool holds it, in one output | repayment datum | `validate_advance`; `refute_iff` |
 | Settlement | checkpoint's freeze bond and the claim's stake | claimant's address recorded in the claim | at least 5 + 22 ADA | repayment datum | `validate_settle`; `settle_iff` |
 | Lift of a suspension | submitter's wallet | stays in the checkpoint | freeze bond, 5 ADA | the checkpoint's datum | `validate_advance`; `lift_iff` |
 | Lift of a suspension | pool | may be kept by whoever submits; may be paid to any address | at least the premium, 2 ADA; nothing when the pool holds less | repayment datum | `validate_advance`; `lift_iff` |
@@ -66,12 +66,14 @@ The **output** column says what the validator asks of the output that receives t
 | Conviction | checkpoint deposit | the payee the commitment names (the convictor); an address with no stake part | 50 ADA, exactly | repayment datum | `validate_convict`; `Step.convict_iff` |
 | Conviction | checkpoint's freeze bond and pool | refund address named at registration | at least the pool, plus 5 ADA unless the checkpoint is frozen or suspended | repayment datum | `validate_convict`; `Step.convict_iff` |
 | Conviction while a claim is open | claim's stake | claimant's address recorded in the claim | at least 22 ADA | repayment datum | `validate_convict`; `conviction_during_claim_returns_stake` |
-| Conviction | checkpoint's minimum ADA | stays in the pending termination | 5 ADA, exactly | the pending-termination datum | `validate_convict` |
+| Conviction | checkpoint's minimum ADA | stays in the convicted checkpoint | 5 ADA, exactly | the convicted datum | `validate_convict` |
 | Sweep of an expired commitment | commitment | the key the sweep names, which signs it: anyone's; an address with no stake part | 5 ADA, exactly | no datum | `validate_commitment_sweep`; `SweepEventAt` |
-| Termination booking | pending termination | stays in the termination request | carrier plus minimum tip, exactly: 1.5 ADA + tip (2 ADA at a tip of 0.5 ADA) | no datum | `book_termination`; `termination_booking_inversion` |
-| Termination booking | pending termination | may be kept by whoever books; may be paid to anyone | minimum ADA less carrier and tip: 5 − 1.5 − tip (3 ADA at a tip of 0.5 ADA) | nothing asked | `validate_release`, `book_termination`; `booking_premium_exact` |
+| Termination booking | convicted checkpoint | stays in the termination request | carrier plus minimum tip, exactly: 1.5 ADA + tip (2 ADA at a tip of 0.5 ADA) | no datum | `book_termination`; `termination_booking_inversion` |
+| Termination booking | convicted checkpoint | may be kept by whoever books; may be paid to anyone | minimum ADA less carrier and tip: 5 − 1.5 − tip (3 ADA at a tip of 0.5 ADA) | nothing asked | `validate_release`, `book_termination`; `booking_premium_exact` |
 | Terminating fold | termination request | Cardano treasury | at least the request less the minimum tip: the carrier, 1.5 ADA | the transaction's donation field | `money_routed`; `termination_fold_donates` |
 | Terminating fold | termination request | may be kept by whoever submits; may also be donated to the treasury or paid to anyone | the tip | nothing asked | `money_routed`; `termination_fold_donates` |
+
+A claim on a checkpoint is refuted, under these validators, by the claimed rotation with its receipts or by a rotation with a lower number than the claimed one. The model states a wider rule for the next registries, under which any confirmed rotation the checkpoint can follow refutes it: `refute_iff` is that rule. The money of a refutation moves as the two rows say under both. [The claim as the checkpoint enforces it](checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) gives both rules.
 
 A declared poison moves no money. Network fees are not listed: each transaction's submitter pays its own.
 

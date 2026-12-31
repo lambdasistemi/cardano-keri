@@ -9,8 +9,9 @@
     [the commands](#the-commands-and-the-deployment) that publish the policy and mint, read and
     burn an attestation. They ran on preprod on 14 December 2026:
     [the record](../architecture/attestation-preprod-record.md). The claim, its refutation, its
-    settlement and the lift run on a local test chain, and no command offers them yet: see
-    [What the release does](../what-it-does.md#suspend-a-checkpoint). No consumer is deployed. A
+    settlement and the lift run on a local test chain. No command is made for them, but
+    `ckeri registry advance` refutes a claim or lifts a suspension without saying so: see
+    [What the release does](../what-it-does.md#suspend-a-checkpoint). This project has deployed no consumer. A
     simulator of the claim rule will follow: [#753](https://github.com/lambdasistemi/cardano-keri/issues/753).
     The model is stated and proved in Lean, in the repository's freshness library, with its own ledger of mutations.
     Evidence and measurements: [#725](https://github.com/lambdasistemi/cardano-keri/issues/725).
@@ -635,7 +636,8 @@ in Aiken (`onchain/validators/freshness_attestation.ak`, library
 (`Cardano.KERI.AID.Freshness.Mint`) and the codec of keripy's key-state replies
 (`Cardano.KERI.AID.Freshness.Reply`). They are code and tests of the
 repository's checks. The commands that publish it and mint its tokens are
-[described below](#the-commands-and-the-deployment); nothing has been run on a public network.
+[described below](#the-commands-and-the-deployment). They ran on preprod once, on 14 December 2026:
+[the record](../architecture/attestation-preprod-record.md).
 
 The policy is applied to two release constants only, the Singular state policy
 and the application policy, never to a registry. A policy hash therefore serves

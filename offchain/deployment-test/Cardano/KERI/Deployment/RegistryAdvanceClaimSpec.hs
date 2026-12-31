@@ -347,7 +347,9 @@ refused state claim log' = do
     let world = preparedWorld prepared
     sentBefore <- submissionsMade world
     ran <- advance prepared log'
-    (ranCode ran, "the node's evaluation refused the advance" `isInfixOf` ranSaid ran) `shouldBe` (exitCodeOf ClientRefusal, True)
+    (ranCode ran, "the local evaluation refused the advance" `isInfixOf` ranSaid ran) `shouldBe` (exitCodeOf ClientRefusal, True)
+    -- the marks that keep the provider's words from being reworded reach neither the receipt nor either output
+    filter (`elem` ("\xE000\xE001" :: String)) (ranSaid ran) `shouldBe` ""
     submissionsMade world `shouldReturn` sentBefore
     case ranJudged ran of
         [Judged tx answers] -> do

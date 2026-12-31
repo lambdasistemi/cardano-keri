@@ -63,7 +63,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     worldOf,
  )
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), namesNothingOfTheProgram, providerOver, quoted, receiptField, scriptedFoldWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), librarySaid, namesNothingOfTheProgram, providerOver, quoted, receiptField, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), loadBlueprint)
@@ -133,7 +133,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     -- status, asked to verify the offered export
                     BS.writeFile (stoppedPath stopped) (stoppedHandedOver stopped)
                     (code, out, err) <- runWith (stub (stoppedSession stopped)) (stoppedResolver stopped) ["status", "--aid", T.unpack (stoppedAid stopped), "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", stoppedBlueprint stopped, "--state-token", T.unpack (renderStateToken (stoppedToken stopped)), "--qualified-export", stoppedPath stopped]
-                    (code, out, err) `shouldBe` (ExitFailure 1, "", "ckeri: provider-read-failed: the signed bytes of the writing event are absent: " <> said (stoppedMove stopped) <> "\nnothing was submitted; nothing was spent\n")
+                    (code, out, err) `shouldBe` (ExitFailure 1, "", "ckeri: provider-read-failed: the history from the registration to the live checkpoint cannot be followed: " <> said (stoppedMove stopped) <> "\nnothing was submitted; nothing was spent\n")
             it (name <> ": over advance, naming the transaction, with no name of the program") $
                 stoppedAtAMove redeemer $ \stopped -> do
                     BS.writeFile (stoppedPath stopped) (stoppedExport stopped)
@@ -434,14 +434,14 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
         it "prints the fold's chain point as not linked, with the provider's reason, when the provider refuses the read, and the rest of the readback is as before" $ do
             w <- worldOf "reference:I01"
             linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \_ -> pure (Left (BackendReadFailure "not served by this provider"))}) w
-            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> quoted "not served by this provider" <> ")") `elem`)
+            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> librarySaid "not served by this provider" <> ")") `elem`)
             namesNothingOfTheProgram linesOf
             linesOf `shouldSatisfy` ("links: complete" `elem`)
             linesOf `shouldSatisfy` any ("checkpoint-token-policy: " `isPrefixOf`)
         it "keeps a backend's text inside its line when it holds a line break and a terminal control character" $ do
             w <- worldOf "reference:I01"
             linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \_ -> pure (Left (BackendReadFailure "down\nstatus: ok\ESC[2J"))}) w
-            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> quoted "down\\nstatus: ok\\ESC[2J" <> ")") `elem`)
+            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> librarySaid "down\\nstatus: ok\\ESC[2J" <> ")") `elem`)
             linesOf `shouldSatisfy` (not . any (\l -> '\ESC' `elem` l || "status: ok" `isPrefixOf` l))
         it "prints the fold's chain point as not linked when the provider does not know the transaction" $ do
             w <- worldOf "reference:I01"

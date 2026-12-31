@@ -55,7 +55,7 @@ import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.RecordedHistory (archiveOf)
 import Cardano.KERI.Deployment.ReferenceInception (Reference (..), loadReferences, pick, respell)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), deriveAttestedRegistryScripts)
-import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..), renderWriterMissing)
 import Cardano.KERI.Deployment.Registry.Chain (exportKey)
 import Cardano.KERI.Deployment.Registry.Readback (
     Link (..),
@@ -99,7 +99,7 @@ import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust, fromMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
@@ -537,7 +537,9 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             (w, shown, latest) <- movedWorld [Move Nothing (Edit id)]
             deployment <- attestedOf w
             written <- writerOf deployment (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w])) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst latest)
-            written `shouldSatisfy` either (\case WriterEvidenceAbsent _ -> True; _ -> False) (const False)
+            -- the walk stopped before it looked for bytes: it says so, and nothing of their absence
+            either renderWriterMissing (const "written") written
+                `shouldSatisfy` ("the history from the registration to the live checkpoint cannot be followed: " `isPrefixOf`)
     describe "a transaction in a later block of the history is found" $
         it "links the booking when the provider streams it after other transactions of the approval" $ do
             w <- worldOf "reference:I01"

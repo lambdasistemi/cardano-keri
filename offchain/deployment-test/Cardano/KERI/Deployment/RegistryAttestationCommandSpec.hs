@@ -218,7 +218,8 @@ mintSpec = describe "mint" $ do
         r <- registered
         inScratch $ \work -> do
             let good = work </> "attestation-reference.json"
-                broken = work </> "broken.json"
+                -- a file name may hold a line break: each reason names it on one line
+                broken = work </> "broken\nrecord.json"
             writeAttestationPolicyRecord good (rgRecord r) >>= either (fail . show) pure
             written <- Aeson.eitherDecodeFileStrict good >>= either fail pure :: IO Aeson.Object
             let document key value = BSL.toStrict (Aeson.encode (KeyMap.insert key value written))
@@ -245,7 +246,7 @@ mintSpec = describe "mint" $ do
                         settings <- mintSettings r (SignerKeyFile testKeyFile) broken (work </> "replies.cesr")
                         (code, out, _) <- withCurrentDirectory work (runCaptured (runAttestationMintWith (worldResolver (rgWorld r)) (scriptedWriter opener) settings))
                         let reason = fromMaybe "" (receiptField "reason" out)
-                        pure (("attestation-reference-invalid: " <> broken <> ": " <> said, code), reason)
+                        pure (("attestation-reference-invalid: " <> work </> "broken\\nrecord.json" <> ": " <> said, code), reason)
             -- every record is asked before any is judged, so one run shows each that is wrong
             [answer | answer@((said, code), reason) <- answers, code /= exitCodeOf ClientRefusal || not (said `isInfixOf` reason)] `shouldBe` []
             namesNothingOfTheProgram (concatMap (map ("reason: " <>) . lines . snd) answers)

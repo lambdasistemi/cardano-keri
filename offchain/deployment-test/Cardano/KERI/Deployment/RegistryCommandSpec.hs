@@ -297,6 +297,16 @@ spec = describe "#351 ckeri registry deploy" $ do
                 withSystemTempDirectory "registry-command" $ \scratch -> do
                     let both = scratch </> "one.json"
                     refusedIn scratch ["--release-identity-out", both, "--reference-record-out", both] ("files: " <> both <> " is given both as the release identity file and as the reference record file; give two different paths")
+            -- a file name may hold a line break: the reason stays one line and says so
+            it "one destination given for both files, its name holding a line break" $
+                withSystemTempDirectory "registry-command" $ \scratch -> do
+                    let both = scratch </> "one\nstatus: ok.json"
+                    refusedIn scratch ["--release-identity-out", both, "--reference-record-out", both] ("files: " <> scratch </> "one\\nstatus: ok.json" <> " is given both as the release identity file and as the reference record file; give two different paths")
+            it "a destination that is a folder, its name holding a line break" $
+                withSystemTempDirectory "registry-command" $ \scratch -> do
+                    let folder = scratch </> "fol\nder"
+                    createDirectory folder
+                    refusedIn scratch ["--release-identity-out", folder, "--reference-record-out", scratch </> "record.json"] ("files: " <> scratch </> "fol\\nder" <> " is not a file, so nothing can be written there")
             it "a destination that is a folder" $
                 withSystemTempDirectory "registry-command" $ \scratch -> do
                     let folder = scratch </> "folder"

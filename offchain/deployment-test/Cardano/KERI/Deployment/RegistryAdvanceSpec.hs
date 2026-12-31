@@ -65,7 +65,7 @@ import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), acceptedAt, accep
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance
-import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), RegistryRuntime (..), SubmitError (..), ValidityEnd (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
@@ -622,6 +622,14 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                     renderAdvanceFailure failure `shouldSatisfy` elem "nothing was submitted; nothing was spent"
                     namesNothingOfTheProgram (renderAdvanceFailure failure)
                 other -> expectationFailure ("a refusal was expected: " <> show other)
+        it "words a stopped advance for the provider, leaving the provider's own words as they were and no mark in the report" $ do
+            let theirs = "the node refused by the ledger"
+                report failure = unlines (renderAdvanceFailure (AdvanceTransaction failure))
+                unmarked shown = filter (`elem` ("\xE000\xE001" :: String)) shown `shouldBe` ""
+            report (NodeFailed theirs) `shouldSatisfy` isInfixOf ("the provider could not be read: node-failed: " <> theirs <> "\n")
+            report (EvaluationFailed theirs) `shouldSatisfy` isInfixOf ("the local evaluation refused the advance: " <> theirs <> "\n")
+            unmarked (report (NodeFailed theirs))
+            unmarked (report (EvaluationFailed theirs))
         it "names every output it refuses over by its transaction and index, and says a deployment that disagrees in words" $ do
             world <- attestedWorld
             planted <- liveOfStream (stream [base]) >>= plantLive world

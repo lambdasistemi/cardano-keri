@@ -64,7 +64,7 @@ import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
@@ -144,6 +144,10 @@ absent = \case
     Left (WriterEvidenceAbsent _) -> True
     _ -> False
 
+-- | The walk could not go on: it says that the history cannot be followed, not that bytes it never looked for are absent.
+unfollowed :: Either WriterMissing a -> Bool
+unfollowed = either (("the history from the registration to the live checkpoint cannot be followed: " `isPrefixOf`) . renderWriterMissing) (const False)
+
 spec :: Spec
 spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound to the output and the claim" $ do
     describe "the rotation of an advance" $ do
@@ -177,7 +181,7 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             w <- worldOf "reference:I02"
             deployment <- attestedOf w
             let claim bytes = Claim 1 (checkpointPolicyOf deployment) (fst (wHolding w)) bytes 0
-            writerAfter w deployment [claim "one", claim "two"] >>= (`shouldSatisfy` absent)
+            writerAfter w deployment [claim "one", claim "two"] >>= (`shouldSatisfy` unfollowed)
             fmap (drop 1) <$> writerAfter w deployment [claim "one", claim "one"] `shouldReturn` Right ["one"]
         it "refuses an advance of a deployment that has no change attestation" $ do
             w <- worldOf "reference:I02"
@@ -208,13 +212,13 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"], Installs (resolvesBy 1) ["R2"]] >>= (`shouldBe` Right ["R1", "R2"]) . installed
         it "refuses an earlier refutation whose change attestation is absent or contradicts itself" $ do
             through [Keeps suspends, Keeps (refutesEarlierBy 1)] >>= (`shouldSatisfy` absent)
-            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1 but another"]] >>= (`shouldSatisfy` absent)
+            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1 but another"]] >>= (`shouldSatisfy` unfollowed)
             through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1"]] >>= (`shouldBe` Right ["R1"]) . installed
     describe "the fold" $
         it "must create the checkpoint output the walk reached, not another output of its own" $ do
             w <- worldOf "reference:I02"
             written <- writerOf (scRegistry (wScenario w)) (providerOf [wHolding w] (shownBy w [wFold w] [wBooking w, wFold w])) identifier (TxIn (historicalId (wFold w)) (TxIx 9))
-            written `shouldSatisfy` absent
+            written `shouldSatisfy` unfollowed
     describe "evidence that did not fit inline: explicit reliance on the hash proof the transaction spends" $ do
         let proofPolicy deployment = PolicyID (artifactScriptHash (observerHashProof (scriptsObservers (deploymentScripts deployment))))
             proofHolder = payerAddress (walletOf 0x44)

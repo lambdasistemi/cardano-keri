@@ -45,7 +45,7 @@ import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands, comma
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (stub)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (providerOf)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), namesNothingOfTheProgram, noSessionProvider, providerOver, quoted, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, testProvider, unreadableProvider, withheldSentence)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), librarySaid, namesNothingOfTheProgram, noSessionProvider, providerOver, quoted, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, testProvider, unreadableProvider, withheldSentence)
 import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.BaseTypes (TxIx (..))
@@ -260,9 +260,23 @@ atWrite operation tweak = case operation of
                                 , rnRequest = T.replicate 32 "ab" <> "#0"
                                 }
 
--- | An advance whose writer history is asked for over an acquisition that fails: the registry is registered and folded first, so that the advance reaches the writer.
+-- | A backend's text that would write a line of its own and clear a terminal.
+breaking :: ReadFailure
+breaking = BackendReadFailure "down\nstatus: ok\ESC[2J"
+
+-- | No line shown holds a terminal control character, and no line starts with words that came after the text's line break.
+staysOnItsLine :: Ran -> Expectation
+staysOnItsLine ran = lines (ranSaid ran <> "\n" <> ranErr ran) `shouldSatisfy` (not . any (\l -> '\ESC' `elem` l || "status: ok" `isPrefixOf` l))
+
+-- | An advance whose writer history is asked for over an acquisition that fails.
 advanceAcquiring :: AcquireFailure -> IO Ran
-advanceAcquiring failure = do
+advanceAcquiring failure = advanceOver (const (unreadableProvider failure))
+
+{- | An advance that reads the history of its writer from the provider given, which is told the session an honest one would give: the registry is
+registered and folded first, so that the advance reaches the writer.
+-}
+advanceOver :: (Session NoWitness IO -> LedgerProvider NoWitness IO) -> IO Ran
+advanceOver writerProvider = do
     attested <- getEnv "KERI_ATTESTED_BLUEPRINT"
     world <- newAttestedWorld 1_000
     withSetup world $ \setup -> do
@@ -284,7 +298,7 @@ advanceAcquiring failure = do
                     runRegistryFoldWith (worldResolver world) (scriptedFoldWriter (\_ use -> use (Provided foldRuntime (providerOver foldSession)) folderAddress)) fold{rfPending = [T.pack booking]}
         folded `shouldBe` ExitSuccess
         let runtime = runtimeOf noFaults world
-            script _ use = use (Provided runtime (unreadableProvider failure)) walletAddress
+            script _ use = use (Provided runtime (writerProvider foldSession)) walletAddress
         (code, out, err) <-
             withCurrentDirectory (setupDirectory setup) $
                 runCaptured $
@@ -368,7 +382,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
             $ \(name, failure) ->
                 it name $ providerOutage failure `shouldBe` Just withheldSentence
         it "a backend failure keeps what it said, and an output the chain does not hold is still no outage" $ do
-            providerOutage (toException (ProviderReadFailed unreachable)) `shouldBe` Just (quoted "connection refused")
+            providerOutage (toException (ProviderReadFailed unreachable)) `shouldBe` Just (librarySaid "connection refused")
             providerOutage (toException (ProviderReadFailed (MissingOutput anOutput))) `shouldBe` Nothing
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
         forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) -> do
@@ -409,7 +423,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
             ran <- advanceAcquiring (AcquisitionReadFailure unreachable)
             endsNodeUnavailable ran
             let said = ranSaid ran <> ranOut ran <> ranErr ran
-            said `shouldSatisfy` ("the provider could not be read: connection refused" `isInfixOf`)
+            said `shouldSatisfy` (("the provider could not be read: " <> librarySaid "connection refused") `isInfixOf`)
             said `shouldSatisfy` (not . ("could not be read: the provider could not be read" `isInfixOf`))
             filter (`isInfixOf` said) names `shouldBe` []
         it "a provider that refuses the session refused it" $ do
@@ -460,7 +474,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
                 ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed unreachable)))
                 readIORef fired `shouldReturn` True
                 endsNodeUnavailable ran
-                saidIn "connection refused" ran
+                saidIn (librarySaid "connection refused") ran
         it "a service's withheld text stays out of the words of a failed read and of a failed acquisition" $
             forM_ [toException (ProviderReadFailed unavailable), toException (ProviderNotAcquired (AcquisitionReadFailure unavailable))] $ \failure -> do
                 failureWords failure `shouldSatisfy` (withheldSentence `isInfixOf`)
@@ -470,8 +484,24 @@ spec = describe "a provider that refuses a read before anything is submitted end
             ran <- atWrite "register" (refusingAny fired (toException (ProviderReadFailed (BackendReadFailure "down\nstatus: ok\ESC[2J"))))
             readIORef fired `shouldReturn` True
             endsNodeUnavailable ran
-            saidIn (quoted "down\\nstatus: ok\\ESC[2J") ran
-            lines (ranSaid ran) `shouldSatisfy` (not . any (\l -> '\ESC' `elem` l || "status: ok" `isPrefixOf` l))
+            saidIn (librarySaid "down\\nstatus: ok\\ESC[2J") ran
+            staysOnItsLine ran
+        it "advance, the writer's session: a backend's text with a line break and a terminal control character stays inside its line" $ do
+            ran <- advanceAcquiring (AcquisitionReadFailure breaking)
+            endsNodeUnavailable ran
+            saidIn (librarySaid "down\\nstatus: ok\\ESC[2J") ran
+            staysOnItsLine ran
+        it "advance, the writer's history: a backend's text with a line break and a terminal control character stays inside its line" $ do
+            ran <- advanceOver (\session -> providerOver session{tokenPath = \_ _ -> pure (Left (HistoryReadFailure breaking))})
+            endsNodeUnavailable ran
+            saidIn ("the history could not be read; " <> quoted "down\\nstatus: ok\\ESC[2J") ran
+            staysOnItsLine ran
+        it "a session not given, a read that failed and time data refused each quote the provider's library as such" $ do
+            failureWords (toException (ProviderNotAcquired (AcquisitionReadFailure unreachable)))
+                `shouldBe` ("no session of the chain was given: " <> librarySaid "connection refused")
+            failureWords (toException (ProviderReadFailed unreachable)) `shouldBe` librarySaid "connection refused"
+            failureWords (toException (ProviderReadFailed (NetworkTimeRefusal (TimeSourceMismatch "down\nstatus: ok"))))
+                `shouldBe` ("the network time was refused: the time data cannot be used: " <> librarySaid "down\\nstatus: ok")
         it "fold at the write: a tip time that disagrees with the network time held" $ do
             fired <- newIORef False
             ran <- atWrite "fold" (refusingAny fired (toException (TipTimeDisagrees 5_000 7_000)))

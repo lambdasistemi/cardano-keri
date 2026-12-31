@@ -40,7 +40,21 @@ import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
 import Cardano.KERI.AID.Release (ReleaseIdentity, riMaxEquivocators)
-import Cardano.KERI.Deployment.KEL (RotationExport (..), RotationRefusal, jointRotationOverWriter, renderRotationRefusal, rotationOverWriter)
+import Cardano.KERI.Deployment.KEL (
+    RotationExport (..),
+    RotationRefusal (..),
+    StreamEvent (..),
+    jointRotationOverWriter,
+    minimumOutgoing,
+    plannedEvent,
+    receiptQuorum,
+    renderRotationRefusal,
+    rotationOverWriter,
+    signingQuorums,
+    streamEvents,
+    streamReceipts,
+    streamSignatures,
+ )
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
@@ -77,6 +91,7 @@ import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE, withExceptT
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
+import Data.Either (isRight)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.List (find)
 import Data.Map.Strict qualified as Map
@@ -195,7 +210,10 @@ planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
         V2 live@CheckpointLive{} -> Right live
         _ -> Left (CheckpointNotLive spentIn)
     old <- maybe (Left (CheckpointNotLive spentIn)) Right (datumKeyState datum)
-    rotation <- first (RotationRefused spentIn) (maybe rotationOverWriter jointRotationOverWriter bound old writer export)
+    offered <- first (RotationRefused spentIn) (maybe rotationOverWriter jointRotationOverWriter bound old writer export)
+    stream <- first (RotationRefused spentIn . ExportUnreadable) (streamEvents export)
+    event <- first (RotationRefused spentIn) (plannedEvent old stream offered)
+    let rotation = onlyAsked bound old event offered
     successor <- maybe (Left (MoveRefused "the checkpoint is not live")) Right (rotatedLive facts (rotationDatum rotation))
     let evidence = (rotationEvidence rotation){aeCtrlSigs = rotationEventSignatures rotation}
     pure
@@ -208,6 +226,36 @@ planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
             }
         , rotation
         )
+
+{- | A planned rotation with only as much of its evidence as is asked of it. The export is judged whole before this, so
+a refusal is of everything it carries; each signature or receipt costs the transaction memory, and one the thresholds
+do not need is left out. The controller signatures kept satisfy the committed threshold and the event's own together,
+the receipts kept reach the event's witness threshold, and of the predecessor's receipts, already distinct and
+verified, only as many as the registry's fault bound asks for.
+-}
+onlyAsked :: Maybe Natural -> KeyStateView -> StreamEvent -> RotationExport -> RotationExport
+onlyAsked bound old event offered =
+    offered
+        { rotationEvidence = (rotationEvidence offered){aeWitReceipts = receipts}
+        , rotationEventSignatures = streamSignatures event{streamControllerSignatures = signatures}
+        , rotationOutgoingReceipts = maybe id outgoing bound (rotationOutgoingReceipts offered)
+        }
+  where
+    next = rotationDatum offered
+    signatures = fewest (isRight . signingQuorums old next event) (streamControllerSignatures event)
+    receipts = fewest (receiptQuorum next (streamRaw event)) (streamReceipts event)
+    outgoing faultBound = take (fromInteger (minimumOutgoing faultBound (cdWitnesses old)))
+
+{- | Elements of a list that still satisfy a rule the whole list satisfies, none of which can be dropped. The rule must
+not be unmet by adding an element. Elements are tried from the last, so the earlier ones are kept.
+-}
+fewest :: ([a] -> Bool) -> [a] -> [a]
+fewest holds = go [] . reverse
+  where
+    go later [] = later
+    go later (x : earlier)
+        | holds (reverse earlier <> later) = go later earlier
+        | otherwise = go (x : later) earlier
 
 advanceRegistration ::
     RegistryRuntime ->

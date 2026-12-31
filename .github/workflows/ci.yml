@@ -904,6 +904,19 @@ jobs:
       - name: The reader corpus the offchain tests read is the Lean's
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-reader-corpus-copy.sh .
 
+  # The page for a person with the released files and no Nix, against the release it names and not a build of this tree: the packages are fetched from the release,
+  # compared with the digests of the page and run in containers without a network. The controls are wrong copies of the page, each refused by its own rule.
+  preprod-journey-page:
+    name: The preprod page, against the released ckeri
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - name: The page is accepted by the release it names, and its wrong copies are not
+        run: |
+          P=github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46
+          nix shell "$P#bash" "$P#coreutils" "$P#diffutils" "$P#curl" "$P#git" "$P#gnugrep" "$P#gnused" "$P#gawk" "$P#docker-client" \
+            --command bash scripts/check-preprod-journey.sh
+
   ckeri-skill:
     name: ckeri agent skill and demo shell
     needs: build-gate
@@ -933,6 +946,12 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/build-and-upload.sh" --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-deploy-commands
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # The user guide's deploy / register / fold workflow against the built ckeri: its commands are accepted, Bob's commands name nothing of Alice's, and mutants of the guide
+      # fail. The control is the guide of an earlier commit, fetched here; without it the step is red.
+      - name: The registry journey guide is accepted by the built ckeri, and its mutants are not
+        run: |
+          git fetch --no-tags origin 622fd76a6794e8060820dcdd79e1a32058169233
+          nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nix --command just check-registry-journey-guide
       # The demo shell, entered in the form the skill publishes (see AGENTS.md) on the checked-out tree: exactly its executables, none of the caller's,
       # nothing printed on entering, also with a startup file of the person that adds a directory to the PATH; each probe has a control that makes it fail.
       # The probes and their controls are in the script.

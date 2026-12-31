@@ -63,6 +63,8 @@ funds — are value, not fields. The version 2 datum is written by the validator
 
 ## How a payment arrives
 
+Every payment of a checkpoint's life, with its source, recipient, amount and transaction, is in one table on [who pays and who is paid](../design/checkpoint-payments.md).
+
 This section describes the code after issue 757, which is in no release up to 0.12.0; those releases pay without the datum.
 
 The builders pay every amount a step owes (the refund of a return, the premium of an advance, the freeze bond, the stake, the convictor's share, the hunter's share, the settlement of a suspension) as one output per step and payee, at the owed address as it was booked, a stake part included. The output holds only ada and a small inline datum that names the spent input it repays: the transaction id and the output index of the checkpoint or request. A settlement pays the claimant the freeze bond and the stake as one output. The datum does not restrict spending by the address's key.

@@ -19,9 +19,11 @@ ckeri: the checkpoint could not be read from the provider at HOST; this command 
 
 `attestation read` says `the attestations` instead of `the checkpoint`. Of the provider's address the line shows the host only. It says nothing about the identifier: run the command again.
 
-An answer is something else: it is printed, and it says the status of the identifier.
+An answer is something else: it is printed. A later build also says in it the status of the identifier. *(from the next release)*
 
 ## The status of an identifier
+
+*(from the next release)*
 
 `status` and `checkpoint` print the same lines. The status is on the line that begins `status:`; find it by that, not by its place. Which output holds the identifier's token decides it; when no output holds it, the history of the registry's state does, by the registry's key for the identifier, not a signing key.
 
@@ -98,10 +100,12 @@ While a claim is open, content the checkpoint anchors is judged as for the ordin
 
 #### You control the identifier, or hold the receipts of the claimed rotation
 
+*(from the next release)*
+
 Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) say how a claim ends and what each ending pays; a registry sets its own window and amounts, and [these are the release's](../design/checkpoint-freshness.md#the-suspension-claim-at-release-values). A claim can also be opened on a rotation that has all its receipts, because the contract does not check that they are missing; it still has to be answered.
 
 !!! warning "Use a `ckeri` that has `registry lift`"
-    The steps below are for a `ckeri` later than release 0.15.0. In 0.15.0 `ckeri registry advance` says nothing of a claim, and on a suspended checkpoint it lifts the suspension and takes the freeze bond from your wallet. A claim can settle between your read and your advance. So before you send anything run `"$ckeri" registry lift --help`, with the same `$ckeri` as in the commands below, and go on only when it prints the help of `registry lift` itself. Read the status with that program too, and keep the same provider, blueprint and registry. The variables in the commands are the ones [the journey page](registry-journey.md#prepare-a-test-chain-and-identity) sets.
+    The steps below are for a `ckeri` later than release 0.15.0. Release 0.15.0 has no `registry lift`. Its `ckeri registry advance` refutes a claim with the claimed rotation and lifts a suspension with the settled one, and says neither; a lift takes the freeze bond from your wallet. A claim can settle between your read and your advance. So before you send anything run `"$ckeri" registry lift --help`, with the same `$ckeri` as in the commands below, and go on only when it prints the help of `registry lift` itself. Read the status with that program too, and keep the same provider, blueprint and registry. The variables in the commands are the ones [the journey page](registry-journey.md#prepare-a-test-chain-and-identity) sets.
 
 **While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on anyone can send a settlement, which suspends the checkpoint. Until one is on the chain you may still be in time.
 
@@ -155,6 +159,12 @@ The repository's end-to-end tests run the two commands on a local test chain, wi
 If you check a transaction before you sign it, read [what the signer's checks do not cover](signer-rules.md#checks-that-wait-for-the-graph) for one that spends a claimed or suspended checkpoint.
 
 ## Exit statuses of a read
+
+Release 0.15.0 ends a read with 0 when it prints its answer, with 12 when the provider did not answer, and with 1 or 2 when it refuses the line, a setting or a signed export. A link that does not verify is printed as `links: not linked` and does not change the exit, except under `--qualified-export`: there the answer is followed by `qualified-prefix: not verified: …` and the read ends with 1.
+
+### In a later build
+
+*(from the next release)*
 
 | exit | when |
 |---|---|

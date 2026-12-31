@@ -4,14 +4,14 @@
 
 A treasury wants to pay Alice using the key state from its chosen registry.
 It must reject a convincing checkpoint from another registry, another AID or
-another network, as well as a checkpoint that is frozen, poisoned, too young
-or awaiting termination.
+another network, as well as a checkpoint that is claimed, suspended, frozen,
+poisoned, too young or awaiting termination.
 
 !!! note "Model rule; production conformance remains open"
     The reviewed consumer model and its executable simulator express this
     rule. They do not establish a deployed consumer, a Cardano datum decoder
     or a current-output observer.
-    No transaction of 0.7.0 sets the poisoned flag: the check stays, so a
+    No transaction of the release sets the poisoned flag: the check stays, so a
     consumer refuses such a datum when one exists.
     This code is not for mainnet.
 
@@ -54,7 +54,9 @@ executable predicate require all of the following:
 4. The same output has an application datum that the selected release decoder
    accepts for the intended AID.
 5. Its decoded state is live, unfrozen and unpoisoned, and the current slot
-   is at least its birth slot plus the juvenility window. Equality at that
+   is at least its birth slot plus the juvenility window. A checkpoint under a
+   [claim](../what-it-does.md#suspend-a-checkpoint), or suspended, has a datum
+   of another form, which that decoder does not accept. Equality at that
    boundary is sufficient. A zero window permits consumption at birth.
 
 The representative name is derived from the complete registry identity and

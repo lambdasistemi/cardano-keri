@@ -7,7 +7,9 @@ and the consumers' predicates; the rows only choose the inputs.
 
 The first row carries the parameters. A `step` row attempts one action on the
 state its history replays to, and `result` is `null` when the machine refuses
-it. A `read` row observes the state at a slot. A `joint` row evaluates the
+it. A step that advances also says in `confirmed`
+the number it advances to and the digest of the confirmation its scenario has at
+that number, or null when the scenario has none. A `read` row observes the state at a slot. A `joint` row evaluates the
 receipt reading on its own. A `replay` row says whether a whole history is
 accepted.
 
@@ -189,6 +191,15 @@ def started (check : String) (table : EvidenceTable) (history : History) :
   | some s => pure s
   | none => throw s!"{check}: the history of a row is refused"
 
+/-- The confirmation the scenario has at the number an advance goes to. -/
+def confirmed (table : EvidenceTable) (s : SState) : SAction → List (String × Json)
+  | .base (.rotate target _ _) =>
+      let digest : Option Nat := match s.withoutClaim with
+        | .checkpointLive l => (table.read.confirmation l.epoch l.sn target).map Prod.fst
+        | _ => none
+      [("confirmed", Json.mkObj [("sn", toJson target), ("digest", toJson digest)])]
+  | _ => []
+
 def row (check : String) : Spec → Except String Json
   | .step table history slot action => do
       let s ← started check table history
@@ -200,7 +211,7 @@ def row (check : String) : Spec → Except String Json
       pure <| Json.mkObj
         ([("kind", Json.str "step"), ("check", toJson check), ("evidence", toJson table),
           ("history", toJson history), ("slot", toJson slot), ("action", toJson action),
-          ("result", result)] ++ observed slot s)
+          ("result", result)] ++ confirmed table s action ++ observed slot s)
   | .read table history slot => do
       let s ← started check table history
       pure <| Json.mkObj

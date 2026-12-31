@@ -22,6 +22,11 @@ module Cardano.KERI.Deployment.Registry.Advance (
     advanceRegistration,
     planAdvance,
     planAdvanceFor,
+    planRotationOver,
+    spendByRotation,
+    RotationPlan,
+    RotationSpent (..),
+    SpendFailure (..),
     renderAdvanceRefusal,
     renderWriterMissing,
 ) where
@@ -43,19 +48,19 @@ import Cardano.KERI.AID.Release (ReleaseIdentity, riMaxEquivocators)
 import Cardano.KERI.Deployment.KEL (
     RotationExport (..),
     RotationRefusal (..),
+    RotationSought (..),
     StreamEvent (..),
-    jointRotationOverWriter,
     minimumOutgoing,
     plannedEvent,
     receiptQuorum,
     renderRotationRefusal,
-    rotationOverWriter,
     signingQuorums,
+    soughtRotationOverWriter,
     streamEvents,
     streamReceipts,
     streamSignatures,
  )
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms)
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
@@ -86,9 +91,10 @@ import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
+import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE, withExceptT)
-import Data.Bifunctor (first)
+import Data.Bifunctor (bimap, first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Either (isRight)
@@ -201,7 +207,12 @@ planAdvance = planAdvanceFor Nothing
 
 planAdvanceFor ::
     Maybe Natural -> ByteString -> [ByteString] -> Addr -> (TxIn, TxOut ConwayEra) -> Either AdvanceRefusal (CheckpointMove, RotationExport)
-planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
+planAdvanceFor = planRotationOver FirstLater
+
+-- | 'planAdvanceFor' for the rotation asked for: the one choice of what a move of a checkpoint by a rotation carries.
+planRotationOver ::
+    RotationSought -> Maybe Natural -> ByteString -> [ByteString] -> Addr -> (TxIn, TxOut ConwayEra) -> Either AdvanceRefusal (CheckpointMove, RotationExport)
+planRotationOver sought bound export writer payee spent@(spentIn, spentOut) = do
     spentDatum <- maybe (Left (CheckpointNotLive spentIn)) Right (inlineDatumOf spentOut)
     -- a checkpoint under a claim, or suspended, is advanced on its live facts: the advance refutes the claim or lifts the
     -- suspension, which the validator judges
@@ -210,7 +221,7 @@ planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
         V2 live@CheckpointLive{} -> Right live
         _ -> Left (CheckpointNotLive spentIn)
     old <- maybe (Left (CheckpointNotLive spentIn)) Right (datumKeyState datum)
-    offered <- first (RotationRefused spentIn) (maybe rotationOverWriter jointRotationOverWriter bound old writer export)
+    offered <- first (RotationRefused spentIn) (soughtRotationOverWriter bound sought old writer export)
     stream <- first (RotationRefused spentIn . ExportUnreadable) (streamEvents export)
     event <- first (RotationRefused spentIn) (plannedEvent old stream offered)
     let rotation = onlyAsked bound old event offered
@@ -262,23 +273,66 @@ advanceRegistration ::
     (AdvanceEvent -> IO ()) ->
     AdvanceRequest ->
     IO (Either AdvanceFailure Advanced)
-advanceRegistration rt report request = do
+advanceRegistration rt report request =
+    bimap failed rotationSpentAdvanced <$> spendByRotation id planned rt report request
+  where
+    planned spent = Right $ \writer payee ->
+        planAdvanceFor (riMaxEquivocators (advanceIdentity request)) (advanceExport request) writer payee spent
+    failed = \case
+        SpendRefused refusal -> AdvanceRefused refusal
+        SpendTransaction failure -> AdvanceTransaction failure
+
+{- | How a move of a checkpoint by a rotation is planned once its output is known: what the output itself refuses is
+said first, and only then is the move made, from the events that wrote the checkpoint and the address it pays.
+-}
+type RotationPlan refusal =
+    (TxIn, TxOut ConwayEra) -> Either refusal ([ByteString] -> Addr -> Either refusal (CheckpointMove, RotationExport))
+
+-- | Why a spend of a checkpoint by a rotation did not settle.
+data SpendFailure refusal
+    = SpendRefused !refusal
+    | SpendTransaction !SubmitError
+    deriving stock (Eq, Show)
+
+-- | A spend that settled, with what it spent, the transaction and the terms of its registry.
+data RotationSpent = RotationSpent
+    { rotationSpentAdvanced :: !Advanced
+    , rotationSpentFrom :: !(TxOut ConwayEra)
+    , rotationSpentBy :: !ConwayTx
+    , rotationSpentTerms :: !RegistryTerms
+    }
+
+{- | Spend the checkpoint of the request's identifier by a rotation of its export: load the registry, find the
+checkpoint, plan the move, and submit it. The first argument says a refusal the run itself makes in the caller's words.
+-}
+spendByRotation ::
+    (Show refusal) =>
+    (AdvanceRefusal -> refusal) ->
+    RotationPlan refusal ->
+    RegistryRuntime ->
+    (AdvanceEvent -> IO ()) ->
+    AdvanceRequest ->
+    IO (Either (SpendFailure refusal) RotationSpent)
+spendByRotation refusing plan rt report request = do
     attemptRef <- newIORef Nothing
-    ran <- tryNode (advancing attemptRef rt report request)
+    ran <- tryNode (spending attemptRef refusing plan rt report request)
     case ran of
         Right result -> pure result
         Left failure -> do
             attempt <- readIORef attemptRef
-            pure (Left (AdvanceTransaction (failureOfAttempt rt attempt failure)))
+            pure (Left (SpendTransaction (failureOfAttempt rt attempt failure)))
 
-advancing ::
+spending ::
+    (Show refusal) =>
     IORef (Maybe Attempt) ->
+    (AdvanceRefusal -> refusal) ->
+    RotationPlan refusal ->
     RegistryRuntime ->
     (AdvanceEvent -> IO ()) ->
     AdvanceRequest ->
-    IO (Either AdvanceFailure Advanced)
-advancing attemptRef rt report request = runExceptT $ do
-    let refuse = throwE . AdvanceRefused
+    IO (Either (SpendFailure refusal) RotationSpent)
+spending attemptRef refusing plan rt report request = runExceptT $ do
+    let refuse = throwE . SpendRefused . refusing
         record = advanceRecord request
     loaded <- reading (loadDeployment rt (advanceBlueprint request) (advanceIdentity request) record) >>= either (refuse . DeploymentRefused) pure
     let deployment = loadedDeployment loaded
@@ -291,8 +345,9 @@ advancing attemptRef rt report request = runExceptT $ do
     held <- reading (rtUtxosAt rt (checkpointAddress deployment))
     spent <- maybe (refuse (NoLiveCheckpoint (advanceAid request))) pure (find (holdsActive deployment key . snd) held)
     let payee = fromMaybe (advancePayer request) (advancePayee request)
+    planned <- either (throwE . SpendRefused) pure (plan spent)
     writer <- reading (advanceWriter request (fst spent)) >>= either (refuse . WriterEvidenceMissing (fst spent)) pure
-    (move, rotation) <- either refuse pure (planAdvanceFor (riMaxEquivocators (advanceIdentity request)) (advanceExport request) writer payee spent)
+    (move, rotation) <- either (throwE . SpendRefused) pure (planned writer payee)
     liftIO . report $
         AdvanceSpending
             { eventSpent = fst spent
@@ -308,19 +363,25 @@ advancing attemptRef rt report request = runExceptT $ do
                     EndNotSet -> pure Nothing
                     EndAt slot -> pure (Just slot)
                     NoUsableWindow -> refuse (NoValidityWindow (fst spent))
-            withExceptT (AdvanceTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
+            withExceptT (SpendTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
                 transactBudgeted rt' (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->
                     advanceAttestedUntil end params deployment references payer move Keep budgets
     let txId = transactionId advanced
         successor = TxIn txId (TxIx 0)
     liftIO . report $ AdvanceSettled{eventTransaction = txId, eventSuccessor = successor, eventFee = feeOf advanced}
-    pure Advanced{advancedSpent = fst spent, advancedTransaction = txId, advancedSuccessor = successor}
+    pure
+        RotationSpent
+            { rotationSpentAdvanced = Advanced{advancedSpent = fst spent, advancedTransaction = txId, advancedSuccessor = successor}
+            , rotationSpentFrom = snd spent
+            , rotationSpentBy = advanced
+            , rotationSpentTerms = deploymentTerms deployment
+            }
   where
     -- the digits of the longest denominator of the rotation's thresholds, and the bytes of the longest threshold text as signed
     denominatorDigitsOf rotation =
         max (largestDenominatorDigits (cdCurThreshold (rotationDatum rotation))) (largestDenominatorDigits (cdNextThreshold (rotationDatum rotation)))
     signedThresholdBytes rotation = longestThresholdText (aeEventBytes (rotationEvidence rotation))
-    reading action = withExceptT (AdvanceTransaction . nodeFailure rt) (ExceptT (tryNode action))
+    reading action = withExceptT (SpendTransaction . nodeFailure rt) (ExceptT (tryNode action))
     recordAttempt next attempt = writeIORef attemptRef (Just attempt) >> next attempt
     followed reporting attempt = case attempt of
         Attempt txId NotHandedToNode -> reporting (AdvanceSubmitting txId)

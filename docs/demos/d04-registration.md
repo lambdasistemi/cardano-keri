@@ -1,8 +1,8 @@
 # Registry backed registration — 2026-12-07 target
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page describes work that the release does not do. It is a plan,
+    not a description of the released system: see [What the release does](../what-it-does.md).
 
 **Story.** As an identity controller, I want my witnessed inception to establish one on-chain checkpoint, so that another party cannot register the same identity as a second live incarnation.
 

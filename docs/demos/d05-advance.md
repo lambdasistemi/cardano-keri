@@ -1,8 +1,8 @@
 # Register then advance — 2026-12-22 target
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page describes work that the release does not do. It is a plan,
+    not a description of the released system: see [What the release does](../what-it-does.md).
 
 **Story.** As an identity controller, I want a witnessed KERI rotation reflected by my existing Cardano checkpoint, so that consumers can use the newly established keys without losing the identity.
 

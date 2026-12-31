@@ -1,8 +1,8 @@
 # Close and conviction — 2027-01-21 preprod target
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page describes work that the release does not do. It is a plan,
+    not a description of the released system: see [What the release does](../what-it-does.md).
 
 As an identity controller, I want a valid closing rotation to end my checkpoint and record where the registry stopped, so that a later return must prove the right continuation.
 

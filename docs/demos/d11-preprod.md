@@ -1,8 +1,8 @@
 # Preprod release journey — 2027-03-22 target
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page describes work that the release does not do. It is a plan,
+    not a description of the released system: see [What the release does](../what-it-does.md).
 
 **Story.** As a stranger using only the public release and documentation, I want to register, maintain and end an identity on preprod, so that I can rely on the released Cardano KERI interface rather than the team’s local checkout.
 

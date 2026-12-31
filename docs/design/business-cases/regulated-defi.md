@@ -1,8 +1,8 @@
 # Case A — Regulated DeFi Gate
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../../what-it-does.md).
+    This page describes work that the release does not do. It is a plan,
+    not a description of the released system: see [What the release does](../../what-it-does.md).
 
 Gate protocol entry and actions on a valid Legal Entity vLEI. This deepens
 [The Regulated DeFi Gate](../defi-gate.md) primer into a design analysis — and

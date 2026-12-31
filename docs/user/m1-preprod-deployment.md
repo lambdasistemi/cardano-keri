@@ -2,7 +2,7 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+    It does not describe what the release does: see [What the release does](../what-it-does.md).
 
 !!! note "The flat commands were removed"
     The historical V1 commands `ckeri deploy`, `register`, `advance`, `freeze` and `top-up` were removed in #622. This page keeps the record of the V1 release. A current registry is deployed with `ckeri registry deploy`; see [the registry guide](registry-journey.md).

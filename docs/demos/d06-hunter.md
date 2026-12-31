@@ -1,8 +1,8 @@
 # Hunter advance and short pool — 2027-01-06 target
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page describes work that the release does not do. It is a plan,
+    not a description of the released system: see [What the release does](../what-it-does.md).
 
 > The historical V1 commands this plan shows (`ckeri freeze`, `ckeri advance`) were removed in #622; the on-chain behaviour remains and a registry rotation is `ckeri registry advance`.
 

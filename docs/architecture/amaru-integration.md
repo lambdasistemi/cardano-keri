@@ -2,7 +2,7 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+    It does not describe what the release does: see [What the release does](../what-it-does.md).
 
 !!! note "Historical analysis"
     This page analyses a third party's July 2026 proposal against the earlier

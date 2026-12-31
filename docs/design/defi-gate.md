@@ -1,8 +1,8 @@
 # The Regulated DeFi Gate
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page describes work that the release does not do. It is a plan,
+    not a description of the released system: see [What the release does](../what-it-does.md).
 
 A primer on the flagship use case: what a compliance gate is, why the current
 industry pattern is weak, and precisely which part of the problem cardano-keri

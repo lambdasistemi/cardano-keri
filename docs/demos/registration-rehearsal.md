@@ -2,7 +2,7 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+    It does not describe what the release does: see [What the release does](../what-it-does.md).
 
 **Who this is for.** Anyone who wants to see, before the public play, what registering a KERI identifier on Cardano is like for a person who knows KERI but does not know Cardano: what they are told, what they type, what each command prints and which requests the registry refuses.
 

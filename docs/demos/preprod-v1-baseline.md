@@ -2,7 +2,7 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+    It does not describe what the release does: see [What the release does](../what-it-does.md).
 
 > The historical V1 command this recording shows, `ckeri register`, was removed in #622 (and `ckeri close` before it); `ckeri manifest verify` and `ckeri status` remain, although `manifest verify` now verifies the V1 release only at its historical checkout. The cast and the transcripts stay as the record, and a registry registration is `ckeri registry register`.
 

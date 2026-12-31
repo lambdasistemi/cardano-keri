@@ -1,8 +1,8 @@
 # The hunter: relayer, evidence submitter, and paid maintainer
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page describes work that the release does not do. It is a plan,
+    not a description of the released system: see [What the release does](../what-it-does.md).
 
 A **hunter** is an off-chain service that watches KERI and Cardano and lands
 the transactions that keep an identity's checkpoint current. It is a role any

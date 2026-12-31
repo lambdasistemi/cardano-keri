@@ -193,9 +193,9 @@ refuteEarlierAttested ::
     BondOption ->
     Budgets ->
     Either RegistryTransactionError BuiltTransaction
-refuteEarlierAttested parameters deployment references payer move bond =
-    checkpointMove Nothing parameters deployment references payer move (MoveRefuteEarlier bond)
+refuteEarlierAttested = refuteEarlierAttestedUntil Nothing
 
+-- | The same, with the upper slot the transaction carries, as 'advanceAttestedUntil'.
 refuteEarlierAttestedUntil ::
     Maybe SlotNo ->
     PParams ConwayEra ->
@@ -206,7 +206,8 @@ refuteEarlierAttestedUntil ::
     BondOption ->
     Budgets ->
     Either RegistryTransactionError BuiltTransaction
-refuteEarlierAttestedUntil _ = refuteEarlierAttested
+refuteEarlierAttestedUntil end parameters deployment references payer move bond =
+    checkpointMove end parameters deployment references payer move (MoveRefuteEarlier bond)
 
 {- | A freeze of a checkpoint of the attested generation: the same, with the bond to the hunter at the second
 output and the frozen successor at the first.

@@ -73,7 +73,7 @@ The **output** column says what the validator asks of the output that receives t
 | Terminating fold | termination request | Cardano treasury | at least the request less the minimum tip: the carrier, 1.5 ADA | the transaction's donation field | `money_routed`; `termination_fold_donates` |
 | Terminating fold | termination request | may be kept by whoever submits; may also be donated to the treasury or paid to anyone | the tip | nothing asked | `money_routed`; `termination_fold_donates` |
 
-A claim on a checkpoint is refuted, under these validators, by the claimed rotation with its receipts or by a rotation with a lower number than the claimed one. The model states a wider rule for the next registries, under which any confirmed rotation the checkpoint can follow refutes it: `refute_iff` is that rule. The money of a refutation moves as the two rows say under both. [The claim as the checkpoint enforces it](checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) gives both rules.
+A claim on a checkpoint is refuted, under these validators, only by a confirmed rotation the checkpoint can follow: the claimed one, or one whose number is above the checkpoint's own and below the claimed one. The model states a wider rule for the next registries, under which any confirmed rotation the checkpoint can follow refutes it: `refute_iff` is that rule. The money of a refutation moves as the two rows say under both. [The claim as the checkpoint enforces it](checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) gives both rules.
 
 A declared poison moves no money. Network fees are not listed: each transaction's submitter pays its own.
 

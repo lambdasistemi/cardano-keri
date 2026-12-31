@@ -518,11 +518,11 @@ renderRegistryRefusal = \case
 -- | What a command says of a file it could not write or read, by the cause's name.
 renderFilesError :: FilesError -> String
 renderFilesError = \case
-    FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
+    FileExists path -> "file-exists: " <> printable path <> " is already there; it is not overwritten"
     DirectoryMissing _ -> "directory-missing: the folder it is in is not there"
-    DirectoryNotWritable path -> "directory-not-writable: " <> path
-    NotAFile path -> "not-a-file: " <> path
-    FileIo path message -> "file-error: " <> path <> ": " <> evidence message
+    DirectoryNotWritable path -> "directory-not-writable: " <> printable path
+    NotAFile path -> "not-a-file: " <> printable path
+    FileIo path message -> "file-error: " <> printable path <> ": " <> printable message
     SameDestination path -> sameDestinationWords path
     RecordFileInvalid path why -> "attestation-reference-invalid: " <> printable path <> ": " <> recordWords why
     other -> "files: " <> show other

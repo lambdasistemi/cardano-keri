@@ -50,6 +50,7 @@ import Cardano.KERI.Deployment.Registry.FoldNamed (
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
+    evidence,
     inProviderWords,
  )
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, stopClass)
@@ -155,14 +156,14 @@ renderNamedStop =
         NamedFilesRefused refusal ->
             ["ckeri: registry fold " <> phrase Command <> ", before anything was read of the registry: " <> renderRefusal refusal, zeroSpend]
         NamedReadFailed message ->
-            ["ckeri: registry fold stopped, the node could not be read: " <> message, zeroSpend]
+            ["ckeri: registry fold stopped, the node could not be read: " <> evidence message, zeroSpend]
         NamedProviderDown message ->
-            ["ckeri: registry fold stopped, the node could not be read: " <> message, zeroSpend]
+            ["ckeri: registry fold stopped, the node could not be read: " <> evidence message, zeroSpend]
         NamedNotAcquired message ->
-            ["ckeri: registry fold stopped, the chain could not be read as one session: " <> message, zeroSpend]
+            ["ckeri: registry fold stopped, the chain could not be read as one session: " <> evidence message, zeroSpend]
         NamedFoldRefused reason observed ->
-            ["ckeri: registry fold refused before anything was submitted: " <> reason]
-                <> [ "skipped: " <> renderTxIn ref <> " " <> why
+            ["ckeri: registry fold refused before anything was submitted: " <> evidence reason]
+                <> [ "skipped: " <> renderTxIn ref <> " " <> evidence why
                    | (ref, why) <- maybe [] fst observed
                    ]
                 <> ["left: " <> show left | Just (_, left) <- [observed]]

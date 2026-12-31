@@ -1138,6 +1138,7 @@ test-suite e2e-tests
     E2E.Registry.InstalledDeploy
     E2E.Registry.Library
     E2E.Registry.Suspension
+    E2E.Registry.SuspensionCommands
     E2E.Registry.Termination
     Paths_cardano_keri
     ReferenceInputMarginsE2ESpec
@@ -1191,5 +1192,6 @@ test-suite e2e-tests
     , singular-registry:registry-cli
     , text
     , time
+    , unix
 
   ghc-options:      -threaded -with-rtsopts=-N

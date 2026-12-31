@@ -24,18 +24,21 @@ import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd
 import Cardano.KERI.Deployment.Registry.Command.Attestation
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter, hex)
 import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..), readAttestationPolicyRecord, writeAttestationPolicyRecord)
+import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..))
 import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), factsOf, inceptionSpec, registered, repliesFrom, tipStartMs)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, receiptField, scriptedWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, receiptField, saysOnce, scriptedWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
+import Control.Exception (throwIO)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf)
 import Data.Maybe (fromJust, fromMaybe)
 import Data.Text qualified as T
@@ -43,6 +46,7 @@ import Data.Text.Encoding qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
+import Singular.Registry.LedgerProvider (ReadFailure (..), WithheldText (..))
 import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -87,6 +91,7 @@ spec = describe "#731 ckeri attestation, run whole" $ around_ withinOneMinute $ 
     publishSpec
     mintSpec
     burnSpec
+    unreadSpec
     renderSpec
 
 publishSpec :: Spec
@@ -275,6 +280,61 @@ burnSpec = describe "burn" $ do
             (code, out, _) <- run (burning (hex name))
             code `shouldBe` ExitSuccess
             receiptField "attestation-name" out `shouldBe` Just (hex name)
+
+{- | A write of the attestation commands whose first read of the chain is given as unavailable: it ends as node-unavailable with nothing sent, and says
+what the provider may have done, once.
+-}
+unreadSpec :: Spec
+unreadSpec = describe "a first read the provider gives as unavailable" $ do
+    it "publish says it did not answer, failed or refused, once" $ do
+        world <- newAttestedWorld 1_000
+        inScratch $ \work -> do
+            settings <- publishSettings world (SignerKeyFile testKeyFile) (work </> "attestation-reference.json")
+            opener <- openerOver world walletAddress
+            endsUnread work world (\writer -> runAttestationPublishWith (worldResolver world) writer settings) opener
+    it "mint says it did not answer, failed or refused, once" $ do
+        r <- registered
+        inScratch $ \work -> do
+            let record = work </> "attestation-reference.json"
+            writeAttestationPolicyRecord record (rgRecord r) >>= either (fail . show) pure
+            BS.writeFile (work </> "replies.cesr") (repliesFrom (rgMade r) (tipStartMs (rgWorld r) - 30_000))
+            settings <- mintSettings r (SignerKeyFile testKeyFile) record (work </> "replies.cesr")
+            opener <- openerOver (rgWorld r) walletAddress
+            endsUnread work (rgWorld r) (\writer -> runAttestationMintWith (worldResolver (rgWorld r)) writer settings) opener
+    it "burn says it did not answer, failed or refused, once" $ do
+        r <- registered
+        inScratch $ \work -> do
+            let record = work </> "attestation-reference.json"
+            writeAttestationPolicyRecord record (rgRecord r) >>= either (fail . show) pure
+            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            opener <- openerOver (rgWorld r) walletAddress
+            let settings =
+                    AttestationBurnSettings
+                        { abBlueprint = blueprint
+                        , abProvider = testProvider 42
+                        , abSigner = SignerKeyFile testKeyFile
+                        , abConfirmTimeout = Nothing
+                        , abTrace = noTraceRequest
+                        , abRegistry = worldToken (rgWorld r)
+                        , abTokenName = T.pack (hex (BS.replicate 32 0x99))
+                        , abReference = record
+                        }
+            endsUnread work (rgWorld r) (\writer -> runAttestationBurnWith (worldResolver (rgWorld r)) writer settings) opener
+  where
+    endsUnread work world command opener = do
+        fired <- newIORef False
+        let refuse :: IO a
+            refuse = writeIORef fired True >> throwIO (ProviderReadFailed (ProviderUnavailable (WithheldText "too many requests, token ab12cd")))
+            unread runtime = runtime{rtUtxosAt = const refuse, rtOutputs = const refuse, rtObserve = refuse}
+        sent <- submissionsMade world
+        (code, out, err) <- withCurrentDirectory work (runCaptured (command (scriptedWriter (\reached use -> opener reached (\(runtime, payer) -> use (unread runtime, payer))))))
+        readIORef fired `shouldReturn` True
+        submissionsMade world `shouldReturn` sent
+        code `shouldBe` exitCodeOf NodeUnavailable
+        let said = fromMaybe "" (receiptField "reason" out) <> "\n" <> fromMaybe "" (receiptField "spend" out)
+        saysOnce said (out <> err)
+        said `shouldSatisfy` isInfixOf zeroLine
+        (out <> err) `shouldSatisfy` (not . isInfixOf "ab12cd")
 
 renderSpec :: Spec
 renderSpec = describe "what a stopped command says" $

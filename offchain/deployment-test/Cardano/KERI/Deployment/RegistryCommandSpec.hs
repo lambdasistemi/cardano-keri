@@ -47,8 +47,10 @@ import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, 
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
+import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL, referenceScriptTxOutL)
+import Cardano.Ledger.BaseTypes (StrictMaybe (SNothing), TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
-import Cardano.Ledger.TxIn (TxId (..))
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (concurrently, mapConcurrently)
 import Control.Exception (IOException, bracket_, finally, throwIO, try)
@@ -67,6 +69,7 @@ import Data.Maybe (fromJust, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
+import Lens.Micro ((^.))
 import Singular.CLI.Failure (CommandFailure (..), failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -81,7 +84,7 @@ import System.Directory (Permissions (writable), createDirectory, createDirector
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv, withArgs)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
-import System.IO (hClose, hFlush, stderr, stdout)
+import System.IO (hClose, hFlush, hPutStrLn, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.Files (createSymbolicLink, fileMode, getFileStatus, intersectFileModes, setFileMode)
 import System.Posix.IO (OpenFileFlags (..), OpenMode (ReadOnly), closeFd, defaultFileFlags, dup, dupTo, fdToHandle, openFd, stdError)
@@ -89,7 +92,7 @@ import System.Posix.Terminal (getSlaveTerminalName, openPseudoTerminal)
 import System.Posix.Types (Fd, FileMode)
 import System.Posix.User (getEffectiveUserID)
 import System.Process (CreateProcess (..), createProcess, getProcessExitCode, proc, readCreateProcessWithExitCode, shell)
-import Test.Hspec (Spec, describe, it, pendingWith, shouldBe, shouldContain, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, describe, it, pendingWith, shouldBe, shouldContain, shouldNotContain, shouldReturn, shouldSatisfy)
 
 settingsIn :: FilePath -> FilePath -> RegistryDeploySettings
 settingsIn blueprint directory =
@@ -375,14 +378,24 @@ spec = describe "#351 ckeri registry deploy" $ do
                 length identifiers `shouldBe` 1
                 forM_ identifiers $ \identifier -> do
                     said `shouldContain` "may be on the chain: look for it on the chain before running the command again"
-                    said `shouldContain` ("look on the chain for transaction " <> identifier <> " first; only then run the command again: " <> costOfRunningAgain)
+                    said `shouldContain` ("look on the chain for transaction " <> identifier <> " first; only then run the command again: " <> costOfRunningAgainWithKeyFile)
                 said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         it "does not call a body unknown that a fresh view showed off the chain" $
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "included"), ("cc", "timeout")])), ("transaction", toJSON ("cc" :: T.Text)), ("shown-off-chain", toJSON True)]) $ \said -> do
                 said `shouldContain` "2 of its 10 transactions are on the chain: "
-        it "does not call an expired body unknown that was rebuilt" $
+        it "does not call an expired body unknown when the one built in its place is on the chain" $
+            stoppedSays (CommandFailure LedgerRefusal "publish-claim refused by the node: BadInputsUTxO" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "included"), ("dd", "rejected")])), ("rebuilds", toJSON [object ["expired" .= ("bb" :: T.Text), "sent" .= ("cc" :: T.Text)]])]) $ \said -> do
+                said `shouldContain` "2 of its 10 transactions are on the chain: "
+                said `shouldSatisfy` (not . ("unknown" `isInfixOf`))
+        it "calls an expired body unknown when the one built in its place did not land" $
             stoppedSays (CommandFailure LedgerRefusal "publish-hash-proof refused by the node: BadInputsUTxO" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "rejected")])), ("rebuilds", toJSON [object ["expired" .= ("bb" :: T.Text), "sent" .= ("cc" :: T.Text)]])]) $ \said -> do
-                said `shouldContain` "1 of its 10 transactions is on the chain: "
+                said `shouldContain` "1 of its 10 transactions is on the chain, one unknown: "
+                said `shouldContain` ("look on the chain for transaction bb first; only then run the command again: " <> costOfRunningAgainWithKeyFile)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
+        it "calls every body of a step built again unknown when the last window closes, whatever the provider shows" $
+            stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "timeout")])), ("rebuilds", toJSON [object ["expired" .= ("bb" :: T.Text), "sent" .= ("cc" :: T.Text)]]), ("transaction", toJSON ("cc" :: T.Text)), ("shown-off-chain", toJSON True)]) $ \said -> do
+                said `shouldContain` ("look on the chain for transactions bb, cc first; only then run the command again: " <> costOfRunningAgainWithKeyFile)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         it "says the count is not known when a vault's batch ends with nothing said of its transactions" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
@@ -406,7 +419,7 @@ spec = describe "#351 ckeri registry deploy" $ do
             stoppedSays (refusedBy closedWindow (ofVault ["sent", "sent", "submission-refused"])) $ \said -> do
                 said `shouldContain` "this deploy stopped: its time ran out"
                 said `shouldContain` ("2 of its 10 transactions are on the chain: " <> spentUnseenByMany)
-                said `shouldContain` ("the same command can be typed again: " <> costOfRunningAgain)
+                said `shouldContain` ("the same command can be typed again: " <> costOfRunningAgainWithKeyFile)
         it "says it of one transaction" $
             stoppedSays (refusedBy closedWindow (ofVault ["sent", "submission-refused"])) $ \said -> do
                 said `shouldContain` ("1 of its 10 transactions is on the chain: " <> spentUnseenByOne)
@@ -418,16 +431,16 @@ spec = describe "#351 ckeri registry deploy" $ do
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofVault ["sent", "sent", "sent-unknown"]))]) $ \said -> do
                 said `shouldContain` "this deploy stopped: no block took it in time"
                 said `shouldContain` "2 of its 10 transactions are on the chain, one unknown: "
-                said `shouldContain` ("look on the chain for the unknown transaction first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldContain` ("look on the chain for the unknown transaction first; only then run the command again: " <> costOfRunningAgainWithKeyFile)
                 said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         it "names the one unknown transaction to look for, when none is confirmed" $
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("5be1f0", "timeout")]))]) $ \said -> do
                 said `shouldContain` "0 of its 10 transactions are on the chain, one unknown: what was spent is not known until the chain shows it"
-                said `shouldContain` ("look on the chain for transaction 5be1f0 first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldContain` ("look on the chain for transaction 5be1f0 first; only then run the command again: " <> costOfRunningAgainWithKeyFile)
                 said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         it "names each unknown transaction when several are" $
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "unknown")]))]) $ \said -> do
-                said `shouldContain` ("look on the chain for transactions bb, cc first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldContain` ("look on the chain for transactions bb, cc first; only then run the command again: " <> costOfRunningAgainWithKeyFile)
                 said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         it "names the ledger's failures when the answer holds them, and not the answer whole" $
             stoppedSays (refusedBy "ConwayApplyTxError (ConwayUtxowFailure (UtxoFailure (BadInputsUTxO (NonEmptySet (fromList [])))) :| [])" (ofVault ["sent", "submission-refused"])) $ \said -> do
@@ -541,7 +554,7 @@ spec = describe "#351 ckeri registry deploy" $ do
             stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)
             saidNotCreated stopped
             stoppedSaid stopped `shouldContain` "3 of its 10 transactions are on the chain: "
-            stoppedSaid stopped `shouldContain` ("the same command can be typed again: " <> costOfRunningAgain)
+            stoppedSaid stopped `shouldContain` ("the same command can be typed again: " <> costOfRunningAgainWithKeyFile)
         it "says no registry was created, with the ledger's reason, when the ledger refuses the creation" $ do
             stopped <- stopping noFaults{rejectSubmissionAt = Just (length currentSteps - 1)} (\_ -> pure ()) $ \_ runtime body -> listing runtime >>= body . runOver
             stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)
@@ -561,6 +574,17 @@ spec = describe "#351 ckeri registry deploy" $ do
         it "says no registry was created when a fresh view showed the creation off the chain" $ do
             stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> body (runOver (closingOnTheCreation runtime))
             saidNotCreated stopped
+        it "does not ask to keep the seed unspent when the run stopped because it was spent" $ do
+            let spendSeed accepted chain
+                    | accepted == 2 = chain{chainOutputs = Map.delete expectedSeedIn (chainOutputs chain)}
+                    | otherwise = chain
+            stopped <- stopping noFaults{afterAccepted = spendSeed} (\_ -> pure ()) $ \_ runtime body -> listing runtime >>= body . runOver
+            stoppedReceipt stopped `shouldSatisfy` ("seed-spent: " `isInfixOf`)
+            stoppedSaid stopped `shouldSatisfy` (not . ("unspent: the registry is created from it" `isInfixOf`))
+        it "does not ask to keep the seed unspent where the registry may exist" $ do
+            stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> body (runOver (losingTheCreationsAnswer runtime))
+            stoppedSaid stopped `shouldSatisfy` ("the registry may exist" `isInfixOf`)
+            stoppedSaid stopped `shouldSatisfy` (not . ("unspent: the registry is created from it" `isInfixOf`))
         it "says no registry was created when the run stops before it sends anything" $ do
             stopped <- stopping noFaults (\_ -> pure ()) $ \_ _ _ -> throwIO (CommandFailure NodeUnavailable "the provider could not be read" [])
             saidNotCreated stopped
@@ -1118,6 +1142,131 @@ spec = describe "#351 ckeri registry deploy" $ do
                 out `shouldSatisfy` ("the node refuses this transaction" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
 
+    describe "a deployment run again with a key file" $ do
+        let keyRun blueprintPath chainRef directory faults =
+                stoppedOver blueprintPath chainRef (scripted faults chainRef) (\watched body -> body (runOver watched)) (settingsIn blueprintPath directory)
+            heldOf first = [(renderStep step, T.unpack txid <> "#0") | (step, txid) <- zip currentSteps (stoppedAccepted first)]
+            usedLine (step, reference) = "already on the chain, used: " <> step <> " " <> reference
+            fieldOf name run = case eitherDecodeStrict (B8.pack (stoppedReceipt run)) of
+                Right (Object fields) -> KeyMap.lookup name fields
+                _ -> Nothing
+            usedEntries held = toJSON [object ["step" .= step, "output" .= reference] | (step, reference) <- held]
+        it "names, on the screen and in the receipt, each publication it uses instead of sending, with no fee" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                first <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 3}
+                length (stoppedAccepted first) `shouldBe` 3
+                again <- keyRun blueprintPath chainRef directory noFaults
+                stoppedOutcome again `shouldBe` Left ExitSuccess
+                receiptList "steps" (stoppedReceipt again) `shouldBe` Just (map renderStep (drop 3 currentSteps))
+                receiptList "transactions" (stoppedReceipt again) `shouldBe` Just (map T.unpack (drop 3 (stoppedAccepted again)))
+                fieldOf "alreadyPublished" again `shouldBe` Just (usedEntries (heldOf first))
+                mapM_ (\held -> stoppedSaid again `shouldContain` usedLine held) (heldOf first)
+                stoppedSaid again `shouldContain` keepUnspent
+                fieldOf "alreadyPublished" first `shouldBe` Nothing
+                stoppedSaid first `shouldSatisfy` (not . ("already on the chain" `isInfixOf`))
+                stoppedSaid first `shouldSatisfy` (not . ("keep these outputs" `isInfixOf`))
+        it "says what it uses, and what spending it would do, before it submits anything" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                nothingReused <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 3}
+                stoppedSaid nothingReused `shouldNotContain` "already on the chain, used"
+                stoppedSaid nothingReused `shouldNotContain` "keep these outputs unspent"
+                let watched = scripted noFaults chainRef
+                    base = watchedRuntime watched
+                    submitting name tx = hPutStrLn stderr "submitting now" >> hFlush stderr >> rtSettle base name tx
+                run <- stoppedOver blueprintPath chainRef watched{watchedRuntime = base{rtSettle = submitting}} (\over body -> body (runOver over)) (settingsIn blueprintPath directory)
+                let (before, after) = T.breakOn "submitting now" (T.pack (stoppedSaid run))
+                after `shouldSatisfy` (not . T.null)
+                T.unpack before `shouldContain` "already on the chain, used: publish-booking-attestation "
+                T.unpack before `shouldContain` keepUnspent
+        it "says the same of a run that stops after using them, and counts only the transactions of its own" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                first <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 3}
+                -- the first run made four submissions, the last refused; this one lands two and is refused on its third
+                again <- stoppedOver blueprintPath chainRef (scripted noFaults{rejectSubmissionAt = Just 6} chainRef) (\over body -> listing over >>= body . runOver) (settingsIn blueprintPath directory)
+                stoppedOutcome again `shouldBe` Left (exitCodeOf LedgerRefusal)
+                fieldOf "alreadyPublished" again `shouldBe` Just (usedEntries (heldOf first))
+                mapM_ (\held -> stoppedSaid again `shouldContain` usedLine held) (heldOf first)
+                stoppedSaid again `shouldContain` keepUnspent
+                stoppedSaid again `shouldContain` "2 of its 7 transactions are on the chain"
+                stoppedSaid again `shouldContain` "the same command can be typed again: it uses the scripts this wallet already published and publishes only the others"
+                stoppedSaid again `shouldSatisfy` (not . ("publishes everything anew" `isInfixOf`))
+        it "says a seed made alone spent its fee, and counts as tied up only what was published" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            forM_
+                [ (0 :: Int, "1 of its 4 transactions is on the chain: its fee is spent, and the output it made stays in the wallet")
+                , (1, "2 of its 4 transactions are on the chain: their fees are spent, and the ada in a script they published is tied up")
+                , (2, "3 of its 4 transactions are on the chain: their fees are spent, and the ada in the scripts they published is tied up")
+                ]
+                $ \(published, said) -> withSystemTempDirectory "registry-command" $ \directory -> withSystemTempDirectory "registry-command" $ \next -> do
+                    chainRef <- newIORef (newChain walletOutputs)
+                    _ <- keyRun blueprintPath chainRef directory noFaults
+                    -- the wallet as a run can leave it: what it published, and one other output
+                    let carriesScript out = out ^. referenceScriptTxOutL /= SNothing
+                        keepOne chain =
+                            let (scripts, rest) = Map.partition carriesScript (chainOutputs chain)
+                                largest = last (sortOn ((^. coinTxOutL) . snd) [held | held@(_, out) <- Map.toList rest, out ^. addrTxOutL == walletAddress])
+                             in chain{chainOutputs = uncurry Map.insert largest scripts}
+                    modifyIORef' chainRef keepOne
+                    submitted <- chainSubmissions <$> readIORef chainRef
+                    stopped <- stoppedOver blueprintPath chainRef (scripted noFaults{rejectSubmissionAt = Just (submitted + 1 + published)} chainRef) (\over body -> listing over >>= body . runOver) (settingsIn blueprintPath next)
+                    (stoppedReceipt stopped, stoppedSaid stopped) `shouldSatisfy` ((said `isInfixOf`) . snd)
+                    stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)
+                    when (published == 0) $ stoppedSaid stopped `shouldNotContain` "tied up"
+        it "says to leave the seed unspent where a script of it is on the chain and the command can be typed again" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            -- the change policy, derived from the seed, is the seventh publication
+            forM_ [(6, False), (7, True), (9, True)] $ \(published, said) ->
+                withSystemTempDirectory "registry-command" $ \directory -> do
+                    chainRef <- newIORef (newChain walletOutputs)
+                    stopped <- stoppedOver blueprintPath chainRef (scripted noFaults{rejectSubmissionAt = Just published} chainRef) (\over body -> listing over >>= body . runOver) (settingsIn blueprintPath directory)
+                    stoppedSaid stopped `shouldContain` "the same command can be typed again"
+                    (published, leaveSeed `isInfixOf` stoppedSaid stopped) `shouldBe` (published, said)
+        it "says it of a run that used a script of the seed and stopped" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                _ <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 7}
+                -- the first run made eight submissions, the last refused; this one lands one and is refused on the next
+                again <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 9}
+                stoppedSaid again `shouldContain` leaveSeed
+        it "does not say it of a run signed from a vault, which publishes everything anew" $ do
+            vault <- stoppingVault noFaults{rejectSubmissionAt = Just 8} (\_ over body -> listing over >>= body . runOver)
+            stoppedSaid vault `shouldContain` "8 of its 10 transactions are on the chain"
+            stoppedSaid vault `shouldSatisfy` (not . (leaveSeed `isInfixOf`))
+        it "says what the creation lacks where only the seed is left, names the seed and sends nothing" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                first <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 9}
+                let kept ref out = ref == expectedSeedIn || out ^. referenceScriptTxOutL /= SNothing
+                modifyIORef' chainRef (\chain -> chain{chainOutputs = Map.filterWithKey kept (chainOutputs chain)})
+                again <- keyRun blueprintPath chainRef directory noFaults
+                stoppedOutcome again `shouldBe` Left (exitCodeOf ClientRefusal)
+                stoppedAccepted again `shouldBe` stoppedAccepted first
+                stoppedReceipt again
+                    `shouldContain` ("funds-below-requirement: only the creation of the registry is left to send, and what the wallet holds beside its seed " <> seedName <> ", 0 lovelace, cannot pay its fee and collateral; send the wallet an output of lovelace alone and run the command again, leaving the seed unspent")
+        it "is not what a run signed from a vault does: it publishes everything, over the same chain, and names nothing as used" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                _ <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 3}
+                vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
+                let watched = scripted noFaults chainRef
+                    staged = watched{watchedRuntime = (watchedRuntime watched){rtStaged = True}}
+                run <-
+                    descriptorHolding rightPassphrase >>= \fd ->
+                        stoppedOver blueprintPath chainRef staged (\over body -> body (runOver over)) (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing}
+                stoppedOutcome run `shouldBe` Left ExitSuccess
+                receiptList "steps" (stoppedReceipt run) `shouldBe` Just (map renderStep currentSteps)
+                fieldOf "alreadyPublished" run `shouldBe` Nothing
+                stoppedSaid run `shouldSatisfy` (not . ("already on the chain" `isInfixOf`))
+
     describe "what a stopped deployment tells" $ do
         it "names the seed spent before the genesis and the transactions that landed" $ do
             let seedRef = OutputReference (BS.replicate 32 0xa3) 4
@@ -1624,6 +1773,22 @@ currentSteps = withChunkCertificate allSteps
 -- | The end of the last line a stopped deploy says: what running it again costs.
 costOfRunningAgain :: String
 costOfRunningAgain = "it publishes everything anew, so the wallet needs the whole amount again"
+
+-- | The same for a deploy signed with a key file, which looks for what it published before.
+costOfRunningAgainWithKeyFile :: String
+costOfRunningAgainWithKeyFile = "it uses the scripts this wallet already published and publishes only the others"
+
+-- | The seed of a deployment from 'walletOutputs', as the command names it.
+seedName :: String
+seedName = let TxIn txid (TxIx index) = expectedSeedIn in T.unpack (renderTransactionId txid) <> "#" <> show index
+
+-- | What a stop says of the seed, once a script derived from it is on the chain.
+leaveSeed :: String
+leaveSeed = "leave " <> seedName <> " unspent: the registry is created from it, and once it is spent a new run cannot use the scripts published for it"
+
+-- | What is said of the outputs a deploy uses and does not publish.
+keepUnspent :: String
+keepUnspent = "keep these outputs unspent: every registry that uses one shares it, and if no other output on the chain carries that script, spending it to take its ada back stops them all"
 
 {- | What is said of what was spent for transactions on the chain whose outputs the run did not read itself: the receipt does not say
 whether their scripts passed.

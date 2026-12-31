@@ -23,6 +23,7 @@ module Cardano.KERI.Deployment.Registry.Advance (
     planAdvance,
     planAdvanceFor,
     renderAdvanceRefusal,
+    renderWriterMissing,
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
@@ -60,7 +61,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     txInOfReference,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
-import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttestedUntil)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), activeTokenName, checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint)
@@ -253,7 +254,7 @@ advancing attemptRef rt report request = runExceptT $ do
     let references = AttestedReferences checkpointScript fact change (Just (referenceConfiguration (loadedReferences loaded))) (loadedClaimReference loaded)
     -- an advance whose window closed is built again from the tip, with a window of its own
     advanced <-
-        ExceptT . rebuildingExpired rt "advance" $ \rt' -> runExceptT $ do
+        ExceptT . rebuildingStep rt "advance" $ \rt' -> runExceptT $ do
             end <-
                 reading (rtValidityEnd rt') >>= \case
                     EndNotSet -> pure Nothing

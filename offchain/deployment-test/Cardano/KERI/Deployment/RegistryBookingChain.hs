@@ -397,6 +397,7 @@ registerRequestOf world export =
         , registerExport = export
         , registerPayer = walletAddress
         , registerDeposit = Nothing
+        , registerReusesPaid = True
         }
 
 -- | The key an export registers under.

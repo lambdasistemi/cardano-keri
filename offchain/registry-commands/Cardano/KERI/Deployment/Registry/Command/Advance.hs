@@ -25,6 +25,7 @@ import Cardano.KERI.Deployment.Registry.Advance (
     WriterMissing (..),
     advanceRegistration,
     renderAdvanceRefusal,
+    renderWriterMissing,
  )
 import Cardano.KERI.Deployment.Registry.Chain (
     Boundary (..),
@@ -54,19 +55,20 @@ import Cardano.KERI.Deployment.Registry.Provider (
  )
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage, readWords)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, refusedWithPlanned, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Control.Exception (IOException, toException, try)
 import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Trace (TraceRequest)
-import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.LedgerProvider (AcquireFailure (..), Asset, Network (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO (hPutStrLn, stderr)
 
@@ -120,8 +122,8 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
                     , advanceWriter = \ref ->
                         latestSessionOf ledger (providerMagic (raProvider settings)) (\acquired -> writerOf deployment acquired identifier ref) >>= \case
                             Left failure
-                                | Just said <- providerOutage (toException failure) -> pure (Left (WriterProviderDown (NoProducingTransaction ("the provider could not be read: " <> said))))
-                                | otherwise -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))
+                                | isJust (providerOutage (toException failure)) -> pure (Left (WriterProviderDown (NoProducingTransaction (acquireWords failure))))
+                                | otherwise -> pure (Left (NoProducingTransaction ("the provider refused a session for the history: " <> acquireWords failure)))
                             Right found -> pure found
                     , advancePayer = payer
                     , advancePayee = Nothing
@@ -130,6 +132,13 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
         case outcome of
             Right _ -> pure fields
             Left failure -> refusedWithPlanned (advanceStopClass failure) [] (unlines (renderAdvanceFailure failure)) fields
+
+-- | What a session that was not given says, without the names of the program.
+acquireWords :: AcquireFailure -> String
+acquireWords = \case
+    AcquisitionReadFailure failure -> readWords failure
+    WrongNetwork (Network served) (Network asked) -> "it serves network " <> show served <> ", not " <> show asked
+    PointNotSupported _ -> "it does not serve the point asked for"
 
 -- | What an advance reports as it happens, as the fields of its receipt: each is a label and the value it names, kept apart as they were made. The handoff to the node is only said.
 advanceEventFields :: AdvanceEvent -> [(Text, Text)]
@@ -157,6 +166,9 @@ advanceStopClass = \case
 
 renderAdvanceFailure :: AdvanceFailure -> [String]
 renderAdvanceFailure = \case
+    -- a provider that could not be read refused nothing, and the advance refused nothing: it stopped
+    AdvanceRefused (WriterEvidenceMissing _ down@WriterProviderDown{}) ->
+        ["ckeri: registry advance stopped, " <> renderWriterMissing down, zeroSpend, "the live checkpoint output is where it was"]
     AdvanceRefused refusal ->
         ["ckeri: registry advance " <> phrase Command <> ": " <> renderAdvanceRefusal refusal, zeroSpend, "the live checkpoint output is where it was"]
     AdvanceTransaction (EvaluationFailed message) ->

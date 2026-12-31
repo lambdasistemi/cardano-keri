@@ -11,7 +11,7 @@
     "lean/CardanoKeri/ConsumerFixtures.lean": "b7f508f7e24fce4bac87be5630e070b15ff5a04f9ad97a8e342cfdf31b3df5c9",
     "lean/CardanoKeri/ConsumerGoals.lean": "60bad4d7e0429048935934356010bd00f35f537369aa62be049993199d092566",
     "lean/CardanoKeri/ConsumerIdentity.lean": "adcd0d9007a8041a778c79f91409c43771ce07545ec6b8ebe1e3cc6b8309b03d",
-    "lean/CardanoKeri/ConsumerJourney.lean": "4c76fcdb229cba909037add520ba0daf4fc020a1579875ebed048c4011db2f15",
+    "lean/CardanoKeri/ConsumerJourney.lean": "3d0b9939d8c5d45c0e1364a09ca6271e0da0c697e6a5a58886787961910fb35a",
     "lean/CardanoKeri/ConsumerWire.lean": "96efe71d02bfbafb035c5407113aae8d6330f21b7ebcaee7bc6e5b663d960e23",
     "lean/ConsumerTraceDriver.lean": "04cbc7ab560841df5c645ce7e66e9e826bf64dc4c846c8a565177fc6f772bada",
     "lean/lake-manifest.json": "9e905250f9ef6679ac0588b759617035420cfe787ddb57af3b7bebcf0e62eaa0",

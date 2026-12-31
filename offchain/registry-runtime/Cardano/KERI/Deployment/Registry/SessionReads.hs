@@ -17,6 +17,10 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     providerDown,
     providerOutage,
     readWords,
+    historyWords,
+    historyWordsWith,
+    quotedText,
+    acquireWords,
     spelledOutput,
     sessionReads,
     overlayReads,
@@ -35,7 +39,7 @@ import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams)
-import Cardano.Ledger.TxIn (TxIn (..))
+import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Control.Exception (Exception, SomeException, fromException, throwIO)
@@ -50,9 +54,9 @@ import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.Registry.ChainedView (StagedTransaction (..), chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), Network (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
 import Singular.Registry.LocalEvaluation (EvaluationFailure)
-import Singular.Registry.NetworkTime (NetworkTimeFailure)
+import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
 
 -- | The reads of a runtime over a session.
@@ -141,7 +145,56 @@ readWords = \case
     ReleasedSession _ -> "the session of the provider ended"
     MissingOutput ref -> "the provider shows no output " <> spelledOutput ref
     ConflictingOutput ref -> "the provider shows conflicting outputs for " <> spelledOutput ref
-    NetworkTimeRefusal why -> "the network time was refused: " <> show why
+    NetworkTimeRefusal why -> "the network time was refused: " <> timeWords why
+  where
+    timeWords = \case
+        UnknownTimeNetwork magic -> "no time data is held for network magic " <> show magic
+        WrongTimeNetwork{} -> "the time data is of another network"
+        TimeSourceMismatch why -> unusable (T.unpack why)
+        InvalidTimeGenesis why -> unusable (T.unpack why)
+        InvalidEraHistory why -> unusable (T.unpack why)
+        MissingTimeHorizon -> unusable "it gives no end of what it covers"
+        TimePastHorizon{} -> outside
+        SlotPastHorizon{} -> outside
+        TimeBeforeHistory{} -> outside
+        EraBeyondPinned{} -> outside
+        WindowPastLedgerHorizon{} -> noTimeLeft
+        WindowTooShort{} -> noTimeLeft
+        HorizonWaitTimedOut{} -> "the chain's time does not reach far enough yet"
+    unusable why = "the time data cannot be used: " <> why
+    outside = "what was asked is outside what the time data covers"
+    noTimeLeft = "no usable time is left between the chain's present and the end of what was asked"
+
+{- | What a failed read of a history says to a command that reads. A text the provider's library wrote about a read, about its walk or about a
+transaction is the only trace of what went wrong, so it is kept: it follows a sentence that is complete without it, quoted by 'quotedText'.
+A failure of the provider's backend inside a history is always such a text, and whether the provider refused or was down is not said.
+-}
+historyWords :: HistoryFailure -> String
+historyWords = historyWordsWith $ \case
+    BackendReadFailure why -> "the history could not be read; " <> quotedText why
+    failure -> readWords failure
+
+-- | 'historyWords' with the words of a read that failed inside the history as given.
+historyWordsWith :: (ReadFailure -> String) -> HistoryFailure -> String
+historyWordsWith ofRead = \case
+    HistoryReadFailure failure -> ofRead failure
+    HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it; " <> quotedText why
+    HistoryTransactionUnavailable txId -> "the provider does not supply the transaction " <> named txId
+    HistoryWalkRefused why -> "the walk of the token's history was refused; " <> quotedText why
+  where
+    named :: TxId -> String
+    named = T.unpack . renderTransactionId
+
+-- | A text the provider's library wrote, quoted and announced as the history reader's.
+quotedText :: T.Text -> String
+quotedText text = "the history reader said: \"" <> T.unpack text <> "\""
+
+-- | What a session that was not acquired says.
+acquireWords :: AcquireFailure -> String
+acquireWords = \case
+    AcquisitionReadFailure failure -> readWords failure
+    WrongNetwork (Network served') (Network asked) -> "it serves network " <> show served' <> ", not " <> show asked
+    PointNotSupported _ -> "it does not serve the point asked for"
 
 -- | An output as a person reads it: the transaction id, @#@ and the output's index.
 spelledOutput :: TxIn -> String

@@ -176,6 +176,33 @@ theorem writtenBytewise_holds : WrittenBytewise := by
     subst h
     simp [Data.Bytewise, itemsBytewise, live, rotationData, unpack_bytes]
 
+/-- Given any datum, AID and ordinary state; when both decoders read it; then
+the recorded decoder's ordinary reading is the version 2 reading. -/
+theorem baseAgrees_holds : BaseAgrees := by
+  intro d aid s
+  unfold decodeRecorded
+  split
+  · rename_i live claim
+    have unread : decodeData (.constr 2 [.constr 0 [live, claim]]) = none := by simp [decodeData]
+    rw [unread]
+    refine ⟨fun read => ?_, fun read => by cases read⟩
+    cases hl : live? live with
+    | none => simp [hl] at read
+    | some pair => cases hc : claim? claim <;> simp [hl, hc] at read
+  · rename_i live rotation
+    have unread : decodeData (.constr 2 [.constr 1 [live, rotation]]) = none := by simp [decodeData]
+    rw [unread]
+    refine ⟨fun read => ?_, fun read => by cases read⟩
+    cases hl : live? live with
+    | none => simp [hl] at read
+    | some pair => cases hr : rotation? rotation <;> simp [hl, hr] at read
+  · cases decodeData d with
+    | none => simp
+    | some x =>
+      rcases x with ⟨found, state⟩
+      simp
+
+#print axioms baseAgrees_holds
 #print axioms writtenDecodes_holds
 #print axioms acceptsOnlyWritten_holds
 #print axioms baseUnchanged_holds

@@ -463,6 +463,31 @@ jobs:
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
+  onchain-refutation:
+    name: Onchain refutation mutation controls
+    needs: onchain-scope
+    if: needs.onchain-scope.outputs.run == 'true'
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
+      - name: Remove the paths these steps do not read
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
+      # The public Singular registry package is a dependency of onchain/ that
+      # Aiken cannot fetch by name: stage it at the pinned commit, before every
+      # step that compiles onchain/ (the mutation controls copy the staged tree).
+      - name: Stage the Singular registry package
+        run: bash onchain/stage-dependencies.sh
+      - name: Refutation mutation controls
+        working-directory: aiken-singular-consumer
+        run: bash "$GITHUB_WORKSPACE/scripts/build-and-upload.sh" --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-refutation-mutants
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
   onchain-deposit:
     name: Onchain deposit mutation controls
     needs: onchain-scope
@@ -591,7 +616,7 @@ jobs:
   # conviction job is not scoped and must succeed either way. Any other result of any of them, a cancelled or a failed scope included, fails it.
   onchain:
     name: Onchain (Aiken)
-    needs: [onchain-scope, onchain-check, onchain-freeze, onchain-topup, onchain-deposit, onchain-conviction, onchain-consumer]
+    needs: [onchain-scope, onchain-check, onchain-freeze, onchain-topup, onchain-refutation, onchain-deposit, onchain-conviction, onchain-consumer]
     if: always()
     runs-on: nixos
     steps:
@@ -602,13 +627,14 @@ jobs:
           CHECK: ${{ needs.onchain-check.result }}
           FREEZE: ${{ needs.onchain-freeze.result }}
           TOPUP: ${{ needs.onchain-topup.result }}
+          REFUTATION: ${{ needs.onchain-refutation.result }}
           DEPOSIT: ${{ needs.onchain-deposit.result }}
           CONVICTION: ${{ needs.onchain-conviction.result }}
           CONSUMER: ${{ needs.onchain-consumer.result }}
         run: |
           test "$SCOPE" = success
           case "$SCOPE_RUN" in true) want=success ;; false) want=skipped ;; *) echo "the scope gave no decision"; exit 1 ;; esac
-          for job in CHECK FREEZE TOPUP DEPOSIT CONSUMER; do
+          for job in CHECK FREEZE TOPUP REFUTATION DEPOSIT CONSUMER; do
             echo "$job: ${!job} (wanted $want)"
             test "${!job}" = "$want"
           done

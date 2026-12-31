@@ -188,9 +188,9 @@ It asks for a new passphrase twice and prints the wallet's address, which starts
 ckeri wallet create --out folder.vault --network-magic 1
 ```
 
-Ask the [Cardano test network faucet](https://docs.cardano.org/cardano-testnets/tools/faucet/) for test ada for each address, with the network **Preprod** selected:
+Ask the [Cardano test network faucet](https://docs.cardano.org/cardano-testnets/tools/faucet/) for test ada for each address, with the network **Preprod** selected. The faucet decides how much it sends, which may not be these figures: look at each balance before you go on.
 
-| wallet | ask for | what it pays | where the figure comes from |
+| wallet | needs | what it pays | where the figure comes from |
 |---|---|---|---|
 | controller | 100 ada | 78.5 locked by the booking and 2.5 of fees; 1.5 of fees for the change of key, which pays 2 back to it | recorded on preprod, 26 December |
 | folder | 20 ada | 0.75 of fee for the fold, of which the tip gives back 0.5 | recorded on preprod, 26 December |
@@ -223,7 +223,7 @@ It asks for the passcode, waits for the witnesses, and prints `Prefix` followed 
 kli witness submit --name alice --alias alice
 ```
 
-Never type `kli incept` or `kli rotate` a second time after stopping it. Look instead at what you have:
+If this has not ended after 20 seconds either, press Ctrl-C and type it again. Never type `kli incept` or `kli rotate` a second time after stopping it. Look instead at what you have:
 
 ```sh
 kli status --name alice --alias alice
@@ -247,6 +247,8 @@ kli export --name alice --alias alice --files
 
 **Read this before the command.** The booking locks 78.5 ada: a deposit of 77, the registration cost of 1 and the tip of 0.5. If your booking is folded, its deposit, 77 test ada here, goes into the checkpoint. A change of key can pay 2 of it to whoever sends it, and the guides describe no way for you to take the rest back.
 
+**Write your balance down first.** Open `https://preprod.cardanoscan.io/address/<ADDRESS>` with your controller's address and write down what it holds. Whatever happens next, that figure tells you whether a booking of yours holds your ada. Ask the faucet for nothing more until your booking is folded.
+
 Once your booking is on the chain you have at least six minutes to fold it. Have the next section ready before you book.
 
 ```sh
@@ -255,11 +257,7 @@ ckeri registry register --signing-key-vault controller.vault --kli-export "$aid-
 
 It asks for the controller's passphrase, sends two transactions and prints `registry register success`, with `booking-output` and `deadline-ms`. Run this command once. Release 0.15.0 does not warn you of a booking of yours that is still waiting, so running it again can lock another 78.5 ada.
 
-**If it ends without `success`, do not run it again yet.** A run that stopped may still have made the booking. Read what it printed:
-
-- it names a `booking-output`: your booking is on the chain. Go on with it;
-- it says `nothing was submitted; nothing was spent`, or that the booking `was not built` or `was not submitted`: there is no booking, and you may run the command again;
-- anything else: wait five minutes, then look at your controller's address in the explorer. A transaction that took 78.5 ada or more out of it is your booking, and your `booking-output` is that transaction's hash followed by `#0`. Run the command again only when there is none.
+**If it ends without `success`, do not run it again.** Whatever it printed, look first: [Is a booking of mine waiting?](#is-a-booking-of-mine-waiting) If it printed a `booking-output` all the same, you may try the fold with it at once, since a fold books nothing.
 
 Keep the booking, pasting the value of `booking-output`, which ends in `#0`:
 
@@ -282,7 +280,7 @@ ckeri registry fold --signing-key-vault folder.vault --pending "$request"
 
 It asks for the folder's passphrase and prints `registry fold success`, and under `folded` your booking. Keep `--pending`: without it the command folds whatever waits, other people's bookings too, and your folder pays the fee.
 
-The registry is public and the tip goes to whoever folds, so somebody else may fold your booking first. Your command then ends `registry fold client-refusal`, naming `PendingNotFound`, with `nothing was submitted; nothing was spent`. Read your identifier, as in the next section: if it shows your key, you are in, and you go on from there.
+The registry is public and the tip goes to whoever folds, so somebody else may fold your booking first. If your fold ends without `success`, whatever it says, look: [Is a booking of mine waiting?](#is-a-booking-of-mine-waiting)
 
 **If the deadline passes before the booking is folded**, the fold is refused. Take your booking back:
 
@@ -290,17 +288,37 @@ The registry is public and the tip goes to whoever folds, so somebody else may f
 ckeri registry return --signing-key-vault folder.vault --request "$request"
 ```
 
-What it prints decides what you do next:
+| it prints | what you do |
+|---|---|
+| `registry return success` | 78 ada are back with the controller; the folder keeps the tip of 0.5 and pays the fee of the return, and the fees of the booking are spent. To book again, look first as the next section says, and write the new balance down |
+| `deadline-not-reached` | the chain has not reached the deadline: wait as long as it says, and type the return again |
+| `time-evidence-conflicts` | your clock says the deadline passed, the chain does not yet: wait a few minutes, and type the return again |
+| `no-return-slot-yet` | the deadline is reached, and the provider's forecast shows no slot after the chain's tip to return in: wait a few minutes, and type the return again |
+| `request-unavailable` | compare the value you pasted with the one the booking printed, character by character, since a mistyped one gets the same answer; then look as the next section says |
+| anything else | look as the next section says |
 
-| it prints | what it means | what you do |
+## Is a booking of mine waiting?
+
+Come here when a register, a fold or a return did not end with `success`, and before you book a second time. If everything has succeeded so far, go on to the section after this one.
+
+1. Wait until 15 minutes have passed since the last command ended. A booking of release 0.15.0 has 3.5 minutes to reach the chain; the rest is room for the explorer and Koios to show it.
+2. Look at the front page of `https://preprod.cardanoscan.io`: its latest block must be a few minutes old at most. Then open your controller's address there and read its balance.
+3. Read your identifier:
+
+```sh
+ckeri status --aid "$aid"
+```
+
+| what you see | what it means | what you do |
 |---|---|---|
-| `registry return success` | 78 ada are back with the controller | you may book again |
-| `deadline-not-reached` | the chain has not reached the deadline | wait as long as it says, and type the return again |
-| `time-evidence-conflicts` | your clock says the deadline passed, the chain does not yet | wait a few minutes, and type the return again |
-| `no-return-slot-yet` | the deadline is reached, and the next block is not there yet | wait a few minutes, and type the return again |
-| `request-unavailable` | the booking is not waiting any more: somebody folded it or returned it | wait a few minutes, then read `ckeri status --aid "$aid"`: with your key shown, go on; with `checkpoint: none`, you may book again |
+| the status shows your key | you are in | go on to the section after this one |
+| `checkpoint: none`, and the balance is about 78 ada or more below what you wrote down | a booking of yours holds them | **do not book.** Fold it, or return it after its deadline |
+| `checkpoint: none`, and the balance is lower only by a few ada of fees | no booking holds your ada | you may book; write the new balance down first |
+| anything else | nothing is settled | do not book; wait, and look again |
 
-**Do not book again on your clock alone.** Book again only after the return printed `success`, or after it printed `request-unavailable` and the status shows `checkpoint: none`. A return gives 78 ada back to the controller; the folder keeps the tip of 0.5 and pays the fee of the return, and the fees of the booking are spent.
+This look rests on the explorer. If it misleads you and you book a second time, another 78.5 test ada are locked until that booking is folded or returned.
+
+**If you do not have the value of `booking-output`**, find it in the explorer: the newest transaction of your controller that took 78.5 ada or more out of it is your booking, and its output is that transaction's hash followed by `#0`. Put it in `request`, as above. You do not know its deadline then: try the fold first, and if that does not succeed, the return says how long is left.
 
 ## See your identifier in the registry
 
@@ -360,7 +378,7 @@ ckeri status --aid "$aid"
 
 ## Another way: a registry of your own
 
-The steps above use a registry that exists. Making one costs far more: about 478 test ada, of which 460.8 stay yours but are tied up in outputs that publish the registry's scripts. Ask the faucet for at least 600 ada for the controller, then:
+The steps above use a registry that exists. Making one costs far more: about 478 test ada, of which 460.8 stay yours but are tied up in outputs that publish the registry's scripts. The controller needs at least 600 ada for this. The faucet decides how much it sends, so look at the balance first. Then:
 
 ```sh
 ckeri registry deploy --signing-key-vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 360000 --booking-width 210000 --max-equivocators 0
@@ -387,5 +405,6 @@ END
 | the faucet | not tried |
 | book, fold and change of key | 31 December, clean Ubuntu, only up to the refusal of an empty wallet; success recorded on preprod, 26 December, with the same build from the demo shell |
 | take a booking back | not tried with this release; only its refusal of a booking already gone, 31 December |
+| look for a waiting booking by the balance | not tried: it is worked out from the amounts above, with no booking made |
 | read an identifier with `ckeri status` | 31 December, clean Ubuntu, against the registry above |
 | deploy a registry | 31 December, only up to the refusal of an empty wallet; not tried on preprod with this release |

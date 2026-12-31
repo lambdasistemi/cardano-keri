@@ -28,7 +28,7 @@ import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..))
 import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), factsOf, inceptionSpec, registered, repliesFrom, tipStartMs)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, receiptField, saysOnce, scriptedWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, namesNothingOfTheProgram, receiptField, saysOnce, scriptedWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr)
@@ -36,8 +36,11 @@ import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (throwIO)
-import Control.Monad (forM_)
+import Control.Monad (forM, forM_)
+import Data.Aeson qualified as Aeson
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as BSL
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf)
 import Data.Maybe (fromJust, fromMaybe)
@@ -210,6 +213,43 @@ mintSpec = describe "mint" $ do
                 forM_ ["NoRepliesToAssemble", "SameWitnessTwice", "WitnessNotListed", "RepliesDisagree", "RepliesRefused", "AssembleError"] $ \constructor ->
                     (constructor, constructor `isInfixOf` reason) `shouldBe` (constructor, False)
                 (named, zeroLine `isInfixOf` reason) `shouldBe` (named, True)
+            submissionsMade (rgWorld r) `shouldReturn` sent
+    it "says in words what is wrong with an attestation reference record it cannot read, with no name of the program, and builds nothing" $ do
+        r <- registered
+        inScratch $ \work -> do
+            let good = work </> "attestation-reference.json"
+                -- a file name may hold a line break: each reason names it on one line
+                broken = work </> "broken\nrecord.json"
+            writeAttestationPolicyRecord good (rgRecord r) >>= either (fail . show) pure
+            written <- Aeson.eitherDecodeFileStrict good >>= either fail pure :: IO Aeson.Object
+            let document key value = BSL.toStrict (Aeson.encode (KeyMap.insert key value written))
+                reference key value = case KeyMap.lookup "reference" written of
+                    Just (Aeson.Object held) -> document "reference" (Aeson.Object (KeyMap.insert key value held))
+                    _ -> error "the record has no reference"
+            BS.writeFile (work </> "replies.cesr") (repliesFrom (rgMade r) (tipStartMs (rgWorld r) - 30_000))
+            opener <- openerOver (rgWorld r) walletAddress
+            sent <- submissionsMade (rgWorld r)
+            answers <-
+                forM
+                    [ ("not a record", "it is not JSON")
+                    , ("[]", "the document is not a JSON object")
+                    , ("{}", "there is no value at schema_version")
+                    , (document "schema_version" (Aeson.String "one"), "the value at schema_version is not of the kind this field takes")
+                    , (document "schema_version" (Aeson.Number 99), "its schema version is 99, which this version does not read")
+                    , (document "network" (Aeson.Number 7), "the network is 7, which is neither 0 nor 1")
+                    , (document "policy" (Aeson.String "zz"), "the value at policy is not hexadecimal")
+                    , (document "policy" (Aeson.String "ab"), "the value at policy is 1 byte where 28 are needed")
+                    , (reference "index" (Aeson.Number (-1)), "the output index at reference.index is below zero")
+                    ]
+                    $ \(text, said) -> do
+                        BS.writeFile broken text
+                        settings <- mintSettings r (SignerKeyFile testKeyFile) broken (work </> "replies.cesr")
+                        (code, out, _) <- withCurrentDirectory work (runCaptured (runAttestationMintWith (worldResolver (rgWorld r)) (scriptedWriter opener) settings))
+                        let reason = fromMaybe "" (receiptField "reason" out)
+                        pure (("attestation-reference-invalid: " <> work </> "broken\\nrecord.json" <> ": " <> said, code), reason)
+            -- every record is asked before any is judged, so one run shows each that is wrong
+            [answer | answer@((said, code), reason) <- answers, code /= exitCodeOf ClientRefusal || not (said `isInfixOf` reason)] `shouldBe` []
+            namesNothingOfTheProgram (concatMap (map ("reason: " <>) . lines . snd) answers)
             submissionsMade (rgWorld r) `shouldReturn` sent
     it "refuses replies of a state other than the checkpoint's with the model's name, a missing replies file and a missing record, each before anything is sent" $ do
         r <- registered

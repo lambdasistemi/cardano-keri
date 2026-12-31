@@ -40,6 +40,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (
     liftCommand,
     movedBy,
     refusedUnbuilt,
+    refusedByTheEvaluation,
     signerAsked,
     termsOf,
 ) where
@@ -87,6 +88,7 @@ import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
+import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Api.Scripts.Data (Datum (NoDatum))
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL, treasuryDonationTxBodyL)
@@ -98,7 +100,7 @@ import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (KeyHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Cardano.Node.Client.Provider (SlotNo (..))
+import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo (..))
 import Cardano.Node.Client.Submitter qualified as Submitter
 import Control.Monad (foldM)
 import Data.ByteString qualified as BS
@@ -359,14 +361,30 @@ advanceCommand, liftCommand :: Command
 advanceCommand = runRegistryAdvanceWith
 liftCommand = runRegistryLiftWith
 
--- | How a command is run over a prepared checkpoint: who signs, and what it reads the history from.
+{- | How a command is run over a prepared checkpoint: who signs, what it reads the history from, and what is made of
+the evaluation's answers.
+-}
 data Run = Run
     { runSigner :: Signer
     , runHistory :: World -> LedgerProvider NoWitness IO
+    , runAnswers :: EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
     }
 
 plainly :: Run
-plainly = Run (SignerKeyFile testKeyFile) recorded
+plainly = Run (SignerKeyFile testKeyFile) recorded id
+
+-- | A runtime whose evaluation answers what is made of the answers of the one given.
+answering :: (EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra) -> RegistryRuntime -> RegistryRuntime
+answering made runtime =
+    runtime
+        { rtTransactions =
+            transactions
+                { trEvaluate = fmap made . trEvaluate transactions
+                , trForesee = \known -> fmap made . trForesee transactions known
+                }
+        }
+  where
+    transactions = rtTransactions runtime
 
 ranWith :: Command -> Run -> Prepared -> [Made] -> IO Ran
 ranWith command run prepared log' = withSystemTempDirectory "advance-claim" $ \scratch -> do
@@ -377,7 +395,7 @@ ranWith command run prepared log' = withSystemTempDirectory "advance-claim" $ \s
     createDirectory work
     BS.writeFile exportFile (stream (base : log'))
     asked <- newIORef []
-    let script _ use = use (Provided (judging asked world) (runHistory run world)) walletAddress
+    let script _ use = use (Provided (answering (runAnswers run) (judging asked world)) (runHistory run world)) walletAddress
         settings =
             RegistryAdvanceSettings
                 { raProvider = testProvider 42
@@ -408,6 +426,19 @@ refusedUnbuiltBy run prepared log' said = do
     ranCode ran `shouldBe` exitCodeOf ClientRefusal
     ranSaid ran `shouldContain` said
     (length (ranJudged ran), signerAsked `isInfixOf` ranSaid ran) `shouldBe` (0, False)
+    submissionsMade world `shouldReturn` sentBefore
+
+{- | The command's transaction is refused by the evaluation: the refusal is said as the other commands say it, the marks
+that keep the provider's words from being reworded reach neither the receipt nor either output, and nothing is sent.
+-}
+refusedByTheEvaluation :: Command -> String -> Prepared -> IO ()
+refusedByTheEvaluation command verb prepared = do
+    let world = preparedWorld prepared
+        refusing = plainly{runAnswers = Map.map (const (Left (UnknownTxIn (fst (preparedSpent prepared)))))}
+    sentBefore <- submissionsMade world
+    ran <- ranWith command refusing prepared [first']
+    (ranCode ran, ("the local evaluation refused the " <> verb) `isInfixOf` ranSaid ran) `shouldBe` (exitCodeOf ClientRefusal, True)
+    filter (`elem` ("\xE000\xE001" :: String)) (ranSaid ran) `shouldBe` ""
     submissionsMade world `shouldReturn` sentBefore
 
 -- | The advance over a suspended checkpoint is refused with the command that lifts it.
@@ -540,6 +571,8 @@ spec = describe "the registry advance command over a claimed and a suspended che
             ran <- ranWith advanceCommand plainly named [sibling, afterSibling]
             ranCode ran `shouldBe` ExitSuccess
             submissionsMade (preparedWorld named) `shouldReturn` (sentBefore + 1)
+        it "says an evaluation's refusal in the provider's words, with no mark, and sends nothing" $
+            prepare UnderClaim claimedFirst >>= refusedByTheEvaluation advanceCommand "advance"
     describe "a suspended checkpoint" $ do
         it "is not advanced by the settled rotation: the command names lift" $
             suspendedRefused plainly claimedFirst [first', second'] 1

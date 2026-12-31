@@ -138,7 +138,7 @@ import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..), unTxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo (..))
-import Control.Exception (Exception, SomeException, throwIO, try)
+import Control.Exception (Exception (..), SomeException, throwIO, try)
 import Control.Monad (forM, forM_, unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -526,7 +526,7 @@ deployRegistryTelling onPlan onSeed runtime onLanded request = do
 
     onNode :: Maybe Step -> IO a -> IO a
     onNode step action =
-        try @SomeException action >>= either (stop step . (\failure -> maybe (NodeFailed (show failure)) NodeDown (rtProviderOutage runtime failure))) pure
+        try @SomeException action >>= either (stop step . (\failure -> maybe (NodeFailed (displayException failure)) NodeDown (rtProviderOutage runtime failure))) pure
 
     -- the wallet as the node holds it now, without the seed
     spendable runtime' step withheld = do

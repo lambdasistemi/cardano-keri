@@ -21,7 +21,7 @@ import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, resolv
 import Cardano.KERI.Deployment.Registry.SessionReads (spelledOutput)
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (runWith, stub, withFiles)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (World (..), honest, providerOf, worldOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, namesNothingOfTheProgram, quoted, receiptField, testKeyFile, unreadableProvider, withheldSentence)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, librarySaid, namesNothingOfTheProgram, quoted, receiptField, testKeyFile, unreadableProvider, withheldSentence)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
@@ -172,7 +172,7 @@ spec = describe "a read that cannot reach the provider" $ do
                 (outcome, out, err) <- readOver w (stub (honest w){inclusion = \_ -> pure (Left wrongBody)}) command
                 (outcome, err) `shouldBe` (ExitSuccess, "")
                 lines out `shouldSatisfy` ("links: complete" `elem`)
-                lines out `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> quoted "EntryNotAsked OperationTransactions 0" <> ")") `elem`)
+                lines out `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> librarySaid "EntryNotAsked OperationTransactions 0" <> ")") `elem`)
                 namesNothingOfTheProgram (lines out)
         it "says in words why the provider did not place the fold, when the reason is not one of its own words" $ do
             w <- worldOf "reference:I01"

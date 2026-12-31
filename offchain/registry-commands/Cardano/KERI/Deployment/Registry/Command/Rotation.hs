@@ -48,7 +48,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
-import Cardano.KERI.Deployment.Registry.Provider (evidence)
+import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
 import Cardano.KERI.Deployment.Registry.SessionReads (acquireWords, providerOutage)
@@ -172,11 +172,21 @@ renderRefused verb left said = \case
     -- a provider that could not be read refused nothing, and the command refused nothing: it stopped
     Just (WriterEvidenceMissing _ down@WriterProviderDown{}) ->
         ["ckeri: registry " <> verb <> " stopped, " <> renderWriterMissing down, zeroSpend, left]
-    _ -> ["ckeri: registry " <> verb <> " " <> phrase Command <> ": " <> said, zeroSpend, left]
+    -- the deployment's refusal, in the words the other commands give it
+    Just (DeploymentRefused refusal) -> refusedSaying ("deployment-refused: " <> renderRefusal refusal)
+    _ -> refusedSaying said
+  where
+    refusedSaying told = ["ckeri: registry " <> verb <> " " <> phrase Command <> ": " <> told, zeroSpend, left]
 
--- | What is said of a spend that did not settle.
+{- | What is said of a spend that did not settle, worded for the provider as the other commands word theirs: what is
+marked as another's words is kept.
+-}
 renderTransactionStop :: String -> String -> SubmitError -> [String]
-renderTransactionStop verb left = \case
+renderTransactionStop verb left = map inProviderWords . transactionStopLines verb left
+
+-- | The lines of a stopped spend, before they are worded for the provider.
+transactionStopLines :: String -> String -> SubmitError -> [String]
+transactionStopLines verb left = \case
     EvaluationFailed message ->
         [ "ckeri: registry " <> verb <> " stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the " <> verb <> ": " <> evidence message
         , zeroSpend

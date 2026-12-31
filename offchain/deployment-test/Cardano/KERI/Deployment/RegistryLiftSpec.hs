@@ -289,5 +289,5 @@ refusesAsAdvance world receipted refusal named = do
     let expected = LiftRefused (RotationRefused spentRef refusal)
     outcome <- liftSuspension (runtimeOf noFaults world) (const (pure ())) (fiveRequest world (settledBy receipted))
     outcome `shouldBe` Left (LiftNotBuilt expected)
-    renderLiftRefusal expected `shouldBe` "the live checkpoint " <> show spentRef <> ": " <> named
+    renderLiftRefusal expected `shouldBe` "the live checkpoint " <> renderTxIn spentRef <> ": " <> named
     submissionsMade world `shouldReturn` sent

@@ -77,6 +77,7 @@ import Cardano.KERI.Deployment.Registry.Files (
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
+import Cardano.KERI.Deployment.Registry.SessionReads (readWords)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment, seedOf)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, refusedWithPlanned, textFields)
@@ -313,7 +314,7 @@ runAttestationReadWith resolver open settings = do
                 ( \served -> do
                     let session = stoppingUnread served
                     tipObservation session >>= \case
-                        Left failure -> pure (Left ("tip-not-read: " <> show failure))
+                        Left failure -> pure (Left ("tip-not-read: " <> readWords failure))
                         Right Evidenced{value = tip} ->
                             either (Left . renderAttestationRefusal) Right
                                 <$> readAttestations

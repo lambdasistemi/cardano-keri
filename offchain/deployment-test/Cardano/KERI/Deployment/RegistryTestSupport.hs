@@ -33,6 +33,7 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     saysOnce,
     receiptList,
     quotationMark,
+    librarySaid,
     quoted,
     namesNothingOfTheProgram,
 ) where
@@ -244,19 +245,29 @@ quotationMark = "the history reader said: \""
 quoted :: String -> String
 quoted text = quotationMark <> text <> "\""
 
+-- | A text of the provider's library as a refusal outside the history quotes it.
+librarySaid :: String -> String
+librarySaid text = libraryMark <> text <> "\""
+
+libraryMark :: String
+libraryMark = "the provider's library said: \""
+
 {- | No line that gives a cause holds a name of the program, such as a constructor's, in the words of @ckeri@: outside a quotation that is
 announced, none holds a lower-case letter directly before a capital. What is quoted is the text of the provider's library.
+A word with a slash in it is a file's path, which is the user's and not @ckeri@'s: a temporary folder's random letters would else decide the verdict.
 -}
 namesNothingOfTheProgram :: [String] -> Expectation
 namesNothingOfTheProgram printed = filter joined (map (ours . T.pack) (filter givesACause printed)) `shouldBe` []
   where
     givesACause line = any (`isPrefixOf` line) ["reason: ", "checkpoint: ", "checkpoint-token: ", "fold-chain-point: ", "qualified-prefix: ", "ckeri: "]
-    joined line = or (zipWith (\a b -> isLower a && isUpper b) line (drop 1 line))
+    joined line = any camel (filter (notElem '/') (words line))
+    camel word = or (zipWith (\a b -> isLower a && isUpper b) word (drop 1 word))
     -- the line without the quotation: what comes before its announcement and after the mark that closes it
-    ours line = case T.breakOn (T.pack quotationMark) line of
+    ours line = T.unpack (foldl' unquoted line [quotationMark, libraryMark])
+    unquoted line mark = case T.breakOn (T.pack mark) line of
         (ahead, quotation)
-            | T.null quotation -> T.unpack ahead
-            | otherwise -> T.unpack (ahead <> T.takeWhileEnd (/= '"') (T.drop (length quotationMark) quotation))
+            | T.null quotation -> ahead
+            | otherwise -> ahead <> T.takeWhileEnd (/= '"') (T.drop (length mark) quotation)
 
 {- | The text a receipt printed gives under a label at its top: what a command that ends in Singular's receipt says of one value it made, as the labelled lines of the retired
 report said it.

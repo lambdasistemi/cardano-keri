@@ -12,6 +12,7 @@ what the payer put back into the checkpoint and what was paid, and to whom.
 module Cardano.KERI.Deployment.Registry.Command.Lift (
     runRegistryLift,
     runRegistryLiftWith,
+    renderLiftFailure,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..))

@@ -14,17 +14,22 @@ module Cardano.KERI.Deployment.RegistryLiftCommandSpec (spec) where
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..))
 import Cardano.KERI.Deployment.KelFixtures
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
+import Cardano.KERI.Deployment.Registry.Advance (AdvanceRefusal (..))
+import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress, renderTxIn)
+import Cardano.KERI.Deployment.Registry.Command.Lift (renderLiftFailure)
+import Cardano.KERI.Deployment.Registry.Lift (LiftFailure (..), LiftRefusal (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec hiding (spec)
 import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid)
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), submissionsMade)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
+import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram, receiptField)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.Ledger.Api.Tx.Out (coinTxOutL)
 import Cardano.Ledger.Coin (Coin (..))
 import Data.IORef (modifyIORef')
+import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isNothing)
 import Data.Text qualified as T
@@ -102,6 +107,17 @@ spec = describe "the registry lift command" $ do
             ran <- ranWith liftCommand plainly{runSigner = SignerExternal (T.pack (renderAddress walletAddress)) "lift.bundle"} prepared [first']
             ranCode ran `shouldBe` ExitSuccess
             receiptField "premium-paid-to" (ranOut ran) `shouldBe` Just (renderAddress walletAddress)
+        it "says an evaluation's refusal in the provider's words, with no mark, and sends nothing" $
+            prepare Suspended claimedFirst >>= refusedByTheEvaluation liftCommand "lift"
+        it "words a deployment's refusal and a stopped transaction as the advance does" $ do
+            prepared <- prepare Suspended claimedFirst
+            let spent = fst (preparedSpent prepared)
+                deployment = renderLiftFailure (LiftNotBuilt (LiftRefused (DeploymentRefused (ReferenceOutputsMissing [spent]))))
+                stopped = renderLiftFailure (LiftTransaction (EvaluationFailed "the node refused by the ledger"))
+            unlines deployment `shouldSatisfy` isInfixOf ("deployment-refused: reference-outputs-missing: " <> renderTxIn spent)
+            unlines stopped `shouldSatisfy` isInfixOf "the local evaluation refused the lift: the node refused by the ledger\n"
+            filter (`elem` ("\xE000\xE001" :: String)) (unlines stopped) `shouldBe` ""
+            namesNothingOfTheProgram (deployment <> stopped)
     describe "a checkpoint that is not suspended" $ do
         it "claimed: says that advance refutes the claim, and never offers the lift its words" $ do
             prepared <- prepare UnderClaim claimedFirst

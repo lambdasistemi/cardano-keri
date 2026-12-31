@@ -222,12 +222,12 @@ renderAdvanceRefusal :: AdvanceRefusal -> String
 renderAdvanceRefusal = \case
     DeploymentRefused refusal -> "deployment-refused: " <> show refusal
     NotAttestedRegistry -> "registry-not-attested: the registry has no fact and change policies to advance under"
-    CheckpointReferenceMissing ref -> "reference-outputs-missing: the checkpoint validator's reference output " <> show ref <> " is not on the chain"
-    WriterEvidenceMissing ref missing -> "writer-evidence-missing: the live checkpoint " <> show ref <> ": " <> renderWriterMissing missing
-    RotationRefused ref refusal -> "the live checkpoint " <> show ref <> ": " <> renderRotationRefusal refusal
+    CheckpointReferenceMissing ref -> "reference-outputs-missing: the checkpoint validator's reference output " <> renderTxIn ref <> " is not on the chain"
+    WriterEvidenceMissing ref missing -> "writer-evidence-missing: the live checkpoint " <> renderTxIn ref <> ": " <> renderWriterMissing missing
+    RotationRefused ref refusal -> "the live checkpoint " <> renderTxIn ref <> ": " <> renderRotationRefusal refusal
     NoLiveCheckpoint aid -> "no-live-checkpoint: the chain holds no live checkpoint of " <> T.unpack aid <> " at this registry's checkpoint address"
-    CheckpointNotLive ref -> "checkpoint-not-live: the output " <> show ref <> " holds no live checkpoint datum"
-    NoValidityWindow ref -> "no-validity-window: the interval from the tip is too short to build an advance of the live checkpoint " <> show ref
+    CheckpointNotLive ref -> "checkpoint-not-live: the output " <> renderTxIn ref <> " holds no live checkpoint datum"
+    NoValidityWindow ref -> "no-validity-window: the interval from the tip is too short to build an advance of the live checkpoint " <> renderTxIn ref
     MoveRefused reason -> "advance-refused: " <> reason
     CheckpointSuspended ref sn ->
         "checkpoint-suspended: checkpoint "
@@ -475,6 +475,8 @@ data WriterMissing
       NoProducingTransaction !String
     | -- | the producing transaction is shown and does not carry the signed bytes of the event
       WriterEvidenceAbsent !String
+    | -- | the walk from the registration to the live checkpoint stops at a transaction it cannot follow: nothing is said of the bytes it did not look for
+      WriterHistoryUnfollowed !String
     | -- | the provider could not be reached, or failed at its backend, on a read of a history: the answer it replaces is kept inside, since nothing is said of what the chain shows
       WriterProviderDown !WriterMissing
     deriving stock (Eq, Show)
@@ -484,10 +486,12 @@ missingText :: WriterMissing -> String
 missingText = \case
     NoProducingTransaction why -> why
     WriterEvidenceAbsent why -> why
+    WriterHistoryUnfollowed why -> why
     WriterProviderDown inner -> missingText inner
 
 renderWriterMissing :: WriterMissing -> String
 renderWriterMissing = \case
     NoProducingTransaction why -> "no producing transaction found: " <> why
     WriterEvidenceAbsent why -> "the signed bytes of the writing event are absent: " <> why
+    WriterHistoryUnfollowed why -> "the history from the registration to the live checkpoint cannot be followed: " <> why
     WriterProviderDown inner -> "the provider could not be read: " <> missingText inner

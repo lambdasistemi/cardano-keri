@@ -9,12 +9,16 @@
 #   release          the page names one release, once
 #   package-digest   each package the page downloads has the digest the page compares it with; a package that does not is not run
 #   program-version  the program inside each package says that release and the tag's commit
-#   settings         the page writes the two settings files the commands below are run with
-#   command          every ckeri command of the page is a command of the released program
+#   fence            every fenced block is shell (sh), which is read, or a kind named here as not shell (mermaid, text, json); no other block
+#                    holds commands the rules below would not see
+#   settings         the page sets where the program reads (CWT_KOIOS_URL, CWT_NETWORK_MAGIC) and writes singular.json; the commands are run with those
+#   command          every ckeri command of the page, wherever it stands in its line, is a command of the released program
 #   flag             every flag given to it is in that command's help
 #   refusal          each command of a shell block, run with no chain, no key and no terminal, stops at the refusal expected of it
 #   kli-digest       the wrapper the page fetches is the file of the tag, with the digest the page compares it with
-#   passcode         no line gives a passcode or a passphrase a value
+#   passcode         no line, continued lines joined, gives a passcode or a passphrase a value
+#   step             the shell blocks have a command for each step: create a wallet, print its address, register, fold, return, read the status,
+#                    advance, deploy
 #   no-command       the page has a ckeri command at all
 # After the page, the controls: copies of it that are each wrong in one way, each of which must be refused by its own rule and by no other.
 #
@@ -50,9 +54,14 @@ fail() { # fail RULE MESSAGE
 
 # ── reading the page ──────────────────────────────────────────────────
 
-# the lines of the shell blocks, a line continued with a backslash joined to the next
+# a line continued with a backslash joined to the next
+joined_lines() {
+  awk '/\\$/ { sub(/\\$/, ""); joined = joined $0; next } { print joined $0; joined = "" } END { if (joined != "") print joined }' "$@"
+}
+
+# the lines of the shell blocks
 shell_lines() {
-  awk '/^```sh$/ { inside = 1; next } /^```$/ { inside = 0 } inside' "$1" | awk '/\\$/ { sub(/\\$/, ""); joined = joined $0; next } { print joined $0; joined = "" }'
+  awk '/^```sh$/ { inside = 1; next } /^```$/ { inside = 0 } inside' "$1" | joined_lines
 }
 
 # the shell lines that are commands, not the text a heredoc writes
@@ -60,10 +69,26 @@ command_lines() {
   shell_lines "$1" | awk 'skip { if ($0 == "END") skip = 0; next } { print } /<<.END.$/ { skip = 1 }'
 }
 
+# every fenced block of the page that is neither shell nor of a kind named as not shell, and a block left open
+other_fences() {
+  awk '
+    !inside && /^[ \t]*(```|~~~)/ { inside = 1; opened = NR
+      if ($0 != "```sh" && $0 != "```mermaid" && $0 != "```text" && $0 != "```json") print NR ":" $0
+      next }
+    inside && /^[ \t]*(```|~~~)[ \t]*$/ { inside = 0 }
+    END { if (inside) print opened ": the block is not closed" }' "$1"
+}
+
+# one `ckeri …` command per line: from the shell blocks ("run", with the whole line it stands in, variable settings and all) and from the code spans of
+# the prose and tables ("named"). `ckeri` counts anywhere in a command line, also behind a path
 # shellcheck disable=SC2016 # the backticks are the page's
-# one `ckeri …` command per line: from the shell blocks ("run") and from the code spans of the prose and tables ("named")
 ckeri_commands() {
-  command_lines "$1" | sed -E 's/(&&|\|\||;|\|)/\n/g' | sed -nE 's/^[[:space:]]*(ckeri([[:space:]].*)?)$/run\t\1/p'
+  command_lines "$1" | sed -E 's/(&&|\|\||;|\|)/\n/g' |
+    awk 'match($0, /(^|[ \t(=`])ckeri([ \t]|$)|\/ckeri"?[ \t]/) {
+      rest = substr($0, RSTART); sub(/^[^c]*ckeri"?/, "ckeri", rest)
+      if (match($0, /(^|[ \t(=`])ckeri([ \t]|$)/) == 0) { rest = substr($0, index($0, "/ckeri") + 1); sub(/^ckeri"?/, "ckeri", rest) }
+      line = $0; sub(/^[ \t]+/, "", line)
+      print "run\t" rest "\t" line }'
   awk '/^```/ { inside = !inside; next } !inside' "$1" | grep -oE '`ckeri [^`]*`' | tr -d '`' | sed 's/^/named\t/'
 }
 
@@ -186,22 +211,32 @@ check_page() { # check_page PAGE: the failures of one page, rule names left in $
     [[ $name != *.deb ]] || program=$installed
   done
 
-  # the settings the commands read
-  local settings=''
-  settings="$(block_with "$page" 'config.yaml <<')"$'\n'"$(block_with "$page" 'singular.json <<')"
-  if [[ $settings != *config.yaml* || $settings != *singular.json* ]]; then
-    fail settings "the page does not write both config.yaml and singular.json"
+  # the blocks that are not read
+  local others
+  others=$(other_fences "$page")
+  [[ -z $others ]] || fail fence "a block that is not shell and not named as such: $(tr '\n' ' ' <<<"$others")"
+
+  # where the program reads and which registry
+  local exports files settings_ok=1
+  exports=$(block_with "$page" '^export CWT_')
+  files=$(block_with "$page" 'singular.json <<')
+  if [[ $exports != *'export CWT_KOIOS_URL='* || $exports != *'export CWT_NETWORK_MAGIC='* || $files != *singular.json* ]]; then
+    fail settings "the page does not set CWT_KOIOS_URL and CWT_NETWORK_MAGIC and write singular.json"
+    settings_ok=0
   elif [[ -n $program ]]; then
-    printf 'rm -rf /journey && mkdir -p /journey && cd /journey\nexport HOME=/journey/home\n%s\n' "$settings" | docker exec -i "$program" bash -eu 2>&1 || fail settings "the page's settings blocks do not run"
+    printf 'rm -rf /journey && mkdir -p /journey && cd /journey\nexport HOME=/journey/home\n%s\n%s\n' "$exports" "$files" |
+      docker exec -i "$program" bash -eu 2>&1 || { fail settings "the page's settings blocks do not run"; settings_ok=0; }
   fi
 
   # the commands
-  local kind command path help flag count=0 ran=0
-  while IFS=$'\t' read -r kind command; do
+  local kind command line path help flag count=0 ran=0 seen=$'\n'
+  while IFS=$'\t' read -r kind command line; do
     [[ -n $kind ]] || continue
     count=$((count + 1))
-    [[ -n $program ]] || continue
     path=$(command_path "$command")
+    # the steps are read from the page, whether or not a program could be installed
+    [[ $kind != run ]] || seen+="$path"$'\n'
+    [[ -n $program ]] || continue
     # shellcheck disable=SC2086 # the command words are separate arguments
     help=$(docker exec "$program" ckeri $path --help 2>&1)
     if ! grep -qE "^Usage: ckeri${path:+ $path}( \[|[[:space:]]|$)" <<<"$help"; then
@@ -215,14 +250,21 @@ check_page() { # check_page PAGE: the failures of one page, rule names left in $
         unknown=1
       fi
     done
-    [[ $unknown == 0 && $kind == run && $path != '' ]] || continue
+    [[ $unknown == 0 && $kind == run && $path != '' && $settings_ok == 1 ]] || continue
     if [[ -z ${expected_refusal[$path]-} ]]; then fail refusal "no refusal is expected of ckeri $path: give this check one"; continue; fi
     ran=$((ran + 1))
-    out=$(printf 'cd /journey\nexport HOME=/journey/home version=%q aid=E%s request=%s#0\n%s\n' "$version" "$(printf 'A%.0s' {1..43})" "$(printf '0%.0s' {1..64})" "$command" |
+    out=$(printf 'cd /journey\nexport HOME=/journey/home version=%q aid=E%s request=%s#0\n%s\n%s\n' "$version" "$(printf 'A%.0s' {1..43})" "$(printf '0%.0s' {1..64})" "$exports" "$line" |
       docker exec -i "$program" timeout 60 setsid -w bash -u 2>&1)
     grep -qF -- "${expected_refusal[$path]}" <<<"$out" || fail refusal "expected '${expected_refusal[$path]}' from: $command; got: $(tail -n 3 <<<"$out" | tr '\n' ' ')"
   done < <(ckeri_commands "$page")
-  if [[ $count == 0 ]]; then fail no-command "no ckeri command was found on the page"; fi
+  if [[ $count == 0 ]]; then
+    fail no-command "no ckeri command was found on the page"
+  else
+    local step
+    for step in "wallet create" "wallet address" "registry register" "registry fold" "registry return" "status" "registry advance" "registry deploy"; do
+      [[ $seen == *$'\n'"$step"$'\n'* ]] || fail step "no shell block has a command for this step: ckeri $step"
+    done
+  fi
   echo "ckeri commands of the page: $count found, $ran run to their refusal"
 
   # the wrapper
@@ -246,7 +288,7 @@ check_page() { # check_page PAGE: the failures of one page, rule names left in $
 
   # no passcode in a command line
   local lines
-  lines=$(grep -nE -- '--(passcode|passphrase)(=|[[:space:]]+)[^[:space:]`]|^[[:space:]]*kli .*[[:space:]]-p[[:space:]]' "$page" || true)
+  lines=$(joined_lines "$page" | grep -E -- '--(passcode|passphrase)(=|[[:space:]]+)[^[:space:]`]|^[[:space:]]*kli .*[[:space:]]-p[[:space:]]' || true)
   [[ -z $lines ]] || fail passcode "a passcode or passphrase is given a value: $lines"
 }
 
@@ -262,8 +304,9 @@ fi
 
 # control NAME RULE SED-OR-TEXT: a copy of the page wrong in one way is refused by RULE alone
 control() {
-  local name=$1 rule=$2 copy="$work/$2.md" rules
+  local name=$1 rule=$2 copy rules
   shift 2
+  copy=$(mktemp "$work/control-XXXXXX.md")
   cp "$page" "$copy"
   "$@" "$copy"
   if cmp -s "$page" "$copy"; then echo "CONTROL FAIL $name: the copy was not changed"; status=1; return; fi
@@ -280,15 +323,23 @@ control() {
 }
 # shellcheck disable=SC2016,SC2329 # run by control; the backticks are the page's
 append_block() { printf '\n```sh\n%s\n```\n' "$1" >>"$2"; }
+# shellcheck disable=SC2016,SC2329 # run by control; the backticks are the page's
+append_fence() { printf '\n```%s\n%s\n```\n' "$1" "$2" >>"$3"; }
 # shellcheck disable=SC2329 # run by control
 edit() { sed -i -E "$1" "$2"; }
 
 control "a command the release lacks" command append_block 'ckeri registry use --state-token aa.bb'
 control "a flag the release lacks" flag edit 's/^(ckeri registry register .*)$/\1 --book-again yes/'
+# shellcheck disable=SC2016 # the variables are the page's
 control "a command the program cannot read as written" refusal edit 's/^(ckeri registry register .*) --kli-export "\$aid-kel\.cesr"/\1/'
 control "a wrong package digest" package-digest edit '/amd64\.deb" \| sha256sum/ s/echo "[0-9a-f]{8}/echo "00000000/'
 control "a wrong digest of the wrapper" kli-digest edit '/kli\.py" \| sha256sum/ s/echo "[0-9a-f]{8}/echo "00000000/'
 control "a passcode on a command line" passcode append_block 'kli incept --name alice --alias alice --passcode 0123456789abcdefghijk'
+control "a command in a block of another kind" fence append_fence bash 'ckeri registry use --state-token aa.bb'
+control "a command behind a variable setting" command append_block 'SINGULAR_CONFIG=singular.json ckeri registry use --state-token aa.bb'
+control "a page without its advance" step edit '/^ckeri registry advance /d'
+control "a passcode flag split over two lines" passcode append_block $'kli incept --name alice --alias alice --pass\\\ncode 0123456789abcdefghijk'
+control "a page that does not say where to read" settings edit '/CWT_KOIOS_URL=|^koios-url: /d'
 # shellcheck disable=SC2016 # the backticks are the page's
 control "no command at all" no-command edit '/^ckeri /d; s/`ckeri [^`]*`/`the program`/g'
 

@@ -15,11 +15,11 @@ Words this page uses:
 
 ```mermaid
 flowchart TD
-    make["Make an identifier"] -->|three witnesses sign receipts| book["Book it, with your first wallet"]
+    make["Make an identifier"] -->|witnesses sign receipts| book["Book it, with your first wallet"]
     book -->|a booking waits| fold["Fold it, with your second wallet"]
     fold -->|the registry holds your key| read["Read its status"]
     read -->|when you want a new key| change["Change the key"]
-    change -->|three witnesses sign receipts| send["Send the change to the registry"]
+    change -->|witnesses sign receipts| send["Send the change to the registry"]
     send -->|the registry holds the new key| again["Read its status again"]
 ```
 
@@ -37,6 +37,12 @@ Make one folder for this journey. Every command below is typed in it:
 
 ```sh
 mkdir -p ~/ckeri-journey && cd ~/ckeri-journey
+```
+
+You need `curl`. If you do not have it, install it first; on Debian or Ubuntu:
+
+```sh
+sudo apt-get update && sudo apt-get install -y curl ca-certificates
 ```
 
 Take one of the three packages. Each download is followed by a comparison with the digest of that file; go on only when it prints `OK`.
@@ -63,8 +69,11 @@ Anywhere else, the AppImage. It is one file; it needs FUSE and user namespaces:
 curl -fsSLO "https://github.com/lambdasistemi/cardano-keri/releases/download/v$version/ckeri-$version-x86_64.AppImage"
 echo "79debe351a61e9269f1a8acc3aa83fef41d7eb6c53d7803d191a820bcfd5112e  ckeri-$version-x86_64.AppImage" | sha256sum --check
 chmod +x "ckeri-$version-x86_64.AppImage"
-mkdir -p ~/.local/bin && cp "ckeri-$version-x86_64.AppImage" ~/.local/bin/ckeri && export PATH="$HOME/.local/bin:$PATH"
+mkdir -p bin && ln -sf "$PWD/ckeri-$version-x86_64.AppImage" bin/ckeri
+export PATH="$HOME/ckeri-journey/bin:$PATH"
 ```
+
+The program stays in your journey folder, and a `ckeri` you may have elsewhere is not replaced. In a new terminal, type the last line again.
 
 Then ask the program what it is:
 
@@ -72,14 +81,14 @@ Then ask the program what it is:
 ckeri --version
 ```
 
-It prints two rows. The first holds the release you picked and the commit it was built from.
+It prints two rows. The first holds the release you picked and the commit it was built from. If it names another release, another `ckeri` comes first in your shell; after installing a package, `export PATH="/usr/bin:$PATH"` puts the one you installed first.
 
 ## Install kli
 
 `kli` is the command line of keripy, the KERI implementation in Python. Install the system's cryptography library and Python's virtual environments (Ubuntu names; on another system install the same two things):
 
 ```sh
-sudo apt-get update && sudo apt-get install -y libsodium23 python3-venv curl
+sudo apt-get install -y libsodium23 python3-venv
 ```
 
 A plain `pip install keri==1.3.5` fails on Ubuntu 24.04, whose Python is 3.12.3 while one library keripy needs asks for 3.12.6 or later. `uv` fetches a suitable Python for keripy alone:
@@ -87,8 +96,10 @@ A plain `pip install keri==1.3.5` fails on Ubuntu 24.04, whose Python is 3.12.3 
 ```sh
 python3 -m venv ~/ckeri-journey/tools
 ~/ckeri-journey/tools/bin/pip install uv
-~/ckeri-journey/tools/bin/uv tool install --python 3.12.11 keri==1.3.5
+UV_TOOL_DIR=~/ckeri-journey/uv-tools UV_TOOL_BIN_DIR=~/ckeri-journey/uv-bin ~/ckeri-journey/tools/bin/uv tool install --python 3.12.11 keri==1.3.5
 ```
+
+keripy goes into your journey folder, so one you may have already is not replaced.
 
 ## The kli wrapper
 
@@ -126,25 +137,24 @@ Give your shell a `kli` command that runs the wrapper. In a new terminal, type t
 ```sh
 kli() {
   PYTHONWARNINGS=ignore DEMO_KLI_LIBSODIUM=/usr/lib/x86_64-linux-gnu/libsodium.so.23 DEMO_KLI_CONFIG="$HOME/ckeri-journey/kli-settings" \
-    "$(~/ckeri-journey/tools/bin/uv tool dir)/keri/bin/python" "$HOME/ckeri-journey/kli.py" "$@"
+    "$HOME/ckeri-journey/uv-tools/keri/bin/python" "$HOME/ckeri-journey/kli.py" "$@"
 }
 ```
 
 Your **passcode** locks the keys of your identifier on this machine. Choose 21 or more letters and digits, with no spaces and no hyphens, and keep it. `kli` asks for it at a hidden prompt, once for each command. Type it there and nowhere else.
 
-## The two settings files
+## Tell ckeri where to look
 
-The first says which network and where the program reads it. Koios is a public service that answers questions about the chain; this address needs no account:
+Two settings say which network and where the program reads it. Koios is a public service that answers questions about the chain; this address needs no account. Type them in your shell, and again in a new terminal:
 
 ```sh
-mkdir -p ~/.config/cwt
-cat > ~/.config/cwt/config.yaml <<'END'
-koios-url: https://preprod.koios.rest/api/v1
-network-magic: 1
-END
+export CWT_KOIOS_URL=https://preprod.koios.rest/api/v1
+export CWT_NETWORK_MAGIC=1
 ```
 
-The second says which registry. Its **state token** is all you need to use a registry someone else made:
+They hold for this shell alone, and win over a wallet settings file you may already have, which is left as it is.
+
+A file in your journey folder says which registry. Its **state token** is all you need to use a registry someone else made:
 
 ```sh
 cat > singular.json <<'END'
@@ -237,13 +247,19 @@ kli export --name alice --alias alice --files
 
 **Read this before the command.** The booking locks 78.5 ada: a deposit of 77, the registration cost of 1 and the tip of 0.5. If your booking is folded, its deposit, 77 test ada here, goes into the checkpoint. A change of key can pay 2 of it to whoever sends it, and the guides describe no way for you to take the rest back.
 
-After your booking is on the chain you have about six minutes to fold it. Have the next section ready before you book.
+Once your booking is on the chain you have at least six minutes to fold it. Have the next section ready before you book.
 
 ```sh
 ckeri registry register --signing-key-vault controller.vault --kli-export "$aid-kel.cesr" --deposit 77000000
 ```
 
-It asks for the controller's passphrase, sends two transactions and prints `registry register success`, with `booking-output` and `deadline-ms`. Only a summary that says `success` shows a booking. Run this command once: a second booking locks another deposit.
+It asks for the controller's passphrase, sends two transactions and prints `registry register success`, with `booking-output` and `deadline-ms`. Run this command once. Release 0.15.0 does not warn you of a booking of yours that is still waiting, so running it again can lock another 78.5 ada.
+
+**If it ends without `success`, do not run it again yet.** A run that stopped may still have made the booking. Read what it printed:
+
+- it names a `booking-output`: your booking is on the chain. Go on with it;
+- it says `nothing was submitted; nothing was spent`, or that the booking `was not built` or `was not submitted`: there is no booking, and you may run the command again;
+- anything else: wait five minutes, then look at your controller's address in the explorer. A transaction that took 78.5 ada or more out of it is your booking, and your `booking-output` is that transaction's hash followed by `#0`. Run the command again only when there is none.
 
 Keep the booking, pasting the value of `booking-output`, which ends in `#0`:
 
@@ -251,7 +267,7 @@ Keep the booking, pasting the value of `booking-output`, which ends in `#0`:
 request=PASTE_YOUR_BOOKING_OUTPUT
 ```
 
-`deadline-ms` is the deadline in thousandths of a second. To read it as a time, paste it here:
+`deadline-ms` is the last moment your booking can be folded, in thousandths of a second. It is counted from the latest moment the booking could have reached the chain, not from the moment the summary appears. To read it as a time, paste it here:
 
 ```sh
 deadline=PASTE_YOUR_DEADLINE_MS
@@ -266,13 +282,25 @@ ckeri registry fold --signing-key-vault folder.vault --pending "$request"
 
 It asks for the folder's passphrase and prints `registry fold success`, and under `folded` your booking. Keep `--pending`: without it the command folds whatever waits, other people's bookings too, and your folder pays the fee.
 
-**If the deadline passed**, the fold is refused. Take your booking back:
+The registry is public and the tip goes to whoever folds, so somebody else may fold your booking first. Your command then ends `registry fold client-refusal`, naming `PendingNotFound`, with `nothing was submitted; nothing was spent`. Read your identifier, as in the next section: if it shows your key, you are in, and you go on from there.
+
+**If the deadline passes before the booking is folded**, the fold is refused. Take your booking back:
 
 ```sh
 ckeri registry return --signing-key-vault folder.vault --request "$request"
 ```
 
-Before the deadline this refuses and says how long is left. After it, 78 ada go back to the controller, and the folder keeps the tip of 0.5 and pays the fee of the return. The fees of the booking are spent. Then book again from the section above.
+What it prints decides what you do next:
+
+| it prints | what it means | what you do |
+|---|---|---|
+| `registry return success` | 78 ada are back with the controller | you may book again |
+| `deadline-not-reached` | the chain has not reached the deadline | wait as long as it says, and type the return again |
+| `time-evidence-conflicts` | your clock says the deadline passed, the chain does not yet | wait a few minutes, and type the return again |
+| `no-return-slot-yet` | the deadline is reached, and the next block is not there yet | wait a few minutes, and type the return again |
+| `request-unavailable` | the booking is not waiting any more: somebody folded it or returned it | wait a few minutes, then read `ckeri status --aid "$aid"`: with your key shown, go on; with `checkpoint: none`, you may book again |
+
+**Do not book again on your clock alone.** Book again only after the return printed `success`, or after it printed `request-unavailable` and the status shows `checkpoint: none`. A return gives 78 ada back to the controller; the folder keeps the tip of 0.5 and pays the fee of the return, and the fees of the booking are spent.
 
 ## See your identifier in the registry
 
@@ -284,22 +312,35 @@ It signs nothing. It prints your current key, `sequence-number: 0`, your three w
 
 ## Change your key
 
-First look that your identifier's last event has its receipts:
+First look at the receipts of your identifier:
 
 ```sh
 kli status --name alice --alias alice
 ```
 
-With `Receipts: 2` or `3`, change the key. The 20-second rule applies:
+Change the key only with `Receipts: 3`: a witness that missed your first event can no longer be given it after the change. With `Receipts: 2`, send the event again, look again, and come back later if need be:
+
+```sh
+kli witness submit --name alice --alias alice
+```
+
+If this has not ended after 20 seconds, press Ctrl-C, look at the status, and try again later.
+
+With three receipts, change the key:
 
 ```sh
 kli rotate --name alice --alias alice
 ```
 
-It prints `New Sequence No.  1` and your new public key. Check it, then write the file again:
+It prints `New Sequence No.  1` and your new public key. If it has not ended after 20 seconds, press Ctrl-C and use `kli witness submit` as above. **Never type `kli rotate` a second time.** Then look:
 
 ```sh
 kli status --name alice --alias alice
+```
+
+Go on only when it says `Seq No: 1` and `Receipts:` 2 or 3. With fewer, type `kli witness submit` again later, not `kli rotate`. Then write the file again:
+
+```sh
 kli export --name alice --alias alice --files
 ```
 
@@ -342,9 +383,9 @@ END
 | install kli with uv, and fetch the wrapper | 31 December, same clean Ubuntu |
 | make, export, read and change an identifier with the wrapper | 31 December, same clean Ubuntu, with test witnesses on that machine; with the project's three witnesses only the greeting of `kli init` |
 | the same with the project's witnesses | recorded on preprod, 26 December, from the project's demo shell, built from the same release |
-| the two settings files, and making a wallet | 31 December, clean Ubuntu |
+| the settings, and making a wallet | 31 December, clean Ubuntu |
 | the faucet | not tried |
 | book, fold and change of key | 31 December, clean Ubuntu, only up to the refusal of an empty wallet; success recorded on preprod, 26 December, with the same build from the demo shell |
-| take a booking back | not tried with this release |
+| take a booking back | not tried with this release; only its refusal of a booking already gone, 31 December |
 | read an identifier with `ckeri status` | 31 December, clean Ubuntu, against the registry above |
 | deploy a registry | 31 December, only up to the refusal of an empty wallet; not tried on preprod with this release |

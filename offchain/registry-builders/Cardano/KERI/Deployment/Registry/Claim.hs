@@ -123,6 +123,8 @@ data ClaimPlan = ClaimPlan
     -- ^ the claimed rotation, with the signatures the claim carries and no receipt
     , planReceipts :: !ReceiptsFound
     , planTerms :: !ClaimTerms
+    , planClaimant :: !Addr
+    -- ^ the address the claim will record, which a settlement pays
     }
     deriving stock (Eq, Show)
 
@@ -234,6 +236,7 @@ claimPlan terms claimant spent@(spentIn, spentOut) = do
                 , planRotation = unreceipted (onlyAsked Nothing old event offered)
                 , planReceipts = receipts
                 , planTerms = claimTerms
+                , planClaimant = claimant
                 }
   where
     checkpointTerms = registryCheckpointTerms terms
@@ -265,16 +268,16 @@ payable network = \case
         StakeRefPtr _ -> False
         _ -> True
 
-{- | The move of a claim by this claimant whose validity ends at this time, POSIX milliseconds, and the live datum an
-advance to the claimed rotation would write.
+{- | The move of the planned claim whose validity ends at this time, POSIX milliseconds, and the live datum an advance
+to the claimed rotation would write.
 -}
-claimMoveAt :: ClaimPlan -> Addr -> Integer -> Either ClaimRefusal (CheckpointMove, PLC.Data)
-claimMoveAt ClaimPlan{..} claimant end = do
+claimMoveAt :: ClaimPlan -> Integer -> Either ClaimRefusal (CheckpointMove, PLC.Data)
+claimMoveAt ClaimPlan{..} end = do
     advanced <- maybe (Left (ClaimMoveRefused "the checkpoint is not live")) Right (rotatedLive planFacts (rotationDatum planRotation))
     let evidence = (rotationEvidence planRotation){aeCtrlSigs = rotationEventSignatures planRotation}
         claim =
             SuspensionClaim
-                { scSuspender = serialiseAddr claimant
+                { scSuspender = serialiseAddr planClaimant
                 , scSn = cdNativeSn (rotationDatum planRotation)
                 , scDigest = blake2b_256 (aeEventBytes evidence)
                 , scOpenedAt = end
@@ -286,7 +289,7 @@ claimMoveAt ClaimPlan{..} claimant end = do
             , moveSuccessor = recordedDatumToData (CheckpointClaimedDatum planFacts claim)
             , movePayload = advanceEvidenceData evidence
             , moveOutgoingReceipts = []
-            , movePayee = claimant
+            , movePayee = planClaimant
             }
         , asPlcData (V2 advanced)
         )
@@ -340,7 +343,7 @@ claiming attemptRef rt ask report ClaimRequest{..} = runExceptT $ do
             window <-
                 reading (rtWindowWithin rt' (min usualSpan (claimWindowMilliseconds terms)))
                     >>= maybe (refuse (ClaimNoWindow (fst spent))) pure
-            (move, rotated) <- either refuse pure (claimMoveAt plan claimPayer (windowEndMs window))
+            (move, rotated) <- either refuse pure (claimMoveAt plan (windowEndMs window))
             built <-
                 withExceptT (ClaimTransaction . explainRotationBudget (planRotation plan)) . ExceptT $
                     transactBudgeted rt' claimPayer (recordAttempt followed) $ \params payer budgets ->

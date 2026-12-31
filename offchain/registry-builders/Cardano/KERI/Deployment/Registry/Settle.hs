@@ -261,5 +261,9 @@ renderSettleRefusal duration instant = \case
     SettleNotLive ref -> renderAdvanceRefusal (CheckpointNotLive ref)
     NoOpenClaim aid status -> "no-open-claim: there is nothing to settle: the status of " <> T.unpack aid <> " is " <> T.unpack status
     WindowOpen opens tip ->
-        "window-open: the claim can still be refuted for " <> duration (opens - tip) <> ", until " <> instant opens <> "; run this again then"
+        "window-open: the claim cannot be settled before "
+            <> instant opens
+            <> ", in "
+            <> duration (opens - tip)
+            <> "; until a settlement is on the chain it can be refuted; run this again then"
     SettleNoWindow ref -> renderAdvanceRefusal (NoValidityWindow ref)

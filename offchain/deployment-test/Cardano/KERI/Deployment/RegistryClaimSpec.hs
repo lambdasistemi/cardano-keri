@@ -241,7 +241,7 @@ planSpec = describe "the plan" $ do
         live <- liveOfStream (stream [base])
         out <- holding world funded NoRecordDatum
         plan <- planned world (claimExportOf [])
-        (move, rotated) <- either (fail . show) pure (claimMoveAt plan walletAddress 1_234_567_000)
+        (move, rotated) <- either (fail . show) pure (claimMoveAt plan 1_234_567_000)
         fst (moveSpent move) `shouldBe` spentRef
         snd (moveSpent move) `shouldBe` out
         moveSuccessor move
@@ -280,9 +280,10 @@ planSpec = describe "the plan" $ do
                     { planFacts = live
                     , planRotation = rowRotation
                     , planTerms = (planTerms real){claimStake = scStake claim}
+                    , planClaimant = claimant
                     , planSpent = (spentRef, snd (planSpent real) & datumTxOutL .~ mkInlineDatum (recordedDatumToData (NoRecordDatum live)))
                     }
-        (move, _) <- either (fail . show) pure (claimMoveAt plan claimant (scOpenedAt claim))
+        (move, _) <- either (fail . show) pure (claimMoveAt plan (scOpenedAt claim))
         -- the row's digest is of no event: the plan's is the digest of the event it claims
         moveSuccessor move `shouldBe` recordedDatumToData (CheckpointClaimedDatum live claim{scDigest = blake2b_256 (madeEvent unreceipted)})
     it "names what stands in the way of a claim" $ do

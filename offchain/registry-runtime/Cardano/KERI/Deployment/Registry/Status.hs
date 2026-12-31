@@ -41,6 +41,7 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Readback (Readback, checkpointAt)
 import Cardano.KERI.Deployment.Registry.Replay (RegistryState (..), ReplayStop (..), replayRegistryState)
+import Cardano.KERI.Deployment.Registry.SessionReads (historyWords, readWords)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (observedOutputOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment, activeTokenName, deploymentScripts, singularIdentity, statePolicyId)
 import Cardano.Ledger.Api.Tx.Out (TxOut)
@@ -49,10 +50,9 @@ import Cardano.Ledger.Mary.Value (AssetName (..))
 import Cardano.Ledger.TxIn (TxId, TxIn)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
-import Data.Text qualified as T
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..))
-import Singular.Registry.TrieState (Incomplete (..), Mismatch (..), Missing (..), Parting (..), Staleness (..), TrieFailure (..), Undecodable (..), trieFailureName)
+import Singular.Registry.TrieState (Incomplete (..), Mismatch (..), Missing (..), Parting (..), Staleness (..), TrieFailure (..), Undecodable (..))
 import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (decodeStateDatum)
 
@@ -161,8 +161,8 @@ readStatus identity deployment session identifier =
     unread :: Unanswered -> String -> ReadFailure -> Either ReadFailure IdentifierStatus
     unread notHad what failure = case readShortfall failure of
         NotRead unanswered -> Left unanswered
-        NotHad -> Right (Unavailability notHad ("the provider refused " <> what <> ": " <> show failure))
-        Contradicts -> Right (contradicted (what <> " contradicts itself: " <> show failure))
+        NotHad -> Right (Unavailability notHad ("the provider refused " <> what <> ": " <> readWords failure))
+        Contradicts -> Right (contradicted (what <> " contradicts itself: " <> readWords failure))
 
     held :: (TxIn, TxOut ConwayEra) -> IO (Either ReadFailure IdentifierStatus)
     held holder@(ref, out) = case recognise context (observedOutputOf out) of
@@ -202,14 +202,30 @@ readStatus identity deployment session identifier =
     stopped :: ReplayStop -> Either ReadFailure IdentifierStatus
     stopped (ReplayStop failure) = case shortfall failure of
         NotRead unanswered -> Left unanswered
-        NotHad -> Right (Unavailability HistoryNotWhole ("the registry's history is not had whole (" <> name <> ")"))
-        Contradicts -> Right (contradicted ("the registry's history contradicts its state (" <> name <> material <> ")"))
-      where
-        name = T.unpack (trieFailureName failure)
-        -- what the provider's material disagrees on, where the replay stopped on that
-        material = case failure of
-            HistoryIncomplete _ _ (ProviderHistoryFailure history) -> ": " <> show history
-            _ -> ""
+        NotHad -> Right (Unavailability HistoryNotWhole ("the registry's history is not had whole (" <> stopWords failure <> ")"))
+        Contradicts -> Right (contradicted ("the registry's history contradicts its state (" <> stopWords failure <> ")"))
+
+-- | Why the replay stopped, said without the names of the program.
+stopWords :: TrieFailure -> String
+stopWords = \case
+    HistoryIncomplete _ _ incomplete -> case incomplete of
+        MissingTransaction -> "a transaction of it is missing"
+        ProviderHistoryFailure history -> historyWords history
+        UnresolvedInput _ -> "an input of one of its transactions is not given"
+        OutsideLineage -> "one of its transactions does not follow from the states before it"
+        ConflictingResolution _ -> "two different outputs are given for one input"
+        ConflictingCopies -> "two different transactions are given under one id"
+        NoStateInput -> "one of its transactions holds the registry's token and spends no state"
+        ForkedStateOutput _ -> "one state of the registry is spent twice"
+    RootDoesNotChain _ _ parting -> case parting of
+        RootsPart _ _ -> "the root rebuilt from it is not the root it records"
+        UnreadableRoot _ -> "a root it records cannot be read"
+    UndecodableRequest{} -> "one of its folds cannot be read"
+    WrongRegistry _ _ mismatch -> case mismatch of
+        SelectionNotState -> "it ends before the output that holds the state now"
+        _ -> "it is not the history of this registry"
+    StaleState{} -> "it does not end at the registry's present state"
+    MissingProof{} -> "a proof it needs is not in it"
 
 -- | Every way an output read fails, and how it falls short: a new one does not compile until it is placed.
 readShortfall :: ReadFailure -> Shortfall

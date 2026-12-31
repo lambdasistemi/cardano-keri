@@ -59,11 +59,10 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..), renderWriterMissing)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage, readWords, spelledOutput)
+import Cardano.KERI.Deployment.Registry.SessionReads (historyWords, providerOutage, spelledOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
-import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
@@ -94,7 +93,6 @@ import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Set qualified as Set
-import Data.Text qualified as T
 import KERI.CESR (Primitive (..), aidDigest, parsePrimitive)
 import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
@@ -103,7 +101,7 @@ import Singular.Registry.LedgerProvider (
     ArchivedTransaction (..),
     ChainPoint (..),
     HistoricalTransaction (..),
-    HistoryFailure (..),
+    HistoryFailure,
     InclusionStatus (..),
     OutputQuery (..),
     Outputs,
@@ -417,12 +415,7 @@ historyTrouble link failure
     | isJust (providerOutage (toException failure)) = (link, ProviderUnreachable link said)
     | otherwise = (link, ProviderRefused link said)
   where
-    said = case failure of
-        HistoryReadFailure read' -> readWords read'
-        HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it: " <> T.unpack why
-        HistoryTransactionUnavailable txId -> "the provider does not supply the transaction " <> named txId
-        HistoryWalkRefused why -> T.unpack why
-    named = T.unpack . renderTransactionId
+    said = historyWords failure
 
 -- | The name a readback and a failure give a link.
 renderLink :: Link -> String

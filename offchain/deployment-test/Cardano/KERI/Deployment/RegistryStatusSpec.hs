@@ -57,6 +57,7 @@ import Data.ByteString.Builder (byteStringHex, toLazyByteString)
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
+import Data.Char (isLower, isUpper)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
@@ -225,8 +226,15 @@ notWhole key said (code, printed, _) = do
     code `shouldBe` ExitFailure 17
     fst (apart printed) `shouldBe` headerOf key <> [noneLine, "status: read-unavailable", "reason: " <> said]
 
-stopNamed :: String -> String
-stopNamed name = "the registry's history is not had whole (" <> name <> ")"
+-- | Why a history is not had whole, as the reason says it.
+stopSaid :: String -> String
+stopSaid why = "the registry's history is not had whole (" <> why <> ")"
+
+-- | No reason line holds a name of the program, such as a constructor's: none holds a lower-case letter directly before a capital.
+namesNothingOfTheProgram :: [String] -> IO ()
+namesNothingOfTheProgram printed = filter joined (filter ("reason: " `isPrefixOf`) printed) `shouldBe` []
+  where
+    joined line = or (zipWith (\a b -> isLower a && isUpper b) line (drop 1 line))
 
 notAHolder, twoHolders, activeWithoutHolder :: String
 notAHolder = "the output that holds the identifier's token is neither its checkpoint nor the request of its termination"
@@ -293,39 +301,43 @@ recordedOver deployed recorded changed = do
 -- | What a read that fails ends a command with.
 data Answered = NotReached | NotHad | Contradicts
 
--- | Every way an output read can fail, and how a command ends on it.
-readFailures :: TxIn -> [(ReadFailure, Answered)]
+-- | Every way an output read can fail, how a command ends on it, and the words of its reason where it prints one.
+readFailures :: TxIn -> [(ReadFailure, Answered, String)]
 readFailures ref =
-    [ (ReleasedSession (SessionId "released"), NotReached)
-    , (ProviderUnavailable (WithheldText "s3cret"), NotReached)
-    , (BackendReadFailure "down", NotReached)
-    , (MissingOutput ref, NotHad)
-    , (NetworkTimeRefusal (UnknownTimeNetwork 42), NotHad)
-    , (ConflictingOutput ref, Contradicts)
+    [ (ReleasedSession (SessionId "released"), NotReached, "")
+    , (ProviderUnavailable (WithheldText "s3cret"), NotReached, "")
+    , (BackendReadFailure "down", NotReached, "")
+    , (MissingOutput ref, NotHad, "the provider shows no output " <> renderTxIn ref)
+    , (NetworkTimeRefusal (UnknownTimeNetwork 42), NotHad, "the network time was refused: no time data is held for network magic 42")
+    , (ConflictingOutput ref, Contradicts, "the provider shows conflicting outputs for " <> renderTxIn ref)
     ]
 
 -- | Every way the walk of the state token's history can fail, and how a command ends on it.
-historyFailures :: TxIn -> [(HistoryFailure, Answered)]
+historyFailures :: TxIn -> [(HistoryFailure, Answered, String)]
 historyFailures ref@(TxIn tx _) =
-    [(HistoryReadFailure failure, ending) | (failure, ending) <- readFailures ref]
-        <> [ (HistoryTransactionUnavailable tx, NotHad)
-           , (HistoryWalkRefused "no answer", NotHad)
-           , (HistoryMaterialMismatch tx "created outputs disagree with transaction CBOR", Contradicts)
+    [(HistoryReadFailure failure, ending, said) | (failure, ending, said) <- readFailures ref]
+        <> [ (HistoryTransactionUnavailable tx, NotHad, "the provider does not supply the transaction " <> named)
+           , (HistoryWalkRefused "no answer", NotHad, "no answer")
+           , (HistoryMaterialMismatch tx "created outputs disagree with transaction CBOR", Contradicts, "what was given for the transaction " <> named <> " does not match it: created outputs disagree with transaction CBOR")
            ]
+  where
+    named = T.unpack (renderTransactionId tx)
 
 {- | An answer over a read that failed: 12 with nothing printed where the provider was not read, 17 where what was asked is not had, 18 where what was
-read contradicts itself, the reason naming the failure.
+read contradicts itself. A reason that is printed says the failure in words and holds no name of the program.
 -}
-ends :: String -> Answered -> (ExitCode, [String], String) -> IO ()
-ends failure ending (code, printed, _) = case ending of
-    NotReached -> (failure, code, printed) `shouldBe` (failure, ExitFailure 12, [])
-    NotHad -> do
-        (failure, code) `shouldBe` (failure, ExitFailure 17)
-        printed `shouldSatisfy` elem "status: read-unavailable"
-    Contradicts -> do
-        (failure, code) `shouldBe` (failure, ExitFailure 18)
-        printed `shouldSatisfy` elem "status: read-unavailable"
-        printed `shouldSatisfy` any (\line -> "reason: " `isPrefixOf` line && failure `isInfixOf` line)
+ends :: String -> String -> Answered -> (ExitCode, [String], String) -> IO ()
+ends failure said ending (code, printed, _) =
+    namesNothingOfTheProgram printed >> case ending of
+        NotReached -> (failure, code, printed) `shouldBe` (failure, ExitFailure 12, [])
+        NotHad -> do
+            (failure, code) `shouldBe` (failure, ExitFailure 17)
+            printed `shouldSatisfy` elem "status: read-unavailable"
+            printed `shouldSatisfy` any (\line -> "reason: " `isPrefixOf` line && said `isInfixOf` line)
+        Contradicts -> do
+            (failure, code) `shouldBe` (failure, ExitFailure 18)
+            printed `shouldSatisfy` elem "status: read-unavailable"
+            printed `shouldSatisfy` any (\line -> "reason: " `isPrefixOf` line && said `isInfixOf` line)
 
 -- * The outputs and transactions the cases build
 
@@ -547,7 +559,7 @@ spec = describe "#239 one status for an identifier" $ do
             (held, _) <- holdingOf world key
             fold <- last <$> accepted world
             session <- sessionFor world view{viewOutputs = Map.delete held (viewOutputs view)} >>= hiding world (/= fold)
-            asked world session key >>= notWhole key (stopNamed "WrongRegistry")
+            asked world session key >>= notWhole key (stopSaid "it ends before the output that holds the state now")
         it "does not answer from a history that misses a fold before the last" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             second' <- loadExport "kli-export-2-of-5.cesr"
@@ -557,7 +569,7 @@ spec = describe "#239 one status for an identifier" $ do
             absent <- loadExport "spelling-export-i21.cesr"
             session <- viewOf world >>= sessionFor world >>= hiding world (/= earlier)
             [waiting] `shouldNotContain` [keyOf absent]
-            asked world session (keyOf absent) >>= notWhole (keyOf absent) (stopNamed "HistoryIncomplete")
+            asked world session (keyOf absent) >>= notWhole (keyOf absent) (stopSaid "one of its transactions does not follow from the states before it")
         it "does not decide from a provider that shows no output with the state token" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             session <- viewOf world >>= sessionFor world
@@ -585,7 +597,7 @@ spec = describe "#239 one status for an identifier" $ do
             (unread, silent) `shouldBe` (ExitFailure 12, [])
             -- refused: nothing is decided, and nothing says there is no checkpoint
             let refusal = MissingOutput ref
-                said = "the provider refused the read of the identifier's token: " <> show refusal
+                said = "the provider refused the read of the identifier's token: the provider shows no output " <> renderTxIn ref
             (code, printed, _) <- asked world (failing refusal) key
             code `shouldBe` ExitFailure 17
             fst (apart printed) `shouldBe` headerOf key <> ["status: read-unavailable", "checkpoint: not determined (" <> said <> ")", "reason: " <> said]
@@ -603,7 +615,7 @@ spec = describe "#239 one status for an identifier" $ do
             fold <- last <$> accepted world
             let altered = withFoldRedeemer (map (\change -> change{changeKey = BS.replicate 44 0x41})) fold
             session <- sessionFor world view{viewHistory = map (\tx -> if tx == fold then altered else tx) (viewHistory view)}
-            asked world session waiting >>= contradiction waiting "the registry's history contradicts its state (RootDoesNotChain)"
+            asked world session waiting >>= contradiction waiting "the registry's history contradicts its state (the root rebuilt from it is not the root it records)"
         it "refuses two outputs with the state token" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             view <- viewOf world
@@ -668,32 +680,32 @@ spec = describe "#239 one status for an identifier" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             session <- viewOf world >>= sessionFor world
             (ref, _) <- holdingOf world key
-            forM_ (readFailures ref) $ \(failure, ending) -> do
+            forM_ (readFailures ref) $ \(failure, ending, said) -> do
                 let failing =
                         session
                             { outputs = \case
                                 HoldingAsset asset | asset == activeAsset world key -> pure (Left failure)
                                 query -> outputs session query
                             }
-                asked world failing key >>= ends (show failure) ending
+                asked world failing key >>= ends (show failure) said ending
         it "when it is the read of the registry's state" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             session <- viewOf world >>= sessionFor world
             Just (ref, _) <- stateOutputOf world
-            forM_ (readFailures ref) $ \(failure, ending) -> do
+            forM_ (readFailures ref) $ \(failure, ending, said) -> do
                 let failing =
                         session
                             { outputs = \case
                                 HoldingAsset asset | asset == stateAsset world -> pure (Left failure)
                                 query -> outputs session query
                             }
-                asked world failing waiting >>= ends (show failure) ending
+                asked world failing waiting >>= ends (show failure) said ending
         it "when it is the walk of the state token's history" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             session <- viewOf world >>= sessionFor world
             Just (ref, _) <- stateOutputOf world
-            forM_ (historyFailures ref) $ \(failure, ending) ->
-                asked world session{tokenPath = \_ _ -> pure (Left failure)} waiting >>= ends (show failure) ending
+            forM_ (historyFailures ref) $ \(failure, ending, said) ->
+                asked world session{tokenPath = \_ _ -> pure (Left failure)} waiting >>= ends (show failure) said ending
 
     describe "a qualified export" $ do
         forM_ recordedForms $ \(word, recorded, _) ->

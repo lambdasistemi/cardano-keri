@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     providerDown,
     providerOutage,
     readWords,
+    historyWords,
     spelledOutput,
     sessionReads,
     overlayReads,
@@ -35,7 +36,7 @@ import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams)
-import Cardano.Ledger.TxIn (TxIn (..))
+import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Control.Exception (Exception, SomeException, fromException, throwIO)
@@ -52,7 +53,7 @@ import Singular.Registry.ChainedView (StagedTransaction (..), chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
 import Singular.Registry.LocalEvaluation (EvaluationFailure)
-import Singular.Registry.NetworkTime (NetworkTimeFailure)
+import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
 
 -- | The reads of a runtime over a session.
@@ -141,7 +142,36 @@ readWords = \case
     ReleasedSession _ -> "the session of the provider ended"
     MissingOutput ref -> "the provider shows no output " <> spelledOutput ref
     ConflictingOutput ref -> "the provider shows conflicting outputs for " <> spelledOutput ref
-    NetworkTimeRefusal why -> "the network time was refused: " <> show why
+    NetworkTimeRefusal why -> "the network time was refused: " <> timeWords why
+  where
+    timeWords = \case
+        UnknownTimeNetwork magic -> "no time data is held for network magic " <> show magic
+        WrongTimeNetwork{} -> "the time data is of another network"
+        TimeSourceMismatch why -> unusable (T.unpack why)
+        InvalidTimeGenesis why -> unusable (T.unpack why)
+        InvalidEraHistory why -> unusable (T.unpack why)
+        MissingTimeHorizon -> unusable "it gives no end of what it covers"
+        TimePastHorizon{} -> outside
+        SlotPastHorizon{} -> outside
+        TimeBeforeHistory{} -> outside
+        EraBeyondPinned{} -> outside
+        WindowPastLedgerHorizon{} -> tooShort
+        WindowTooShort{} -> tooShort
+        HorizonWaitTimedOut{} -> tooShort
+    unusable why = "the time data cannot be used: " <> why
+    outside = "what was asked is outside what the time data covers"
+    tooShort = "the chain's time does not reach far enough yet"
+
+-- | What a failed read of a history says, in the words of 'readWords' where a read is what failed.
+historyWords :: HistoryFailure -> String
+historyWords = \case
+    HistoryReadFailure failure -> readWords failure
+    HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it: " <> T.unpack why
+    HistoryTransactionUnavailable txId -> "the provider does not supply the transaction " <> named txId
+    HistoryWalkRefused why -> T.unpack why
+  where
+    named :: TxId -> String
+    named = T.unpack . renderTransactionId
 
 -- | An output as a person reads it: the transaction id, @#@ and the output's index.
 spelledOutput :: TxIn -> String

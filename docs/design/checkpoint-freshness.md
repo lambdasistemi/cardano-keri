@@ -1,13 +1,17 @@
 # Freshness of a checkpoint
 
-!!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
-    The design is accepted, stated and proved in Lean. What exists in the repository is the
+!!! info "Partly a plan"
+    The release carries the claim on the checkpoint and the freshness attestation. The
+    [minting policy](#the-minting-policy), the
     [consumer check library](#technical-choices-and-the-consumer-check-library) and the
-    [minting policy](#the-minting-policy) with its keripy reply codec, in Haskell and in
-    Aiken, and the [transaction builders](#the-transaction-builders-and-the-devnet-journey) with
-    an example consumer, run on a local chain, and the [commands](#the-commands-and-the-deployment) that publish the policy, mint, read and burn an attestation through the installed `ckeri`, run on a local chain. Nothing has been run on a public network and no release carries the commands yet. A simulator of the new claim rule will follow: [#753](https://github.com/lambdasistemi/cardano-keri/issues/753).
+    [transaction builders](#the-transaction-builders-and-the-devnet-journey) with an example
+    consumer are in this repository, and the installed `ckeri` has
+    [the commands](#the-commands-and-the-deployment) that publish the policy and mint, read and
+    burn an attestation. They ran on preprod on 14 December 2026:
+    [the record](../architecture/attestation-preprod-record.md). The claim, its refutation, its
+    settlement and the lift run on a local test chain, and no command offers them yet: see
+    [What the release does](../what-it-does.md#suspend-a-checkpoint). No consumer is deployed. A
+    simulator of the claim rule will follow: [#753](https://github.com/lambdasistemi/cardano-keri/issues/753).
     The model is stated and proved in Lean, in the repository's freshness library, with its own ledger of mutations.
     Evidence and measurements: [#725](https://github.com/lambdasistemi/cardano-keri/issues/725).
 

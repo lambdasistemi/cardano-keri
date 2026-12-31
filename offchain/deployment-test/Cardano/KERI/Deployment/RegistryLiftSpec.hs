@@ -78,6 +78,10 @@ successorIn world lifted = do
         V2 live@CheckpointLive{} -> Just (lvSn live)
         _ -> Nothing
 
+-- | Above the floor of the test registry's suspended checkpoints (its deposit of 1,000 ADA and its least value): a pool of 7 ADA.
+funded :: Integer
+funded = 1_012_000_000
+
 -- | The checkpoint of 'base', under the datum given, holding the lovelace given.
 holding :: World -> Integer -> (CheckpointDatumV2 -> RecordedDatum) -> IO (TxOut ConwayEra)
 holding world coin recorded = do
@@ -112,7 +116,7 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
     describe "the plan" $ do
         it "moves a suspended checkpoint to the settled rotation, found behind another" $ do
             world <- attestedWorld
-            out <- holding world 40_000_000 suspendedOn
+            out <- holding world funded suspendedOn
             case planLift Nothing aid (stream [base, lower, settled]) (writtenBy [base]) walletAddress (spentRef, out) of
                 Right (_, found) -> cdNativeSn (rotationDatum found) `shouldBe` 2
                 Left refusal -> expectationFailure (renderLiftRefusal refusal)
@@ -122,12 +126,12 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
             convicted <- maybe (fail "no convicted form") pure (convictedOf live)
             let planned out = void (planLift Nothing aid (stream [base, settled]) (writtenBy [base]) walletAddress (spentRef, out))
                 status word = Left (NotSuspended aid word)
-            holding world 40_000_000 NoRecordDatum >>= (`shouldBe` status "checkpoint-live") . planned
+            holding world funded NoRecordDatum >>= (`shouldBe` status "checkpoint-live") . planned
             planned (outputWith world live & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 convicted))) `shouldBe` status "checkpoint-convicted"
-            holding world 40_000_000 claimOn >>= (`shouldBe` Left (ClaimOpen spentRef)) . planned
+            holding world funded claimOn >>= (`shouldBe` Left (ClaimOpen spentRef)) . planned
         it "refuses an export that does not hold the settled rotation, another of its number and one below it included" $ do
             world <- attestedWorld
-            out <- holding world 40_000_000 suspendedOn
+            out <- holding world funded suspendedOn
             let rival = rotates base 2 [0x22, 0x23] [0x22, 0x23] [0x40 .. 0x44]
                 planned events = void (planLift Nothing aid (stream events) (writtenBy [base]) walletAddress (spentRef, out))
             mapM_ (\events -> planned events `shouldBe` Left (SettledRotationAbsent 2)) [[base], [base, lower], [base, rival], [base, lower, rival]]
@@ -136,7 +140,7 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
             world <- attestedWorld
             terms <- termsOf world
             let amounts = registryCheckpointTerms terms
-            out <- holding world 40_000_000 suspendedOn
+            out <- holding world funded suspendedOn
             plant world out
             events <- newIORef []
             sent <- submissionsMade world
@@ -145,7 +149,7 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
             liftedSuccessor lifted `shouldBe` TxIn (liftedTransaction lifted) (TxIx 0)
             submissionsMade world `shouldReturn` (sent + 1)
             (successor, sn) <- successorIn world lifted
-            successor ^. coinTxOutL `shouldBe` Coin (40_000_000 + termsFreezeBond amounts - termsPremium amounts)
+            successor ^. coinTxOutL `shouldBe` Coin (funded + termsFreezeBond amounts - termsPremium amounts)
             sn `shouldBe` Just 2
             seen <- reverse <$> readIORef events
             case seen of
@@ -166,9 +170,9 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
         it "refuses a checkpoint that is not suspended before it reads the history, and submits nothing" $ do
             world <- attestedWorld
             sent <- submissionsMade world
-            holding world 40_000_000 NoRecordDatum >>= plant world
+            holding world funded NoRecordDatum >>= plant world
             liftUnread world >>= (`shouldBe` Left (LiftNotBuilt (NotSuspended aid "checkpoint-live")))
-            holding world 40_000_000 claimOn >>= plant world
+            holding world funded claimOn >>= plant world
             liftUnread world >>= (`shouldBe` Left (LiftNotBuilt (ClaimOpen spentRef)))
             submissionsMade world `shouldReturn` sent
         it "refuses an identifier with no checkpoint" $ do
@@ -246,7 +250,7 @@ suspendedFive :: World -> IO (TxOut ConwayEra)
 suspendedFive world = do
     live <- liveOfStream (stream [five])
     let recorded = CheckpointSuspendedDatum live (RecordedRotation 1 (blake2b_256 (madeEvent (settledBy roster))))
-    pure (outputWith world live & coinTxOutL .~ Coin 40_000_000 & datumTxOutL .~ mkInlineDatum (recordedDatumToData recorded))
+    pure (outputWith world live & coinTxOutL .~ Coin funded & datumTxOutL .~ mkInlineDatum (recordedDatumToData recorded))
 
 fiveRequest :: World -> Made -> LiftRequest
 fiveRequest world rotated = (requestOf world (Right (writtenBy [five])) (stream [five, rotated])){advanceAid = TE.decodeUtf8 (madeAid five)}

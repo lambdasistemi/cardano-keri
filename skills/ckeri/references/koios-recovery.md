@@ -13,7 +13,7 @@ For a bundle signed outside the run, running `ckeri wallet submit` again with th
 
 ## A deploy whose answer was lost
 
-In release 0.15.0 a deploy that stopped says at the terminal which transaction to look for on the chain. Look for it before resending, signing or deploying anything.
+In release 0.15.0 a deploy that stopped with a transaction whose fate it does not know says at the terminal to look for it on the chain first. It names the transaction when it can; otherwise it says only `the unknown transaction`, and the paying wallet's address shows what was sent. Look before resending, signing or deploying anything.
 
 ### In a later build
 

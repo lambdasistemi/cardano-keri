@@ -117,7 +117,7 @@ Where `ckeri` cannot do it, the transaction still needs nobody's permission: som
 
 ## Exit statuses of a read
 
-Release 0.15.0 ends a read with 0 when it prints its answer, with 12 when the provider did not answer, and with 1 or 2 when it refuses the line, a setting or a signed export. A link that does not verify is printed as `links: not linked` and does not change the exit.
+Release 0.15.0 ends a read with 0 when it prints its answer, with 12 when the provider did not answer, and with 1 or 2 when it refuses the line, a setting or a signed export. A link that does not verify is printed as `links: not linked` and does not change the exit, except under `--qualified-export`: there the answer is followed by `qualified-prefix: not verified: …` and the read ends with 1.
 
 ### In a later build
 

@@ -110,7 +110,7 @@ evidence. It runs on local test chains. The model's
 statement that Singular's client can fold a KERI request is for one request
 per fold.
 
-The [architecture diagram](overview.md#registration-in-070) shows the booking,
+The [architecture diagram](overview.md#registration-in-the-release) shows the booking,
 the booked request, the fold and the consumer boundaries together.
 
 | Stage | Guarantee | What it does not establish |
@@ -237,7 +237,7 @@ be reused against epoch 1.
 
 `rotationTo: [0, 0, 1]` is an assumed verified fact in this model. In the
 implementation, parsing, signatures, next-key commitments and witness thresholds
-need their real checks. In 0.7.0 those checks run in the minting policies whose attestations the
+need their real checks. In the release those checks run in the minting policies whose attestations the
 checkpoint validator requires ([Architecture overview](overview.md#transaction-architecture)). The simulation demonstrates the
 state transition and payment, not cryptographic verification.
 

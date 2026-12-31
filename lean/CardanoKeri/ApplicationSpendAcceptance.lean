@@ -8,7 +8,7 @@ One concrete transaction for each: the rotation, the freeze, the top-up and the 
 base checkpoint, carried as a `CarriedSpend` over the witnesses' own histories
 (`Signer/CheckpointRefusals.lean`); and the suspension, the settlement, the top-up and the
 conviction of the suspended machine, carried as a `CarriedSuspension`. The refutation is
-`RefundExample.EarlierRefutation.honest_earlier_refutation_is_carried`. -/
+`RefundExample.RefutationByAnotherRotation.honest_refutation_is_carried`. -/
 namespace CardanoKeri.Application.Custody.SpendAcceptance
 
 open SingularApplicationHeld

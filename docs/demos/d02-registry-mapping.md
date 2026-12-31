@@ -1,8 +1,8 @@
 # Map the Singular registry to Cardano KERI
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 Compare the [upstream conformance inventory](https://lambdasistemi.github.io/singular/docs/consumer-conformance/) with the [KERI integration and dependency revision](../design/registry-as-mpfs.md).
 
@@ -19,8 +19,8 @@ baseline is a separate implementation. Start with
 ## Bound sources and acceptance boundary
 
 The public Singular dependency is commit
-`d69ab005c3b710aeebf033d3c5cd08c56feb5643`, tree
-`2979dcfc58b092313b0ce7fa0493722539b9ea65`. `Registry.lean` imports its economic
+`9607477bd9f70a24d04d847bb428f80e3c19f13b`, tree
+`7887796694dbe3617021e588dff27b8da5050a6a`. `Registry.lean` imports its economic
 booking and fold judgments; `RegistryAgreement.lean` binds the projection.
 `Checkpoint.lean` governs the funded lifecycle and associated system;
 `CheckpointCertificate.lean` executes the receipt interface.

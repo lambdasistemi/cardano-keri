@@ -10,7 +10,8 @@ const text=(id,value)=>{element(id).textContent=value;};
 function rebuild() {
   const trace=selected(),first=trace.cells[0];
   const protectedMode = trace.maxEquivocators !== undefined;
-  boundInput.disabled = !protectedMode;
+  // A trace that states its comparisons states them under one bound.
+  boundInput.disabled = !protectedMode || first.env.some(([, local]) => local.stated !== undefined);
   let bound;
   if (protectedMode) {
     try { bound = parseBound(boundInput.value); }

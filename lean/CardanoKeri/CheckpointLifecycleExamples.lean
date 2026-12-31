@@ -574,8 +574,9 @@ private def writer (aid sn : Nat) : Duplicity.SignedEvent :=
 
 private def sibling := Duplicity.signed { (writer 11 1).event with extension := [1], eventDigest := "lifecycle-sibling" } [11] []
 private def history := EventHistory.rotation origin.inception (writer 11 1)
+/-- The tip is of a registry without a bound. -/
 private def comparison : CheckpointConviction.Comparison :=
-  ⟨history.datum.tip KeyEncoding.symbolic 1, sibling⟩
+  ⟨history.datum.tip KeyEncoding.symbolic 1 .abandoned, sibling⟩
 
 private def environment (aid : Nat) : Env :=
   { env aid with

@@ -79,7 +79,9 @@ const content = record({...fields('aid sn priorDigest witnessThreshold'),
 const predecessor = record({...fields('aid sn'), delegated: flag, nextKeys: list(nat),
   nextThreshold: threshold, witnesses: list(nat)});
 const signature = record({signer: nat, event: content, verified: flag});
-const tip = record({...fields('aid epoch sn'), keys: keyMaterial, previous: option(predecessor), writer: content});
+// Lean's WitnessProfile: the rule the registry that holds the checkpoint was created with.
+const witnessProfile = variant({ joint: record({ policy: record({ maxEquivocators: nat }) }) }, ['abandoned']);
+const tip = record({...fields('aid epoch sn'), keys: keyMaterial, previous: option(predecessor), writer: content, profile: witnessProfile});
 const rival = record({event: content, structureVerified: flag, signatures: list(signature), receipts: list(signature)});
 const conviction = record({output: ref, comparison: record({tip, rival})});
 const assetView = record({spent: list(ref), outputs: list(record({assets: list(pair(token, nat))})),
@@ -112,6 +114,10 @@ export const validateParams = value => {
   return toWire(p);
 };
 export const validateRival = value => toWire(rival(toInternal(value), 'rival'));
+// The comparisons a system trace states at its positions, each with the context of the two events.
+const statedComparison = record({...fields('epoch sn'), comparison: conviction,
+  context: record({epoch: nat, prior: predecessor, accepted: rival})});
+export const validateStated = value => toWire(list(statedComparison)(toInternal(value), 'stated'));
 export const validateAction = value => toWire(action(toInternal(value),'action'));
 export const validateRegistrationBooking = value => toWire(regBooking(toInternal(value),'registration'));
 export const validateTerminationBooking = value => toWire(localBooking(toInternal(value),'termination'));

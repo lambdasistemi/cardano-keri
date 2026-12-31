@@ -15,8 +15,8 @@ Layout (constructor indices and field order are protocol surface):
 * The live record is the version 2 `Live` record, constructor 0 with its nine
   fields.
 * The claim (constructor 0, five fields): `suspender`, `sn`, `digest`,
-  `opened_at`, `stake`. `sn` and `digest` name the claimed rotation; `sn` is
-  the upper bound of an earlier refutation.
+  `opened_at`, `stake`. `sn` and `digest` name the claimed rotation, which a
+  settlement records as the only one that lifts it; no refutation reads them.
 * The rotation (constructor 0, two fields): `sn`, `digest`.
 
 The suspender is the address bytes, as `refund_to`; the digest is the bytes of

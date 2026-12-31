@@ -275,7 +275,11 @@ function validateEnv(env) {
     try { checkpointWire.validateMints(env.mintTransactions); }
     catch (error) { return bad('invalid-evidence', 'mintTransactions', error.message); }
   }
-  for (const k of Object.keys(env)) if (k !== 'mintTransactions' && !EV_KINDS.includes(k)) return bad('invalid-evidence', k, `${k} is not one of the four evidence predicates`);
+  if ('stated' in env) {
+    try { checkpointWire.validateStated(env.stated); }
+    catch (error) { return bad('invalid-evidence', 'stated', error.message); }
+  }
+  for (const k of Object.keys(env)) if (k !== 'mintTransactions' && k !== 'stated' && !EV_KINDS.includes(k)) return bad('invalid-evidence', k, `${k} is not one of the four evidence predicates`);
   for (const k of EV_KINDS) {
     const rows = env[k];
     if (rows === undefined) continue;
@@ -305,10 +309,12 @@ function concreteDuplicityAt(epoch, sn, context, rival) {
     rotationValid(context.prior, context.accepted) && rotationValid(context.prior, rival) &&
     context.accepted.event.sn === rival.event.sn && context.accepted.event.eventDigest !== rival.event.eventDigest;
 }
-// The trace table selects the finite observation for the already selected identifier.
+// The trace table selects the finite observation for the already selected identifier: the comparison it states at this
+// position, or the sample pair.
 function observedSpend(env, aid, epoch, sn) {
   if (!envHas(env, 'duplicityAt', [epoch, sn])) return null;
-  const row = checkpointEvidence.convictionFixture(aid, epoch, sn);
+  const stated = (env.stated ?? []).find(row => canon([row.epoch, row.sn]) === canon([epoch, sn]));
+  const row = stated?.comparison ?? checkpointEvidence.convictionFixture(aid, epoch, sn);
   return checkpointAttestation.convictionAttested(env.mintTransactions?.convictions ?? [], row.output) ? row : null;
 }
 function commitmentFor(l, payee, openedAt, aid = 0) {

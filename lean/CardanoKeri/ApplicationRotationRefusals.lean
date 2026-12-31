@@ -159,8 +159,8 @@ theorem successor_with_another_asset_refused (i : Interpretation) (env : SystemE
 
 /-! ## The suspended machine's advances
 
-The refutation of a claim, by its own rotation or by an earlier one, the ordinary rotation of an ordinary or a
-claimed checkpoint and the lift of a suspension are the steps of the suspended machine the checkpoint validator
+The refutation of a claim, the ordinary rotation of an ordinary or a claimed checkpoint
+and the lift of a suspension are the steps of the suspended machine the checkpoint validator
 realizes through `validate_advance`. A transaction that carries one (`CarriedSuspension`) creates a successor at
 the script of the spent output holding exactly what the state it reaches holds. -/
 
@@ -183,7 +183,6 @@ private theorem advance_successor_value {p : Suspension.SParams} {rp : CardanoKe
   | settle => simp [Suspension.SAction.advances] at advances
   | refute => exact value
   | lift => exact value
-  | refuteEarlier => exact value
 
 /-- Closes the guard of a premise for an advance. The guard is computed for each action, so a premise
 whose guard leaves one of the advances out fails here, and one that leaves another action out does not. -/
@@ -208,7 +207,7 @@ theorem advance_spent_output_holds_its_state {i : Interpretation} {w w' : Candid
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
 when every output of its transaction is off the script of the spent output or has a stake credential, then
 there is no such step: the successor is at the script with no stake credential. -/
-theorem earlier_refutation_off_the_script_refused {i : Interpretation} {w w' : CandidateWorld}
+theorem advance_off_the_script_refused {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
     (off : ∀ x ∈ tx.observation.outputs,
       ¬ (x.credential = s.old.credential ∧ x.stakingCredential = none)) : False := by
@@ -220,7 +219,7 @@ theorem earlier_refutation_off_the_script_refused {i : Interpretation} {w w' : C
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
 when no output of its transaction holds exactly the lovelace of the state it reaches and the token alone,
 then there is no such step. -/
-theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateWorld}
+theorem advance_value_refused {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
     (hollow : ∀ x ∈ tx.observation.outputs,
       ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.withoutClaim ∧
@@ -239,8 +238,8 @@ theorem advance_token_is_the_identifiers {i : Interpretation} {w w' : CandidateW
   exact ⟨named, one advances⟩
 
 /-- Given the actions of the suspended machine, when each is asked whether the validator realizes it through
-`validate_advance`, then the ordinary or claimed rotation (either bond option), the refutation by the claimed
-rotation, the refutation by an earlier rotation and the lift are advances, and every other action is not: the
+`validate_advance`, then the ordinary or claimed rotation (either bond option), the refutation and the lift
+are advances, and every other action is not: the
 suspension, the settlement, the poison, the freeze, the top-up, the conviction and the wrapped registration.
 Every constructor of `SAction` and of `Action` is named, so no other classifier meets it. -/
 theorem advancing_actions_are_exactly_the_validators (sn : Seq) (op : BondOp) (payee : Addr)
@@ -249,7 +248,6 @@ theorem advancing_actions_are_exactly_the_validators (sn : Seq) (op : BondOp) (p
     (Suspension.SAction.base (.rotate sn op payee)).advances = true ∧
     (Suspension.SAction.refute r who).advances = true ∧
     (Suspension.SAction.lift r who).advances = true ∧
-    (Suspension.SAction.refuteEarlier r who).advances = true ∧
     (Suspension.SAction.suspend r who).advances = false ∧
     Suspension.SAction.settle.advances = false ∧
     (Suspension.SAction.base .poison).advances = false ∧
@@ -257,7 +255,7 @@ theorem advancing_actions_are_exactly_the_validators (sn : Seq) (op : BondOp) (p
     (Suspension.SAction.base (.topUp x)).advances = false ∧
     (Suspension.SAction.base (.convict who commitment)).advances = false ∧
     (Suspension.SAction.base (.register refund pool)).advances = false := by
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
 when the deployment of its spent script is read, then the registry, its terms and the parameters of the

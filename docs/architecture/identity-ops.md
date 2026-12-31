@@ -11,17 +11,19 @@ sequenceDiagram
 ```
 
 
-Every operation, one by one: what cardano-keri 0.7.0 does, and what the version 1 programs did before it.
+Every operation, one by one: what [the release](../what-it-does.md) does, and what the version 1 programs did before it.
 
 !!! abstract "Where this page stands"
-    Sections headed **In 0.7.0** describe the validators of this release and the
+    Sections headed **In the release** describe the validators of the release and the
     Lean model they follow. Sections headed **Version 1 (history)** describe the
     programs published on preprod on 2026-07-28, whose validators are no longer in
-    the source tree. The poison is in the model only: no validator of 0.7.0 has a
-    poison spend. `ckeri` 0.7.0 builds the registry deployment, the booking, the
-    fold, the return and the advance; the freeze, the top-up, the conviction and
-    the termination are transactions of the validators that run on a local test
-    chain, and no command builds them.
+    the source tree. The poison is in the model only: no validator of the release has a
+    poison spend. `ckeri` builds the registry deployment, the booking, the
+    fold, the return and the advance. The freeze, the top-up, the claim, its
+    settlement, its refutation by an earlier rotation, the conviction and the
+    termination are transactions of the validators that run on a local test
+    chain, and no command builds them. The advance also refutes a claim or lifts
+    a suspension, [without saying so](../what-it-does.md#suspend-a-checkpoint).
 
 A **KERI AID** (Key Event Receipt Infrastructure Autonomic Identifier) has a
 signed **KEL** (Key Event Log). cardano-keri does not put the whole KEL on
@@ -41,21 +43,22 @@ In the earlier deployed design, `CheckpointDatumV1` was **pure key state** — n
 
 Lifecycle state lives outside it, in the script role address the token sits at.
 
-The version 2 datum of 0.7.0 adds what the new machine needs: the epoch, `poisoned` (the owner's own lock on the checkpoint), `frozen`, `born_at` (for juvenility: the age a checkpoint must reach before a consumer trusts it), `refund_to` and the top-up mark. The model has no checkpoint expiry field. The three sums of money
+The version 2 datum of the release adds what the new machine needs: the epoch, `poisoned` (the owner's own lock on the checkpoint), `frozen`, `born_at` (for juvenility: the age a checkpoint must reach before a consumer trusts it), `refund_to` and the top-up mark. The model has no checkpoint expiry field. The three sums of money
 — `D_reg` the conviction bond, `B` the freeze bond and the pool of advance
-funds — are value, not fields. The version 2 datum is written by the validator in the source tree (`onchain/lib/cardano_keri/checkpoint/datum.ak`).
+funds — are value, not fields. The version 2 datum is written by the validator in the source tree (`onchain/lib/cardano_keri/checkpoint/datum.ak`). A claimed or a suspended checkpoint has a datum of its own form: the same facts, with the claim or the settled rotation beside them ([suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint)).
 
 ## Operation status
 
-| Operation | Version 1 (history) | In 0.7.0 |
+| Operation | Version 1 (history) | In the release |
 |---|---|---|
 | Register | Creates a bonded checkpoint at sequence zero. No uniqueness rule | A registry request: absence proof, insert and checkpoint mint together; no second first-registration |
-| Advance | Applies one genuine witnessed rotation | The rotation selects a bond option. If the pool covers it, the premium `P` goes to the address the submitter names. Otherwise the rotation is unpaid. The refund address stays fixed. |
+| Advance | Applies one genuine witnessed rotation | The rotation selects a bond option. If the pool covers it, the premium `P` goes to the address the submitter names. Otherwise no premium is paid. The refund address stays fixed. On a claimed or suspended checkpoint it also refutes the claim or lifts the suspension; a refutation pays the refuter's share of the stake to the address the submitter names, whatever the pool holds. |
 | Close | Current controllers burn the token and take the refund | **Gone.** There is no owner exit: a checkpoint is alive until it is convicted |
 | Freeze | Moves a lagging checkpoint to ARMED for the response window | With a short pool, a successful freeze pays `B` to the address named in the action. The datum sets only its frozen bit to true and keeps the old keys. |
-| ClaimFreeze / thaw | Pays the recorded hunter after the deadline; thaw re-posts `B` | **Gone.** No deadline, no claim, no timeout economy |
+| ClaimFreeze / thaw | Pays the recorded hunter after the deadline; thaw re-posts `B` | **Gone.** A freeze takes `B` at once: no response window and no thaw |
+| Claim, settlement, refutation, lift | — | New: a claim asserts that a later rotation lacks its receipts, which the contract does not check; it is refuted, or it is settled, which suspends the checkpoint until a lift. [Suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint) |
 | Convict | Burns the token on a witnessed irreconcilable fork | A conviction leaves the checkpoint convicted and pays `D_reg` to the eligible commitment’s payee. After termination booking, the consuming registry fold burns the token and makes the AID's key terminal. |
-| Poison | — | In the model only: the current quorum declares the epoch compromised. No validator of 0.7.0 implements it |
+| Poison | — | In the model only: the current quorum declares the epoch compromised. No validator of the release implements it |
 | Top-up | — | New: anyone adds at least one premium to the pool, once between two rotations. No signature. The only datum change is the top-up mark |
 
 ## How a payment arrives
@@ -110,7 +113,7 @@ or several — and it cannot prove no other exists. A holder of some retired
 epoch's keys can therefore mint a rival checkpoint and advance it exactly to
 their epoch.
 
-### In 0.7.0
+### In the release
 
 Registration becomes a **request** against the registry: it identifies the AID and carries the bonds and a refund address chosen by whoever pays. The constitution requires the controller's booking to validate the inception evidence, and the application mint now does: it verifies the inception at the booking, through an attestation minted in the same transaction. The registry's folder applies the request in a batch, needs nothing from the controller and reads no inception evidence. This does not require the
 raw inception to be stored in the request: the
@@ -124,7 +127,8 @@ for the atomic mint/insertion obligation and the model's evidence limits.
 
 The new checkpoint's juvenile window starts at `born_at`, the booking's validity upper bound, which can precede the fold: it is unconsumable until `born_at + W`, and a fold that lands after that has no juvenile period left. That window is
 what bounds the stale-key registration above — anyone can advance the
-checkpoint onward with the controller's later public rotations, and the moment
+checkpoint onward with each later public rotation of the controller that enough of the
+former witnesses confirmed, and the moment
 that happens the checkpoint's operative key state is the controller's; the refund address chosen at registration does not change, and a conviction pays the bond still held and the remaining pool to it.
 
 ## Advance
@@ -165,9 +169,26 @@ afterwards.
     oracle that settles it. The two rules disagree exactly on rotations that
     cut or add witnesses — that is, on witness replacement after a compromise.
 
+### In the release
+
+A rotation advances the checkpoint when it is for a later sequence number, reveals keys the checkpoint committed to, meets both controller thresholds and the incoming witness threshold over its exact bytes, and has receipts from enough of the roster it leaves: [joint witness confirmation](../design/joint-witness-confirmation.md), which version 1 did not ask for. Around that rule:
+
+- a **bond option** — `keep`, or `deposit` (the unfreeze: refill `B` after a freeze paid it to the payee the freeze named). There is no withdraw;
+- the **premium** `P` paid from the pool to the payee the transaction names,
+  when the pool covers it. An unpaid rotation is still a valid rotation: no rotation requires the pool to cover the premium;
+- in the model, the **poison cleared**, unconditionally (the release has no poison).
+
+On a claimed or suspended checkpoint only certain rotations are accepted: the claimed rotation or an earlier one refutes the claim, and only the settled rotation, keeping the bond option, lifts the suspension; whoever lifts puts the freeze bond back, with no signature of the owner ([suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint), [the claim as the checkpoint enforces it](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it)).
+
+A `deposit` travels in **a message signed by the keys of the epoch the rotation
+opens**. A relayer landing the owner's public rotation therefore
+cannot unfreeze her. Absent means keep. No rotation changes the refund address:
+it is chosen by whoever pays the registration and fixed for the checkpoint's
+whole life.
+
 !!! note "A stated limit: the size of a denominator in a threshold"
-    The attested generation admits a weight of any denominator within the 1,024-byte event cap (answer A-013), and the chain
-    refuses none for its size. Reading a long denominator costs memory and steps, so a very long one does not fit a transaction.
+    The figures below were measured when an event was capped at 1,024 bytes; the release takes events up to 2,048 bytes. The
+    chain refuses no weight for the size of its denominator. Reading a long denominator costs memory and steps, so a very long one does not fit a transaction.
     The builder checks the units a transaction would declare against the limits of a transaction before it submits, and
     refuses when they are over. The limits are measured on the local chain, in whole transactions, for the largest eligible event
     shapes (two keys, the weight 1 beside a zero weight over the denominator, no next keys, no witnesses), against 16.5 million
@@ -210,77 +231,6 @@ afterwards.
     devnet: it reads the events that wrote the live checkpoint from a Koios provider, and a node socket shows no transaction history, so a
     devnet run stops at `writer-evidence-missing` before the budget check.
 
-### In 0.7.0
-
-Registration becomes a **request** against the registry: it identifies the AID and carries the bonds and a refund address chosen by whoever pays. The constitution requires the controller's booking to validate the inception evidence, and the application mint now does: it verifies the inception at the booking, through an attestation minted in the same transaction. The registry's folder applies the request in a batch, needs nothing from the controller and reads no inception evidence. This does not require the
-raw inception to be stored in the request: the
-[attestation](follow-one-identity.md#the-booking-shows-the-inception-the-fold-shows-nothing)
-authenticates the inception's validity and its initial key state. An identifier may be booked more than once; registry admission supplies checkpoint
-uniqueness. The registry's fold checks that the AID has **no leaf**, inserts one, and delivers the checkpoint holding the booking committed. The persistent
-leaf prevents a second first-registration of the AID, and there is no revival:
-a registered identity stays live until its checkpoint is convicted. See
-[the registration guarantee](follow-one-identity.md#what-registration-guarantees)
-for the atomic mint/insertion obligation and the model's evidence limits.
-
-The new checkpoint's juvenile window starts at `born_at`, the booking's validity upper bound, which can precede the fold: it is unconsumable until `born_at + W`, and a fold that lands after that has no juvenile period left. That window is
-what bounds the stale-key registration above — anyone can advance the
-checkpoint onward with the controller's later public rotations, and the moment
-that happens the checkpoint's operative key state is the controller's; the refund address chosen at registration does not change, and a conviction pays the bond still held and the remaining pool to it.
-
-## Advance: bond option and premium
-
-### Version 1 (history)
-
-Advance moves one KERI rotation into the checkpoint. Anyone may relay it
-because the public event and its receipts determine the only valid successor.
-
-The transaction consumes exactly one current checkpoint and creates exactly
-one successor with the same quantity-one token, the same complete value, the
-Cardano sequence increased by one, and the event's keys, thresholds, next
-commitments, witnesses and `toad`.
-
-The heavy checks run in `observer_advance`. They require:
-
-1. the event to continue from the stored prior event;
-2. revealed keys to match the stored next-key commitments;
-3. both KERI controller thresholds to pass — the event's own and the
-   previously committed next threshold;
-4. signatures to cover the exact rotation bytes;
-5. witness receipts to cover the exact event bytes; and
-6. witness-set changes to satisfy the **incoming** witness threshold.
-
-When incoming `toad` is greater than zero, elapsed time and controller
-signatures never replace the required receipts. This prevents a controller from
-activating an unpublished Cardano-first branch and repairing the KERI history
-afterwards.
-
-`ixn`, `dip` and `drt` are rejected: advance requires the type span to read
-`rot`.
-
-!!! warning "An unsettled parity question"
-    The validator tallies receipts against the **new** witness set and the
-    **new** `toad`. Whether `keripy` does the same, or tallies against the
-    parent's set, is not established. Epic
-    [#320](https://github.com/lambdasistemi/cardano-keri/issues/320) builds the
-    oracle that settles it. The two rules disagree exactly on rotations that
-    cut or add witnesses — that is, on witness replacement after a compromise.
-
-
-### In 0.7.0
-
-The predicate is unchanged. What is added is everything around it:
-
-- a **bond option** — `keep`, or `deposit` (the unfreeze: refill `B` after a freeze paid it to the payee the freeze named). There is no withdraw;
-- the **premium** `P` paid from the pool to the payee the transaction names,
-  when the pool covers it. An unpaid rotation is still a valid rotation: no rotation requires the pool to cover the premium;
-- in the model, the **poison cleared**, unconditionally (0.7.0 has no poison).
-
-A `deposit` travels in **a message signed by the keys of the epoch the rotation
-opens**. A relayer landing the owner's public rotation therefore
-cannot unfreeze her. Absent means keep. No rotation changes the refund address:
-it is chosen by whoever pays the registration and fixed for the checkpoint's
-whole life.
-
 ## Close
 
 ### Version 1 (history)
@@ -299,18 +249,18 @@ refund address prevents a transaction builder from redirecting the escrow.
 steals them can burn the identity and take the escrow. The signed refund
 address limits where the money goes but not whether the identity dies.
 
-### In 0.7.0
+### In the release
 
 There is no close. The owner keeps her checkpoint alive — bonds, rotations,
 unfreezing — until it is convicted; a relying party sees a checkpoint that
-is alive, convicted, which consumers refuse, or gone, its key terminal, once the terminating fold has run. The current-key thief loses the close entirely:
+is live, claimed, suspended or convicted, or gone, its key terminal, once the terminating fold has run. The current-key thief loses the close entirely:
 in the model the only Cardano power the current keys retain is the poison,
-which 0.7.0 does not implement, and a rotation clears that.
+which the release does not implement, and a rotation clears that.
 
 There is no pause, no parking and no revival. Only a conviction is final.
 Whether an owner who stops maintaining a checkpoint should recover its bonds
 and pool is an open economic question: today they leave a live checkpoint
-only through rotation premiums, a freeze and conviction.
+only through rotation premiums, a freeze, a settled claim and conviction.
 
 ## Freeze
 
@@ -329,19 +279,25 @@ applied before the deadline. Evidence is bound to the challenged tip, so after
 a response the old proof is stale and a new round needs fresh evidence at the
 new sequence.
 
-### In 0.7.0
+### In the release
 
 Freeze survives, with a different job. It is not a punishment for lag — the
-party who can prove a later witnessed rotation can simply **land** it, which leaves the checkpoint fresh and costs the owner at most the premium from the pool, so paying for the
+party who can prove a later rotation, confirmed by enough of the former witnesses as a freeze requires, can simply **land** it, which leaves the checkpoint fresh and costs the owner at most the premium from the pool, so paying for the
 freeze instead would pay for the harmful move.
 
-Instead a hunter freezes only when the owner's **pool is short** and the checkpoint is neither frozen nor poisoned: the hunter presents a later witnessed rotation with a freeze attestation for the spent checkpoint, and `B` goes to the payee the freeze names. The datum changes only its frozen bit to true, so the old keys stay. A depositing rotation clears the bit and restores `B`. There is no deadline, no claim, no thaw window: the owner comes back by
+Instead a hunter freezes only when the owner's **pool is short** and the checkpoint is neither frozen nor poisoned, with no claim open or settled on it: the hunter presents a later witnessed rotation with a freeze attestation for the spent checkpoint, and `B` goes to the payee the freeze names. The datum changes only its frozen bit to true, so the old keys stay. A depositing rotation clears the bit and restores `B`. A freeze has no deadline and no thaw window: the owner comes back by
 a rotation with `deposit`, which restores `B`.
 
-There is no ARMED, no FROZEN role address, no recorded hunter in the datum, and
+A freeze has no ARMED, no FROZEN role address, no recorded hunter in the datum, and
 no timeout.
 
-## Poison — in the model, not in 0.7.0
+## Claim, settlement, refutation and lift
+
+### In the release
+
+Someone who holds a later rotation, signed by the keys the checkpoint committed to, may claim with a stake that it lacks the receipts the registry asks for; the contract does not check that and accepts a claim on a confirmed rotation too. From then on the checkpoint's keys are not to be relied on. The receipts, of that rotation or of an earlier one that follows the checkpoint, refute the claim; a claim nobody refutes in 7 days can be settled, which suspends the checkpoint until the settled rotation, with its receipts, lifts it. A suspension is not a conviction. The steps, the amounts and the warning about `ckeri registry advance` are in [suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint).
+
+## Poison — in the model, not in the release
 
 A poison is the current quorum's declaration that this epoch is compromised.
 The current key quorum authorizes it at `cur_threshold`; the model does not yet specify the bytes they sign, and no validator implements the poison spend. It is never
@@ -374,9 +330,9 @@ needs no history, because the revealed keys *are* the current keys. On the
 shipped machine this burns the token and leaves no successor, and the CLI
 exposes no command for it.
 
-### In 0.7.0
+### In the release
 
-The transaction producing the conviction output must mint both the enforcement and entitlement attestations for the spent checkpoint. The conviction reveals a commitment opened beforehand, within its window and naming this identifier, deployment and key state, together with a rival rotation, which the validator of 0.7.0 compares with the spent checkpoint (the same identifier and position, the revealed keys, a quorum under the checkpoint's signing rule, receipts under its witness rule and a different next commitment; the model's rule, a rival valid under its own rules against the previous commitments, is in the on-chain library and no validator calls it yet); the commitment's payee takes `D_reg` in full, and the freeze bond still held (none when frozen) and the pool go to the refund address. The checkpoint is then convicted: the output and the token stay, consumers refuse it, and there is **no local transition out** — no rotate, no poison, no freeze, no top-up. A termination booking then moves the convicted checkpoint's output into the termination request, and only the fold that consumes that request burns the token and makes the key terminal.
+The transaction producing the conviction output must mint both the enforcement and entitlement attestations for the spent checkpoint. The conviction reveals a commitment opened beforehand, within its window and naming this identifier, deployment and key state, together with a rival rotation, which the validator of the release compares with the spent checkpoint (the same identifier and position, the revealed keys, a quorum under the checkpoint's signing rule, receipts under its witness rule, and a difference in at least one of the signing threshold, the next keys, their threshold or the witness threshold; the model's rule, a rival valid under its own rules against the previous commitments and, in a registry with a witness fault bound, receipted by the outgoing minimum of the earlier witnesses, is not applied by any validator: the rival predicate in the on-chain library does not yet follow it, and no validator calls it); the commitment's payee takes `D_reg` in full, and the freeze bond still held (none when frozen or suspended) and the pool go to the refund address. A claimed or suspended checkpoint can be convicted too, and the stake of an open claim goes back to the claimant. The checkpoint is then convicted: the output and the token stay, consumers refuse it, and there is **no local transition out** — no rotate, no poison, no freeze, no top-up. A termination booking then moves the convicted checkpoint's output into the termination request, and only the fold that consumes that request burns the token and makes the key terminal.
 
 Terminality is not severity. KERI has no event that un-duplicates an
 identifier: superseding recovery is a rotation over an interaction, by rule and
@@ -384,8 +340,10 @@ not by duplicity, while two establishment events at one sequence is duplicity
 and KERI's only answer is permanent distrust. A clearable conviction would be
 the chain inventing a recovery KERI lacks.
 
-Producing the evidence is narrow: only a holder of the pre-committed keys could have signed the second rotation, and each rotation needs the receipts of its own derived witnesses at its own threshold; the comparison does not itself require the two receipt sets to overlap. Presenting it is not: once the evidence exists, any party that holds the duplicity proof and an eligible commitment can submit the conviction. The residual is real and bounded: a
-next-key thief with `toad` colluding witnesses can convict the identity she
+Producing the evidence is narrow: only a holder of the pre-committed keys could have signed the second rotation, and each rotation needs the receipts of its own derived witnesses at its own threshold; in the model, a registry with a witness fault bound also requires the outgoing minimum of the earlier witnesses on each, so the two receipt sets overlap in more than F of them. Presenting it is not: once the evidence exists, any party that holds the duplicity proof and an eligible commitment can submit the conviction. The residual is real and bounded: a
+next-key thief needs, in such a registry and once the checkpoint validator asks
+for that minimum ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573); it does not yet), the outgoing minimum of the earlier
+witnesses, and can then convict the identity she
 already controls under KERI and take `D_reg` on the way out. Exposure is
 `D_reg` and the witness set the controller chose.
 

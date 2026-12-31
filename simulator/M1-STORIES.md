@@ -210,6 +210,11 @@ on chain and take its conviction bond.*
 - **Action**: a transaction carrying the second rotation with its receipts,
   naming Cora as payee.
 - **The chain checks**: the rival rotation names the spent sequence, names the spent identifier, satisfies the previous next-key commitment and threshold, meets its own signing threshold, meets its own receipt threshold using its derived witnesses, and differs from the complete writer event.
+- **With a witness fault bound**: this story plays in a registry without one. A
+  registry with one also asks for the outgoing minimum of the earlier witnesses,
+  which the validators do not ask yet
+  ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)). The connected
+  system player shows that conviction, and the refusal of a rival without them.
 - **After**: `checkpointConvicted`, retaining the representative and key state.
   `D_reg` goes to Cora and `B` plus pool to the refund
   address. The whole booked request remains pending until its associated

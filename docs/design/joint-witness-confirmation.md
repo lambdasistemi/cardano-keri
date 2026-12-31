@@ -36,7 +36,7 @@ In keripy 1.3.5, indexed witness signatures refer to the effective roster for th
 |---|---|
 | Create a registry and enroll an AID | The Lean profile carries the creation policy on each tip and checks the decoded inception. Deployment and booking must bind that policy to the selected registry on chain. |
 | Replay or advance a checkpoint | Replay calls the same advance decision for every rotation. The checkpoint validator and client must supply byte-bound receipts and authenticate old and resulting rosters. |
-| Present a rival | Ordinary KERI validity and the checkpoint conviction predicate retain their own evidence rules. A failed admission alone supplies no conviction evidence. |
+| Present a rival | A rival is judged as a rotation is: by ordinary KERI validity and by the outgoing minimum of the same predecessor. A rival this registry would not have admitted convicts nobody, even when it is a KERI duplicity. A failed admission alone supplies no conviction evidence. This is the model's rule: the checkpoint validator does not yet ask a rival for the outgoing minimum ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)). |
 | Use an AID-bound credential | A consumer must authenticate the registry and qualified prefix. An ineligible successor gives no evidence that the earlier tip is current. Certificate spending and freshness require their own authorization evidence. |
 
 The Lean checkpoint machine fixes the profile at creation. Its booking and registration checks require an inception tally between one and the roster size. The certificate for a rotation checks the installed predecessor. Every stored writer in a reachable protected checkpoint replays to that exact tip.

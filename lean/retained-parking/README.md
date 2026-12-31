@@ -63,6 +63,17 @@ hand, from `lean/`, after `lake build`:
 nix shell .#lean nixpkgs#nodejs --command node retained-parking/rival-validity-mutants.mjs
 ```
 
+`conviction-quorum-mutants.mjs` changes the outgoing witness minimum of a registry
+with a fault bound, one condition at a time. Each row states both outcomes for a
+conviction, and, where the advance shares the definition, for the advance; a control
+shows that the refused rival convicts once the minimum is dropped. On 2026-12-31 every
+one of its 21 changes reported its specified verdicts, and the control reported. A
+hosted job runs it; by hand:
+
+```sh
+nix shell .#lean nixpkgs#nodejs --command node retained-parking/conviction-quorum-mutants.mjs
+```
+
 The `run-system-implementation-mutants.mjs` cases alter the JavaScript
 certificate adapter. They cover the consumed request, stored context, booked
 time, refund and pool, and the subject of rotation, deposit and poison evidence.

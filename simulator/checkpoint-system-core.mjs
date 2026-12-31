@@ -5,7 +5,7 @@
  * Local Checkpoint integers retain that simulator's explicit safe-Number bound.
  * Registry values use exact wire integers. Schema errors are not model refusals. */
 import * as C from './checkpoint-simulator-core.mjs';
-import { nextRuleFits } from './checkpoint-conviction.mjs';
+import { nextRuleFits, registryAdmits, registryProfile } from './checkpoint-conviction.mjs';
 import * as R from './registry-simulator-core.mjs';
 import * as W from './registry-wire.mjs';
 import * as E from './registry-economic-core.mjs';
@@ -214,22 +214,15 @@ function advanceDatum(spent, event) {
 }
 
 // The live datum carries one predecessor. The conviction does not walk the log.
-function matchesWriter(aid, epoch, datum, tip) {
+function matchesWriter(aid, epoch, datum, tip, maxEquivocators) {
   const last = datum.writer, keys = tip.keys;
   const singletonKeys = values => values.map(value => [value]);
-  return E.equal(tip.previous, datum.previous) && E.equal(tip.writer, last) &&
+  // The tip is one of this registry: it carries the rule the registry was created with.
+  return E.equal(tip.profile, registryProfile(maxEquivocators)) && E.equal(tip.previous, datum.previous) && E.equal(tip.writer, last) &&
     E.equal(tip.aid, aid) && E.equal(tip.aid, last.aid) && tip.epoch === epoch && tip.sn === last.sn &&
     E.equal(keys.curKeys, singletonKeys(last.keys)) && E.equal(keys.curThreshold, last.threshold) &&
     E.equal(keys.nextKeys, singletonKeys(last.nextKeys)) && E.equal(keys.nextThreshold, last.nextThreshold) &&
     E.equal(keys.witnesses, singletonKeys(datum.witnesses)) && E.equal(keys.toad, last.witnessThreshold);
-}
-
-function acceptsRotation(prior, signed, maxEquivocators) {
-  if (!C.rotationValid(prior, signed)) return false;
-  if (maxEquivocators === undefined) return true;
-  const signers = C.verifiedSigners(signed.event, signed.receipts);
-  const outgoing = prior.witnesses.filter(w => signers.includes(w)).length;
-  return BigInt(outgoing) * 2n > BigInt(prior.witnesses.length) + BigInt(maxEquivocators);
 }
 
 function rotationWriter(writers, row, action, maxEquivocators) {
@@ -241,7 +234,7 @@ function rotationWriter(writers, row, action, maxEquivocators) {
   const next = writers.rotations.find(r => E.equal(r.aid, row.aid) && r.epoch === live.epoch &&
     r.sn === live.sn && r.signed.event.sn === target);
   const prior = commitments(row.writerDatum);
-  require(last.sn === live.sn && next && acceptsRotation(prior, next.signed, maxEquivocators), 'checkpoint-rotation-writer-mismatch');
+  require(last.sn === live.sn && next && registryAdmits(registryProfile(maxEquivocators), prior, next.signed), 'checkpoint-rotation-writer-mismatch');
   return kind === 'freeze' ? row.writer : {rotation: {previous: row.writer, event: next.signed}};
 }
 
@@ -283,7 +276,7 @@ function transition(p,table,state,command) {
     if(C.actionKind(a.action)==='convict') {
       const {epoch, sn} = row.state.checkpointLive.l;
       conviction = C.observedSpend(env, a.aid, epoch, sn);
-      require(conviction && matchesWriter(a.aid, epoch, row.writerDatum, conviction.comparison.tip), 'checkpoint-rotation-writer-mismatch');
+      require(conviction && matchesWriter(a.aid, epoch, row.writerDatum, conviction.comparison.tip, state.maxEquivocators), 'checkpoint-rotation-writer-mismatch');
       const c=a.action.convict.commitment;
       require(E.equal(openAt(state,c.marker),c)&&E.equal(c.aid,a.aid)&&c.deployment===state.deployment,'checkpoint-commitment-not-open');
       state=retire(state,c.marker);
@@ -327,11 +320,22 @@ export function newSystem(params,env,deployment,maxEquivocators) {
     nat(aid, 'evidence-aid');
     const {writers, ...local} = evidence;
     if (writers !== undefined) validateWriterTable(writers);
-    fields(local, ['mintTransactions','rotationTo','depositAuthorized','quorum','duplicityAt'], 'env');
+    fields(local, ['mintTransactions','rotationTo','depositAuthorized','quorum','duplicityAt',
+      ...(local.stated === undefined ? [] : ['stated'])], 'env');
     if (C.validateEnv(local)) throw Error('invalid-system-wire:checkpoint-context');
   }
   localNat(deployment,'deployment');
   if (maxEquivocators !== undefined) nat(maxEquivocators, 'maxEquivocators');
+  // A comparison a table states is one of this system, at a position the table presents; a system with a bound has no
+  // other, so every position it judges is stated.
+  const rule = registryProfile(maxEquivocators);
+  const at = (epoch, sn) => E.canonical(E.toInternal([epoch, sn]));
+  for (const [, local] of env) {
+    const stated = local.stated ?? [], presented = local.duplicityAt.map(([epoch, sn]) => at(epoch, sn));
+    const ownRule = stated.every(row => E.equal(row.comparison.comparison.tip.profile, rule) && presented.includes(at(row.epoch, row.sn)));
+    const complete = maxEquivocators === undefined || presented.every(position => stated.some(row => at(row.epoch, row.sn) === position));
+    if (!ownRule || !complete) throw Error('invalid-system-wire:evidence-rule');
+  }
   const state = {deployment, commitments: [], aids: []};
   if (maxEquivocators !== undefined) state.maxEquivocators = maxEquivocators;
   return session({params,env,state,records:[]});
@@ -345,11 +349,11 @@ export function attemptSystem(current,command) {
 }
 export function replaySystem(params,env,deployment,commands,maxEquivocators) {return commands.reduce((s,c)=>attemptSystem(s,c).session,newSystem(params,env,deployment,maxEquivocators));}
 export function checkSystemCorpus(corpus) {
-  if(corpus.schema!=='cardano-keri.checkpoint.system'||corpus.version!==3||corpus.traces.length!==10)throw Error('system-corpus-schema/roster');
+  if(corpus.schema!=='cardano-keri.checkpoint.system'||corpus.version!==3||corpus.traces.length!==12)throw Error('system-corpus-schema/roster');
   let cells=0,accepted=0,refused=0;
   for(const trace of corpus.traces) {
     if(!trace.cells.length)throw Error('empty-system-trace');
-    let current=newSystem(trace.cells[0].params,trace.cells[0].env,trace.deployment);
+    let current=newSystem(trace.cells[0].params,trace.cells[0].env,trace.deployment,trace.maxEquivocators);
     if(!E.equal(current.state,trace.initial))throw Error('system-initial-mismatch');
     for(const cell of trace.cells) {
       if(!E.equal(current.state,cell.input)||!E.equal(current.params,cell.params)||!E.equal(current.env,cell.env))throw Error('system-disconnected:'+cell.name);

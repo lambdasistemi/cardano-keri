@@ -13,6 +13,8 @@ Sources: `docs/user/registry-journey.md` "Read the checkpoint", "Verify the inst
 
 ## Prints (a complete read)
 
+The `status:` line, and what this page says about it, belong to the code after release 0.15.0. The demo shell's release, 0.15.0, prints no `status:` line: with it, `checkpoint: none` does not tell a never registered identifier from a closed key, and a claimed or suspended checkpoint prints its keys with no warning.
+
 `source`, `identifier`, **`status: checkpoint-live`**, one `current-key` line per key, **`sequence-number`** (the identifier's latest event), one **`witness`** line per witness in stored order, **`witness-threshold`**, **`fault-bound`** (a number, or `none (the registry is not protected)`), `checkpoint-output` (`TXID#INDEX`), **`checkpoint-token-policy` and `checkpoint-token-name`** (hex: the registry-bound token the output holds), `fold-transaction`, **`fold-chain-point`** (`slot N block HASH`: where the provider places the fold), `pending-output` and `booking-transaction` (the request that was folded), `booking-output-index`, `inception-digest`, `links: complete`.
 
 Compare with the earlier steps: `fold-transaction` and `pending-output` equal the fold's and the booking's receipts (`registry-journey.md`).

@@ -1,8 +1,8 @@
 # Commands for identity roles — 2027-02-05 target
 
 !!! info "Plan"
-    This page describes work that the release does not do. It is a plan,
-    not a description of the released system: see [What the release does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 As an owner, hunter or consumer, I want commands and readbacks for the accepted identity edges, so that I can perform and inspect the demonstrated journey without constructing transaction data by hand.
 

@@ -1,8 +1,8 @@
 # The Regulated DeFi Gate
 
 !!! info "Plan"
-    This page describes work that the release does not do. It is a plan,
-    not a description of the released system: see [What the release does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 A primer on the flagship use case: what a compliance gate is, why the current
 industry pattern is weak, and precisely which part of the problem cardano-keri

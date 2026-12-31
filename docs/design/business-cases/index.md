@@ -1,8 +1,8 @@
 # Business Cases — Comparison and Factored Core
 
 !!! info "Plan"
-    This page describes work that the release does not do. It is a plan,
-    not a description of the released system: see [What the release does](../../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../../what-it-does.md) says what exists today.
 
 !!! tip "Unfamiliar with the finance vocabulary?"
     These pages assume Cardano literacy but **no** financial or institutional

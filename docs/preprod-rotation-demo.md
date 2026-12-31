@@ -2,7 +2,8 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what the release does: see [What the release does](what-it-does.md).
+    It is not a description of the released system:
+    [What the release does](what-it-does.md) says what exists today.
 
 On 5 December 2026 a controller registered a witnessed KERI inception and advanced its checkpoint to sequence 1. An independent folder discovered the first booking from the registry’s approval assets and folded it before its deadline. A separate wallet later returned the expired duplicate. The final checkpoint read linked the booking, fold and advance and verified the signed KERI history through the installed output. [Public KERI export](assets/preprod-rotation-2026-12-05.cesr)
 

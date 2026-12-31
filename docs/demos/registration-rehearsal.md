@@ -2,7 +2,8 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what the release does: see [What the release does](../what-it-does.md).
+    It is not a description of the released system:
+    [What the release does](../what-it-does.md) says what exists today.
 
 **Who this is for.** Anyone who wants to see, before the public play, what registering a KERI identifier on Cardano is like for a person who knows KERI but does not know Cardano: what they are told, what they type, what each command prints and which requests the registry refuses.
 

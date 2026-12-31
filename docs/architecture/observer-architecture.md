@@ -2,7 +2,8 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what the release does: see [What the release does](../what-it-does.md).
+    It is not a description of the released system:
+    [What the release does](../what-it-does.md) says what exists today.
 
 The production transaction shape separates small state-machine checks from
 large KERI evidence checks. The checkpoint script stays **thin**; a separate

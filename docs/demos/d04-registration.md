@@ -1,8 +1,8 @@
 # Registry backed registration — 2026-12-07 target
 
 !!! info "Plan"
-    This page describes work that the release does not do. It is a plan,
-    not a description of the released system: see [What the release does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 **Story.** As an identity controller, I want my witnessed inception to establish one on-chain checkpoint, so that another party cannot register the same identity as a second live incarnation.
 

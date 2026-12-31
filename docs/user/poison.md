@@ -1,8 +1,8 @@
 # Lock a checkpoint in the model
 
 !!! info "Plan"
-    This page describes work that the release does not do. It is a plan,
-    not a description of the released system: see [What the release does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 Alice's current keys are stolen. The poison is her own lock on her checkpoint:
 before she can assemble a rotation, her key holders sign a short declaration — over a preimage bound to the

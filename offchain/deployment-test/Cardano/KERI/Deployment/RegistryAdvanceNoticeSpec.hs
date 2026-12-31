@@ -36,13 +36,13 @@ notices named =
     ]
 
 advice :: String
-advice = "ckeri: if you did not open that claim, somebody holds a key of yours: rotate again in KERI soon, and advance again"
+advice = "ckeri: if the rotation that claim names is not one of yours, somebody holds a key of yours: rotate again in KERI soon, and advance again"
 
 {- | The lines the command and the signer's hook printed, without the receipt and the other lines around them. A
 transaction is handed to the signer more than once while it is balanced; a run of those is one line.
 -}
 saidOf :: Ran -> [String]
-saidOf ran = map NonEmpty.head (NonEmpty.group [line | line <- lines (ranSaid ran), any (`isPrefixOf` line) ["ckeri: a claim", "ckeri: settled", "ckeri: this advance", "ckeri: if you", signerAsked]])
+saidOf ran = map NonEmpty.head (NonEmpty.group [line | line <- lines (ranSaid ran), any (`isPrefixOf` line) ["ckeri: a claim", "ckeri: settled", "ckeri: this advance", "ckeri: if ", signerAsked]])
 
 -- | An advance over a claim of the address given, signed as given: what it says, and its receipt.
 refutes :: Addr -> Claimed -> Run -> [String] -> IO ()

@@ -99,9 +99,11 @@ claimNotices Refuted{..} =
     , "ckeri: this advance refutes it: " <> ada refutedShare <> " of its stake are paid to you, " <> ada refutedDonation <> " go to the treasury"
     ]
 
--- | What is said after a refutation, whoever the claim names: an address in a claim shows nothing of who holds the key.
+{- | What is said after a refutation, whoever the claim names. Anyone may claim the owner's own rotation before it is
+advanced, so a claim alone says nothing of a key; a claim of a rotation that is not the owner's does.
+-}
 rotateAgain :: String
-rotateAgain = "ckeri: if you did not open that claim, somebody holds a key of yours: rotate again in KERI soon, and advance again"
+rotateAgain = "ckeri: if the rotation that claim names is not one of yours, somebody holds a key of yours: rotate again in KERI soon, and advance again"
 
 -- | An amount of lovelace in ADA, with as many decimals as it has.
 ada :: Integer -> String

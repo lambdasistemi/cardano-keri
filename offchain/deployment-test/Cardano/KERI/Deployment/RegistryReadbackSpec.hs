@@ -94,7 +94,7 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Monad (forM_)
+import Control.Monad (forM, forM_)
 import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -429,22 +429,23 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             kinds [freezes Attested, Move (Just (advanceDepositAction Attested 0)) (Edit (\l -> l{lvSn = lvSn l + 1, lvEpoch = lvEpoch l + 1}))] >>= (`shouldSatisfy` either (const False) (\ts -> map fst ts == [FreezeMove, UnclassifiedMove "the Advance under Deposit leaves the checkpoint frozen"]))
         it "gives no reason for an unclassified move that holds a name of the program" $ do
             let refutes edit = Move (Just (refuteEarlierSpendRedeemerData 1 0)) (Rewrite (\r -> withFacts (rotatedBy 1 r) edit))
-            forM_
-                [ [topsUp, topsUp]
-                , [Move (Just (topUpAction 5)) (Edit id)]
-                , [suspends, refutesEarlierBy 2]
-                , [refutesEarlierBy 1]
-                , [suspends, refutesEarlierBy 0]
-                , [suspends, refutes (\l -> l{lvEpoch = lvEpoch l + 1})]
-                , [suspends, refutes (\l -> l{lvFrozen = True})]
-                , [suspends, refutes (\l -> l{lvToppedUp = True})]
-                , [suspends, refutes (\l -> l{lvBornAt = lvBornAt l + 1})]
-                ]
-                $ \moves -> do
-                    found <- kinds moves >>= either (fail . show) pure
-                    let reasons = [why | (UnclassifiedMove why, _) <- found]
-                    reasons `shouldSatisfy` (not . null)
-                    namesNothingOfTheProgram (map ("reason: " <>) reasons)
+            reasons <-
+                forM
+                    [ [topsUp, topsUp]
+                    , [Move (Just (topUpAction 5)) (Edit id)]
+                    , [suspends, refutesEarlierBy 2]
+                    , [refutesEarlierBy 1]
+                    , [suspends, refutesEarlierBy 0]
+                    , [suspends, refutes (\l -> l{lvEpoch = lvEpoch l + 1})]
+                    , [suspends, refutes (\l -> l{lvFrozen = True})]
+                    , [suspends, refutes (\l -> l{lvToppedUp = True})]
+                    , [suspends, refutes (\l -> l{lvBornAt = lvBornAt l + 1})]
+                    ]
+                    $ \moves -> do
+                        found <- kinds moves >>= either (fail . show) pure
+                        pure [why | (UnclassifiedMove why, _) <- found]
+            reasons `shouldSatisfy` (not . any null)
+            namesNothingOfTheProgram (map ("reason: " <>) (concat reasons))
         it "leaves a move unclassified when its spend redeemer is not shown" $
             kinds [Move Nothing (Edit id)] `shouldReturn` Right [(UnclassifiedMove "the spend redeemer of the checkpoint is not shown by the provider", NoRedeemer)]
         it "leaves a move unclassified when its action is malformed: wrong fields, a bond option that is neither, a constructor that is no action" $ do

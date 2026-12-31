@@ -127,60 +127,35 @@ import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldRetur
 spec :: Spec
 spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ do
     describe "a move of the checkpoint that the history walk cannot classify is said in words" $
-        forM_ unclassifiable $ \(name, redeemer, said) ->
-            it (name <> ": over status with a qualified export and over advance, naming the transaction, with no name of the program") $ do
-                world <- Chain.newJointWorld 1 1_000
-                bytes <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr" >>= BS.readFile
-                opening <- either fail pure (parseInceptionExport bytes)
-                events <- either fail pure (streamEvents bytes)
-                second <- case events of
-                    [_, _, later] -> pure later
-                    _ -> fail "the fixture has three events"
-                withSystemTempDirectory "unclassified-move" $ \dir -> do
-                    let runtime = Chain.runtimeOf noFaults world
-                        deployed = Chain.worldDeployed world
-                        identity = deployedIdentity deployed
-                        record = deployedRecord deployed
-                        blueprint = Chain.worldBlueprint world
-                        path = dir </> "offered.cesr"
-                        token = either error id (registryToken identity)
-                        resolver = resolverOf token identity record
-                        aid = inceptionAid opening
-                    blueprintFile <- getEnv "KERI_ATTESTED_BLUEPRINT"
-                    booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
-                    _ <- foldedOrFail world (registeredOutput booked)
-                    let handedOver = fst (BS.breakSubstring (streamRaw second) bytes)
-                    advanced <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record aid handedOver (const (pure (Right (take 1 (map streamRaw events))))) walletAddress Nothing) >>= either (fail . show) pure
-                    let TxIn producing _ = advancedSuccessor advanced
-                        move = T.unpack (renderTransactionId producing)
-                    session <- jointSessionAltering (carrying redeemer producing) world runtime (const id) (advancedSuccessor advanced)
-                    sent <- Chain.submissionsMade world
+        forM_ unclassifiable $ \(name, redeemer, said) -> do
+            it (name <> ": over status with a qualified export, naming the transaction, with no name of the program") $
+                stoppedAtAMove redeemer $ \stopped -> do
                     -- status, asked to verify the offered export
-                    BS.writeFile path handedOver
-                    (statusCode, out, statusErr) <- runWith (stub session) resolver ["status", "--aid", T.unpack aid, "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", blueprintFile, "--state-token", T.unpack (renderStateToken token), "--qualified-export", path]
-                    let unverified = filter ("qualified-prefix: " `isPrefixOf`) (lines out) <> filter ("ckeri: provider-read-failed: " `isPrefixOf`) (lines statusErr)
-                    (unverified, (statusCode, out, statusErr)) `shouldSatisfy` (\(found, _) -> not (null found) && all (said move `isInfixOf`) found)
-                    namesNothingOfTheProgram unverified
-                    -- the advance, through the command
-                    BS.writeFile path bytes
+                    BS.writeFile (stoppedPath stopped) (stoppedHandedOver stopped)
+                    (code, out, err) <- runWith (stub (stoppedSession stopped)) (stoppedResolver stopped) ["status", "--aid", T.unpack (stoppedAid stopped), "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", stoppedBlueprint stopped, "--state-token", T.unpack (renderStateToken (stoppedToken stopped)), "--qualified-export", stoppedPath stopped]
+                    (code, out, err) `shouldBe` (ExitFailure 1, "", "ckeri: provider-read-failed: the signed bytes of the writing event are absent: " <> said (stoppedMove stopped) <> "\nnothing was submitted; nothing was spent\n")
+            it (name <> ": over advance, naming the transaction, with no name of the program") $
+                stoppedAtAMove redeemer $ \stopped -> do
+                    BS.writeFile (stoppedPath stopped) (stoppedExport stopped)
                     let settings =
                             RegistryAdvanceSettings
                                 { raProvider = testProvider 42
-                                , raBlueprint = blueprintFile
+                                , raBlueprint = stoppedBlueprint stopped
                                 , raSigner = SignerKeyFile testKeyFile
                                 , raConfirmTimeout = Nothing
                                 , raTrace = noTraceRequest
-                                , raRegistry = token
-                                , raAid = aid
-                                , raRotationExport = path
+                                , raRegistry = stoppedToken stopped
+                                , raAid = stoppedAid stopped
+                                , raRotationExport = stoppedPath stopped
                                 }
-                        script _ use = use (Provided runtime (providerOver session)) walletAddress
-                    (code, printed, err) <- runCaptured (runRegistryAdvanceWith resolver (scriptedFoldWriter script) settings)
+                        script _ use = use (Provided (stoppedRuntime stopped) (providerOver (stoppedSession stopped))) walletAddress
+                    sent <- Chain.submissionsMade (stoppedWorld stopped)
+                    (code, printed, _) <- runCaptured (runRegistryAdvanceWith (stoppedResolver stopped) (scriptedFoldWriter script) settings)
                     code `shouldBe` exitCodeOf ClientRefusal
                     let refusal = fromMaybe "" (receiptField "reason" printed)
-                    (refusal, err) `shouldSatisfy` (\(found, _) -> said move `isInfixOf` found)
-                    namesNothingOfTheProgram ["reason: " <> refusal]
-                    Chain.submissionsMade world `shouldReturn` sent
+                    refusal `shouldSatisfy` (said (stoppedMove stopped) `isInfixOf`)
+                    namesNothingOfTheProgram (map ("reason: " <>) (lines refusal))
+                    Chain.submissionsMade (stoppedWorld stopped) `shouldReturn` sent
     it "qualifies only the exact protected writer installed by booking, fold and advance" $ do
         world <- Chain.newJointWorld 1 1_000
         bytes <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr" >>= BS.readFile
@@ -792,6 +767,67 @@ jointSessionAltering alter world runtime transform ref = do
                 AtTxIn ix -> Right . (`Evidenced` Nothing) . map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
                 _ -> outputs base query
             }
+
+{- | A registry whose checkpoint was moved after the offered export was made, by a transaction the history walk cannot classify: what a
+command needs to be asked about it.
+-}
+data Stopped = Stopped
+    { stoppedWorld :: Chain.World
+    , stoppedRuntime :: RegistryRuntime
+    , stoppedSession :: Session NoWitness IO
+    , stoppedResolver :: RegistryResolver
+    , stoppedToken :: Asset
+    , stoppedAid :: T.Text
+    , stoppedBlueprint :: FilePath
+    , stoppedPath :: FilePath
+    -- ^ where the export a command is offered is written
+    , stoppedHandedOver :: BS.ByteString
+    -- ^ the export up to the event that made the move
+    , stoppedExport :: BS.ByteString
+    -- ^ the export with the event after it
+    , stoppedMove :: String
+    -- ^ the id of the transaction that made the move
+    }
+
+-- | The registry booked, folded and advanced once, its advance showing the redeemer given in place of the one it spent the checkpoint with.
+stoppedAtAMove :: PLC.Data -> (Stopped -> IO ()) -> IO ()
+stoppedAtAMove redeemer asking = do
+    world <- Chain.newJointWorld 1 1_000
+    bytes <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr" >>= BS.readFile
+    opening <- either fail pure (parseInceptionExport bytes)
+    events <- either fail pure (streamEvents bytes)
+    second <- case events of
+        [_, _, later] -> pure later
+        _ -> fail "the fixture has three events"
+    withSystemTempDirectory "unclassified-move" $ \dir -> do
+        let runtime = Chain.runtimeOf noFaults world
+            deployed = Chain.worldDeployed world
+            identity = deployedIdentity deployed
+            record = deployedRecord deployed
+            blueprint = Chain.worldBlueprint world
+            token = either error id (registryToken identity)
+            aid = inceptionAid opening
+        blueprintFile <- getEnv "KERI_ATTESTED_BLUEPRINT"
+        booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
+        _ <- foldedOrFail world (registeredOutput booked)
+        let handedOver = fst (BS.breakSubstring (streamRaw second) bytes)
+        advanced <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record aid handedOver (const (pure (Right (take 1 (map streamRaw events))))) walletAddress Nothing) >>= either (fail . show) pure
+        let TxIn producing _ = advancedSuccessor advanced
+        session <- jointSessionAltering (carrying redeemer producing) world runtime (const id) (advancedSuccessor advanced)
+        asking
+            Stopped
+                { stoppedWorld = world
+                , stoppedRuntime = runtime
+                , stoppedSession = session
+                , stoppedResolver = resolverOf token identity record
+                , stoppedToken = token
+                , stoppedAid = aid
+                , stoppedBlueprint = blueprintFile
+                , stoppedPath = dir </> "offered.cesr"
+                , stoppedHandedOver = handedOver
+                , stoppedExport = bytes
+                , stoppedMove = T.unpack (renderTransactionId producing)
+                }
 
 {- | The redeemers a move can carry that the walk does not classify, and what is then said of the transaction: one this version does not know, and one whose
 fields are not those of its action.

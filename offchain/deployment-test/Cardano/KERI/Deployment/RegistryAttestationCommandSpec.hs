@@ -36,7 +36,7 @@ import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (throwIO)
-import Control.Monad (forM_)
+import Control.Monad (forM, forM_)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
@@ -228,25 +228,27 @@ mintSpec = describe "mint" $ do
             BS.writeFile (work </> "replies.cesr") (repliesFrom (rgMade r) (tipStartMs (rgWorld r) - 30_000))
             opener <- openerOver (rgWorld r) walletAddress
             sent <- submissionsMade (rgWorld r)
-            forM_
-                [ ("not a record", "it is not JSON")
-                , ("[]", "the document is not a JSON object")
-                , ("{}", "there is no value at schema_version")
-                , (document "schema_version" (Aeson.String "one"), "the value at schema_version is not of the kind this field takes")
-                , (document "schema_version" (Aeson.Number 99), "its schema version is 99, which this version does not read")
-                , (document "network" (Aeson.Number 7), "the network is 7, which is neither 0 nor 1")
-                , (document "policy" (Aeson.String "zz"), "the value at policy is not hexadecimal")
-                , (document "policy" (Aeson.String "ab"), "the value at policy is 1 bytes where 28 are needed")
-                , (reference "index" (Aeson.Number (-1)), "the output index at reference.index is below zero")
-                ]
-                $ \(text, said) -> do
-                    BS.writeFile broken text
-                    settings <- mintSettings r (SignerKeyFile testKeyFile) broken (work </> "replies.cesr")
-                    (code, out, _) <- withCurrentDirectory work (runCaptured (runAttestationMintWith (worldResolver (rgWorld r)) (scriptedWriter opener) settings))
-                    code `shouldBe` exitCodeOf ClientRefusal
-                    let reason = fromMaybe "" (receiptField "reason" out)
-                    reason `shouldSatisfy` (("attestation-reference-invalid: " <> broken <> ": " <> said) `isInfixOf`)
-                    namesNothingOfTheProgram ["reason: " <> reason]
+            answers <-
+                forM
+                    [ ("not a record", "it is not JSON")
+                    , ("[]", "the document is not a JSON object")
+                    , ("{}", "there is no value at schema_version")
+                    , (document "schema_version" (Aeson.String "one"), "the value at schema_version is not of the kind this field takes")
+                    , (document "schema_version" (Aeson.Number 99), "its schema version is 99, which this version does not read")
+                    , (document "network" (Aeson.Number 7), "the network is 7, which is neither 0 nor 1")
+                    , (document "policy" (Aeson.String "zz"), "the value at policy is not hexadecimal")
+                    , (document "policy" (Aeson.String "ab"), "the value at policy is 1 byte where 28 are needed")
+                    , (reference "index" (Aeson.Number (-1)), "the output index at reference.index is below zero")
+                    ]
+                    $ \(text, said) -> do
+                        BS.writeFile broken text
+                        settings <- mintSettings r (SignerKeyFile testKeyFile) broken (work </> "replies.cesr")
+                        (code, out, _) <- withCurrentDirectory work (runCaptured (runAttestationMintWith (worldResolver (rgWorld r)) (scriptedWriter opener) settings))
+                        let reason = fromMaybe "" (receiptField "reason" out)
+                        pure (("attestation-reference-invalid: " <> broken <> ": " <> said, code), reason)
+            -- every record is asked before any is judged, so one run shows each that is wrong
+            [answer | answer@((said, code), reason) <- answers, code /= exitCodeOf ClientRefusal || not (said `isInfixOf` reason)] `shouldBe` []
+            namesNothingOfTheProgram (concatMap (map ("reason: " <>) . lines . snd) answers)
             submissionsMade (rgWorld r) `shouldReturn` sent
     it "refuses replies of a state other than the checkpoint's with the model's name, a missing replies file and a missing record, each before anything is sent" $ do
         r <- registered

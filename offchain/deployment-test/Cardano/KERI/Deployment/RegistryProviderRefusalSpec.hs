@@ -437,7 +437,10 @@ spec = describe "a provider that refuses a read before anything is submitted end
                 let printed = ranSaid ran <> "\n" <> ranOut ran <> ranErr ran
                 printed `shouldSatisfy` (words' `isInfixOf`)
                 filter (`isInfixOf` printed) programNames `shouldBe` []
-                namesNothingOfTheProgram (lines printed <> ["reason: " <> ranSaid ran])
+                -- the lines that give the cause: the receipt, which is JSON, only through what it says under its reason
+                let causes = map ("reason: " <>) (lines (ranSaid ran)) <> lines (ranErr ran)
+                causes `shouldSatisfy` any (words' `isInfixOf`)
+                namesNothingOfTheProgram causes
         it "fold: a session the chain does not give for a reason of its own" $ do
             world <- newWorld 1_000
             ran <- flip ranWith world $ \setup -> do
@@ -482,6 +485,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
                         }
             (code, out, err) <- runCaptured (runAttestationReadWith (worldResolver (rgWorld r)) (stub chain :: ProviderReadOpener) settings)
             let ran = Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 0}
+            (code, out) `shouldBe` (ExitFailure 1, "")
             saidIn "tip-not-read: the network time was refused: no time data is held for network magic 42" ran
     describe "other failures keep their class" $ do
         forM_ operations $ \operation -> do

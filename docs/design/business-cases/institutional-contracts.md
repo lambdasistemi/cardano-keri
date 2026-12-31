@@ -1,8 +1,8 @@
 # Case D — Institutional Contracts
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../../what-it-does.md) says what exists today.
 
 Bilateral or few-party on-chain contracts — escrow, DvP settlement, repo,
 consortium disbursement — with counterparty identity enforced by the

@@ -1,8 +1,8 @@
 # Preprod cutover rehearsal — 2027-03-07 target
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 **Story.** As the deployment operator, I want to rehearse the new registry and validator cutover against an inventory of existing identities, so that I can identify unsafe state before touching preprod.
 

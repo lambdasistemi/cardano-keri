@@ -17,8 +17,8 @@ remains historical; its replaced lifecycle and economic claims are not current g
 ## Where the registry is built
 
 The model imports the public Singular commit
-`d69ab005c3b710aeebf033d3c5cd08c56feb5643`, tree
-`2979dcfc58b092313b0ce7fa0493722539b9ea65`, under Lean 4.27.0.
+`9607477bd9f70a24d04d847bb428f80e3c19f13b`, tree
+`7887796694dbe3617021e588dff27b8da5050a6a`, under Lean 4.27.0.
 Singular defines the [shared fold](https://lambdasistemi.github.io/singular/docs/folding-requests/) and [permanent termination](https://lambdasistemi.github.io/singular/docs/retirement/). KERI requires `retractTime = 0`. Until the booking deadline a fold can consume the approved registration. From the deadline, `Registry.returnRequests` checks the registration and refund balance. Termination has its own custody and payment rules.
 
 `Registry.Sys.toWorld` projects KERI carriers and pending entries to the
@@ -100,7 +100,7 @@ stated by the model; it is a premise of the technical layer, declared here.
   validator checks every input a fold is given, so a provider that omits a
   request leaves it unspent, to be folded later or returned after its deadline.
 - The pinned Singular model (`SingularApplicationHeld`, revision
-  `d69ab005c3b710aeebf033d3c5cd08c56feb5643`) states no discovery and nothing
+  `9607477bd9f70a24d04d847bb428f80e3c19f13b`) states no discovery and nothing
   that conflicts: it declares provider completeness external
   (`Statements.lean`, `public_fold_constructed`: "Actual provider completeness
   ... remain external"; `History.lean`: "complete UTxO ... correspondence remain
@@ -207,7 +207,7 @@ generation are on [the identities of this generation](../architecture/registry-i
 
 The application address holds only configuration records and requests. A
 delivered checkpoint lives at the checkpoint validator's own address, where its
-lifecycle (advance, conviction, freeze, top-up in the source tree; the model adds poison, which has no spend arm yet) spends it as the
+lifecycle (advance, conviction, freeze, top-up and the steps of a claim in the source tree; the model adds poison, which has no spend arm yet) spends it as the
 checkpoint and economic models state; the application never spends it. The one
 exception is the convicted checkpoint's output, which a conviction leaves there: only a termination
 booking releases it, as the next section shows.
@@ -217,7 +217,7 @@ The constitution assigns the application's validation of a request, the inceptio
   configuration record at the application address, holding the registration
   cost, minimum tip, processing time, booking width, `retractTime = 0` and the
   credential of the checkpoint validator. A registry whose state policy is not
-  `state(A_keri)` gets none (`configuration_refuses_foreign_registry`,
+  `state(A_keri)` gets none (`creation_refuses_foreign_state_policy`,
   `configuration_refuses_retraction`).
 - **Booking.** The booking reads the record by reference and mints exactly one
   registration approval. The same transaction must mint one booking attestation
@@ -288,9 +288,10 @@ The constitution assigns the application's validation of a request, the inceptio
   another address is refused (`fold_delivers_committed`,
   `fold_refuses_other_datum`, `fold_refuses_other_address`). So the
   delivered checkpoint is the initial state, and no fold can deliver a
-  checkpoint that skips the juvenility window
-  or claims a key state the KEL never reached (`fold_delivers_initial_state`,
-  `delivered_initial_state`). The
+  checkpoint with another birth slot or one that claims a key state the KEL
+  never reached (`fold_delivers_initial_state`, `delivered_initial_state`). The
+  juvenility window runs from the booking, so a fold that lands after it delivers
+  a checkpoint that a consumer accepts at once. The
   booking attestation binds the initial datum. Verification that its key
   material comes from the signed inception is a premise discharged by the
   booking evidence policy in the controller’s transaction. One transaction folds at most one registration request in the on-chain
@@ -331,7 +332,7 @@ flowchart LR
   Book -->|by the deadline| Fold[Fold: delivers the committed holding, exactly the deposit; donation covers the registration cost]
   Book -->|from the deadline| Return[Return: refund address paid all but the tip]
   Fold --> Checkpoint[Genuine checkpoint at the checkpoint validator]
-  Checkpoint --> Lifecycle[Advance, conviction, freeze, top-up by the checkpoint validator; poison is modelled, no spend arm yet]
+  Checkpoint --> Lifecycle[Advance, conviction, freeze, top-up and a claim by the checkpoint validator; poison is modelled, no spend arm yet]
 ```
 
 ### Making a convicted checkpoint's key terminal

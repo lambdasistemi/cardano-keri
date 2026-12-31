@@ -213,7 +213,7 @@ The whole file, `rules/fee-and-collateral-warnings.shacl.ttl`:
 --8<-- "rules/fee-and-collateral-warnings.shacl.ttl"
 ```
 
-Which part of the rules refuses and which only warns is named in the model (`level` in `lean/CardanoKeri/Signer/RuleLevels.lean`). A signer cannot make a part weaker.
+Which part of the rules refuses and which only warns is named in the model (`level` in `lean/CardanoKeri/Signer/RuleLevels.lean`). The wallet has no setting that changes it.
 
 ## Run the check
 

@@ -10,10 +10,10 @@ stops them from using it *now*.
 
 !!! abstract "Where this page stands"
     Sections marked **version 1** describe the programs published on preprod in
-    July 2026, whose validators are no longer in the source tree. In cardano-keri
-    0.7.0 there is no close, so the current keys alone cannot end a checkpoint.
+    July 2026, whose validators are no longer in the source tree. In the release
+    there is no close, so the current keys alone cannot end a checkpoint.
     The **poison**, the owner's own lock on the checkpoint, is in the
-    [model](../architecture/follow-one-identity.md) only: no validator of 0.7.0
+    [model](../architecture/follow-one-identity.md) only: no validator of the release
     implements it.
 
 ## What the stolen current keys authorize
@@ -22,9 +22,9 @@ stops them from using it *now*.
 sequenceDiagram
     participant T as Thief with the current keys
     participant O as Owner with the next keys
-    participant C as Checkpoint in 0.7.0
+    participant C as Checkpoint in the release
     T->>C: Spend authority read from the checkpoint by a consumer
-    T--xC: Close the checkpoint: there is no close in 0.7.0
+    T--xC: Close the checkpoint: there is no close in the release
     T--xC: Advance: refused, the next keys are not the thief's
     O->>C: Witnessed rotation to the pre-rotated keys
     C-->>T: The stolen keys are no longer current

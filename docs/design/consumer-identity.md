@@ -9,9 +9,9 @@ model makes that choice explicit before it examines a candidate holding.
 ## Identity and authority
 
 The model binds to the public Singular revision
-[`d69ab005c3b710aeebf033d3c5cd08c56feb5643`](https://github.com/lambdasistemi/singular/tree/d69ab005c3b710aeebf033d3c5cd08c56feb5643).
+[`9607477bd9f70a24d04d847bb428f80e3c19f13b`](https://github.com/lambdasistemi/singular/tree/9607477bd9f70a24d04d847bb428f80e3c19f13b).
 It imports the actual
-[application-held identity declarations](https://github.com/lambdasistemi/singular/blob/d69ab005c3b710aeebf033d3c5cd08c56feb5643/models/singular-application-held/lean/SingularApplicationHeld/Core.lean)
+[application-held identity declarations](https://github.com/lambdasistemi/singular/blob/9607477bd9f70a24d04d847bb428f80e3c19f13b/models/singular-application-held/lean/SingularApplicationHeld/Core.lean)
 from that same pinned tree. This nested model coexists with Singular's reduced
 economic model; importing it does not establish a production implementation.
 
@@ -125,7 +125,7 @@ The model declares one concrete interpretation in
 `CardanoKeri.ConsumerIdentity.Bytes`. The registry key of an AID is the
 AID's qualified CESR text bytes. The codec is the Plutus Data serialisation of
 the `Preimage` type in Singular's
-[`singular_state/preimage` module](https://github.com/lambdasistemi/singular/blob/d69ab005c3b710aeebf033d3c5cd08c56feb5643/onchain/lib/singular_state/preimage.ak)
+[`singular_state/preimage` module](https://github.com/lambdasistemi/singular/blob/9607477bd9f70a24d04d847bb428f80e3c19f13b/onchain/lib/singular_state/preimage.ak)
 at the pinned revision. The hash is BLAKE2b-256, as in that module. The datum
 decoder is declared in [the checkpoint datum](#the-checkpoint-datum).
 

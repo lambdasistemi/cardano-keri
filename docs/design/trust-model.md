@@ -11,10 +11,14 @@ itself. It verifies the event evidence supplied in a transaction.
     Two sections, headed **Version 1 (history)**, describe the programs published
     on preprod on 2026-07-28, whose validators are no longer in the source tree.
     The rest describes the Lean model of `lean/CardanoKeri/Checkpoint.lean` and
-    says where cardano-keri 0.7.0 differs from it. The largest difference is the
+    says where the release differs from it. The largest difference is the
     conviction: the model judges a rival rotation under its own rules against the
-    previous commitments, and the checkpoint validator of 0.7.0 does not yet (see
-    [The projection law](#the-projection-law)).
+    previous commitments, and the checkpoint validator of the release does not yet
+    (see [The projection law](#the-projection-law)). The release also lets anyone
+    claim that a later rotation lacks its receipts, without checking it, and a claim
+    that nobody refutes can be settled, which suspends the checkpoint; this page
+    does not describe that:
+    [suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint).
 
 ## The projection law
 
@@ -42,10 +46,11 @@ Two consequences that shape the whole trust boundary:
   a reachable modeled execution establishes a KERI duplicity. In a registry with
   a witness fault bound the rival also needs receipts from the outgoing minimum
   of the earlier witnesses, exactly as a rotation does there. The checkpoint
-  validator of 0.7.0 does not yet apply that rule: it judges the rival against
-  the spent checkpoint's own key state (the same identifier and position, the
-  revealed keys, a quorum under the checkpoint's signing rule, receipts under
-  the checkpoint's witness rule, and a different next commitment). The
+  validator of the release does not yet apply that rule: it judges the rival
+  against the spent checkpoint's own key state (the same identifier and position,
+  the revealed keys, a quorum under the checkpoint's signing rule, receipts under
+  the checkpoint's witness rule, and a difference in at least one of the signing
+  threshold, the next keys, their threshold or the witness threshold). The
   separate rival predicate is in the on-chain library. It does not yet follow the
   model, among other things because it does not ask the outgoing witness
   minimum, and no validator calls it
@@ -172,10 +177,12 @@ juvenility window (the age a checkpoint must reach before a consumer trusts it)
 
 The release fixes `W` at 5 minutes, 300,000 milliseconds, the same on every
 network, and every consumer applies it as a floor. The exposure it covers is a
-fact of the design. Advance accepts receipts from the rotation's own, incoming,
-witness set. If the chain lags behind a rotation whose revealed keys later leak,
-an attacker holding those keys can fork the identity with witnesses they
-control. `W` is the window in which anyone watching can present the genuine
+fact of the design. Advance asks for receipts from the rotation's own, incoming,
+witness set and from [enough of the former
+witnesses](joint-witness-confirmation.md). If the chain lags behind a rotation
+whose revealed keys later leak, an attacker holding those keys can fork the
+identity if that many former witnesses also sign the attacker's rotation.
+`W` is the window in which anyone watching can present the genuine
 rotation. If the KEL's witnesses are unreachable during that window, no hunter
 can present it, and the fork is convicted only once the KEL is available again.
 
@@ -208,7 +215,7 @@ Each item below is a theorem of the Lean machine defined in `lean/CardanoKeri/Ch
 | One incarnation per AID in the chosen registry | registration requires an unknown key; a terminal key cannot register again |
 | Only a conviction leads to a terminal key | there is no owner exit: no close, no parking, no revival; the consuming fold after the conviction makes the key terminal |
 | `D_reg` is never a fee source | it leaves only at a conviction |
-| The pool never gates a rotation | an unpaid rotation is still a valid rotation; a pool below `P` is what allows a freeze, together with a later witnessed rotation and a freeze attestation for the spent checkpoint and a checkpoint that is neither frozen nor poisoned; a rotation pays `P` to the payee the submitter names only when the pool covers it; a top-up must add at least `P` whatever the pool holds; and the application's initial state needs a pool of at least `P` while the registry's own floor is `Mc + D` |
+| The pool never gates a rotation | an unpaid rotation is still a valid rotation; a pool below `P` is what allows a freeze, together with a later witnessed rotation and a freeze attestation for the spent checkpoint and a checkpoint that is neither frozen nor poisoned and has no claim open or settled; a rotation pays `P` to the payee the submitter names only when the pool covers it; a top-up must add at least `P` whatever the pool holds; and the application's initial state needs a pool of at least `P` while the registry's own floor is `Mc + D` |
 | A deposit needs the successor keys' authorization | the successor keys authorize the deposit by signing its bound intent; the submitter, who may be anyone, selects keep or the authorized deposit when the rotation premises hold. The successor threshold must accept the verified signer positions, and a positive signature count follows only when that threshold refuses the empty signer set |
 | A live checkpoint preserves the refund address named at registration | After any sequence of accepted steps from registration to a live checkpoint, conviction sends the freeze bond still held and the entire remaining pool to that address. |
 | A conviction pays only the payee of a commitment opened beforehand over this identifier, deployment, key state and evidence | see [Who a conviction pays](#who-a-conviction-pays) |
@@ -576,7 +583,7 @@ events.
 
 ## Threat summary
 
-The **State** column marks whether the response is that of the earlier deployed design (*shipped*) or of the accepted design (*designed*).
+The **State** column says whose response it is. *Shipped* is version 1, whose validators are no longer in the source tree. *Designed* is the accepted design, which the present validators enforce with three differences: they have no poison; they judge a rival rotation by another rule ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)); and they refute a claim only with the claimed rotation or an earlier one, where the design takes any rotation the registry would accept without the claim ([issue #997](https://github.com/lambdasistemi/cardano-keri/issues/997)).
 
 | Attempt | Response | State |
 |---|---|---|
@@ -588,7 +595,7 @@ The **State** column marks whether the response is that of the earlier deployed 
 | Authorize a value operation with stolen current keys | **No rejection is available** — those keys are the current authority | shipped |
 | Close the checkpoint with stolen current keys | **No rejection was available** — close was a current-controller operation | shipped (earlier deployed design) |
 | Close the checkpoint under the accepted design | No close exists: the model has no owner exit, so there is nothing to authorize | designed |
-| Register a second checkpoint for one AID | **No rejection is available today** | shipped |
+| Register a second checkpoint for one AID | **No rejection was available** | shipped |
 | Same, under the accepted design | Reject: the registry insert needs an absence proof | designed |
 | A relayer unfreezes the owner using her public rotation | Reject: the deposit is unsigned by the new keys | designed |
 | Anyone, the controllers included, moves the refund address after registration | Reject: no step changes the refund address | designed |

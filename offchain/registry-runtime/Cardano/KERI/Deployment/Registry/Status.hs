@@ -205,7 +205,7 @@ readStatus identity deployment session identifier =
         NotHad -> Right (Unavailability HistoryNotWhole ("the registry's history is not had whole (" <> stopWords failure <> ")"))
         Contradicts -> Right (contradicted ("the registry's history contradicts its state (" <> stopWords failure <> ")"))
 
--- | Why the replay stopped, said without the names of the program.
+-- | Why the replay stopped, in the words of @ckeri@; a text the provider's library wrote stays quoted.
 stopWords :: TrieFailure -> String
 stopWords = \case
     HistoryIncomplete _ _ incomplete -> case incomplete of
@@ -220,12 +220,28 @@ stopWords = \case
     RootDoesNotChain _ _ parting -> case parting of
         RootsPart _ _ -> "the root rebuilt from it is not the root it records"
         UnreadableRoot _ -> "a root it records cannot be read"
-    UndecodableRequest{} -> "one of its folds cannot be read"
+    UndecodableRequest _ _ undecodable -> case undecodable of
+        EdgeOutOfRange _ -> "a change asked for is not one the registry defines"
+        _ -> "one of its transactions cannot be read as one of this registry"
     WrongRegistry _ _ mismatch -> case mismatch of
-        SelectionNotState -> "it ends before the output that holds the state now"
-        _ -> "it is not the history of this registry"
-    StaleState{} -> "it does not end at the registry's present state"
-    MissingProof{} -> "a proof it needs is not in it"
+        SelectionNotState -> "it does not hold the output that holds the state now"
+        CreateMint -> unfit
+        SeedNotSpent -> unfit
+        SeedName -> unfit
+        CreateOutput -> unfit
+        OtherRegistry _ -> "what is held is for another registry"
+        UnknownRegistry -> "nothing is held for the registry"
+    StaleState _ _ staleness -> case staleness of
+        StaleRoot _ _ -> behind
+        StaleOutput _ _ -> behind
+        StaleSelection _ _ -> "the state asked for is not the one held"
+        NoSelection -> "the state asked for was not selected in this session of the provider"
+    MissingProof _ missing -> case missing of
+        NoProofFor _ -> "no proof can be given for one of its keys"
+        NoLocalTrie -> "no local trie is held for the registry"
+  where
+    unfit = "one of its transactions does not fit this registry"
+    behind = "it does not end at the registry's present state"
 
 -- | Every way an output read fails, and how it falls short: a new one does not compile until it is placed.
 readShortfall :: ReadFailure -> Shortfall
@@ -268,7 +284,7 @@ shortfall = \case
         EdgeOutOfRange _ -> Contradicts
         UnreadableRecord _ -> Contradicts
     WrongRegistry _ _ mismatch -> case mismatch of
-        -- the walk ends before the output that holds the state now
+        -- the history does not hold the output that holds the state now
         SelectionNotState -> NotHad
         CreateMint -> Contradicts
         SeedNotSpent -> Contradicts

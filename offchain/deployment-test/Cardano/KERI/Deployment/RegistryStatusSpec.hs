@@ -76,7 +76,7 @@ import Singular.Registry.ProviderAddress (providerAddress)
 import Singular.Registry.StateToken (renderStateToken)
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
-import Singular.State.Records (Change (..))
+import Singular.State.Records (Change (..), genesisRedeemer)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -230,11 +230,18 @@ notWhole key said (code, printed, _) = do
 stopSaid :: String -> String
 stopSaid why = "the registry's history is not had whole (" <> why <> ")"
 
--- | No reason line holds a name of the program, such as a constructor's: none holds a lower-case letter directly before a capital.
+{- | No reason line holds a name of the program, such as a constructor's, in the words of @ckeri@: outside a quotation that is
+announced, none holds a lower-case letter directly before a capital. What is quoted is the text of the provider's library.
+-}
 namesNothingOfTheProgram :: [String] -> IO ()
-namesNothingOfTheProgram printed = filter joined (filter ("reason: " `isPrefixOf`) printed) `shouldBe` []
+namesNothingOfTheProgram printed = filter joined (map (ours . T.pack) (filter ("reason: " `isPrefixOf`) printed)) `shouldBe` []
   where
     joined line = or (zipWith (\a b -> isLower a && isUpper b) line (drop 1 line))
+    -- the line without the quotation: what comes before its announcement and after the mark that closes it
+    ours line = case T.breakOn (T.pack quotationMark) line of
+        (ahead, quotation)
+            | T.null quotation -> T.unpack ahead
+            | otherwise -> T.unpack (ahead <> T.takeWhileEnd (/= '"') (T.drop (length quotationMark) quotation))
 
 notAHolder, twoHolders, activeWithoutHolder :: String
 notAHolder = "the output that holds the identifier's token is neither its checkpoint nor the request of its termination"
@@ -316,12 +323,28 @@ readFailures ref =
 historyFailures :: TxIn -> [(HistoryFailure, Answered, String)]
 historyFailures ref@(TxIn tx _) =
     [(HistoryReadFailure failure, ending, said) | (failure, ending, said) <- readFailures ref]
-        <> [ (HistoryTransactionUnavailable tx, NotHad, "the provider does not supply the transaction " <> named)
-           , (HistoryWalkRefused "no answer", NotHad, "no answer")
-           , (HistoryMaterialMismatch tx "created outputs disagree with transaction CBOR", Contradicts, "what was given for the transaction " <> named <> " does not match it: created outputs disagree with transaction CBOR")
+        <> [(HistoryTransactionUnavailable tx, NotHad, "the provider does not supply the transaction " <> named)]
+        <> [ (HistoryWalkRefused "no answer", NotHad, "the walk of the token's history was refused; " <> quoted "no answer")
+           , (HistoryMaterialMismatch tx "created outputs disagree with transaction CBOR", Contradicts, "what was given for the transaction " <> named <> " does not match it; " <> quoted "created outputs disagree with transaction CBOR")
            ]
   where
     named = T.unpack (renderTransactionId tx)
+
+-- | A text of the provider's library as a reason quotes it.
+quoted :: String -> String
+quoted text = quotationMark <> text <> "\""
+
+-- | How a text that the provider's library wrote is announced, up to the quotation mark that opens it.
+quotationMark :: String
+quotationMark = "the history reader said: \""
+
+-- | What the provider's library hands over when its walk of a token stops: its own refusal, as it shows it.
+refusedByTheWalk :: String
+refusedByTheWalk = "the walk is refused: StartWithoutToken (TxInput {inputTxId = TxId \"\\SOH\\STX\", inputIndex = 0})"
+
+-- | What its decoder hands over of a transaction it cannot read, as it shows it.
+refusedByTheDecoder :: String
+refusedByTheDecoder = "DecoderErrorDeserialiseFailure \"ConwayTx\" (DeserialiseFailure 0 \"expected list len or indef\")"
 
 {- | An answer over a read that failed: 12 with nothing printed where the provider was not read, 17 where what was asked is not had, 18 where what was
 read contradicts itself. A reason that is printed says the failure in words and holds no name of the program.
@@ -559,7 +582,7 @@ spec = describe "#239 one status for an identifier" $ do
             (held, _) <- holdingOf world key
             fold <- last <$> accepted world
             session <- sessionFor world view{viewOutputs = Map.delete held (viewOutputs view)} >>= hiding world (/= fold)
-            asked world session key >>= notWhole key (stopSaid "it ends before the output that holds the state now")
+            asked world session key >>= notWhole key (stopSaid "it does not hold the output that holds the state now")
         it "does not answer from a history that misses a fold before the last" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             second' <- loadExport "kli-export-2-of-5.cesr"
@@ -570,6 +593,13 @@ spec = describe "#239 one status for an identifier" $ do
             session <- viewOf world >>= sessionFor world >>= hiding world (/= earlier)
             [waiting] `shouldNotContain` [keyOf absent]
             asked world session (keyOf absent) >>= notWhole (keyOf absent) (stopSaid "one of its transactions does not follow from the states before it")
+        it "does not say a history ended early when it holds every fold and not the output that holds the state now" $ do
+            Scene{scWorld = world, scWaiting = waiting} <- scene
+            view <- viewOf world
+            Just (held@(TxIn made _), stateOut) <- stateOutputOf world
+            let elsewhere = view{viewOutputs = Map.insert (TxIn made (TxIx 6)) stateOut (Map.delete held (viewOutputs view))}
+            session <- sessionFor world elsewhere
+            asked world session waiting >>= notWhole waiting (stopSaid "it does not hold the output that holds the state now")
         it "does not decide from a provider that shows no output with the state token" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             session <- viewOf world >>= sessionFor world
@@ -616,6 +646,21 @@ spec = describe "#239 one status for an identifier" $ do
             let altered = withFoldRedeemer (map (\change -> change{changeKey = BS.replicate 44 0x41})) fold
             session <- sessionFor world view{viewHistory = map (\tx -> if tx == fold then altered else tx) (viewHistory view)}
             asked world session waiting >>= contradiction waiting "the registry's history contradicts its state (the root rebuilt from it is not the root it records)"
+        forM_ [("no redeemer to its mint", Nothing), ("a redeemer to its mint that is no genesis", Just (PLC.I 5))] $ \(what, redeemer) ->
+            it ("says no more than that a transaction cannot be read, when the only one, which creates the registry, gives " <> what) $ do
+                world <- newAttestedWorld 1_000
+                other <- loadExport "kli-export-single.cesr"
+                view <- viewOf world
+                session <- sessionFor world view{viewHistory = map (withMintRedeemer redeemer) (viewHistory view)}
+                asked world session (keyOf other) >>= contradiction (keyOf other) "the registry's history contradicts its state (one of its transactions cannot be read as one of this registry)"
+        it "says a transaction does not fit the registry when the one that creates it does not spend the seed it names" $ do
+            world <- newAttestedWorld 1_000
+            other <- loadExport "kli-export-single.cesr"
+            view <- viewOf world
+            Just (TxIn made _, _) <- stateOutputOf world
+            let unspent = genesisRedeemer (TxIn made (TxIx 9)) (BS.replicate 28 0x2b)
+            session <- sessionFor world view{viewHistory = map (withMintRedeemer (Just unspent)) (viewHistory view)}
+            asked world session (keyOf other) >>= contradiction (keyOf other) "the registry's history contradicts its state (one of its transactions does not fit this registry)"
         it "refuses two outputs with the state token" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             view <- viewOf world
@@ -706,6 +751,18 @@ spec = describe "#239 one status for an identifier" $ do
             Just (ref, _) <- stateOutputOf world
             forM_ (historyFailures ref) $ \(failure, ending, said) ->
                 asked world session{tokenPath = \_ _ -> pure (Left failure)} waiting >>= ends (show failure) said ending
+
+        forM_
+            [ ("the refusal of its walk, as it shows it", NotHad, \_ -> HistoryWalkRefused (T.pack refusedByTheWalk), refusedByTheWalk)
+            , ("what its decoder says of a transaction", Contradicts, \tx -> HistoryMaterialMismatch tx (T.pack refusedByTheDecoder), refusedByTheDecoder)
+            ]
+            $ \(what, ending, failureOn, text) ->
+                it ("holds no name of the program in its own words when the history reader hands over " <> what) $ do
+                    Scene{scWorld = world, scWaiting = waiting} <- scene
+                    session <- viewOf world >>= sessionFor world
+                    Just (TxIn made _, _) <- stateOutputOf world
+                    let failure = failureOn made
+                    asked world session{tokenPath = \_ _ -> pure (Left failure)} waiting >>= ends (show failure) (quoted text) ending
 
     describe "a qualified export" $ do
         forM_ recordedForms $ \(word, recorded, _) ->

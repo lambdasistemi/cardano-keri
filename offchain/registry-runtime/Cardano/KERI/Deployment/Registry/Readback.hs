@@ -407,8 +407,8 @@ transactionsOf session link asset =
         Left failure -> pure (Left (historyTrouble link failure))
         Right path -> pure (Right (pathSteps path))
 
-{- | A failed read of a history at a link: the provider could not be read when the failure is one of those 'providerOutage' names, and refused the read otherwise. The words are those of
-the failure, without the names of the program.
+{- | A failed read of a history at a link: the provider could not be read when the failure is one of those 'providerOutage' names, and refused the read otherwise. The words are
+'historyWords' of the failure, where a text the provider's library wrote stays quoted.
 -}
 historyTrouble :: Link -> HistoryFailure -> (Link, LinkFailure)
 historyTrouble link failure

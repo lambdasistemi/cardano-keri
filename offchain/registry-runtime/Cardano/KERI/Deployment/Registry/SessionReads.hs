@@ -162,16 +162,21 @@ readWords = \case
     outside = "what was asked is outside what the time data covers"
     noTimeLeft = "no usable time is left between the chain's present and the end of what was asked"
 
--- | What a failed read of a history says, in the words of 'readWords' where a read is what failed.
+{- | What a failed read of a history says, in the words of 'readWords' where a read is what failed. A text the provider's library wrote about
+its walk or about a transaction is the only trace of what went wrong, so it is kept: it follows a sentence that is complete without it, quoted
+and announced as the history reader's.
+-}
 historyWords :: HistoryFailure -> String
 historyWords = \case
     HistoryReadFailure failure -> readWords failure
-    HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it: " <> T.unpack why
+    HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it; " <> quoted why
     HistoryTransactionUnavailable txId -> "the provider does not supply the transaction " <> named txId
-    HistoryWalkRefused why -> T.unpack why
+    HistoryWalkRefused why -> "the walk of the token's history was refused; " <> quoted why
   where
     named :: TxId -> String
     named = T.unpack . renderTransactionId
+    quoted :: T.Text -> String
+    quoted text = "the history reader said: \"" <> T.unpack text <> "\""
 
 -- | An output as a person reads it: the transaction id, @#@ and the output's index.
 spelledOutput :: TxIn -> String

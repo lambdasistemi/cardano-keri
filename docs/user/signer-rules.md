@@ -42,7 +42,7 @@ The command takes no signer, submits nothing and writes one file. It reads the r
 
 Name the file `*.ttl`: `cq-rdf` chooses how to read it from the extension. The command refuses a state token the chain does not resolve, a registry of an earlier generation and an existing output file, with exit status 10 and nothing written; a line it cannot read ends with status 2.
 
-The overlay names every script the deployment published, each read from the registry's record, and keeps the model's two lists apart (`CardanoKeri.Signer.Scripts`): the scripts that may run (policies), read by the rule on carried scripts, and the credentials that may receive an output (addresses), the only ones the payment rule reads. The names: the application, the state program and the checkpoint validator, the freshness attestation policy derived for the registry, and the booking attestation, hash proof, chunk certificate, fact, change and claim policies, those the record holds. One name is not in the record: the commitment script, which is the same in every registry of a release and is derived from it. *(from the next release)* A script the deployment published and the overlay left out would be refused as foreign when a transaction carries it, so a test fails when one is missing. *(from the next release)* A later release's rule on the scripts that run reads the first list too. *(from the next release)*
+The overlay names every script the deployment published, each read from the registry's record, and keeps the model's two lists apart (`CardanoKeri.Signer.Scripts`): the scripts that may run (policies), read by the rule on carried scripts, and the credentials that may receive an output (addresses), the only ones the payment rule reads. The names: the application, the state program and the checkpoint validator, the freshness attestation policy derived for the registry, and the booking attestation, hash proof, chunk certificate, fact, change and claim policies, those the record holds. One name is not in the record: the commitment script, which is the same in every registry of a release and is derived from it. *(from the next release)* A script the deployment published and the overlay left out would be refused as foreign when a transaction carries it, so a test fails when one is missing. A later release's rule on the scripts that run reads the first list too. *(from the next release)*
 
 The file holds these entities. The names are stable: rule files find the hashes by them.
 
@@ -305,17 +305,27 @@ The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a dig
 
 ### An older package keeps the older checks
 
-A package holds the rules as they were on the day it was written. A newer `ckeri` or a newer wallet changes nothing in a package you already have, and neither tells you that it is old. A package written by `ckeri` 0.14.1 or earlier has no rule on what lies outside the outputs and gives neither warning: it passes a transaction with a staking certificate, or with a collateral return to somebody else. 
-
-#### Packages of release 0.15.0 and earlier
-
-*(from the next release)*
-
-One written by `ckeri` 0.15.0 or earlier has fewer rules than this one.
+A package holds the rules as they were on the day it was written. A newer `ckeri` or a newer wallet changes nothing in a package you already have, and neither tells you that it is old. A package written by `ckeri` 0.14.1 or earlier has no rule on what lies outside the outputs and gives neither warning: it passes a transaction with a staking certificate, or with a collateral return to somebody else.
 
 **Write the package again with this `ckeri`, for every registry you sign for, or the new checks are not there.** For a burn, write the burn package again too.
 
-To see which package you have, list its rules. This one has the new checks:
+To see which package you have, list its rules. One written by release 0.15.0 has these:
+
+```console
+$ ls step-package/rules
+fee-and-collateral-warnings.shacl.ttl
+no-foreign-script-carried.shacl.ttl
+nothing-but-payments.shacl.ttl
+nothing-outside-the-outputs.shacl.ttl
+```
+
+A package without `nothing-outside-the-outputs.shacl.ttl` is an older one. The name and the version on the first line of `cwt bundle check` (`rule set: ckeri-signer-rules 1 sha256:…`) are the same for both; the identity after them is not. If somebody gave you the identity you pin, a package written again has another one: get the new identity from them.
+
+#### In a later release
+
+*(from the next release)*
+
+A package written by `ckeri` 0.15.0 or earlier has fewer rules than one written by a later release. Write the package again with that release, for every registry you sign for, and the burn package too. A package written by it has these:
 
 ```console
 $ ls step-package/rules
@@ -328,7 +338,7 @@ only-registry-tokens-at-the-registry.shacl.ttl
 only-the-deployments-scripts.shacl.ttl
 ```
 
-A package without `a-booking-refunds-the-signer.shacl.ttl` is an older one. The name and the version on the first line of `cwt bundle check` (`rule set: ckeri-signer-rules 1 sha256:…`) are the same for both; the identity after them is not. If somebody gave you the identity you pin, a package written again has another one: get the new identity from them.
+A package without `a-booking-refunds-the-signer.shacl.ttl` was written by 0.15.0 or earlier.
 
 ## What counts as a payment
 
@@ -380,9 +390,9 @@ The two returns to the refund address pass as the builders make them: the refund
 - the sweep is reported for the change of the end-to-end harness funding wallet, at a key that is not the recipient, who signs and is the payer of the sweep; the body is kept as captured and awaits a capture of a sweep the recipient pays for. It was also captured without its producers, the transactions that made what it spends, the collateral among them, so the rule on what lies outside the outputs refuses its collateral return. `ckeri` builds no sweep.
 - the opening of a commitment is reported for the output at the commitment script, where the rule lets nothing go. The model accepts an opening the signer pays for only when the commitment names the signer's own key (`accepted_opening_names_its_payer`). No rule reads that key: both packages refuse every opening, whatever key it names, so no opening they accept breaks the statement.
 
-The transactions of the first two are in `rules/fixtures/signer`, each with a file that names the outputs it is reported for. The returns and the checkpoint refund, and a control for most rows above, are examples of the rule set package (`ckeri registry rules-package`). Release 0.15.0 has them for fewer cases than the list that follows.
+The transactions of the first two are in `rules/fixtures/signer`, each with a file that names the outputs it is reported for. The returns and the checkpoint refund, and a control for most rows above, are examples of the rule set package (`ckeri registry rules-package`): a return to another address, an output with no datum, another datum, a datum naming an input the transaction does not spend or does not repay, a token, a stake credential, a return whose only refund is at the payer's own address, two returns to one refund address of which only the first is paid, a refund short by one lovelace, a return that reads only another registry's record (with the refund that record's tip would leave, and with the right refund), a checkpoint refund at another address and a missing one, and for a conviction an extra field, a token, an index past the outputs and a key of another length. The satisfying examples beside them are the return with the payer's change carrying the datum next to the refund, the return of a request whose refund address is the payer's own, the return of two requests to one refund address, each paid by an output naming it, the return that reads this registry's record beside another registry's, and the conviction that refunds the checkpoint at the committed address. These cases are checked only by the repository (`scripts/check-signer-rules.sh`), not as package examples: a return whose request datum the graph does not give or is not a registration, a request whose refund address is at a script or has a stake part, the payer's change carrying the datum of the refund at a stranger's key, the payer's address with a pointer stake reference, and the same returns with no input resolved.
 
-*(from the next release)* An opening of a commitment is in `rules/fixtures/commitment-for-another`. The examples are: a return to another address, an output with no datum, another datum, a datum naming an input the transaction does not spend or does not repay, a token, a staking part that is not owed, a return whose only refund is at the payer's own address, two returns to one refund address of which only the first is paid, a refund short by one lovelace, a return that reads only another registry's record (with the refund that record's tip would leave, and with the right refund), a checkpoint refund at another address and a missing one, and for a conviction an extra field, a token, an index past the outputs and a key of another length. The satisfying examples beside them are the return with the payer's change carrying the datum next to the refund, the return of a request whose refund address is the payer's own, the return of two requests to one refund address, each paid by an output naming it, the return that reads this registry's record beside another registry's, and the conviction that refunds the checkpoint at the committed address. These cases are checked only by the repository (`scripts/check-signer-rules.sh`), not as package examples: a return whose request datum the graph does not give or is not a registration, a request whose refund address is at a script, the payer's change carrying the datum of the refund at a stranger's key, the payer's address with a pointer stake reference, and the same returns with no input resolved. How the rule reads a staking part is checked by `scripts/check-refund-address-rule.sh`, over returns and convictions with every combination of a key or a script and a staking key, a staking script, none or a pointer.
+*(from the next release)* A later release differs from that paragraph in four places. An opening of a commitment is in `rules/fixtures/commitment-for-another`. The package has an example with a staking part that is not owed where release 0.15.0 has one with a stake credential. A request whose refund address has a stake part is no longer among the cases only the repository checks. And `scripts/check-refund-address-rule.sh` checks how the rule reads a staking part, over returns and convictions with every combination of a key or a script and a staking key, a staking script, none or a pointer.
 
 ## What a step gives the treasury
 

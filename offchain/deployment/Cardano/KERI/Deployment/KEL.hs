@@ -39,6 +39,7 @@ import Cardano.KERI.AID.Checkpoint.Advance (
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     QualifiedIdentity (..),
+    blake2b_256,
     identitySpelling,
     keyStateWellFormed,
  )
@@ -527,7 +528,11 @@ own commitments by the verified signers whose keys those commitments name (a par
 and the rotation's current threshold over its own keys.
 -}
 rotationOverWriter :: KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
-rotationOverWriter live writer stream = do
+rotationOverWriter = soughtRotationOverWriter Nothing FirstLater
+
+-- | 'rotationOverWriter' for the rotation asked for, the writer and the export judged the same way.
+rotationFoundBy :: RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
+rotationFoundBy what live writer stream = do
     projected <- writerState writer
     unless (projected == live) $ Left (WriterDoesNotProject (cdNativeSn live))
     installed <- installedDigests writer
@@ -538,7 +543,13 @@ rotationOverWriter live writer stream = do
     let later event =
             headerType (streamHeader event) == "rot"
                 && headerSequence (streamHeader event) > cdNativeSn live
-    event <- maybe (Left (replayed installed events)) Right (find later events)
+        (asked, absent) = case what of
+            FirstLater -> (later, replayed installed events)
+            TheEvent sn digest ->
+                ( \event -> later event && headerSequence (streamHeader event) == sn && blake2b_256 (streamRaw event) == digest
+                , SoughtRotationAbsent sn
+                )
+    event <- maybe (Left absent) Right (find asked events)
     -- every event is identified by the digest of its own signed bytes: an offered event that is one installed is refused as such
     offered <- first (RotationMalformed . ("the offered rotation's own digest does not compute: " <>)) (offeredDigestOf event)
     forM_ (lookup offered installed) $ \sn -> Left (AlreadyInstalled offered sn)
@@ -622,12 +633,7 @@ the predecessor. Only the offered successor needs fresh receipt evidence
 (JointWitnessRotation.rotation_iff_advance).
 -}
 jointRotationOverWriter :: Natural -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
-jointRotationOverWriter bound live writer bytes = do
-    stream <- first ExportUnreadable (streamEvents bytes)
-    result <- rotationOverWriter live writer bytes
-    event <- plannedEvent live stream result
-    (_, receipts) <- jointStep bound live event
-    pure result{rotationOutgoingReceipts = receipts}
+jointRotationOverWriter bound = soughtRotationOverWriter (Just bound) FirstLater
 
 -- | Which rotation of an export is read over a checkpoint.
 data RotationSought
@@ -637,8 +643,21 @@ data RotationSought
       TheEvent !Integer !ByteString
     deriving stock (Eq, Show)
 
+{- | The rotation of an export that is asked for, over a live checkpoint and the events that wrote it: the first later
+one, or one named by its native sequence and the digest of its bytes, wherever it stands after the checkpoint. Every
+check is the same for both, and a registry with a fault bound asks the predecessor's receipts of either.
+-}
 soughtRotationOverWriter :: Maybe Natural -> RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
-soughtRotationOverWriter bound _ = maybe rotationOverWriter jointRotationOverWriter bound
+soughtRotationOverWriter bound what live writer bytes = case bound of
+    Nothing -> found
+    Just faultBound -> do
+        stream <- first ExportUnreadable (streamEvents bytes)
+        result <- found
+        event <- plannedEvent live stream result
+        (_, receipts) <- jointStep faultBound live event
+        pure result{rotationOutgoingReceipts = receipts}
+  where
+    found = rotationFoundBy what live writer bytes
 
 -- | The event of a planned rotation, in the export it was planned from, with everything attached to it there.
 plannedEvent :: KeyStateView -> [StreamEvent] -> RotationExport -> Either RotationRefusal StreamEvent

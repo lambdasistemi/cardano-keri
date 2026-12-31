@@ -479,6 +479,8 @@ done
 provider_wait=3 provider_expect_hang=1 registry_refusal register unused --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1
 if [[ "$provider_status" != 124 ]]; then
   printf 'the refusal check cannot tell a command that reads a file from one that refuses: status %s, not 124 (#546)\n' "$provider_status" >&2
+  printf 'the command said: %s\n' "$(head -c 300 <<<"$provider_output")" >&2
+  printf 'load of the machine: %s\n' "$(cat /proc/loadavg 2>/dev/null || echo unknown)" >&2
   exit 1
 fi
 provider_wait=20 provider_expect_hang=

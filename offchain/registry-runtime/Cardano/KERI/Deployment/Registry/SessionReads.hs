@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     failureWords,
     historyWords,
     printable,
+    quotationOpenings,
     acquireWords,
     spelledOutput,
     sessionReads,
@@ -210,14 +211,26 @@ historyWords = \case
 
 -- | A text the provider's library wrote, quoted and announced as the history reader's.
 quotedText :: T.Text -> String
-quotedText = announced "the history reader said"
+quotedText = announced historyReader
 
 -- | A text the provider's library wrote about anything but a history, quoted and announced as the library's.
 libraryText :: T.Text -> String
-libraryText = announced "the provider's library said"
+libraryText = announced providerLibrary
 
 announced :: String -> T.Text -> String
-announced who text = who <> ": \"" <> printable (T.unpack text) <> "\""
+announced who text = opening who <> printable (T.unpack text) <> "\""
+
+-- | Who a quotation is announced as: about a history, and about anything else.
+historyReader, providerLibrary :: String
+historyReader = "the history reader said"
+providerLibrary = "the provider's library said"
+
+opening :: String -> String
+opening who = who <> ": \""
+
+-- | How a quotation of the library begins in a line, for whoever must leave what follows as it was written.
+quotationOpenings :: [String]
+quotationOpenings = map opening [historyReader, providerLibrary]
 
 {- | A text of another party as part of one printed line: a character that does not print, a line break or a terminal's control character among
 them, is written as its escape.

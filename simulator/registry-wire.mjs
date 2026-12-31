@@ -114,6 +114,10 @@ export const validateParams = value => {
   return toWire(p);
 };
 export const validateRival = value => toWire(rival(toInternal(value), 'rival'));
+// The comparisons a system trace states at its positions, each with the context of the two events.
+const statedComparison = record({...fields('epoch sn'), comparison: conviction,
+  context: record({epoch: nat, prior: predecessor, accepted: rival})});
+export const validateStated = value => toWire(list(statedComparison)(toInternal(value), 'stated'));
 export const validateAction = value => toWire(action(toInternal(value),'action'));
 export const validateRegistrationBooking = value => toWire(regBooking(toInternal(value),'registration'));
 export const validateTerminationBooking = value => toWire(localBooking(toInternal(value),'termination'));

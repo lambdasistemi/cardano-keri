@@ -9,15 +9,33 @@ import {newSystem,attemptSystem,checkSystemCorpus,validateCommand,replaySystem} 
 import {equal} from './registry-economic-core.mjs';
 import {SYSTEM_THEOREMS,systemProperties} from './checkpoint-system-properties.mjs';
 const corpus=JSON.parse(readFileSync(new URL('./checkpoint-system-corpus.json',import.meta.url)));
-const report=checkSystemCorpus(corpus);assert.deepEqual(report,{cells:79,accepted:55,refused:24});
+const report=checkSystemCorpus(corpus);assert.deepEqual(report,{cells:90,accepted:65,refused:25});
 const first=corpus.traces[0].cells[0],initial=newSystem(first.params,first.env,corpus.traces[0].deployment);
-const protectedRegistry = newSystem(first.params, first.env, corpus.traces[0].deployment, 1);
+const uncompared = structuredClone(first.env);
+for (const [, local] of uncompared) local.duplicityAt = [];
+assert.throws(() => newSystem(first.params, first.env, corpus.traces[0].deployment, 1), /invalid-system-wire:evidence-rule/,
+  'a protected deployment takes no sample comparison');
+const protectedRegistry = newSystem(first.params, uncompared, corpus.traces[0].deployment, 1);
 assert.deepEqual(attemptSystem(protectedRegistry, first.command).record.result, {error: 'checkpoint-inception-writer-mismatch'}, 'a protected deployment cannot enroll the witnessless historical inception');
 const registered=attemptSystem(initial,first.command).session;
 assert.equal(initial.state.aids.length,0,'mutated initial state');
 assert.throws(()=>{registered.state.aids[0].origin.environment.convictions.push({});},TypeError);
 assert.throws(()=>attemptSystem(structuredClone(registered),first.command),/must-start-at-init/);
-for(const trace of each('system traces replayed',corpus.traces))assert(equal(replaySystem(trace.cells[0].params,trace.cells[0].env,trace.deployment,trace.cells.map(c=>c.command)).state,trace.final));
+for(const trace of each('system traces replayed',corpus.traces))assert(equal(replaySystem(trace.cells[0].params,trace.cells[0].env,trace.deployment,trace.cells.map(c=>c.command),trace.maxEquivocators).state,trace.final));
+// The bounded journey with one change to its stated comparison is refused before the first command: another number
+// (both rules bounded, both asking three receipts), another word, and nothing stated.
+const bounded = corpus.traces.find(t => t.name === 'bounded-conviction');
+const planted = change => {
+  const env = structuredClone(bounded.cells[0].env);
+  change(env[0][1]);
+  return () => newSystem(bounded.cells[0].params, env, bounded.deployment, bounded.maxEquivocators);
+};
+assert.doesNotThrow(planted(() => {}));
+for (const [name, change] of each('planted comparisons', [
+  ['another number', local => { local.stated[0].comparison.comparison.tip.profile.joint.policy.maxEquivocators = 0; }],
+  ['another word', local => { local.stated[0].comparison.comparison.tip.profile = 'abandoned'; }],
+  ['nothing stated', local => { delete local.stated; }],
+])) assert.throws(planted(change), /invalid-system-wire:evidence-rule/, name);
 const malformed=[
   x=>{x.register.context.extra=0;},
   x=>{x.register.context.environment.convictions[0].output.index=-1;},

@@ -12,7 +12,10 @@ const fresh = execFileSync(process.env.LAKE_BIN || 'lake', ['env', 'lean', '--ru
   {cwd: new URL('../lean/', import.meta.url), encoding: 'utf8'});
 assert.deepEqual(rows, JSON.parse(fresh), 'fresh Lean comparison corpus');
 assert.equal(rows.length, 17);
-for (const {name, input, rotationValid: valid, convictionAccepted} of each('rival comparison scenarios', rows)) {
+// The pinned rows print their tips without the registry's rule; every one is of a registry without a bound.
+const inRegistry = input => ({...input, tip: {...input.tip, profile: 'abandoned'}});
+for (const {name, input: pinned, rotationValid: valid, convictionAccepted} of each('rival comparison scenarios', rows)) {
+  const input = inRegistry(pinned);
   validateEnv({bookings: [], convictionTransactions: [], convictions: [{output: {tx: 105, index: 0}, comparison: input}]});
   assert.equal(input.tip.previous && rotationValid(input.tip.previous, input.rival), valid, name);
   assert.equal(acceptsComparison(input), convictionAccepted, name);
@@ -34,7 +37,7 @@ for (const {name, keyCount, threshold, expectedMasks} of each('threshold example
   assert.deepEqual(accepted, expectedMasks, name);
 }
 console.log(`All ${admissionCases.length} rotation admission examples agree with Lean.`);
-const spelling = rows.find(row => row.name === 'signed-weight-1-versus-1/1').input;
+const spelling = inRegistry(rows.find(row => row.name === 'signed-weight-1-versus-1/1').input);
 const inconsistent = structuredClone(spelling);
 inconsistent.tip.writer.eventDigest = inconsistent.rival.event.eventDigest;
 inconsistent.tip.writer.extension = [99];

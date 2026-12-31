@@ -2,14 +2,14 @@
   "version": 3,
   "model": "CardanoKeri.Registry.stepFn",
   "surfaceSha256": "128ebd5b1fbbac24565464dc575c6ad0aa71b27900724de4b2abdf18a982fef4",
-  "storiesMarkdownSha256": "26caca8755b4a57028f8bc92d1e66ea1ab7c4d1d513e6110c514b349910b5697",
+  "storiesMarkdownSha256": "83d02d044e554b7f9fa6596dbe6179bf748621ce34cbecdfe4df4304a2b2460f",
   "clauses": [
     {
       "story": 1,
       "given": "An empty registry, Alice's inception evidence and a complete registration booking.",
       "when": "Alice posts its observed value, application tag, ready tag and interval.",
       "then": "The request is pending; no carrier or binding exists until a fold. A mismatched declared value is refused, and so is a booking without inception evidence.",
-      "scenarioSha256": "bd8865cf90abdf8faa0fc8aed0051a394f11c17f37edd744750056cc6435872f",
+      "scenarioSha256": "339c71c1b3a094791a146f40a53e34eb1fd4eb605f960e14bd0134eeed198a58",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -42,7 +42,7 @@
       "given": "A pending registration, whose inception evidence was shown when it was booked.",
       "when": "Hal spends the request and registry in a complete economic fold.",
       "then": "The destination receives the tagged carrier, the key becomes active, a token alias is allocated, and the generation advances. The fold succeeds the same with no inception evidence at hand.",
-      "scenarioSha256": "3c7b59b9bd3aaa3104342a8e98fe1b49ced1e443007703cf036be85524ee4eb7",
+      "scenarioSha256": "3fa78449785d2153f9d36aa2d44bfbc6909355e4b40fead49504d62ea6bf25d3",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -79,7 +79,7 @@
       "given": "Two folders have proposals for the same registry generation.",
       "when": "One fold succeeds before the other is attempted.",
       "then": "The first delivery remains; the stale generation is refused.",
-      "scenarioSha256": "845059debd55ae17fbafbfae46f2b455abc47d6e6210ae933a0d258c8462e286",
+      "scenarioSha256": "aa28a5a0397c687379c9066c34ddc332cd9d7d65e3c2994ed56cb91ab75712ad",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -122,7 +122,7 @@
       "given": "A key already has its first delivered carrier, and a second registration of the same key is booked.",
       "when": "A folder tries to process the duplicate, Sam tries to return it before its deadline, and Sam returns it after the deadline citing the active key.",
       "then": "Booking alone cannot replace the carrier and processing fails. Nothing spends the duplicate before its deadline; after it the return removes the request and pays the contents less the tip to its refund address.",
-      "scenarioSha256": "b1a42f9a1b982ec7bfd86cc1b9c41e6597dac0c6f02bd189de1aca6470cbff92",
+      "scenarioSha256": "19ecdf6526c753976045ddf1d1d17bfbac9b3e4a59a5ce6fdb9c059d65cfa555",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -181,7 +181,7 @@
       "given": "Alice booked a registration with a recorded refund address; nobody has folded it.",
       "when": "Alice tries to take it back inside the processing window, or with an interval that starts before the deadline, then returns it at the deadline.",
       "then": "Both early attempts are refused: until the deadline only a fold may spend the request, the requester included. At the deadline the return needs no signature and pays the contents less the tip to the refund address.",
-      "scenarioSha256": "974e975e3bf79df9f842d0d393939ebd6e7e53eec87d12d10998595d4a22a90c",
+      "scenarioSha256": "1dfdb7967b0f5a977ab687d75204f852ec3bb8314c1d7fd30dd621d64d572ea3",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -224,7 +224,7 @@
       "given": "A registration remains pending beyond its deadline.",
       "when": "Sam reads the current registry and returns it, or tries to return it before the deadline, or tries to pay the refund to himself.",
       "then": "The request is removed and the contents less its tip reach Alice's refund address; Sam keeps the tip as his fee. The early return and the redirected refund are refused.",
-      "scenarioSha256": "4b50e73292e1b2d9c9c129a28e4e7db8c58cd50573045967ab33f1400b46e6f3",
+      "scenarioSha256": "fda877c4c739af807396c19d78927ccf0b15ee5eae66bf06c2d2f17f721eb615",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -267,7 +267,7 @@
       "given": "A pending registration has a bounded processing window.",
       "when": "Hal processes a nonempty batch within that window, or tries the empty/late alternatives.",
       "then": "The valid delivery succeeds; empty and out-of-window folds refuse without a successor state.",
-      "scenarioSha256": "6d67b4a2a004014165181444625ab07e8e75e53558be391c8f89fdd9d6b45b06",
+      "scenarioSha256": "5228ac860bf331c05c6b759580ef21a8925ddf83ff32f7fe25f337a315b91c87",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -310,7 +310,7 @@
       "given": "The registry fixes its application policy.",
       "when": "A folder supplies that policy, with or without inception evidence at hand, or substitutes a different policy.",
       "then": "The correct fold succeeds; a substituted application policy is refused.",
-      "scenarioSha256": "9ff6a3e54ceb3d35a148a33cbd7f4b6749dacf3d1b46c564d7e059db4f3f4d86",
+      "scenarioSha256": "3fc84a3611a639cbd15c4927f63efec1a145151276a83b5320fc13ba4113ddf3",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -353,7 +353,7 @@
       "given": "A live carrier retains its token, key and min-ADA, and nobody has convicted it.",
       "when": "Sam tries to book it as a termination.",
       "then": "The booking is refused because only a convicted carrier can be booked. There is no owner exit to collect, and waiting creates no sweep entitlement.",
-      "scenarioSha256": "c2c382d22d9ceb61c4929b81c0e97294842977066be11dab67ca781cd9e08628",
+      "scenarioSha256": "46345ee03767bafd491043e1be6699344f35f93b7301ac99b068a4107b344b4e",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -394,7 +394,7 @@
       "given": "A live carrier has duplicity evidence at its current key.",
       "when": "Cora convicts it, Sam books its termination, and Hal processes that exact pending request.",
       "then": "Conviction leaves the carrier convicted, with its custody; booking moves the whole entry into the request and pays the defined premium. Only the consuming fold burns the token and makes the key terminal for good.",
-      "scenarioSha256": "0b11afd92ea86fc41f8148860eefa2290373cd5d608ec7ea0fb94efd55787cd3",
+      "scenarioSha256": "36d25d7c3f9f341458f529b08022e6e28e21bd87c16171423f95aace1e7a2656",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -481,7 +481,7 @@
       "given": "A convicted carrier has been booked into pending termination custody.",
       "when": "Other parties try local moves, or a return of the pending termination, before the actual consuming fold.",
       "then": "The pending request remains whole until the fold consumes it. The return applies to registrations only; it is not a termination exit.",
-      "scenarioSha256": "b4fbdcb3353adc4a3c5f24dbb16a3d3a21fa8370b0a556e6f0125acd5e86a79f",
+      "scenarioSha256": "a5ba791c11710dff9be401860aaedfa2e2a1505102fc2d9bb914ec66a5d3c739",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
@@ -548,7 +548,7 @@
       "given": "Complete pending requests retain their own references and custody.",
       "when": "A folder processes selected requests, or tries duplicated inputs and inconsistent timestamps; the mixed-custody branch also interleaves another registration and its return after the deadline.",
       "then": "Duplicate inputs and backdated booking refuse. Completing one identity preserves the other pending entry through the mixed fold and the registration return; its own later consuming fold completes it.",
-      "scenarioSha256": "12a3d46b67aa318197c01c523e7e0b8ecb3bc5e42a8259b3aa08e5cf0e409470",
+      "scenarioSha256": "9f9a0fb9ef011ce86d82a9db396d9c9140bfc22fb73a788470be1ed5c8d2c36f",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",

@@ -1,4 +1,5 @@
 import CardanoKeri.CheckpointSystemWire
+import CardanoKeri.ConvictionQuorumExamples
 
 /-! Connected certificate journeys. Transaction assemblers propose complete
 observations; the certificate interpreter executes the actual model events.
@@ -61,18 +62,21 @@ def openCommand : Command := .openCommitment commitment
 def convictedCommand : Command := .local 11 5 (.convict 7 commitment)
 def registryLocalHistory : List Registry.Action := [.convictCkpt 11]
 
-def advance (machine : Machine) (command : Command) : Except String Machine := do
-  let (next, _, _) ← execute machine p (evidenceFor byIdentifier) command
+def advance (machine : Machine) (command : Command) (table : EvidenceTable := byIdentifier) :
+    Except String Machine := do
+  let (next, _, _) ← execute machine p (evidenceFor table) command
   pure next
 
-def bookingCommand (registered : Registry.Sys) : Except String Command := do
-  let before ← Registry.replay Registry.Scenarios.p registryEnvironment.toEnv registered registryLocalHistory
+def bookingCommand (registered : Registry.Sys)
+    (environment : Registry.TraceWire.EnvTable := registryEnvironment) : Except String Command := do
+  let before ← Registry.replay Registry.Scenarios.p environment.toEnv registered registryLocalHistory
   let booking ← Registry.Scenarios.termination before 11 200
   pure (.book 11 7 1 registryLocalHistory booking)
 
 def completionCommand (booked : Registry.Sys) (history : List Registry.Action := [])
-    (refs : List Singular.OutRef := [⟨200, 0⟩]) : Except String Command := do
-  let before ← Registry.replay Registry.Scenarios.p registryEnvironment.toEnv booked history
+    (refs : List Singular.OutRef := [⟨200, 0⟩])
+    (environment : Registry.TraceWire.EnvTable := registryEnvironment) : Except String Command := do
+  let before ← Registry.replay Registry.Scenarios.p environment.toEnv booked history
   let (u, tx) ← Registry.Scenarios.foldTransaction before refs 2 1 1
   pure (.complete 11 ⟨history, u, tx⟩)
 
@@ -115,12 +119,17 @@ def fixture : Except String Fixture := do
     registration, registered, checkpointConvicted, booking, booked, completion,
     otherHistory, otherCompletion, mixedCompletion }
 
-def trace (name : String) (commands : List (String × Command)) (d : Deployment := deployment) (table : EvidenceTable := byIdentifier) : Json :=
+/-- A trace from a machine just initialized. A table that states a comparison of another rule than the machine's, or
+that leaves a position unstated under a bound, is refused before the first command. -/
+def trace (name : String) (commands : List (String × Command)) (d : Deployment := deployment)
+    (table : EvidenceTable := byIdentifier) (start : Machine := Machine.initAbandoned d) : Except String Json := do
+  let rule := start.certified.state.witnessProfile
+  unless table.all (fun (_, evidence) => evidence.statesRule rule && evidence.statesAll rule) do throw "evidence-rule"
   let (cells, final) := commands.foldl (fun (cells, current) (name, command) =>
     let (result, next) := cell name p table current command
-    (cells ++ [result], next)) ([], (Machine.initAbandoned d))
-  Json.mkObj [("name", toJson name), ("deployment", toJson d), ("initial", stateJson (Machine.initAbandoned d)),
-    ("cells", toJson cells), ("final", stateJson final)]
+    (cells ++ [result], next)) ([], start)
+  pure (Json.mkObj ([("name", toJson name), ("deployment", toJson d), ("initial", stateJson start),
+    ("cells", toJson cells), ("final", stateJson final)] ++ boundFields start))
 
 /-- Two identifiers in a single fold of the same registry. The certificates point
 to different holdings of that transaction. Both are at epoch and sequence zero. -/
@@ -142,16 +151,106 @@ def authorizationTrace : Except String Json := do
   -- Both candidate events for 12 are available. Only its first target has
   -- a rotation authorization, so the foreign row is the sole changed guard.
   let table : EvidenceTable := [
-    (11, ⟨[(0,0,1), (0,0,2)], [1], [0], [], WriterTable.fixture 11 711 [(0,0,1), (0,0,2)]⟩),
-    (12, ⟨[(0,0,1)], [], [], [], WriterTable.fixture 12 712 [(0,0,1), (0,0,2)]⟩)]
-  pure (trace "identity-bound-authorizations" [
+    (11, ⟨[(0,0,1), (0,0,2)], [1], [0], [], WriterTable.fixture 11 711 [(0,0,1), (0,0,2)], []⟩),
+    (12, ⟨[(0,0,1)], [], [], [], WriterTable.fixture 12 712 [(0,0,1), (0,0,2)], []⟩)]
+  trace "identity-bound-authorizations" [
     ("register-first", a), ("register-second", b),
     ("foreign-rotation-refused", .local 12 3 (.rotate 2 .keep 7)),
     ("foreign-poison-refused", .local 12 3 .poison),
     ("foreign-deposit-refused-with-own-rotation", .local 12 3 (.rotate 1 .deposit 7)),
     ("own-poison", .local 11 3 .poison),
     ("own-deposit", .local 11 4 (.rotate 1 .deposit 7)),
-    ("own-keep", .local 12 4 (.rotate 1 .keep 7))] (table := table))
+    ("own-keep", .local 12 4 (.rotate 1 .keep 7))] (table := table)
+
+/-! ## A registry with a fault bound
+
+The identifier is 11, its roster 10 to 13 and F is 1. The events are those of the conviction examples. The table states
+the comparison the trace is judged by, since a system with a bound has no fixture for one. -/
+namespace Bounded
+open CardanoKeri.Checkpoint.ConvictionQuorum (inception writer owners rival attack prior roster spent policy)
+
+def stated (presented : Duplicity.SignedEvent) (rule : WitnessProfile := .joint policy) : StatedComparison :=
+  ⟨1, 1, ⟨⟨105, 0⟩, ⟨spent rule, presented⟩⟩, ⟨1, prior, writer⟩⟩
+
+def table (presented : Duplicity.SignedEvent) (rows : List StatedComparison := [stated presented]) : EvidenceTable :=
+  [(11, { rotationTo := [(0, 0, 1)], depositAuthorized := [], quorum := [], duplicityAt := [(1, 1)]
+          writers := { inceptions := [⟨11, 711, inception, roster⟩], rotations := [⟨11, 0, 0, writer⟩] }
+          stated := rows })]
+
+/-- The table of the refused rival, with the owner's next rotation beside it. -/
+def ownerTable : EvidenceTable :=
+  [(11, { rotationTo := [(0, 0, 1), (1, 1, 2)], depositAuthorized := [], quorum := [], duplicityAt := [(1, 1)]
+          writers := { inceptions := [⟨11, 711, inception, roster⟩]
+                       rotations := [⟨11, 0, 0, writer⟩, ⟨11, 1, 1, owners⟩] }
+          stated := [stated attack] })]
+
+/-- The registry environment holds the comparison the table states: the booking takes this one. -/
+def environment (presented : Duplicity.SignedEvent) : Registry.TraceWire.EnvTable :=
+  { registryEnvironment with convictions := [(stated presented).comparison] }
+
+def registration (presented : Duplicity.SignedEvent) : Except String Command :=
+  registrationCommand ⟨Registry.Scenarios.p, environment presented, Registry.Scenarios.cfg⟩
+
+def commitmentTo (evidence : Duplicity.SignedEvent) : Commitment :=
+  { commitment with keyState := ⟨1, 1⟩, evidence := evidence }
+
+def start : Machine := Machine.init deployment policy
+
+/-- Register, rotate, commit to the rival, convict, book the termination and complete it. -/
+def journey : Except String (List (String × Command)) := do
+  let rows := table rival
+  let registration ← registration rival
+  let registered ← advance start registration rows
+  let rotated ← advance registered rotatedCommand rows
+  let committed ← advance rotated (.openCommitment (commitmentTo rival)) rows
+  let convicted ← advance committed (.local 11 5 (.convict 7 (commitmentTo rival))) rows
+  let some origin := registered.certified.state.origins 11 | throw "fixture-origin-missing"
+  let booking ← bookingCommand origin.registered (environment rival)
+  let booked ← advance convicted booking rows
+  let some association := booked.certified.state.pending 11 | throw "fixture-association-missing"
+  let completion ← completionCommand association.booked (environment := environment rival)
+  pure [("register", registration), ("rotate", rotatedCommand), ("open-commitment", .openCommitment (commitmentTo rival)),
+    ("convict", .local 11 5 (.convict 7 (commitmentTo rival))), ("book", booking), ("complete", completion)]
+
+def conviction : Except String Json := do
+  trace "bounded-conviction" (← journey) (table := table rival) (start := start)
+
+/-- The attack is signed by the promised key, cuts every old witness and asks for no receipt: the conviction is refused
+on the quorum, and the owner rotates again. -/
+def shortRivalRefused : Except String Json := do
+  trace "bounded-short-rival-refused" [("register", ← registration attack), ("rotate", rotatedCommand),
+    ("open-commitment", .openCommitment (commitmentTo attack)),
+    ("convict-short-of-the-quorum-refused", .local 11 5 (.convict 7 (commitmentTo attack))),
+    ("owner-rotates-again", .local 11 6 (.rotate 2 .keep 7))] (table := ownerTable) (start := start)
+
+/-- The journey over a table that states other rows. -/
+def planted (rows : List StatedComparison) : Except String Json := do
+  trace "planted" (← journey) (table := table rival rows) (start := start)
+
+private def refusedWhenRead (result : Except String Json) : Bool :=
+  match result with
+  | .error why => why == "evidence-rule"
+  | .ok _ => false
+
+/-- What each cell of a trace answers: accepted, or the refusal. -/
+private def answers (result : Except String Json) : Except String (List String) := do
+  let cells ← (← result).getObjValAs? (List Json) "cells"
+  cells.mapM fun cell => do
+    match (← cell.getObjVal? "result").getObjValAs? String "error" with
+    | .ok why => pure why
+    | .error _ => pure "accepted"
+
+#guard (answers conviction).toOption == some (List.replicate 6 "accepted")
+#guard (answers shortRivalRefused).toOption ==
+  some ["accepted", "accepted", "accepted", "checkpoint-local-refused", "accepted"]
+-- Another number: both rules are bounded and, with four witnesses, both ask three receipts.
+#guard refusedWhenRead (planted [stated rival (.joint ⟨0⟩)])
+-- Another word.
+#guard refusedWhenRead (planted [stated rival .abandoned])
+-- Nothing stated: a system with a bound never falls back to the fixture.
+#guard refusedWhenRead (planted [])
+
+end Bounded
 
 def traces : Except String (List Json) := do
   let f ← fixture
@@ -174,7 +273,7 @@ def traces : Except String (List Json) := do
   let .register aid now refund pool ctx cert b index := f.registration | throw "registration fixture required"
   let registration := fun t r v => Command.register aid t r v ctx cert b index
   let authorizations ← authorizationTrace
-  pure [
+  [
     trace "retained-associated-completion" (journey ++ [
       ("convicted-refuses-local-rotation", .local 11 6 (.rotate 3 .keep 7)), ("complete", f.completion),
       ("repeat-completion-refused", f.completion), ("key-terminal-registration-refused", f.registration)]),
@@ -219,6 +318,6 @@ def traces : Except String (List Json) := do
       ("different-refund-refused", registration now (refund+1) pool),
       ("different-pool-refused", registration now refund (pool+1)),
       ("booked-facts-accepted", f.registration)],
-    authorizations ]
+    pure authorizations, Bounded.conviction, Bounded.shortRivalRefused ].mapM id
 
 end CardanoKeri.Checkpoint.SystemFixtures

@@ -120,6 +120,7 @@ Retired: there is no parked state, so there is no revival. The number is kept; i
 
 At the live carrier, three forks change only the presented comparison. Cora
 can use a different committed key, or receipts from the rival’s new witness.
+That is so in a registry without a witness fault bound, where this story plays.
 A rival that lacks its own signing quorum leaves the carrier live.
 
 [Scenario](registry-simulator-scenarios/12-cora-convicts-bob.json) · [Editable DSL](registry-simulator-scenarios/12-cora-convicts-bob.dsl)

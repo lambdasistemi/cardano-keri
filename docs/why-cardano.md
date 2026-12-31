@@ -85,9 +85,12 @@ anyone else may.
 
 Each line below is a property of the [accepted design](architecture/follow-one-identity.md),
 stated in `lean/CardanoKeri/Checkpoint.lean`. The validators enforce them, with
-two differences: no validator has the poison, and a conviction is judged by
+three differences: no validator has the poison; a conviction is judged by
 another rule than the model's
-([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
+([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)); and
+only the claimed rotation or an earlier one refutes a claim, where the model
+takes any rotation the registry would accept without the claim
+([issue 997](https://github.com/lambdasistemi/cardano-keri/issues/997)).
 
 - **A key compromise is visible.** The owner's current keys can sign one short
   declaration — the **poison** — and every consumer stops trusting the epoch
@@ -97,7 +100,9 @@ another rule than the model's
   no rotation will ever come.
 - **Proven duplicity is permanent.** Two different valid witnessed rotations of
   one identifier at one sequence number, against the same earlier commitments,
-  are a KERI verdict, not an opinion, so the chain makes it final. An accepted
+  are a KERI verdict, not an opinion, and once the chain accepts the proof it is
+  final. A registry with a witness fault bound accepts it only when the earlier
+  witnesses signed both. An accepted
   conviction leaves the checkpoint convicted with no way back and pays the
   conviction bond — the stake posted against exactly this proof — to the payee
   of the entitled commitment; the consuming fold that follows makes the

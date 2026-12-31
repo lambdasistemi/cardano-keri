@@ -645,9 +645,9 @@ jobs:
       - name: Checkpoint suspension mutants are killed by their named probes
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash checkpoint-suspension-mutants/run.sh
-      # The faults of the refutation by an earlier rotation, on the same machine and under
-      # the same kill rule.
-      - name: Earlier-refutation mutants are killed by their named theorems
+      # The faults of the refutation of an open claim, on the same machine and under the
+      # same kill rule.
+      - name: Refutation mutants are killed by their named theorems
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash earlier-refutation-mutants/run.sh
       # The faults of the guards on the successor of a rotation (its address and its value), on the
@@ -696,6 +696,11 @@ jobs:
       - name: Rival validity mutants change their named observations
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node retained-parking/rival-validity-mutants.mjs
+
+      # The outgoing witness minimum of a conviction, changed one condition at a time.
+      - name: Conviction quorum mutants change their named observations
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node retained-parking/conviction-quorum-mutants.mjs
 
       - name: Exact consumer model and simulator
         run: nix shell --no-write-lock-file path:./lean#lean nixpkgs#nodejs --command bash scripts/check-consumer-design.sh

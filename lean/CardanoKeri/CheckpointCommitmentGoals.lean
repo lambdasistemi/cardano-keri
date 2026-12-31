@@ -753,9 +753,11 @@ and the revealed commitment is open there, naming that AID and that system's
 deployment), and a second system in which the same commitment is open and the same
 AID holds a live output carrying the key state the commitment names.
 When the same conviction is attempted in the second system.
-Then its checkpoint step convicts there too, and the second system accepts the
-conviction exactly when it is the same deployment as the first: at a checkpoint of
-another deployment with the same identifier and key state it is refused. -/
+Then its checkpoint step convicts there too, and the commitment is open there
+exactly when it is the same deployment as the first: at a checkpoint of another
+deployment with the same identifier and key state the conviction is refused. At the
+same deployment the second system still judges the comparison by its own
+registry's rule, so it may refuse too. -/
 theorem sys_conviction_only_at_commitment_deployment (p : Params) (env : Env) {s₁ s₂ : Sys}
     {aid : AID} {payee : Addr} {c : Commitment} {now : Slot} {f : Flow} {st : State} {l₂ : Live}
     (hstep : Step p env (.convict payee c) now (s₁.states aid) f st)

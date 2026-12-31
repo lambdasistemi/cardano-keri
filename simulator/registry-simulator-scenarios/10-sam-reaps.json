@@ -39,6 +39,7 @@
       {
         "comparison": {
           "tip": {
+            "profile": "abandoned",
             "aid": 11,
             "epoch": 1,
             "sn": 1,
@@ -181,6 +182,7 @@
       {
         "comparison": {
           "tip": {
+            "profile": "abandoned",
             "aid": 12,
             "epoch": 1,
             "sn": 1,
@@ -323,6 +325,7 @@
       {
         "comparison": {
           "tip": {
+            "profile": "abandoned",
             "aid": 13,
             "epoch": 1,
             "sn": 1,

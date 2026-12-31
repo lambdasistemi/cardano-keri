@@ -11,7 +11,7 @@ A theorem about an accepted transaction can depend on evidence that Lean treats 
 | `SystemEnv`, local `rotationTo` | The party submitting a keep or deposit rotation, or a hunter submitting a freeze, supplies the later witnessed rotation for the identifier of the input. The advance policy checks the event, controller signatures and witness receipts in that spend. Keep and deposit require the same advance-kind asset for the spent output. Freeze requires the freeze kind under the same policy. Public witnesses are a source the submitting party may consult itself. |
 | `depositAuthorized`, `Observed`, `ReadsDeposit`, `Verify` | The scoped lifecycle lookup is a Boolean. Its concrete correspondence is a hypothesis of `ReadsDeposit`. At the deposit spend the successor keys sign the deposit intent. The checkpoint spending script verifies these signatures separately from the advance policy. A valid advance token alone cannot authorize a deposit. The checkpoint spending script derives the identifier, spent reference, network, policy, sequence, epoch and amount from the transaction and validates the indexed signatures. The transfer-refusal theorem requires an actual contributing signature and its stated threshold assumptions. |
 | `quorum` for poison | The scoped lifecycle lookup is a Boolean. In the modeled poison spend the controller presents the current-key quorum for the spent identifier. The current validator has no poison spend. |
-| Conviction enforcement and entitlement | The convictor supplies the signed rival and the mature commitment in the transaction spending the checkpoint. The enforcement policy verifies the rival and the entitlement policy verifies the reservation. The checkpoint requires +1 under each distinct policy, with the conviction kind, its relying script and the spent input reference. The custody history binds the decoded read for the indexed convicted output to the actual spend's input, script and mint. |
+| Conviction enforcement and entitlement | The convictor supplies the signed rival and the mature commitment in the transaction spending the checkpoint. The enforcement policy verifies the rival. In a registry with a fault bound it is also meant to read the bound from the registry's configuration record and to check the rival's receipts of the predecessor's witnesses against the outgoing minimum, with neither the convictor nor the rival supplying the bound or that roster; no validator does this yet ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)). The entitlement policy verifies the reservation. The checkpoint requires +1 under each distinct policy, with the conviction kind, its relying script and the spent input reference. The custody history binds the decoded read for the indexed convicted output to the actual spend's input, script and mint. |
 | Commitment opening and reveal | The opener submits the marker, bounded opening interval, deposit and commitment. The commitment program checks the opening. The revealer supplies the opening data and nonce, signs and presents the commitment input, and the conviction transaction checks the applicable window and bindings. An expired commitment is spent by the sweeper. |
 | Application deployment and public transaction views | The deployer publishes the release, seed and configuration. The controller, folder or returner submits its own funding and transaction. The ledger supplies spent and referenced outputs, validity bounds, mint, fee, donation and signatures to the validators. For the fold income result, the folder's ordinary input and output destinations must actually satisfy the named routing hypotheses. |
 | Consumer context, interpretation and environment | At a consuming transaction the relying contract fixes the network, release, registry seed, AID and checkpoint credential, derives the asset and checks the reference output and decoded datum. For an independent read there is no transaction. The reader must authenticate the expected deployment, resolve its chain view and apply its own freshness requirement. |
@@ -97,7 +97,11 @@ establishment’s commitments. An interaction can be the immediate predecessor.
 
 The chain checks signatures against the pre-committed next keys and their
 threshold, the rotation’s own signing threshold, and receipts against the
-resulting witness set and threshold. The signatures and receipts cover the
+resulting witness set and threshold, and, for an advance in a registry with a
+fault bound, against the outgoing minimum of the preceding set. The same
+minimum of a rival is a duty of the conviction policy that no validator
+discharges yet: the checkpoint validator judges a rival without the registry's
+bound ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)). The signatures and receipts cover the
 signed value of `p`. An honest witness running keripy checks the link against
 its log before issuing a receipt. That external check stands in for the missing
 on-chain check only if the required receipts include such a witness. With a
@@ -223,7 +227,13 @@ named input to recover its native position. With the public registry history
 and the observed carrier history, `booking_receipt_provenance` identifies both
 the producing conviction and its authenticated live writer. The economic entry stores the input reference, identifier, epoch and sequence.
 
-At the checkpoint spend, the conviction mint reads the rival and the carried predecessor.
+In the model, at the checkpoint spend, the conviction mint reads the rival and the carried predecessor.
+The local, the claimed and suspended, and the registry machine take the spent
+tip as it is given: its bound and its earlier roster are compared with the
+registry's record by the system machine only.
+For the outgoing minimum the conviction mint is also meant to read the
+predecessor's witnesses and the registry's bound, which it does not do yet
+([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
 The ledger assigns the transaction and index of its convicted output.
 `Env.convictionSpend` represents these reads together. The system retains
 the record as history, and the carrier path checks the index and creating

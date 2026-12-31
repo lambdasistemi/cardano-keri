@@ -39,7 +39,7 @@ sequenceDiagram
 
 !!! success "Under the accepted design, the `Close` row goes empty"
     There is no close: the design has no owner exit, no parking and no
-    revival, so the current keys cannot end the identity. A duplicity proof, revealed under a commitment opened beforehand, leaves
+    revival, so the current keys cannot end the identity by leaving. Nor by a second version of the last rotation, in a registry with a witness fault bound: see [why a duplicity may not convict](trust-model.md#why-a-duplicity-may-not-convict). The released contracts do not apply this rule yet; it comes with [#573](https://github.com/lambdasistemi/cardano-keri/issues/573), for registries created after that. A duplicity proof, revealed under a commitment opened beforehand, leaves
   the checkpoint convicted; the registry fold of its termination makes the key terminal. Deposit is the unfreeze. That intent is signed by the
     keys of the epoch the rotation opens. A thief
     holding only the current keys is left with exactly one Cardano
@@ -213,12 +213,59 @@ size of that bond is a deployment parameter and an economic call.
 
 ### When the fork is real, not merely suspected
 
-In the model, if two witnessed rotations of different content exist at one sequence, both valid against the same previous commitments and each with the receipts of its own derived witnesses, that is not a suspicion, it is duplicity. Presented against the live checkpoint whose key state they accuse, together with an open commitment that names this identifier, deployment, key state, evidence and payee and is still inside its slot window, the chain can establish the checkpoint’s conviction conditions. The prior-link limit above still applies to both rotations. The checkpoint is then convicted and the commitment's payee takes `D_reg`; the booking of the termination and the fold that consumes its request then make the key terminal. See
+In the model, if two witnessed rotations of different content exist at one sequence, both valid against the same previous commitments and each with the receipts of its own derived witnesses, that is not a suspicion, it is duplicity. In a registry with a witness fault bound it convicts only if the second rotation also has receipts from the outgoing minimum of the witnesses in place before it. Presented against the live checkpoint whose key state they accuse, together with an open commitment that names this identifier, deployment, key state, evidence and payee and is still inside its slot window, the chain can establish the checkpoint’s conviction conditions. The prior-link limit above still applies to both rotations. The checkpoint is then convicted and the commitment's payee takes `D_reg`; the booking of the termination and the fold that consumes its request then make the key terminal. See
 [Identity operations](../architecture/identity-ops.md).
 
 The distinction from the poison is exact and worth keeping: a controller
 *declaration* is epoch-local, because the controller can be superseded; a conviction cannot, and the consuming fold that follows it makes the key terminal. Reading that
 conviction as a KERI verdict depends on the two rotations having valid prior links.
+
+## The key for your next rotation is stolen
+
+The rest of this page is about the current keys. This section is about the other case, for an identifier
+with one signing key: a thief holds the key your identifier committed as next. With several keys a thief
+needs enough of the committed ones, and which keys sign for you afterwards depends on the ones your rotation
+installs; the steps are written for one key. The thief can present a rotation on your checkpoint and claim that
+it lacks its receipts. Seven days after the claim opens anyone may settle it, which suspends the checkpoint;
+until somebody settles, before or after those seven days, a confirmed rotation still answers it
+([freshness of a checkpoint](checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it)). A claim
+closes the checkpoint's keys; content anchored in your log stays accepted under the ordinary conditions until
+a settlement. In every step below, each rotation commits a new key that was never used or committed before: a
+key used again is not retired by the next advance, and a claim can be opened on it again.
+
+1. **You have not rotated in KERI yet.** If you know the key is stolen, rotate at once: the rotation that
+   enough of your witnesses confirm is the one that counts, and an honest witness confirms only the first it
+   sees. A thief who gets there first simply takes over,
+   with a rotation of their own that your witnesses have every reason to confirm, and no rule on Cardano
+   helps.
+2. **A false claim is already open.**
+    - Collect the confirmations of your own rotation before anything else, from enough of the former
+      witnesses and from the new roster: without them you cannot answer the claim with it.
+    - If there is time, prepare a second rotation in KERI and its confirmations while consumers refuse the
+      checkpoint's keys, so the thief cannot sign for you there. Then send the first advance and after it the
+      second. The first refutes the claim, the second retires the stolen key; each needs its own
+      confirmations.
+    - If the claim can already be settled, or soon can, send the first at once, and the second as soon
+      as it is confirmed.
+    - After the first advance the checkpoint's keys count again under the ordinary conditions, the waiting
+      time after a registration included, and the stolen key is then the current one. Anyone can send your
+      first advance as soon as its confirmations are public, the thief too: a reason to have the second one
+      ready, not a reason to wait.
+    - What is left of the claimant's stake goes to the address named in the transaction, not to whoever
+      submits it.
+3. **You have rotated, your witnesses confirmed it and no claim is open.** Advance the checkpoint now. After
+   that the stolen key can neither advance the checkpoint nor open a claim on it. It is, however, the key you
+   now sign with: rotate again in KERI and advance again, so that it stops signing for you.
+4. **A claim has settled unanswered.** The checkpoint is suspended.
+    - Settled on your own rotation: it can be lifted once that rotation has its confirmations, by whoever
+      shows them and posts the freeze bond again.
+    - Settled on a forged one: your rotation never lifts it. It stays suspended for good, unless the forged
+      rotation is itself confirmed or the checkpoint is convicted.
+
+!!! warning "Registries created before #997"
+    The answer above holds once [#997](https://github.com/lambdasistemi/cardano-keri/issues/997) is delivered,
+    for registries created after that. In a registry created earlier, a claim on a forged rotation numbered
+    like your own rotation, or lower, cannot be refuted by you at all.
 
 ## Related pages
 

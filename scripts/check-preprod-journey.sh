@@ -19,8 +19,12 @@
 #   passcode         no line, continued lines joined, gives a passcode or a passphrase a value
 #   step             the shell blocks have a command for each step: create a wallet, print its address, register, fold, return, read the status,
 #                    advance, deploy
+#   wallet           the shell blocks create controller.vault and folder.vault, and every vault a command names
 #   no-command       the page has a ckeri command at all
 # After the page, the controls: copies of it that are each wrong in one way, each of which must be refused by its own rule and by no other.
+#
+# The reader of commands is not a shell. It finds `ckeri` written as a word: plain, quoted as a whole ("ckeri", 'ckeri') or at the end of a path. It does
+# not see a command held in a quoted string (bash -c '…'), one reached through a variable, an alias or a function, or the word broken up by quotes.
 #
 # The packages are fetched from the release's download addresses (no API, so no request limit) and run in containers without a network.
 set -uo pipefail
@@ -83,7 +87,7 @@ other_fences() {
 # the prose and tables ("named"). `ckeri` counts anywhere in a command line, also behind a path
 # shellcheck disable=SC2016 # the backticks are the page's
 ckeri_commands() {
-  command_lines "$1" | sed -E 's/(&&|\|\||;|\|)/\n/g' |
+  command_lines "$1" | sed -E -e "s/(^|[ \t(=])([\"'])ckeri\2([ \t]|$)/\1ckeri\3/g" -e 's/(&&|\|\||;|\|)/\n/g' |
     awk 'match($0, /(^|[ \t(=`])ckeri([ \t]|$)|\/ckeri"?[ \t]/) {
       rest = substr($0, RSTART); sub(/^[^c]*ckeri"?/, "ckeri", rest)
       if (match($0, /(^|[ \t(=`])ckeri([ \t]|$)/) == 0) { rest = substr($0, index($0, "/ckeri") + 1); sub(/^ckeri"?/, "ckeri", rest) }
@@ -229,13 +233,17 @@ check_page() { # check_page PAGE: the failures of one page, rule names left in $
   fi
 
   # the commands
-  local kind command line path help flag count=0 ran=0 seen=$'\n'
+  local kind command line path help flag count=0 ran=0 seen=$'\n' vault created=$'\n' named=$'\n'
   while IFS=$'\t' read -r kind command line; do
     [[ -n $kind ]] || continue
     count=$((count + 1))
     path=$(command_path "$command")
     # the steps are read from the page, whether or not a program could be installed
     [[ $kind != run ]] || seen+="$path"$'\n'
+    if [[ $kind == run ]]; then
+      vault=$(grep -oE -- '--(out|signing-key-vault)(=|[[:space:]]+)[^[:space:]]+' <<<"$command" | sed -E 's/^--[a-z-]+(=|[[:space:]]+)//' | tr -d "\"'")
+      if [[ -n $vault && $path == 'wallet create' ]]; then created+="$vault"$'\n'; elif [[ -n $vault && $command == *--signing-key-vault* ]]; then named+="$vault"$'\n'; fi
+    fi
     [[ -n $program ]] || continue
     # shellcheck disable=SC2086 # the command words are separate arguments
     help=$(docker exec "$program" ckeri $path --help 2>&1)
@@ -264,6 +272,9 @@ check_page() { # check_page PAGE: the failures of one page, rule names left in $
     for step in "wallet create" "wallet address" "registry register" "registry fold" "registry return" "status" "registry advance" "registry deploy"; do
       [[ $seen == *$'\n'"$step"$'\n'* ]] || fail step "no shell block has a command for this step: ckeri $step"
     done
+    while read -r vault; do
+      [[ $created == *$'\n'"$vault"$'\n'* ]] || fail wallet "no shell block creates $vault"
+    done < <({ printf 'controller.vault\nfolder.vault\n'; grep . <<<"$named"; } | sort -u)
   fi
   echo "ckeri commands of the page: $count found, $ran run to their refusal"
 
@@ -340,6 +351,9 @@ control "a command behind a variable setting" command append_block 'SINGULAR_CON
 control "a page without its advance" step edit '/^ckeri registry advance /d'
 control "a passcode flag split over two lines" passcode append_block $'kli incept --name alice --alias alice --pass\\\ncode 0123456789abcdefghijk'
 control "a page that does not say where to read" settings edit '/CWT_KOIOS_URL=|^koios-url: /d'
+control "a page without the folder's wallet" wallet edit '/^ckeri wallet create --out folder\.vault/d'
+control "a vault no block creates" wallet append_block 'ckeri wallet address --signing-key-vault third.vault --network-magic 1'
+control "a command with its name in quotes" command append_block '"ckeri" registry use --state-token aa.bb'
 # shellcheck disable=SC2016 # the backticks are the page's
 control "no command at all" no-command edit '/^ckeri /d; s/`ckeri [^`]*`/`the program`/g'
 

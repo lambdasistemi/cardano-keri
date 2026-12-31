@@ -240,8 +240,10 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Advance
     Cardano.KERI.Deployment.Registry.Attestation
     Cardano.KERI.Deployment.Registry.Chain
+    Cardano.KERI.Deployment.Registry.ClaimRule
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
+    Cardano.KERI.Deployment.Registry.Lift
     Cardano.KERI.Deployment.Registry.Paid
     Cardano.KERI.Deployment.Registry.Rebuild
     Cardano.KERI.Deployment.Registry.Register
@@ -584,6 +586,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
     Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryChunkCertificateSpec
+    Cardano.KERI.Deployment.RegistryClaimRuleSpec
     Cardano.KERI.Deployment.RegistryClaimValueTraceSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
@@ -603,6 +606,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryLedgerCommandSpec
     Cardano.KERI.Deployment.RegistryLedgerRefusalSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
+    Cardano.KERI.Deployment.RegistryLiftSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec
     Cardano.KERI.Deployment.RegistryProtectedRefutationSpec

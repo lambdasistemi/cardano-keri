@@ -12,6 +12,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
     advanceAttested,
     advanceAttestedUntil,
     refuteEarlierAttested,
+    refuteEarlierAttestedUntil,
     freezeAttested,
     suspendAttested,
     settleAttested,
@@ -194,6 +195,18 @@ refuteEarlierAttested ::
     Either RegistryTransactionError BuiltTransaction
 refuteEarlierAttested parameters deployment references payer move bond =
     checkpointMove Nothing parameters deployment references payer move (MoveRefuteEarlier bond)
+
+refuteEarlierAttestedUntil ::
+    Maybe SlotNo ->
+    PParams ConwayEra ->
+    RegistryDeployment ->
+    AttestedReferences ->
+    Payer ->
+    CheckpointMove ->
+    BondOption ->
+    Budgets ->
+    Either RegistryTransactionError BuiltTransaction
+refuteEarlierAttestedUntil _ = refuteEarlierAttested
 
 {- | A freeze of a checkpoint of the attested generation: the same, with the bond to the hunter at the second
 output and the frozen successor at the first.

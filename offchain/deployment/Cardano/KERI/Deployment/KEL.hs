@@ -16,6 +16,8 @@ module Cardano.KERI.Deployment.KEL (
     renderRotationRefusal,
     rotationOverWriter,
     jointRotationOverWriter,
+    RotationSought (..),
+    soughtRotationOverWriter,
     replayJointWriter,
     replayJointExport,
     witnessedInception,
@@ -430,6 +432,8 @@ data RotationRefusal
       WriterDoesNotProject !Integer
     | -- | the export holds no rotation later than the live checkpoint's
       NoLaterRotation !Integer
+    | -- | the export holds no later rotation of the native sequence and digest asked for
+      SoughtRotationAbsent !Integer
     | -- | the rotation's native sequence is not later than the live checkpoint's
       RotationNotLater !Integer !Integer
     | -- | the verified signers do not satisfy the live checkpoint's next threshold over its commitments
@@ -464,6 +468,7 @@ renderRotationRefusal = \case
             <> show sn
             <> " and key state"
     NoLaterRotation sn -> "no-later-rotation: the export holds no rotation later than the live checkpoint's native sequence " <> show sn
+    SoughtRotationAbsent sn -> "rotation-absent: the export holds no rotation of native sequence " <> show sn <> " with the digest asked for"
     RotationNotLater live signed -> "rotation-not-later: the rotation is of native sequence " <> show signed <> ", the live checkpoint's is " <> show live
     PriorQuorumUnsatisfied ->
         "next-key-commitment: the keys that signed do not satisfy the live checkpoint's next-key threshold over its commitments"
@@ -623,6 +628,17 @@ jointRotationOverWriter bound live writer bytes = do
     event <- plannedEvent live stream result
     (_, receipts) <- jointStep bound live event
     pure result{rotationOutgoingReceipts = receipts}
+
+-- | Which rotation of an export is read over a checkpoint.
+data RotationSought
+    = -- | the first of a later native sequence than the checkpoint's: what an advance moves it by
+      FirstLater
+    | -- | the one of this native sequence whose event bytes have this BLAKE2b-256 digest, as a checkpoint records it
+      TheEvent !Integer !ByteString
+    deriving stock (Eq, Show)
+
+soughtRotationOverWriter :: Maybe Natural -> RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
+soughtRotationOverWriter bound _ = maybe rotationOverWriter jointRotationOverWriter bound
 
 -- | The event of a planned rotation, in the export it was planned from, with everything attached to it there.
 plannedEvent :: KeyStateView -> [StreamEvent] -> RotationExport -> Either RotationRefusal StreamEvent

@@ -5,7 +5,8 @@
     controller's deposit rotation that unfreezes and a top-up of the pool, each as
     one transaction, and they run on a local test chain. It also accepts a claim
     that a later rotation lacks its receipts, which it does not check; if nobody
-    refutes it, its settlement pays the claimant the freeze bond ([suspend a
+    refutes it, it can be settled, and the settlement pays the claimant the
+    freeze bond ([suspend a
     checkpoint](../what-it-does.md#suspend-a-checkpoint)). `ckeri` has no command
     that builds any of these, no hunter service exists, and none of them has a
     record on preprod. The rest of this page is the plan for that role: see

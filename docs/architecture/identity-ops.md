@@ -56,7 +56,7 @@ funds — are value, not fields. The version 2 datum is written by the validator
 | Close | Current controllers burn the token and take the refund | **Gone.** There is no owner exit: a checkpoint is alive until it is convicted |
 | Freeze | Moves a lagging checkpoint to ARMED for the response window | With a short pool, a successful freeze pays `B` to the address named in the action. The datum sets only its frozen bit to true and keeps the old keys. |
 | ClaimFreeze / thaw | Pays the recorded hunter after the deadline; thaw re-posts `B` | **Gone.** A freeze takes `B` at once: no response window and no thaw |
-| Claim, settlement, refutation, lift | — | New: a claim asserts that a later rotation lacks its receipts, which the contract does not check; it is refuted, or it settles and suspends the checkpoint until a lift. [Suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint) |
+| Claim, settlement, refutation, lift | — | New: a claim asserts that a later rotation lacks its receipts, which the contract does not check; it is refuted, or it is settled, which suspends the checkpoint until a lift. [Suspend a checkpoint](../what-it-does.md#suspend-a-checkpoint) |
 | Convict | Burns the token on a witnessed irreconcilable fork | A conviction leaves the checkpoint convicted and pays `D_reg` to the eligible commitment’s payee. After termination booking, the consuming registry fold burns the token and makes the AID's key terminal. |
 | Poison | — | In the model only: the current quorum declares the epoch compromised. No validator of the release implements it |
 | Top-up | — | New: anyone adds at least one premium to the pool, once between two rotations. No signature. The only datum change is the top-up mark |

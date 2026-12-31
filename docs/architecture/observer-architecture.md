@@ -97,7 +97,7 @@ against the named old state and unique successor.
 ## Registration's premint fact token
 
 This section describes the **shipped V1 flow**. The
-[Registration in 0.7.0](overview.md#registration-in-070) shows, in the model, the
+[Registration in the release](overview.md#registration-in-the-release) shows, in the model, the
 inception evidence when the registration is booked, leaving registry absence and
 checkpoint creation at the registration fold. The existing hash-proof token
 below is not that full inception evidence.

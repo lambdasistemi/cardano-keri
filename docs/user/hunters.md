@@ -24,7 +24,8 @@ KERI's vocabulary Hal is a
 receipts he waits for are the ones KERI's
 [witnessing policy](https://trustoverip.github.io/kswg-keri-specification/#witnessing-policy) requires.
 
-When the pool cannot cover `P`, he freezes her instead. He presents the
+When the pool cannot cover `P`, and no claim is open or settled on her
+checkpoint, he freezes her instead. He presents the
 later rotation as evidence, exactly as the log exports it, and takes the freeze
 bond `B` (what a hunter takes when the pool cannot pay). The datum keeps its old
 keys and sequence number; only the frozen flag is set, and the checkpoint then

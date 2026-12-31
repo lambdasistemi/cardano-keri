@@ -69,7 +69,7 @@ The owner keeps three separate sums in the checkpoint, and only two of them go t
 Cardano:
 
 - if the pool covers the premium, it lands the rotation and names the payee of `P`;
-- if the pool is short and the checkpoint is neither frozen nor poisoned, it can **freeze** the checkpoint on its old keys with a later witnessed rotation and a freeze attestation for the spent checkpoint. The freeze sets only the frozen bit in the datum and pays `B` to the payee it names. The checkpoint stays frozen until a depositing rotation restores the bond. A rotation with a short pool still lands, unpaid.
+- if the pool is short and the checkpoint is neither frozen nor poisoned, with no claim open or settled on it, it can **freeze** the checkpoint on its old keys with a later witnessed rotation and a freeze attestation for the spent checkpoint. The freeze sets only the frozen bit in the datum and pays `B` to the payee it names. The checkpoint stays frozen until a depositing rotation restores the bond. A rotation with a short pool still lands, unpaid.
 
 The freeze is therefore not a punishment for lag. It is what makes a
 non-paying owner come back, and it is bounded by two things the owner

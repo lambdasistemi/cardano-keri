@@ -110,8 +110,8 @@ another rule than the model's
 - **Freshness is visible.** The checkpoint says when it was booked, and its
   output shows what its pool (the owner's advance funds) holds; a consumer refuses
   anything younger than the juvenility window `W`, the age a checkpoint must
-  reach before a consumer trusts it; and an identity whose pool has run dry
-  can be frozen by a hunter (anyone paid to land rotations, or to freeze a
+  reach before a consumer trusts it; and an identity whose pool has run dry,
+  with no claim open or settled on it, can be frozen by a hunter (anyone paid to land rotations, or to freeze a
   checkpoint that can no longer pay for one) rather than quietly drifting
   behind its KEL.
 - **It is consumable without an oracle.** The key state is in an inline datum.
@@ -122,7 +122,8 @@ another rule than the model's
   rotation goes to the payee its submitter names, the freeze bond to the payee
   of a freeze or to the claimant of a settled claim, and the conviction bond to
   the convictor. What a conviction leaves goes to the refund address chosen by
-  whoever paid the registration, and no step changes that address. A relayer
+  whoever paid the registration, and no step changes that address; the stake of
+  a claim still open is not part of it and goes back to the claimant. A relayer
   landing the owner's public rotation cannot unfreeze her and takes no more of
   her money than the premium. When that rotation also refutes a claim, the
   relayer takes a share of the claimant's stake too, and the rest goes to the

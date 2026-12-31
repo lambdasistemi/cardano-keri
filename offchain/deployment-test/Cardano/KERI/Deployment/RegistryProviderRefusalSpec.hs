@@ -23,16 +23,18 @@ module Cardano.KERI.Deployment.RegistryProviderRefusalSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.Deployment.KelFixtures (Made (..))
 import Cardano.KERI.Deployment.RecordedHistory (recordedSession)
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationReadSettings (..), runAttestationReadWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter, resolverOverAccess)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployWith)
-import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), renderRegisterFailure, runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), providerDerivationAccess)
+import Cardano.KERI.Deployment.Registry.FoldNamed (NamedFoldStop (..))
+import Cardano.KERI.Deployment.Registry.Register (RegisterFailure (..))
 import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), failureWords, providerOutage)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
 import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), readerOver)
@@ -502,6 +504,42 @@ spec = describe "a provider that refuses a read before anything is submitted end
             failureWords (toException (ProviderReadFailed unreachable)) `shouldBe` librarySaid "connection refused"
             failureWords (toException (ProviderReadFailed (NetworkTimeRefusal (TimeSourceMismatch "down\nstatus: ok"))))
                 `shouldBe` ("the network time was refused: the time data cannot be used: " <> librarySaid "down\\nstatus: ok")
+        -- the words of another party that say what a report of ours would reword
+        let sentinel = "the node refused the request, refused by the ledger"
+            backend = BackendReadFailure (T.pack sentinel)
+            unusable = NetworkTimeRefusal (InvalidEraHistory (T.pack sentinel))
+            asWritten ran = do
+                saidIn (librarySaid sentinel) ran
+                filter (`elem` ("\xE000\xE001" :: String)) (ranSaid ran <> ranOut ran <> ranErr ran) `shouldBe` ""
+            foldOver failure = do
+                world <- newWorld 1_000
+                flip ranWith world $ \setup -> do
+                    let script _ use = use (Provided (runtimeOf noFaults world) (unreadableProvider failure)) walletAddress
+                    withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) (setupFold setup)))
+        forM_ ("advance" : writeOperations) $ \operation ->
+            it (operation <> " at the write: a backend's text naming a node and a ledger comes out as it was written") $ do
+                fired <- newIORef False
+                ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed backend)))
+                readIORef fired `shouldReturn` True
+                asWritten ran
+        it "fold, a session not given by the backend: its text comes out as it was written" $
+            foldOver (AcquisitionReadFailure backend) >>= asWritten
+        it "fold, a session not given for time data: the library's text comes out as it was written" $
+            foldOver (AcquisitionReadFailure unusable) >>= asWritten
+        it "fold at the write, a read refused for time data: the library's text comes out as it was written" $ do
+            fired <- newIORef False
+            ran <- atWrite "fold" (refusingAny fired (toException (ProviderReadFailed unusable)))
+            readIORef fired `shouldReturn` True
+            asWritten ran
+        it "fold, what Singular's refusal and its skipped holders carry is not reworded" $ do
+            let said = renderNamedStop (NamedFoldRefused sentinel (Just ([(anOutput, sentinel)], 0)))
+            filter (sentinel `isInfixOf`) said `shouldSatisfy` ((== 2) . length)
+            concatMap (filter (`elem` ("\xE000\xE001" :: String))) said `shouldBe` ""
+        it "register, the advice about the wallet does not reword what the refusal before it quotes" $ do
+            let said = renderRegisterFailure (RegisterWalletAdvice (RegisterTransaction (EvaluationFailed sentinel)) (Left (NodeFailed sentinel)))
+            said `shouldSatisfy` any (("the local evaluation refused the booking: " <> sentinel) `isInfixOf`)
+            said `shouldSatisfy` any (("what would be enough could not be read: " <> sentinel) `isInfixOf`)
+            concatMap (filter (`elem` ("\xE000\xE001" :: String))) said `shouldBe` ""
         it "fold at the write: a tip time that disagrees with the network time held" $ do
             fired <- newIORef False
             ran <- atWrite "fold" (refusingAny fired (toException (TipTimeDisagrees 5_000 7_000)))

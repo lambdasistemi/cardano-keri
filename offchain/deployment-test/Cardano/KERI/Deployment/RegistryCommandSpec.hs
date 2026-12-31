@@ -20,11 +20,12 @@ import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Common qualified as Common
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), readRegistryLine, registrySettingsOf)
 import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..), runRegistryUse)
 import Cardano.KERI.Deployment.Registry.Deploy
-import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Files (FilesError (..), decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand)
 import Cardano.KERI.Deployment.RegistryDeploySpec (
@@ -312,6 +313,14 @@ spec = describe "#351 ckeri registry deploy" $ do
                     let folder = scratch </> "folder"
                     createDirectory folder
                     refusedIn scratch ["--release-identity-out", folder] ("files: " <> folder <> " is not a file, so nothing can be written there")
+        it "keeps a file name holding a line break on the line of every refusal that names it" $ do
+            let path = "one\nstatus: ok\ESC[2J"
+                failures = [FileExists path, DirectoryNotWritable path, NotAFile path, SameDestination path, FileIo path ("openFile: " <> path)]
+            forM_ [renderFilesError, Common.renderFilesError] $ \worded ->
+                forM_ failures $ \failure -> do
+                    let said = worded failure
+                    said `shouldSatisfy` ("one\\nstatus: ok\\ESC[2J" `isInfixOf`)
+                    filter (`elem` ("\n\ESC\xE000\xE001" :: String)) said `shouldBe` ""
         it "refuses a file that is asked for and already there, naming it, before it asks the node anything" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \scratch -> do

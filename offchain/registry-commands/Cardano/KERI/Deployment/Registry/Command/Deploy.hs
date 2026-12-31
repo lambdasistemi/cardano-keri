@@ -25,6 +25,7 @@ module Cardano.KERI.Deployment.Registry.Command.Deploy (
     runRegistryDeployWith,
     renderStep,
     renderFailure,
+    renderFilesError,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)

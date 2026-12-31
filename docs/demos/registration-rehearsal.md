@@ -2,7 +2,8 @@
 
 !!! note "History"
     This page is a record of an earlier design or deployment, kept as it was written.
-    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+    It is not a description of the released system:
+    [What the release does](../what-it-does.md) says what exists today.
 
 **Who this is for.** Anyone who wants to see, before the public play, what registering a KERI identifier on Cardano is like for a person who knows KERI but does not know Cardano: what they are told, what they type, what each command prints and which requests the registry refuses.
 
@@ -85,6 +86,9 @@ checkpoint: none (no output holds the active token of this identifier)
 ```
 
 The read exited with code 0. They now knew what the registry showed before they spent anything.
+
+!!! note "How to read that line now"
+    The line says that no output holds the identifier's token. In this rehearsal the identifier had not been registered, but the line alone does not show that: a key the registry has closed for good gets the same line and exit 0. The read of release 0.15.0 and earlier prints nothing that tells the two apart; a later version also prints a `status:` line that does.
 
 ### Which one comes first?
 
@@ -355,6 +359,9 @@ Every turn of the conversation, in order, as it was written. Each block opens to
     ```
 
     I expect `checkpoint: none (no output holds the active token of this identifier)` and exit 0. That means the provider and the registry answer and your identifier is not registered yet. Copy mistakes to look for: `koios-network-not-pinned` means the network-time flag is missing, `missing --state-token` means that flag is missing, and a refusal naming the blueprint means the wrong path.
+
+!!! note "Reading turn 8 now"
+    `checkpoint: none` and exit 0 do not by themselves mean "not registered yet". A key the registry has closed for good answers the same. The read of release 0.15.0 and earlier prints nothing that tells the two apart; a later version also prints a `status:` line that does.
 
 ??? note "Turn 9: the person"
 

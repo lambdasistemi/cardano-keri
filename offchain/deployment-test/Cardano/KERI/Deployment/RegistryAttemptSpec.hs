@@ -132,6 +132,8 @@ spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinut
                 -- the premint is the first transaction: a stop before it settled has landed nothing of it, a stop after it has
                 let (premints, stop) = case failure of
                         RegisterTransaction failed -> (0, Just failed)
+                        RegisterWithHeldProof _ failed -> (0, Just failed)
+                        RegisterHeldSpent{} -> (0, Nothing)
                         RegisterBookingForeseen failed -> (0, Just failed)
                         RegisterAfterPremint _ _ failed -> (1, Just failed)
                         RegisterRefused _ -> (0, Nothing)

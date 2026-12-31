@@ -16,6 +16,12 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     ProviderUnreadable (..),
     providerDown,
     providerOutage,
+    readWords,
+    historyWords,
+    historyWordsWith,
+    quotedText,
+    acquireWords,
+    spelledOutput,
     sessionReads,
     overlayReads,
     Acquire,
@@ -25,6 +31,7 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
@@ -32,7 +39,7 @@ import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams)
-import Cardano.Ledger.TxIn (TxIn (..))
+import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Control.Exception (Exception, SomeException, fromException, throwIO)
@@ -43,12 +50,13 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.Registry.ChainedView (StagedTransaction (..), chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), Network (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
 import Singular.Registry.LocalEvaluation (EvaluationFailure)
-import Singular.Registry.NetworkTime (NetworkTimeFailure)
+import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import Singular.Registry.SessionServices (ServiceFailure (..), evaluateTx, observedHorizon, slotStart)
 
 -- | The reads of a runtime over a session.
@@ -95,7 +103,7 @@ instance Show ProviderUnreadable where
 instance Exception ProviderUnreadable
 
 {- | Whether the failure of a call is the provider being unreachable, failing at its backend or unable to give the session asked for, and the words that say it: Singular's own backend failure of a read, of
-the acquisition of a session or of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. A provider that refuses a read as unavailable is down; what the service said is withheld, so it is said as it is shown: without it. Every other failure of a call, the chain's own
+the acquisition of a session or of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. A provider that gives a read as unavailable is down, and the words are 'readWords': what the failure may be, without what the service said. Every other failure of a call, the chain's own
 answers among them (an output that is not there, a conflicting output, a time that disagrees), is not the provider being down. The acquisition of a session that fails
 because the network differs from the one asked for, or because the provider does not support the point asked for, is the provider not giving the session: it is down
 for the command that asked, whatever the reason.
@@ -117,12 +125,80 @@ providerOutage failure
     said = Just (show failure)
     backendRead = \case
         BackendReadFailure _ -> said
-        ProviderUnavailable _ -> said
+        unanswered@ProviderUnavailable{} -> Just (readWords unanswered)
         _ -> Nothing
     backendAcquire = \case
         AcquisitionReadFailure read' -> backendRead read'
         WrongNetwork{} -> said
         PointNotSupported{} -> said
+
+{- | What a failed read says. The words a service sent are kept out where the failure keeps them out. A read the provider gives as unavailable may be one it did not answer, one
+it failed or one it refused, a key or a limit among the causes: which of these it was is not given, so all are said and none as what happened.
+-}
+readWords :: ReadFailure -> String
+readWords = \case
+    BackendReadFailure why -> T.unpack why
+    ProviderUnavailable kept ->
+        "the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: \
+        \check the address, the key and the service; anything it said is "
+            <> show kept
+    ReleasedSession _ -> "the session of the provider ended"
+    MissingOutput ref -> "the provider shows no output " <> spelledOutput ref
+    ConflictingOutput ref -> "the provider shows conflicting outputs for " <> spelledOutput ref
+    NetworkTimeRefusal why -> "the network time was refused: " <> timeWords why
+  where
+    timeWords = \case
+        UnknownTimeNetwork magic -> "no time data is held for network magic " <> show magic
+        WrongTimeNetwork{} -> "the time data is of another network"
+        TimeSourceMismatch why -> unusable (T.unpack why)
+        InvalidTimeGenesis why -> unusable (T.unpack why)
+        InvalidEraHistory why -> unusable (T.unpack why)
+        MissingTimeHorizon -> unusable "it gives no end of what it covers"
+        TimePastHorizon{} -> outside
+        SlotPastHorizon{} -> outside
+        TimeBeforeHistory{} -> outside
+        EraBeyondPinned{} -> outside
+        WindowPastLedgerHorizon{} -> noTimeLeft
+        WindowTooShort{} -> noTimeLeft
+        HorizonWaitTimedOut{} -> "the chain's time does not reach far enough yet"
+    unusable why = "the time data cannot be used: " <> why
+    outside = "what was asked is outside what the time data covers"
+    noTimeLeft = "no usable time is left between the chain's present and the end of what was asked"
+
+{- | What a failed read of a history says to a command that reads. A text the provider's library wrote about a read, about its walk or about a
+transaction is the only trace of what went wrong, so it is kept: it follows a sentence that is complete without it, quoted by 'quotedText'.
+A failure of the provider's backend inside a history is always such a text, and whether the provider refused or was down is not said.
+-}
+historyWords :: HistoryFailure -> String
+historyWords = historyWordsWith $ \case
+    BackendReadFailure why -> "the history could not be read; " <> quotedText why
+    failure -> readWords failure
+
+-- | 'historyWords' with the words of a read that failed inside the history as given.
+historyWordsWith :: (ReadFailure -> String) -> HistoryFailure -> String
+historyWordsWith ofRead = \case
+    HistoryReadFailure failure -> ofRead failure
+    HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it; " <> quotedText why
+    HistoryTransactionUnavailable txId -> "the provider does not supply the transaction " <> named txId
+    HistoryWalkRefused why -> "the walk of the token's history was refused; " <> quotedText why
+  where
+    named :: TxId -> String
+    named = T.unpack . renderTransactionId
+
+-- | A text the provider's library wrote, quoted and announced as the history reader's.
+quotedText :: T.Text -> String
+quotedText text = "the history reader said: \"" <> T.unpack text <> "\""
+
+-- | What a session that was not acquired says.
+acquireWords :: AcquireFailure -> String
+acquireWords = \case
+    AcquisitionReadFailure failure -> readWords failure
+    WrongNetwork (Network served') (Network asked) -> "it serves network " <> show served' <> ", not " <> show asked
+    PointNotSupported _ -> "it does not serve the point asked for"
+
+-- | An output as a person reads it: the transaction id, @#@ and the output's index.
+spelledOutput :: TxIn -> String
+spelledOutput (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
 -- | Whether the failure of a call is the provider being down: 'providerOutage' says it.
 providerDown :: SomeException -> Bool

@@ -12,7 +12,7 @@ flowchart LR
     D --> E[The reader sees the new keys under the same identifier]
 ```
 
-[What 0.7.0 does](what-it-does.md) describes the release: the commands, how a registry is created, how an identifier is registered and rotated, the life of a checkpoint and the limits. This code is not for mainnet.
+[What the release does](what-it-does.md) describes the release: the commands, how a registry is created, how an identifier is registered and rotated, the life of a checkpoint and the limits. This code is not for mainnet.
 
 ## How these pages are organised
 
@@ -20,9 +20,9 @@ flowchart LR
 | --- | --- |
 | Use it | Guides for the commands of the release: deploy a registry, register, fold, return, advance and read. |
 | How it works | The registry, the checkpoint, the trust model and the scripts of this release. Where a page also records version 1 or describes the model beyond the release, the section says so. |
-| Model reference | The Lean model's offered operations and the two simulations, which play the model's transitions, including some that 0.7.0 does not implement. |
+| Model reference | The Lean model's offered operations and the two simulations, which play the model's transitions, including some that the release does not implement. |
 | Background | Primers on KERI, ACDC and the financial vocabulary, and why Cardano. |
-| Plans | Work that 0.7.0 does not do: credentials, hunters, poison, the planned preprod demonstrations. Every page carries a **Plan** note. |
+| Plans | Work that the release does not do: credentials, hunters, poison, the planned preprod demonstrations. Every page carries a **Plan** note. |
 | History | Records of earlier designs and deployments, kept as written. Every page carries a **History** note. |
 
 Start with the [KERI primer](keri-primer.md) for pre-rotation and the [consumer checklist](user/consumer-checklist.md) for accepting a checkpoint.

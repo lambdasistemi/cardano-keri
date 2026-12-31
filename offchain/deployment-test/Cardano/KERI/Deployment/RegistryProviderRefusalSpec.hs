@@ -30,7 +30,7 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..),
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), providerDerivationAccess)
-import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..))
+import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), providerOutage)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
 import Cardano.KERI.Deployment.RegistryBookingChain hiding (Call)
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
@@ -38,7 +38,7 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands, commandsRunning, ranSaid)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider, withheldSentence)
 import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.BaseTypes (TxIx (..))
@@ -58,7 +58,7 @@ import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.Evidence (NoWitness)
-import Singular.Registry.LedgerProvider (AcquireFailure (..), ChainPoint (..), LedgerProvider, Network (..), ReadFailure (..), Session (..), WithheldText (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), ChainPoint (..), HistoryFailure (..), LedgerProvider, Network (..), ReadFailure (..), Session (..), WithheldText (..))
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -67,10 +67,6 @@ import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.IO (closeFd, dup, dupTo, fdToHandle, stdOutput)
 import System.Posix.Terminal (openPseudoTerminal)
 import Test.Hspec
-
--- | What a person reads in place of what the service said, when a provider refuses a read as unavailable.
-withheldWords :: String
-withheldWords = "<not published>"
 
 -- | What the service said when it refused: it must never reach the person.
 serviceWords :: String
@@ -111,7 +107,7 @@ endsClientRefusal ran = do
 
 withholdsService :: Ran -> Expectation
 withholdsService ran = do
-    ranSaid ran `shouldSatisfy` (withheldWords `isInfixOf`)
+    saysOnce (ranSaid ran) (ranOut ran <> ranErr ran)
     (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . (serviceWords `isInfixOf`))
 
 {- | What a command that stopped after one of its transactions was sent says of a service's text: none of it reaches the receipt or either output, and, when the failure carried some,
@@ -120,7 +116,9 @@ the receipt says that it was withheld, as the commands that stop before a send d
 keepsServiceTextOut :: Bool -> Ran -> Expectation
 keepsServiceTextOut carriesServiceText ran = do
     (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . (serviceWords `isInfixOf`))
-    when carriesServiceText (ranSaid ran `shouldSatisfy` (withheldWords `isInfixOf`))
+    when carriesServiceText (saysOnce (ranSaid ran) (ranOut ran <> ranErr ran))
+    -- something was sent: no word of the stop may deny it
+    (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . (zeroSpendWords `isInfixOf`))
 
 doesNotSayUnavailable :: Ran -> Expectation
 doesNotSayUnavailable ran = ranSaid ran `shouldSatisfy` (not . ("ProviderUnavailable" `isInfixOf`))
@@ -327,13 +325,34 @@ spec = describe "a provider that refuses a read before anything is submitted end
                 let screen = lines (filter (/= '\r') (ranOut ran))
                 ranCode ran `shouldBe` exitCodeOf NodeUnavailable
                 screen `shouldSatisfy` any (("registry " <> operation <> " node-unavailable (") `isPrefixOf`)
-                screen `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && withheldWords `isInfixOf` l)
+                screen `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && withheldSentence `isInfixOf` l)
         forM_ writeOperations $ \operation ->
             it (operation <> " at the write: the first read") $ do
                 fired <- newIORef False
                 ran <- atWrite operation (refusingAny fired limited)
                 readIORef fired `shouldReturn` True
                 endsNodeUnavailable ran >> withholdsService ran
+    describe "M1b: a provider that does not answer while the registry is derived is said in words" $
+        forM_ operations $ \operation ->
+            forM_ [("at the acquisition", AcquiringFails (AcquisitionReadFailure unavailable)), ("at a read", SessionRefuses unavailable)] $ \(name, refusing) ->
+                it (operation <> ", " <> name) $ do
+                    ran <- overProvider refusing operation
+                    endsNodeUnavailable ran
+                    ranSaid ran `shouldSatisfy` (("the provider could not be read: " <> withheldSentence) `isInfixOf`)
+                    (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . ("ProviderUnavailable" `isInfixOf`))
+    describe "M1c: a read given as unavailable is said in the same words however it is wrapped" $ do
+        forM_
+            [ ("a read of a session", toException (ProviderReadFailed unavailable))
+            , ("a session that is not given", toException (ProviderNotAcquired (AcquisitionReadFailure unavailable)))
+            , ("the failure of a read", toException unavailable)
+            , ("the failure of an acquisition", toException (AcquisitionReadFailure unavailable))
+            , ("the failure of a history", toException (HistoryReadFailure unavailable))
+            ]
+            $ \(name, failure) ->
+                it name $ providerOutage failure `shouldBe` Just withheldSentence
+        it "a backend failure keeps what it said, and an output the chain does not hold is still no outage" $ do
+            providerOutage (toException (ProviderReadFailed unreachable)) `shouldBe` Just (show (ProviderReadFailed unreachable))
+            providerOutage (toException (ProviderReadFailed (MissingOutput anOutput))) `shouldBe` Nothing
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
         forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) -> do
             forM_ operations $ \operation ->
@@ -367,6 +386,22 @@ spec = describe "a provider that refuses a read before anything is submitted end
             advanceAcquiring wrongNetwork >>= endsNodeUnavailable
         it "the point is not supported" $
             advanceAcquiring unsupportedPoint >>= endsNodeUnavailable
+    describe "M3b: advance, what is said of a session for the writer's history that was not given" $ do
+        let names = ["AcquisitionReadFailure", "ProviderNotAcquired", "BackendReadFailure", "ProviderUnavailable", "MissingOutput"]
+        it "a provider whose backend fails could not be read, said once and in words" $ do
+            ran <- advanceAcquiring (AcquisitionReadFailure unreachable)
+            endsNodeUnavailable ran
+            let said = ranSaid ran <> ranOut ran <> ranErr ran
+            said `shouldSatisfy` ("the provider could not be read: connection refused" `isInfixOf`)
+            said `shouldSatisfy` (not . ("could not be read: the provider could not be read" `isInfixOf`))
+            filter (`isInfixOf` said) names `shouldBe` []
+        it "a provider that refuses the session refused it" $ do
+            ran <- advanceAcquiring (AcquisitionReadFailure (MissingOutput anOutput))
+            endsClientRefusal ran
+            let said = ranSaid ran <> ranOut ran <> ranErr ran
+            said `shouldSatisfy` ("the provider refused a session for the history" `isInfixOf`)
+            said `shouldSatisfy` (not . ("could not be read" `isInfixOf`))
+            filter (`isInfixOf` said) names `shouldBe` []
     describe "M3c: register, the read of the wallet and of the checkpoint address" $ do
         it "the wallet read is refused as unavailable, the checkpoint address being readable" $ do
             fired <- newIORef False

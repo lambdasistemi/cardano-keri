@@ -242,6 +242,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Chain
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
+    Cardano.KERI.Deployment.Registry.Paid
     Cardano.KERI.Deployment.Registry.Rebuild
     Cardano.KERI.Deployment.Registry.Register
     Cardano.KERI.Deployment.Registry.Rehearsal
@@ -303,6 +304,7 @@ library registry-runtime
     Cardano.KERI.Deployment.Registry.Readback
     Cardano.KERI.Deployment.Registry.Replay
     Cardano.KERI.Deployment.Registry.SessionReads
+    Cardano.KERI.Deployment.Registry.Status
     Cardano.KERI.Deployment.Registry.Window
     Cardano.KERI.Deployment.SingularFunding
 
@@ -567,6 +569,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.ReferenceInception
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
     Cardano.KERI.Deployment.RegistrationTraitsSpec
+    Cardano.KERI.Deployment.RegistryAdvanceClaimSpec
+    Cardano.KERI.Deployment.RegistryAdvanceEnoughSpec
     Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
     Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
     Cardano.KERI.Deployment.RegistryAdvanceSpec
@@ -613,6 +617,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryRebuildSpec
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
     Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec
+    Cardano.KERI.Deployment.RegistryRegisterReuseSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
     Cardano.KERI.Deployment.RegistryRepaymentFundingSpec
@@ -626,6 +631,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryShownAddressSpec
     Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
+    Cardano.KERI.Deployment.RegistryStatusSpec
     Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec
     Cardano.KERI.Deployment.RegistryTestSupport
     Cardano.KERI.Deployment.RegistryTokenFixture
@@ -1119,6 +1125,7 @@ test-suite e2e-tests
     E2E.Checkpoint.Scenarios
     E2E.Checkpoint.TopUp
     E2E.Registry.Denominators
+    E2E.Registry.IdentifierStatus
     E2E.Registry.InstalledBookFold
     E2E.Registry.InstalledDeploy
     E2E.Registry.Library

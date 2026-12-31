@@ -269,6 +269,8 @@ custodyOfWord = \case
     "not-established" -> Right CustodyNotEstablished
     "no-holder" -> Right CustodyNoHolder
     "checkpoint-live" -> Right CustodyCheckpointLive
+    "checkpoint-claimed" -> Right CustodyCheckpointClaimed
+    "checkpoint-suspended" -> Right CustodyCheckpointSuspended
     "checkpoint-convicted" -> Right CustodyCheckpointConvicted
     "termination-request" -> Right CustodyTerminationRequest
     "inconsistent" -> Right CustodyInconsistent
@@ -287,6 +289,8 @@ leafOf = nullable $ \v -> do
 statusOf :: Text -> Either String Status
 statusOf = \case
     "checkpoint-live" -> Right CheckpointLive
+    "checkpoint-claimed" -> Right CheckpointClaimed
+    "checkpoint-suspended" -> Right CheckpointSuspended
     "checkpoint-convicted" -> Right CheckpointConvicted
     "key-terminal" -> Right KeyTerminal
     "never-registered" -> Right NeverRegistered

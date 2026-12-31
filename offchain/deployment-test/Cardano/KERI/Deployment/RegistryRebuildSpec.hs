@@ -51,6 +51,7 @@ import Cardano.Ledger.Val (inject)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Cardano.Node.Client.Submitter (SubmitResult (..))
+import Control.Applicative ((<|>))
 import Control.Exception (AsyncException (UserInterrupt), SomeException, bracket, catch, throwIO, toException, try)
 import Control.Monad (forM_, when)
 import Data.Aeson (Value (..), decode)
@@ -61,7 +62,7 @@ import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((&), (.~), (^.))
@@ -129,10 +130,12 @@ data Stand = Stand
     -- ^ the outputs the provider shows no more once the wait for the body ended
     , standArrival :: Bool
     -- ^ whether a wallet output much larger than any it holds arrives
+    , standBehind :: Bool
+    -- ^ whether the first read of outputs after the wait ended is answered as the chain stood before the body was handed over
     }
 
 undisturbed :: Stand
-undisturbed = Stand (const []) False
+undisturbed = Stand (const []) False False
 
 -- | What the slow signer did with a body it was handed: the body, the tip it was built from and whether the chain took it.
 data Handed = Handed
@@ -159,12 +162,18 @@ slowly tip stand endings base payer = do
     awaited <- newIORef Map.empty
     hidden <- newIORef Set.empty
     arrived <- newIORef []
+    viewBefore <- newIORef Map.empty
+    stale <- newIORef Nothing
     let transactions = rtTransactions base
         script :: Scripted
         script _ use =
             use
                 ( base
-                    { rtOutputs = \refs -> Map.withoutKeys <$> rtOutputs base refs <*> readIORef hidden
+                    { rtOutputs = \refs ->
+                        readIORef stale >>= \case
+                            -- an older view, once: a provider behind the node that took the body
+                            Just old -> writeIORef stale Nothing >> pure (Map.restrictKeys old refs)
+                            Nothing -> Map.withoutKeys <$> rtOutputs base refs <*> readIORef hidden
                     , rtUtxosAt = \address -> do
                         found <- rtUtxosAt base address
                         extra <- readIORef arrived
@@ -175,6 +184,7 @@ slowly tip stand endings base payer = do
                                 -- the output that arrived is in view until the next body is handed over: the chain of this spec does not hold it
                                 writeIORef arrived []
                                 n <- atomicModifyIORef' counter (\k -> (k + 1, k))
+                                when (standBehind stand) $ rtOutputs base (tx ^. bodyTxL . inputsTxBodyL) >>= writeIORef viewBefore
                                 now <- readIORef tip
                                 let kept ending = modifyIORef' awaited (Map.insert (transactionId tx) (ending, tx))
                                     nothingTaken = modifyIORef' handed (<> [Handed tx now False])
@@ -195,6 +205,7 @@ slowly tip stand endings base payer = do
                                         when (isJust (waitClosedAt waited) && waitStage waited == SessionConfirmationWait) $
                                             forM_ (upperOf tx) (\upper -> modifyIORef' tip (max (upper + 1)))
                                         modifyIORef' hidden (Set.union (Set.fromList (standHides stand tx)))
+                                        when (standBehind stand) $ readIORef viewBefore >>= writeIORef stale . Just
                                         when (standArrival stand) $
                                             writeIORef arrived [(TxIn (txIdTx tx) (TxIx 99), mkBasicTxOut payer (inject (Coin 5_000_000_000_000)))]
                                         throwIO waited
@@ -305,6 +316,110 @@ endingAsSingular sent writer tracer command opened provider timeout token body =
             , journalTransitions = Nothing
             , journalTime = Nothing
             }
+
+{- | A body that lands at the end of its window while the provider still shows an older view: the wait ends with the window closed and the first view shows
+every input unspent, so the body is built again, and the reads of that second build show the inputs gone.
+-}
+lateSpec :: Spec
+lateSpec = describe "#939 a body that landed late, behind the provider's view, is never said not to have been submitted" $ do
+    it "says of a booking over a hash proof found on the chain that it may be on the chain" $
+        groundWith registerGround $ \tip c runtime -> do
+            -- an earlier run whose booking the ledger refused: its premint stays, and the next run books with that proof
+            (refusing, _) <- slowly tip undisturbed (\n -> if n == 1 then LedgerRefuses else Lands) runtime (casePayer c)
+            _ <- caseRun c refusing (providerAt "http://provider.invalid")
+            earlier <- length <$> caseLanded c
+            earlier `shouldBe` 1
+            (script, handedNow) <- slowly tip behind (const LandsThenCloses) runtime (casePayer c)
+            (code, out, err) <- caseRun c script (providerAt "http://provider.invalid")
+            handed <- handedNow
+            length handed `shouldBe` 1
+            err `shouldSatisfy` ("already on the chain, used: the hash proof of this event" `isInfixOf`)
+            mayBeOnTheChain (idOf (bodyAt handed 0)) code out err
+    it "says the same of a booking over the premint of the run itself" $
+        runStanding registerGround behind (\n -> if n == 1 then LandsThenCloses else Lands) $ \ran -> do
+            length (ranHanded ran) `shouldBe` 2
+            length (ranLanded ran) `shouldBe` 2
+            mayBeOnTheChain (idOf (bodyAt (ranHanded ran) 1)) (ranCode ran) (ranOut ran) (ranErr ran)
+    it "says the same of a premint" $
+        runStanding registerGround behind (\n -> if n == 0 then LandsThenCloses else Lands) $ \ran -> do
+            length (ranHanded ran) `shouldBe` 1
+            length (ranLanded ran) `shouldBe` 1
+            mayBeOnTheChain (idOf (bodyAt (ranHanded ran) 0)) (ranCode ran) (ranOut ran) (ranErr ran)
+    it "says the same when the body built again fails and the expired one then shows on the chain" $
+        withReturn True $ \_ c -> do
+            wallet <- rtUtxosAt (caseRuntime c) (casePayer c)
+            (ref, out) <- case wallet of
+                held : _ -> pure held
+                [] -> fail "the wallet holds nothing"
+            asked <- newIORef (0 :: Int)
+            handed <- newIORef (0 :: Int)
+            let body = mkBasicTx (mkBasicTxBody & inputsTxBodyL .~ Set.singleton ref) :: ConwayTx
+                -- behind at the check that lets the body be built again, up to date after the node's refusal
+                view _ = atomicModifyIORef' asked (\n -> (n + 1, Map.singleton (if n == 0 then ref else TxIn (txIdTx body) (TxIx 0)) out))
+                handOver _ tx = do
+                    n <- atomicModifyIORef' handed (\k -> (k + 1, k))
+                    if n == 0 then throwIO (closedWindow tx) else throwIO (userError "the node refuses it")
+                lagging = (caseRuntime c){rtStaged = False, rtOutputs = view, rtSettle = handOver}
+            outcome <- try @SomeException (rebuildingExpired lagging "step" (\rt -> rtSettle rt "step" body))
+            either (fmap closedShownOffChain . endOf) (const Nothing) outcome `shouldBe` Just False
+            readIORef handed `shouldReturn` 2
+    forM_ ["register", "return", "advance"] $ \name ->
+        it ("says which body may have spent the inputs when the node refuses the one built again: " <> name) $
+            runWith (ground name) (\case 0 -> Closes; 1 -> LedgerRefuses; _ -> Lands) $ \ran -> do
+                let expired = idOf (bodyAt (ranHanded ran) 0)
+                    sent = idOf (bodyAt (ranHanded ran) 1)
+                ranCode ran `shouldBe` exitCodeOf LedgerRefusal
+                ranOut ran `shouldSatisfy` ("the ledger refuses it" `isInfixOf`)
+                ranOut ran `shouldSatisfy` (T.unpack (mayHaveSpent sent (Just expired)) `isInfixOf`)
+    it "keeps the cause the second build stopped on" $
+        runStanding registerGround behind (\n -> if n == 1 then LandsThenCloses else Lands) $ \ran ->
+            fmap (T.isInfixOf "NotEnoughFunds") (receipted ran "rebuild-stopped-by") `shouldBe` Just True
+    -- the creation is the tenth body of a deploy
+    it "names the registry that may exist when the node refuses the creation built again" $
+        runWith (ground "deploy") (\case 9 -> Closes; 10 -> LedgerRefuses; _ -> Lands) mayExist
+    it "names the registry that may exist when the third window of its creation closes" $
+        runWith (ground "deploy") (closing [9, 10, 11]) mayExist
+    it "names the registry that may exist when the creation landed late and could not be built again" $
+        runStanding (ground "deploy") behind (\n -> if n == 9 then LandsThenCloses else Lands) mayExist
+  where
+    ground name = case [one | one <- grounds, groundName one == name] of
+        [one] -> one
+        _ -> error ("no ground " <> name)
+    receipted ran key =
+        let fields = fieldsOf (ranOut ran)
+            expected = case KeyMap.lookup "expected" fields of
+                Just (Object answered) -> answered
+                _ -> KeyMap.empty
+         in text fields key <|> text expected key
+    mayExist ran = do
+        receipted ran "registryCreation" `shouldBe` Just "unknown"
+        receipted ran "stateToken" `shouldSatisfy` isJust
+        receipted ran "statusCommand" `shouldSatisfy` isJust
+    behind = undisturbed{standBehind = True}
+    registerGround = ground "register"
+    mayBeOnTheChain transaction code out err = do
+        let said = out <> err
+        said `shouldSatisfy` ("may be on the chain" `isInfixOf`)
+        said `shouldSatisfy` ("read the chain for it before running the command again" `isInfixOf`)
+        said `shouldSatisfy` (T.unpack transaction `isInfixOf`)
+        said `shouldNotSatisfy` ("nothing was submitted" `isInfixOf`)
+        said `shouldNotSatisfy` ("nothing was spent" `isInfixOf`)
+        said `shouldNotSatisfy` ("was not submitted" `isInfixOf`)
+        out `shouldSatisfy` ("\"shown-off-chain\": false" `isInfixOf`)
+        code `shouldBe` exitCodeOf Timeout
+
+-- | What is added to the node's refusal of a body that was built to replace an expired one.
+mayHaveSpent :: T.Text -> Maybe T.Text -> T.Text
+mayHaveSpent sent expired =
+    "; transaction "
+        <> sent
+        <> " was built to replace transaction "
+        <> other
+        <> ", whose window closed and which may be the one that spent the inputs: look for "
+        <> other
+        <> " on the chain before running the command again"
+  where
+    other = fromMaybe "" expired
 
 -- | What a fold says of a body that was handed over and not seen to land: each ending in the class and words Singular has for it.
 foldSpec :: Spec
@@ -493,6 +608,7 @@ spec = do
     viewSpec
     stagedSpec
     commandsSpec
+    lateSpec
     foldSpec
 
 -- | What ends a step as a rebuild and what ends it as it is: a table, each row by the rebuilds the body already had and the failure that ended the step.
@@ -648,8 +764,10 @@ commandsSpec = describe "#911 a write that signs in the run rebuilds a body whos
                 ranCode ran `shouldBe` exitCodeOf Timeout
                 length (ranHanded ran) `shouldBe` 3
                 ranLanded ran `shouldBe` []
-                ranOut ran `shouldSatisfy` ("not on the chain and nothing was spent" `isInfixOf`)
-                ranOut ran `shouldSatisfy` ("no block took it" `isInfixOf`)
+                ranOut ran `shouldSatisfy` ("saw no block take it" `isInfixOf`)
+                ranOut ran `shouldSatisfy` ("the provider shows an input it spends as still unspent" `isInfixOf`)
+                ranOut ran `shouldSatisfy` ("look for the transaction on the chain before running the command again" `isInfixOf`)
+                ranOut ran `shouldNotSatisfy` ("nothing was spent" `isInfixOf`)
                 map (`number` "count") (rebuildsOf (ranOut ran)) `shouldBe` [Just 1, Just 2]
                 map (`text` "expired") (rebuildsOf (ranOut ran)) `shouldBe` map (Just . idOf . bodyAt (ranHanded ran)) [0, 1]
                 map (`text` "sent") (rebuildsOf (ranOut ran)) `shouldBe` map (Just . idOf . bodyAt (ranHanded ran)) [1, 2]
@@ -682,9 +800,9 @@ commandsSpec = describe "#911 a write that signs in the run rebuilds a body whos
                         -- what is said is what is known: not seen, its window closed, and it may be on the chain
                         ranOut ran `shouldSatisfy` ("may be on the chain" `isInfixOf`)
                         ranOut ran `shouldSatisfy` ("read the chain for it before running the command again" `isInfixOf`)
-                        ranOut ran `shouldNotSatisfy` ("no block took it" `isInfixOf`)
+                        ranOut ran `shouldNotSatisfy` ("saw no block take it" `isInfixOf`)
                         ranOut ran `shouldSatisfy` ("\"shown-off-chain\": false" `isInfixOf`)
-                        ranOut ran `shouldNotSatisfy` ("nothing was spent by it" `isInfixOf`)
+                        ranOut ran `shouldNotSatisfy` ("the provider shows an input it spends as still unspent" `isInfixOf`)
             it "hands over one body and ends without a rebuild when an input of it was spent by another transaction, the others still unspent" $
                 runStanding ground undisturbed{standHides = \tx -> take 1 (toList (tx ^. bodyTxL . inputsTxBodyL))} (closing [0]) $ \ran -> do
                     ranCode ran `shouldBe` exitCodeOf Timeout
@@ -710,7 +828,13 @@ commandsSpec = describe "#911 a write that signs in the run rebuilds a body whos
                                 let awaitedIn = idOf . handedBody . last . ranHanded
                                     renamed = replaced (awaitedIn plainly) (awaitedIn ran)
                                     without = KeyMap.delete "rebuilds" (fieldsOf (ranOut ran))
-                                without `shouldBe` fmap renamed (fieldsOf (ranOut plainly))
+                                    -- a refused body that replaced an expired one says so, and says nothing else differently
+                                    alsoSaid = case (code == exitCodeOf LedgerRefusal, rebuildsOf (ranOut ran)) of
+                                        (True, [entry]) | text entry "sent" == Just (awaitedIn ran) -> \case
+                                            String said -> String (said <> mayHaveSpent (awaitedIn ran) (text entry "expired"))
+                                            other -> other
+                                        _ -> id
+                                without `shouldBe` KeyMap.mapWithKey (\key -> (if key == "reason" then alsoSaid else id) . renamed) (fieldsOf (ranOut plainly))
             forM_ (otherEndings <> [("the ledger refuses the body", LedgerRefuses, exitCodeOf LedgerRefusal)]) $ \(label, ending, code) -> do
                 keeps ("when, on the rebuilt body, " <> label) (const ending) (\n -> if n == 0 then Closes else ending) code
                 when (groundHandovers ground > 1) $

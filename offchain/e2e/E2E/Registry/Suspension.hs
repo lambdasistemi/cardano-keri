@@ -25,7 +25,7 @@ module E2E.Registry.Suspension (
 ) where
 
 import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.KERI.AID.Application (RegistrationData (..))
+import Cardano.KERI.AID.Application (RegistrationData (..), RegistryIdentity (..))
 import Cardano.KERI.AID.Application qualified as App
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyStateView (..), blake2b_256, keyMaterialOf, rotatedLive)
@@ -64,15 +64,19 @@ import Cardano.KERI.Deployment.RefusalAt (Verdict (..), requireRefusedAt, verdic
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..), registryInitialFloor)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, renderAddress, renderInstantUtc, renderTxIn)
+import Cardano.KERI.Deployment.Registry.Command.Read (RegistryReadFlags (..), openRegistryProviderRead, runRegistryReadbackOver)
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
 import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
-import Cardano.KERI.Deployment.Registry.ProviderRuntime (providerRuntimeOf)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf, providerRuntimeOf)
+import Cardano.KERI.Deployment.Registry.Readback (writerOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..))
+import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -96,18 +100,22 @@ import Cardano.Node.Client.Provider (
     Provider (..),
     SlotNo (..),
  )
-import Control.Monad (unless)
+import Control.Concurrent (threadDelay)
+import Control.Monad (forM_, unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Either (isLeft, isRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef, newIORef, readIORef)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
+import Data.Text (Text)
 import Data.Text qualified as Text
+import Data.Text.Encoding (encodeUtf8)
 import Data.Word (Word8)
 import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
@@ -116,8 +124,10 @@ import E2E.Registry.InstalledDeploy
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.Registry.ProviderSettings (ProviderSettings)
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
+import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 
 -- ---------------------------------------------------------------------
@@ -149,6 +159,10 @@ data Scene = Scene
     , sceneReferences :: !Tx.AttestedReferences
     , sceneRegistered :: !(IORef [ByteString])
     -- ^ the keys the registry holds as active, as the journeys have folded them
+    , sceneStatus :: !(Maybe (Text -> IO [String]))
+    -- ^ what @status@ prints of an identifier of this registry, on a devnet with a provider the commands read
+    , sceneHistory :: !(Maybe ProviderSettings)
+    -- ^ the development chain's provider, which shows the transactions of its history, on a devnet that serves one
     }
 
 sceneProvider :: Scene -> Provider IO
@@ -215,7 +229,53 @@ deployScene socket lsq ltxs = do
                 , Tx.attestedClaimScript = Just claimOut
                 }
     registered <- newIORef []
-    pure Scene{sceneEnv = env, sceneReferences = references, sceneRegistered = registered}
+    status <- statusOver socket blueprintPath env identity record
+    pure Scene{sceneEnv = env, sceneReferences = references, sceneRegistered = registered, sceneStatus = Just status, sceneHistory = Just providerSettings}
+
+{- | What @status@ prints of an identifier of the registry: the command's entry point, run in this process over the devnet's
+provider, with a resolver that answers the identity and record the registry was deployed with. The built @ckeri@ derives
+them from the chain with the release's terms, and refuses a registry whose claim window is the journeys'.
+-}
+statusOver :: FilePath -> FilePath -> CheckpointEnv -> Rel.ReleaseIdentity -> Files.ReferenceRecord -> IO (Text -> IO [String])
+statusOver socket blueprintPath env identity record = do
+    providerFlags <- providerArgsFor socket
+    (url, networkTime) <- case providerFlags of
+        ["--koios-url", url, "--network-magic", "42", "--network-time", networkTime] -> pure (url, networkTime)
+        _ -> fail ("the devnet's provider flags are not the ones read here: " <> unwords providerFlags)
+    let token = (statePolicyId env, AssetName (SBS.toShort (registryName (registryIdentity env))))
+        resolver :: RegistryResolver
+        resolver _ _ _ asked
+            | asked == token = pure (Right (identity, record))
+            | otherwise = pure (Left "registry-unresolved: not the registry of the journeys")
+        flags =
+            RegistryReadFlags
+                { rrStateToken = Nothing
+                , rrRegistryAddress = Nothing
+                , rrBlueprint = Just blueprintPath
+                , rrNetworkMagic = Just 42
+                , rrKoiosTokenFile = Nothing
+                , rrQualifiedExport = Nothing
+                , rrNetworkTime = Just networkTime
+                }
+    pure $ \aid -> do
+        (code, out, err) <-
+            withinSecs 300 "status" $
+                runCaptured (runRegistryReadbackOver resolver openRegistryProviderRead flags token blueprintPath (Text.pack url) aid)
+        dbg ("status of " <> Text.unpack aid <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+        unless (code == ExitSuccess) $ fail ("status ended " <> show code <> ": " <> err)
+        pure (lines out)
+
+{- | @status@, asked at a step of a journey, says the status word on its one status line, carries every line wanted, and says
+nowhere that the checkpoint is live.
+-}
+statusSays :: Scene -> Text -> String -> String -> [String] -> IO ()
+statusSays sc aid step word wanted = do
+    status <- maybe (fail "this devnet has no provider the commands read") pure (sceneStatus sc)
+    out <- status aid
+    let wrong what = fail (step <> ": status " <> what <> " in " <> unlines out)
+    unless (filter ("status:" `isPrefixOf`) out == ["status: " <> word]) $ wrong ("does not carry the one line status: " <> word)
+    forM_ wanted $ \line -> unless (line `elem` out) $ wrong ("has no line " <> show line)
+    when (any ("checkpoint-live" `isInfixOf`) out) $ wrong "says checkpoint-live"
 
 resolveOutputAt :: Provider IO -> String -> TxIn -> IO (TxIn, TxOut ConwayEra)
 resolveOutputAt provider label ix = do
@@ -464,6 +524,32 @@ advanceBy sc move label = do
     submitMove sc (ownerParty (sceneEnv sc)) label $ \params payer budgets ->
         Tx.advanceAttestedUntil (Just end) params (sceneDeployment sc) (sceneReferences sc) payer move Keep budgets
 
+{- | The receipts of a planned advance on these journeys are the three the rotation's witness threshold asks for and the four of the witnesses
+before it that the registry asks for, whatever the rotation was offered.
+-}
+expectTrimmed :: String -> RotationExport -> IO ()
+expectTrimmed label planned =
+    expect (kept == (3, 4)) (label <> ": the advance attaches " <> show (fst kept) <> " receipts and " <> show (snd kept) <> " outgoing receipts, not 3 and 4")
+  where
+    kept = (length (aeWitReceipts (rotationEvidence planned)), length (rotationOutgoingReceipts planned))
+
+{- | The signed events that wrote a live checkpoint output, read from the development chain's history as @ckeri registry advance@ reads them.
+The history may be behind the node, so the read is made again until it answers.
+-}
+writtenOnChain :: Scene -> Text.Text -> TxIn -> IO [ByteString]
+writtenOnChain sc identifier ref = do
+    history <- requireJust "this devnet serves no history" (sceneHistory sc)
+    attempt history (60 :: Int)
+  where
+    attempt history left = do
+        answer <- withRegistryProvider history $ \ledger ->
+            latestSessionOf ledger 42 (\session -> writerOf (sceneDeployment sc) session (encodeUtf8 identifier) ref)
+        case answer of
+            Right (Right (Right events)) -> pure events
+            _
+                | left > 0 -> threadDelay 1_000_000 >> attempt history (left - 1)
+                | otherwise -> fail ("the chain's history does not give the events that wrote " <> show ref <> ": " <> either Text.unpack (either show (either show (const ""))) answer)
+
 -- | The checkpoint a rotation writes is the rotated facts.
 expectRotated :: (TxIn, TxOut ConwayEra) -> (TxIn, TxOut ConwayEra) -> KeyStateView -> String -> IO ()
 expectRotated before after view label = do
@@ -583,13 +669,18 @@ claimRefutedJourney sc = do
     expectRotated (claimedOutput claimed1) tip1 (rotationDatum planned1) "refutation of the claim by its own rotation"
     expectServed sc "the first claim is refuted" tip1 ServedWhole
     -- the second rotation is claimed from the first, its window passes, and the rotation still refutes the claim until it is settled, here by the claimant
-    let writer = [icpBytes, aeEventBytes (rotationEvidence planned1)]
+    -- the refutation attached three of the six receipts of the rotation and four of the five of the witnesses it leaves; the events that
+    -- wrote its successor are read back from the chain, and the next advance is planned over them
+    expectTrimmed "refutation of the claim by its own rotation" planned1
+    writer <- writtenOnChain sc (inceptionAid opening) (fst tip1)
+    expect (writer == [icpBytes, aeEventBytes (rotationEvidence planned1)]) "the chain's history does not show the events that wrote the refuted checkpoint"
     rx2 <- either (fail . show) pure (rotationOverWriter (rotationDatum planned1) writer (KelFixtures.madeMessage r2))
     claimed2 <- claimRotation sc (const (pure ())) tip1 (rotationDatum planned1) rx2 "claim of the second rotation"
     expectServed sc "the second claim is open" (claimedOutput claimed2) ServedAnchorsOnly
     awaitWindow sc claimed2 "window of the second claim"
     (move2, planned2) <- planAfter stream writer (envOwner (sceneEnv sc)) (claimedOutput claimed2)
     expect (rotationDatum planned2 == rotationDatum rx2) "the late refutation does not plan the claimed rotation"
+    expectTrimmed "late refutation of the claim by its own rotation" planned2
     -- what the claimed checkpoint refuses, in its own script: the refutation written as a lift, with the successor of an ordinary lift and
     -- neither the donation nor the payment of the stake
     end <- endAfter sc
@@ -811,9 +902,21 @@ unfollowableSettlesJourney sc = do
     let early = SlotNo (unSlotNo (windowPassedAt claimed) - 3)
     awaitTipPast (sceneEnv sc) "just before the window" early
     recorded <- recordedAt (snd (claimedOutput claimed))
-    facts <- case recorded of
-        CheckpointClaimedDatum f _ -> pure f
+    (facts, claimOnChain) <- case recorded of
+        CheckpointClaimedDatum f c -> pure (f, c)
         _ -> fail "the checkpoint holds no claim"
+    aid <- either (fail . show) (pure . inceptionAid) (parseInceptionExport stream)
+    statusSays
+        sc
+        aid
+        "the claim is open"
+        "checkpoint-claimed"
+        [ "keys: do not rely on them; a rotation to sequence number 1 is claimed and the claim is open"
+        , "claimant: " <> renderAddress (envOwner (sceneEnv sc))
+        , "claim-stake: " <> show (claimStake journeyClaimTerms)
+        , "settle-from: " <> renderInstantUtc (scOpenedAt claimOnChain + claimWindowMilliseconds journeyClaimTerms)
+        , "checkpoint-output: " <> renderTxIn (fst (claimedOutput claimed))
+        ]
     let record = claimedRecord claimed
         move =
             Tx.CheckpointMove
@@ -828,6 +931,14 @@ unfollowableSettlesJourney sc = do
     awaitWindow sc claimed "window of the claim"
     suspended <- settleClaim sc claimed view "settlement of the claim"
     expectServed sc "J2: the claim is settled" suspended ServedNothing
+    statusSays
+        sc
+        aid
+        "the claim is settled"
+        "checkpoint-suspended"
+        [ "keys: do not rely on them, nor on content this checkpoint anchors; the claimed rotation to sequence number 1 has settled"
+        , "checkpoint-output: " <> renderTxIn (fst suspended)
+        ]
     after <- recordedAt (snd suspended)
     expect (recordedLive after == recordedLive before) "the settlement changed a field of the checkpoint"
     expect (after == CheckpointSuspendedDatum (recordedLive before) (RecordedRotation (scSn record) (scDigest record))) "the suspended checkpoint does not record the claimed rotation"
@@ -1021,6 +1132,8 @@ convictDuringClaimJourney env = do
             Scene
                 { sceneEnv = env
                 , sceneRegistered = registered
+                , sceneStatus = Nothing
+                , sceneHistory = Nothing
                 , sceneReferences =
                     Tx.AttestedReferences
                         { Tx.attestedCheckpointScript = checkpointRef

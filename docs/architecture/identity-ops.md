@@ -52,7 +52,7 @@ funds — are value, not fields. The version 2 datum is written by the validator
 | Operation | Version 1 (history) | In the release |
 |---|---|---|
 | Register | Creates a bonded checkpoint at sequence zero. No uniqueness rule | A registry request: absence proof, insert and checkpoint mint together; no second first-registration |
-| Advance | Applies one genuine witnessed rotation | The rotation selects a bond option. If the pool covers it, the premium `P` goes to the address the submitter names. Otherwise no premium is paid. The refund address stays fixed. On a claimed or suspended checkpoint it also refutes the claim or lifts the suspension; a refutation pays that address the refuter's share of the stake, whatever the pool holds. |
+| Advance | Applies one genuine witnessed rotation | The rotation selects a bond option. If the pool covers it, the premium `P` goes to the address the submitter names. Otherwise no premium is paid. The refund address stays fixed. On a claimed or suspended checkpoint it also refutes the claim or lifts the suspension; a refutation pays the refuter's share of the stake to the address the submitter names, whatever the pool holds. |
 | Close | Current controllers burn the token and take the refund | **Gone.** There is no owner exit: a checkpoint is alive until it is convicted |
 | Freeze | Moves a lagging checkpoint to ARMED for the response window | With a short pool, a successful freeze pays `B` to the address named in the action. The datum sets only its frozen bit to true and keeps the old keys. |
 | ClaimFreeze / thaw | Pays the recorded hunter after the deadline; thaw re-posts `B` | **Gone.** A freeze takes `B` at once: no response window and no thaw |

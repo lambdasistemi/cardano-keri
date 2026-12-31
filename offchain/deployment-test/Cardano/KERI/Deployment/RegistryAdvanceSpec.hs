@@ -18,6 +18,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (
     boundSpec,
     attestedWorld,
     judgedMove,
+    moveTransaction,
     liveOfStream,
     outputWith,
     spentRef,
@@ -75,6 +76,7 @@ import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.KERI.Deployment.WrongCommitmentRotation (controllerPublics, witnessPublics, witnessSeeds, wrongCommitmentRotation)
+import Cardano.Ledger.Api.PParams (PParams)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
@@ -954,6 +956,13 @@ purpose of it: the deployed registry's scripts and policies, published as refere
 -}
 judgedMove :: World -> CheckpointMove -> IO (ConwayTx, Evaluation.Answers, PolicyID, PolicyID)
 judgedMove world move = do
+    (params, chain, tx) <- moveTransaction world move
+    (factPolicy, changePolicy) <- attestedPolicyIds world
+    pure (tx, Evaluation.evaluated params chain tx, factPolicy, changePolicy)
+
+-- | The transaction the builder writes for a move over the registry of the world, and what it is judged against.
+moveTransaction :: World -> CheckpointMove -> IO (PParams ConwayEra, Map.Map TxIn (TxOut ConwayEra), ConwayTx)
+moveTransaction world move = do
     let deployed = worldDeployed world
     ledger <- readIORef (worldChain world)
     deployment <- either (fail . show) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity deployed) (deployedRecord deployed))
@@ -977,12 +986,7 @@ judgedMove world move = do
                 Nothing
         chain = Map.fromList ([attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references, moveSpent move] <> toList configuration <> payerFunds payer)
     (tx, _) <- built (advanceAttested params deployment references payer move Keep Map.empty)
-    pure
-        ( tx
-        , Evaluation.evaluated params chain tx
-        , PolicyID (artifactScriptHash (attestationFact policies))
-        , PolicyID (artifactScriptHash (attestationChange policies))
-        )
+    pure (params, chain, tx)
 
 -- | The ids of the fact policy and of the change policy the registry of the world derives.
 attestedPolicyIds :: World -> IO (PolicyID, PolicyID)

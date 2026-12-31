@@ -568,6 +568,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.ReferenceInception
     Cardano.KERI.Deployment.RegistrationEvidenceSpec
     Cardano.KERI.Deployment.RegistrationTraitsSpec
+    Cardano.KERI.Deployment.RegistryAdvanceEnoughSpec
     Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
     Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
     Cardano.KERI.Deployment.RegistryAdvanceSpec

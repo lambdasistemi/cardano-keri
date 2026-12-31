@@ -24,6 +24,10 @@ module Cardano.KERI.Deployment.KEL (
     streamEvents,
     streamSignatures,
     streamReceipts,
+    plannedEvent,
+    signingQuorums,
+    receiptQuorum,
+    minimumOutgoing,
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
@@ -616,11 +620,19 @@ jointRotationOverWriter :: Natural -> KeyStateView -> [ByteString] -> ByteString
 jointRotationOverWriter bound live writer bytes = do
     stream <- first ExportUnreadable (streamEvents bytes)
     result <- rotationOverWriter live writer bytes
-    event <-
-        maybe (Left (NoLaterRotation (cdNativeSn live))) Right $
-            find ((== aeEventBytes (rotationEvidence result)) . streamRaw) stream
+    event <- plannedEvent live stream result
     (_, receipts) <- jointStep bound live event
     pure result{rotationOutgoingReceipts = receipts}
+
+-- | The event of a planned rotation, in the export it was planned from, with everything attached to it there.
+plannedEvent :: KeyStateView -> [StreamEvent] -> RotationExport -> Either RotationRefusal StreamEvent
+plannedEvent live stream planned =
+    maybe (Left (NoLaterRotation (cdNativeSn live))) Right $
+        find ((== aeEventBytes (rotationEvidence planned)) . streamRaw) stream
+
+-- | How many distinct receipts of a predecessor's witnesses a registry with this fault bound asks for.
+minimumOutgoing :: Natural -> [ByteString] -> Integer
+minimumOutgoing bound roster = (toInteger (length roster) + toInteger bound) `div` 2 + 1
 
 jointStep :: Natural -> KeyStateView -> StreamEvent -> Either RotationRefusal (KeyStateView, [(Int, ByteString)])
 jointStep bound old event = do
@@ -632,9 +644,9 @@ jointStep bound old event = do
             guard (verifyEd25519 key (streamRaw event) sig)
             pure (i, sig)
         outgoing = IntMap.fromList (mapMaybe verified (retained <> streamReceiptCouples event))
-        minimumOutgoing = (toInteger (length roster) + toInteger bound) `div` 2 + 1
-    unless (distinct roster && toInteger (IntMap.size outgoing) >= minimumOutgoing) $
-        Left (JointWitnessRefused ("rotation " <> show (cdNativeSn next) <> " requires " <> show minimumOutgoing <> " distinct predecessor receipts; verified " <> show (IntMap.size outgoing)))
+        asked = minimumOutgoing bound roster
+    unless (distinct roster && toInteger (IntMap.size outgoing) >= asked) $
+        Left (JointWitnessRefused ("rotation " <> show (cdNativeSn next) <> " requires " <> show asked <> " distinct predecessor receipts; verified " <> show (IntMap.size outgoing)))
     pure (next, IntMap.toAscList outgoing)
 
 -- | The key state a rotation makes of the state before it: its fields, the witnesses it cuts and adds, one more epoch.
@@ -677,22 +689,34 @@ rotationStepState :: KeyStateView -> StreamEvent -> Either RotationRefusal (KeyS
 rotationStepState old event = do
     let raw = streamRaw event
     (datum, rotation) <- rotationState old raw
-    currentKeys <- first RotationMalformed (traverse (decodePublicKey "k") (rotationCurrentKeys rotation))
     cuts <- first RotationMalformed (traverse (decodePublicKey "br") (rotationWitnessCuts rotation))
     adds <- first RotationMalformed (traverse (decodePublicKey "ba") (rotationWitnessAdds rotation))
-    -- the signers: the positions of the rotation's keys whose signatures verify over the exact bytes
-    let verified = verifiedPositions currentKeys raw (streamSignatures event)
-        incoming = cdWitnesses datum
+    let incoming = cdWitnesses datum
         toad = cdToad datum
-        receipted = verifiedPositions incoming raw (streamReceipts event)
-    committedSigned <- priorNextSigners old (streamHeader event) currentKeys raw (streamControllerSignatures event)
-    unless (signingSatisfied (cdNextThreshold old) (length (cdNextKeys old)) committedSigned) $ Left PriorQuorumUnsatisfied
-    unless (signingSatisfied (rotationCurrentThreshold rotation) (length currentKeys) verified) $ Left CurrentQuorumUnsatisfied
+    signingQuorums old datum event (streamControllerSignatures event)
     unless (null incoming || toad > 0) $ Left (RotationMalformed "a rotation with witnesses names a receipt threshold of zero")
     unless (fromIntegral (length incoming) >= toad) $ Left (RotationMalformed "the receipt threshold exceeds the witnesses")
-    unless (fromIntegral (IntSet.size receipted) >= toad) $ Left ReceiptQuorumUnsatisfied
+    unless (receiptQuorum datum raw (streamReceipts event)) $ Left ReceiptQuorumUnsatisfied
     unless (toad > 0 || null (streamReceipts event)) $ Left (RotationMalformed "a witnessless rotation carries receipts")
     pure (datum, AdvanceEvidence raw cuts adds [] (streamReceipts event))
+
+{- | Whether signatures of a rotation's event satisfy both rules it is held to: the next-key threshold the state before
+it committed to, then the rotation's own threshold over its keys. The signatures counted are those given, which may be
+fewer than the event carries in its export.
+-}
+signingQuorums :: KeyStateView -> KeyStateView -> StreamEvent -> [IndexedSignature] -> Either RotationRefusal ()
+signingQuorums old next event signatures = do
+    let raw = streamRaw event
+        currentKeys = cdCurKeys next
+    committedSigned <- priorNextSigners old (streamHeader event) currentKeys raw signatures
+    unless (signingSatisfied (cdNextThreshold old) (length (cdNextKeys old)) committedSigned) $ Left PriorQuorumUnsatisfied
+    -- the signers: the positions of the rotation's keys whose signatures verify over the exact bytes
+    unless (signingSatisfied (cdCurThreshold next) (length currentKeys) (verifiedPositions currentKeys raw (map indexedPair signatures))) $
+        Left CurrentQuorumUnsatisfied
+
+-- | Whether receipts of an event reach the witness threshold of the state it makes: distinct witnesses, each verified.
+receiptQuorum :: KeyStateView -> ByteString -> [(Int, ByteString)] -> Bool
+receiptQuorum next raw receipts = fromIntegral (IntSet.size (verifiedPositions (cdWitnesses next) raw receipts)) >= cdToad next
 
 {- | Whether the verified positions satisfy a signing rule over @n@ keys as the model's @Threshold.satisfied@ does: a
 count is positive and no more than the keys, and a weighted rule spans exactly the keys in its clauses (the

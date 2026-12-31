@@ -21,6 +21,8 @@ module Cardano.KERI.Deployment.KelFixtures (
     rotation,
     rotationBig,
     rotationCurrentOnly,
+    rotationSealing,
+    alsoReceiptedBy,
     interaction,
     stream,
     commitment,
@@ -183,7 +185,7 @@ inception spec =
                 , ",\"n\":"
                 , list (map commitment (icpNext spec))
                 , ",\"bt\":\""
-                , B8.pack (show (icpToad spec))
+                , B8.pack (hexOf (icpToad spec))
                 , "\",\"b\":"
                 , list (map (keyText codeB) (icpWitnesses spec))
                 , ",\"c\":"
@@ -196,21 +198,27 @@ inception spec =
      in Made said said (map commitment (icpNext spec)) raw (raw <> attach False raw controllers receipts)
 
 rotation :: Rotation -> Made
-rotation = rotationIn False []
+rotation = rotationIn False [] 0
 
 -- | A rotation whose signatures are written in the big codes (@2A@, @2B@), as keripy writes them past index 63.
 rotationBig :: Rotation -> Made
-rotationBig = rotationIn True []
+rotationBig = rotationIn True [] 0
 
 {- | A rotation in which the signatures of the seeds given are written as keripy writes a signature of the current list alone:
 the code @B@ in the small form, @2B@ in the big one, with the key's current index and, in the big form, a zero other index.
 The signature is the same; only the code and the lists it counts in differ.
 -}
 rotationCurrentOnly :: Bool -> [Word8] -> Rotation -> Made
-rotationCurrentOnly = rotationIn
+rotationCurrentOnly big currentOnly = rotationIn big currentOnly 0
 
-rotationIn :: Bool -> [Word8] -> Rotation -> Made
-rotationIn big currentOnly spec =
+{- | A rotation that anchors as many seals as given, each naming an event of the identifier, as a delegator's rotation
+does: the event is longer, and every program that reads it costs more.
+-}
+rotationSealing :: Int -> Rotation -> Made
+rotationSealing = rotationIn False []
+
+rotationIn :: Bool -> [Word8] -> Int -> Rotation -> Made
+rotationIn big currentOnly seals spec =
     let render sizeText digestText _ =
             B8.concat
                 [ "{\"v\":\"KERI10JSON"
@@ -232,17 +240,31 @@ rotationIn big currentOnly spec =
                 , ",\"n\":"
                 , list (map commitment (rotNext spec))
                 , ",\"bt\":\""
-                , B8.pack (show (rotToad spec))
+                , B8.pack (hexOf (rotToad spec))
                 , "\",\"br\":"
                 , list (map (keyText codeB) (rotCuts spec))
                 , ",\"ba\":"
                 , list (map (keyText codeB) (rotAdds spec))
-                , ",\"a\":[]}"
+                , ",\"a\":["
+                , B8.intercalate "," (replicate seals (B8.concat ["{\"i\":\"", rotAid spec, "\",\"s\":\"0\",\"d\":\"", rotPrior spec, "\"}"]))
+                , "]}"
                 ]
         (said, raw) = sealed False render
         controllers = [(i, if s `elem` currentOnly then Nothing else elemIndex (commitment s) (rotPriorNext spec), s) | (i, s) <- zip [0 ..] (rotKeys spec), s `elem` rotSigners spec]
         receipts = zip [0 ..] (rotWitnesses spec)
      in Made (rotAid spec) said (map commitment (rotNext spec)) raw (raw <> attach big raw controllers receipts)
+
+{- | The message with non-transferable receipt couples added behind its attachments: each witness named receipts the
+event as one that leaves the set does, naming its key, since it has no position in the new set.
+-}
+alsoReceiptedBy :: [Word8] -> Made -> Made
+alsoReceiptedBy [] made = made
+alsoReceiptedBy seeds made = made{madeMessage = raw <> counter "-V" (BS.length body `div` 4) <> body}
+  where
+    raw = madeEvent made
+    couple seed = keyText codeB seed <> "0B" <> BS.drop 2 (convertToBase Base64URLUnpadded (BS.pack [0, 0] <> signed raw seed))
+    -- what follows the group counter of the attachments, then the couples' own group
+    body = BS.drop (BS.length raw + 4) (madeMessage made) <> counter "-C" (length seeds) <> BS.concat (map couple seeds)
 
 interaction :: Interaction -> Made
 interaction spec =

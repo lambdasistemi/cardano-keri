@@ -313,6 +313,8 @@ claimedReaderSpec = describe "#734 the rotation a claim reads: every check of an
             let (claimed, advanced) = readBoth (Just 1) live opening (export 3)
             claimed `shouldBe` fmap (,ReceiptsSuffice) advanced
             fmap (map fst . rotationOutgoingReceipts) advanced `shouldBe` Right [0, 1, 2]
+    -- RotationNotLater and SoughtRotationAbsent have no case: the first later rotation is chosen by the sequence number
+    -- the other checks read, and only a rotation asked for by number and digest can be absent
     describe "every other defect is refused as an advance refuses it, the receipts being short too" $ do
         let stranger = identifier 0x11
             turned = later born 1 [0x30, 0x31] [0x20, 0x21] 3

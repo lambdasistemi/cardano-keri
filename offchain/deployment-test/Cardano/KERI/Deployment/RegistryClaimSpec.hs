@@ -19,7 +19,7 @@ import Cardano.KERI.AID.Release (ClaimTerms (..), releaseClaimTerms)
 import Cardano.KERI.AID.SuspensionDatumVectors (SuspensionRow (..), suspensionRows)
 import Cardano.KERI.Deployment.KEL (ReceiptsFound (..), RotationExport (..), RotationRefusal (..), StreamEvent (..), renderRotationRefusal, streamEvents)
 import Cardano.KERI.Deployment.KelFixtures (Made (..), Rotation (..), Rule (..), rotation, stream)
-import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), accepts, refusedAt)
+import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), accepts, purposeOf, refusedAt)
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing)
@@ -30,7 +30,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (CheckpointMove (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.Registry.Window (windowWithinIn)
-import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid, base, liveOfStream, outputWith, rotationOver, spentRef, writtenBy)
+import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid, attestedPolicyIds, base, liveOfStream, outputWith, rotationOver, spentRef, writtenBy)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, testTerms, walletAddress)
 import Cardano.KERI.Deployment.RegistryLiftSpec (funded, holding, plant, suspendedOn, termsOf)
@@ -40,9 +40,12 @@ import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash,
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr (..), decodeAddr, serialiseAddr)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
-import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api.Scripts.Data (getPlutusData)
+import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL, vldtTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, datumTxOutL)
+import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (Network (..), StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
@@ -459,6 +462,14 @@ ledgerSpec = describe "the ledger with the real scripts, on a registry with a fa
         answers <- answersOf utxo tx
         accepts answers `shouldBe` True
         length answers `shouldBe` 3
+        -- the body handed over, not only the plan, carries two of the export's three signatures and no receipt
+        (factPolicy, _) <- attestedPolicyIds world
+        let Redeemers redeemers = tx ^. witsTxL . rdmrsTxWitsL
+        case getPlutusData . fst <$> Map.lookup (purposeOf tx (Minting factPolicy)) redeemers of
+            Just (PLC.Constr 0 [PLC.List [PLC.Constr 0 [PLC.B event, _, _, _, _, _, _, PLC.List signatures, PLC.List receipts]]]) -> do
+                event `shouldBe` madeEvent unreceipted
+                (length signatures, length receipts) `shouldBe` (2, 0)
+            other -> expectationFailure ("the fact policy's redeemer is not one signed fact: " <> show other)
         (_, live, claim) <- claimOnChain world claimed
         deployment <- either (fail . show) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity (worldDeployed world)) (deployedRecord (worldDeployed world)))
         let claimPolicy = PolicyID (artifactScriptHash (scriptsClaim (deploymentScripts deployment)))

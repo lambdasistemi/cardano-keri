@@ -123,8 +123,10 @@ another rule than the model's
   of a freeze or to the claimant of a settled claim, and the conviction bond to
   the convictor. What a conviction leaves goes to the refund address chosen by
   whoever paid the registration, and no step changes that address. A relayer
-  landing the owner's public rotation cannot unfreeze her and takes no more than
-  the premium.
+  landing the owner's public rotation cannot unfreeze her and takes no more of
+  her money than the premium. When that rotation also refutes a claim, the
+  relayer takes a share of the claimant's stake too, and the rest goes to the
+  treasury.
 - **There is no owner exit.** A checkpoint is alive until it is convicted,
   so a thief holding only the current keys cannot erase the identity and
   take the money.

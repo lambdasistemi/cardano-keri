@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# the five registry commands take Singular's signer and provider spellings and end as
+# the six registry commands take Singular's signer and provider spellings and end as
 # Singular's command line ends.
 #   scripts/check-ckeri-signer-flags.sh <ckeri>      the gate, on the packaged command
 #   scripts/check-ckeri-signer-flags.sh --self-test   the gate's own admission control: it must pass a conforming command and fail each
@@ -35,7 +35,7 @@ retired_variables=(
 RETIRED_TEXT=$(printf "%s\n" "${retired_variables[@]}")
 export RETIRED_TEXT
 
-# the command group of a verb: the five registry commands, and the three attestation commands that spend
+# the command group of a verb: the six registry commands, and the three attestation commands that spend
 group_of() { case $1 in publish|mint|burn) echo attestation ;; *) echo registry ;; esac; }
 
 gate() {

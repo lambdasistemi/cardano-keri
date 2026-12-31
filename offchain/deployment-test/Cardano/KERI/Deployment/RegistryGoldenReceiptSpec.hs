@@ -6,7 +6,7 @@
 Module      : Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
 Description : the receipt and exit status of each registry command, for a success and for a refusal, from fixed inputs
 
-The five commands of @ckeri registry@ (deploy, register, fold, return, advance), each run whole through its entry point over the in-memory
+The six commands of @ckeri registry@ (deploy, register, fold, return, advance, lift), each run whole through its entry point over the in-memory
 chain of the command dump, with fixed terms, keys, parameters, tip and clock. For each, the receipt it prints on standard output and its exit
 status are compared with a file under @deployment-test/fixtures/golden-receipts@: a changed field, a changed value or a changed exit status
 fails the command's example. The success of each is the command's own receipt as the scenario produces it. The refusal of each is one that is made

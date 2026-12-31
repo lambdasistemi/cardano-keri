@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.Registry.Advance (
     RotationSpent (..),
     SpendFailure (..),
     planRotationOver,
-    renderAdvanceRefusal,
+    renderMoveRefusal,
     spendByRotation,
  )
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime, SubmitError, renderTxIn)
@@ -162,4 +162,4 @@ renderLiftRefusal = \case
         "rotation-is-another: the export does not hold the settled rotation, to sequence number "
             <> show sn
             <> "; no other rotation lifts the suspension"
-    LiftRefused refusal -> renderAdvanceRefusal refusal
+    LiftRefused refusal -> renderMoveRefusal "suspended checkpoint" "a lift" refusal

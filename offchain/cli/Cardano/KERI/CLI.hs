@@ -8,7 +8,7 @@ Description : Production @ckeri@ command composition
 
 The top-level 'Instructions' parser/dispatcher: the two reads, @status@ and
 @checkpoint@, which read the registry through the ledger provider, and the
-five registry commands, which Singular's reader reads before opt-env-conf.
+six registry commands, which Singular's reader reads before opt-env-conf.
 -}
 module Cardano.KERI.CLI (
     Instructions (..),
@@ -176,7 +176,7 @@ dieConcisely message = do
     exitFailure
 
 {- | The one entry that reads a command line into 'Instructions', shared by the shipped command and the tests. A line of
-the five registry commands (@registry deploy|register|advance|lift|fold|return@) is read by Singular's reader with ckeri's
+the six registry commands (@registry deploy|register|advance|lift|fold|return@) is read by Singular's reader with ckeri's
 declaration, outside opt-env-conf: its refusal comes back as one error carrying the text the reader prints, behind the program
 name, with the usage and the hint. Every other line is read by 'readByOptEnvConf', a refusal ckeri says itself carried the same way.
 -}

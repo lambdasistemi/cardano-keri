@@ -31,6 +31,7 @@ module Cardano.KERI.Deployment.Registry.Advance (
     RotationSpent (..),
     SpendFailure (..),
     renderAdvanceRefusal,
+    renderMoveRefusal,
     renderWriterMissing,
 ) where
 
@@ -62,7 +63,7 @@ import Cardano.KERI.Deployment.KEL (
     minimumOutgoing,
     plannedEvent,
     receiptQuorum,
-    renderRotationRefusal,
+    renderRotationRefusalOver,
     signingQuorums,
     soughtRotationOverWriter,
     streamEvents,
@@ -219,15 +220,19 @@ data Advanced = Advanced
     deriving stock (Eq, Show)
 
 renderAdvanceRefusal :: AdvanceRefusal -> String
-renderAdvanceRefusal = \case
+renderAdvanceRefusal = renderMoveRefusal "live checkpoint" "an advance"
+
+-- | A refusal of a move a signed rotation makes, naming the checkpoint it moves and the move.
+renderMoveRefusal :: String -> String -> AdvanceRefusal -> String
+renderMoveRefusal checkpoint move = \case
     DeploymentRefused refusal -> "deployment-refused: " <> show refusal
     NotAttestedRegistry -> "registry-not-attested: the registry has no fact and change policies to advance under"
     CheckpointReferenceMissing ref -> "reference-outputs-missing: the checkpoint validator's reference output " <> renderTxIn ref <> " is not on the chain"
-    WriterEvidenceMissing ref missing -> "writer-evidence-missing: the live checkpoint " <> renderTxIn ref <> ": " <> renderWriterMissing missing
-    RotationRefused ref refusal -> "the live checkpoint " <> renderTxIn ref <> ": " <> renderRotationRefusal refusal
+    WriterEvidenceMissing ref missing -> "writer-evidence-missing: the " <> checkpoint <> " " <> renderTxIn ref <> ": " <> renderWriterMissingOver checkpoint missing
+    RotationRefused ref refusal -> "the " <> checkpoint <> " " <> renderTxIn ref <> ": " <> renderRotationRefusalOver checkpoint refusal
     NoLiveCheckpoint aid -> "no-live-checkpoint: the chain holds no live checkpoint of " <> T.unpack aid <> " at this registry's checkpoint address"
     CheckpointNotLive ref -> "checkpoint-not-live: the output " <> renderTxIn ref <> " holds no live checkpoint datum"
-    NoValidityWindow ref -> "no-validity-window: the interval from the tip is too short to build an advance of the live checkpoint " <> renderTxIn ref
+    NoValidityWindow ref -> "no-validity-window: the interval from the tip is too short to build " <> move <> " of the " <> checkpoint <> " " <> renderTxIn ref
     MoveRefused reason -> "advance-refused: " <> reason
     CheckpointSuspended ref sn ->
         "checkpoint-suspended: checkpoint "
@@ -490,8 +495,11 @@ missingText = \case
     WriterProviderDown inner -> missingText inner
 
 renderWriterMissing :: WriterMissing -> String
-renderWriterMissing = \case
+renderWriterMissing = renderWriterMissingOver "live checkpoint"
+
+renderWriterMissingOver :: String -> WriterMissing -> String
+renderWriterMissingOver checkpoint = \case
     NoProducingTransaction why -> "no producing transaction found: " <> why
     WriterEvidenceAbsent why -> "the signed bytes of the writing event are absent: " <> why
-    WriterHistoryUnfollowed why -> "the history from the registration to the live checkpoint cannot be followed: " <> why
+    WriterHistoryUnfollowed why -> "the history from the registration to the " <> checkpoint <> " cannot be followed: " <> why
     WriterProviderDown inner -> "the provider could not be read: " <> missingText inner

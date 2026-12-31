@@ -18,7 +18,7 @@ import Cardano.KERI.Deployment.KelFixtures (Inception (..), Made (..), Rotation 
 import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), accepts, purposeOf)
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.Registry.Advance (AdvanceEvent (..), AdvanceRefusal (..), AdvanceRequest (..))
+import Cardano.KERI.Deployment.Registry.Advance (AdvanceEvent (..), AdvanceRefusal (..), AdvanceRequest (..), WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Lift
@@ -42,6 +42,7 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (forM_, void)
 import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
@@ -113,6 +114,35 @@ spec = describe "#734 a suspended checkpoint is lifted by the rotation it was se
             `shouldBe` ("claim-open: a claim is open on checkpoint " <> renderTxIn spentRef <> " and has not settled; ckeri registry advance refutes it")
         renderLiftRefusal (SettledRotationAbsent 2)
             `shouldBe` "rotation-is-another: the export does not hold the settled rotation, to sequence number 2; no other rotation lifts the suspension"
+    it "says of missing writer evidence that the checkpoint is the suspended one, not a live one" $ do
+        let said missing = renderLiftRefusal (LiftRefused (WriterEvidenceMissing spentRef missing))
+            ofTheSuspended = "writer-evidence-missing: the suspended checkpoint " <> renderTxIn spentRef <> ": "
+        said (WriterEvidenceAbsent "none") `shouldBe` ofTheSuspended <> "the signed bytes of the writing event are absent: none"
+        said (WriterHistoryUnfollowed "why")
+            `shouldBe` ofTheSuspended <> "the history from the registration to the suspended checkpoint cannot be followed: why"
+    it "says of a refused rotation that the checkpoint is the suspended one, whatever the refusal" $ do
+        let said = renderLiftRefusal . LiftRefused . RotationRefused spentRef
+            refusals =
+                [ ExportUnreadable "why"
+                , RotationOfAnotherIdentifier
+                , WriterUnreadable "why"
+                , WriterOfAnotherIdentifier
+                , WriterDoesNotProject 1
+                , NoLaterRotation 1
+                , RotationNotLater 1 1
+                , PriorQuorumUnsatisfied
+                , ReceiptQuorumUnsatisfied
+                ]
+        said RotationOfAnotherIdentifier
+            `shouldBe` "the suspended checkpoint "
+                <> renderTxIn spentRef
+                <> ": rotation-of-other-identity: an event of the export is of another identifier than the suspended checkpoint's"
+        -- every refusal is asked before any is judged, so one run shows each that is wrong
+        filter ("live checkpoint" `isInfixOf`) (map said refusals) `shouldBe` []
+    it "says of an interval too short that a lift of the suspended checkpoint cannot be built" $
+        renderLiftRefusal (LiftRefused (NoValidityWindow spentRef))
+            `shouldBe` "no-validity-window: the interval from the tip is too short to build a lift of the suspended checkpoint "
+                <> renderTxIn spentRef
     describe "the plan" $ do
         it "moves a suspended checkpoint to the settled rotation, found behind another" $ do
             world <- attestedWorld
@@ -280,7 +310,7 @@ outgoingIn tx change = do
         other -> fail ("not the change policy's issue redeemer: " <> show other)
 
 {- | The lift of 'five' with its settled rotation receipted by the witnesses given is refused with what an advance says
-of those receipts, and submits nothing.
+of those receipts, of the suspended checkpoint, and submits nothing.
 -}
 refusesAsAdvance :: World -> [Word8] -> RotationRefusal -> String -> IO ()
 refusesAsAdvance world receipted refusal named = do
@@ -289,5 +319,5 @@ refusesAsAdvance world receipted refusal named = do
     let expected = LiftRefused (RotationRefused spentRef refusal)
     outcome <- liftSuspension (runtimeOf noFaults world) (const (pure ())) (fiveRequest world (settledBy receipted))
     outcome `shouldBe` Left (LiftNotBuilt expected)
-    renderLiftRefusal expected `shouldBe` "the live checkpoint " <> renderTxIn spentRef <> ": " <> named
+    renderLiftRefusal expected `shouldBe` "the suspended checkpoint " <> renderTxIn spentRef <> ": " <> named
     submissionsMade world `shouldReturn` sent

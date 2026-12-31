@@ -207,7 +207,7 @@ entries =
         ["registry", "return", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--request", T.unpack requestText]
     ]
 
--- | The production entry point: the five registry commands through the shared reader, every other line through opt-env-conf.
+-- | The production entry point: the six registry commands through the shared reader, every other line through opt-env-conf.
 parseInstructions :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
 parseInstructions = parseInstructionsFor
 

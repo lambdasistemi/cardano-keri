@@ -4,7 +4,7 @@
 Module      : Cardano.KERI.CLI.RegistrySettingsSpec
 Description : The settings of each registry command from the line the shared reader read (#621)
 
-Each of the five commands takes its own flags beside Singular's signer and provider flags. A line the reader accepts
+Each of the six commands takes its own flags beside Singular's signer and provider flags. A line the reader accepts
 gives the command's settings, with the defaults the command has always had; a required flag that is missing is
 refused as the reader refuses a missing flag, and a number that is no number is refused naming its flag. The
 production entry 'parseInstructionsFor' carries the same settings into 'Instructions'.

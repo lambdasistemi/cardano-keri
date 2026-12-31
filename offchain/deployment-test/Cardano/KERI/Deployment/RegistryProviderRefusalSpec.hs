@@ -516,7 +516,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
                 flip ranWith world $ \setup -> do
                     let script _ use = use (Provided (runtimeOf noFaults world) (unreadableProvider failure)) walletAddress
                     withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) (setupFold setup)))
-        forM_ ("advance" : writeOperations) $ \operation ->
+        forM_ writeOperations $ \operation ->
             it (operation <> " at the write: a backend's text naming a node and a ledger comes out as it was written") $ do
                 fired <- newIORef False
                 ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed backend)))

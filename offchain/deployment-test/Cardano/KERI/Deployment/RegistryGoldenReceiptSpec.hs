@@ -34,7 +34,7 @@ import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddres
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider, withheldSentence)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, quoted, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider, withheldSentence)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
@@ -479,7 +479,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                     `shouldBe` ("ckeri: registry advance stopped, the provider could not be read: the read of the " <> link <> " failed: " <> withheldSentence <> "\nnothing was submitted; nothing was spent\nthe live checkpoint output is where it was\n")
         it "a history the provider's backend fails to give: it could not be read, with the backend's own words" $ do
             why <- saidTo (history (HistoryReadFailure (BackendReadFailure "the provider is down"))) NodeUnavailable
-            why `shouldSatisfy` ("the provider could not be read: the read of the fold-transaction failed: the provider is down" `isInfixOf`)
+            why `shouldSatisfy` (("the provider could not be read: the read of the fold-transaction failed: the history could not be read; " <> quoted "the provider is down") `isInfixOf`)
             why `shouldSatisfy` (not . ("refused" `isInfixOf`))
         it "a history the provider refuses to walk: it refused the read, a client refusal" $ do
             why <- saidTo (history (HistoryWalkRefused "the walk passed its ceiling")) ClientRefusal

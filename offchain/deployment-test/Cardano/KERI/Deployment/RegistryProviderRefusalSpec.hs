@@ -531,10 +531,12 @@ spec = describe "a provider that refuses a read before anything is submitted end
             ran <- atWrite "fold" (refusingAny fired (toException (ProviderReadFailed unusable)))
             readIORef fired `shouldReturn` True
             asWritten ran
-        it "fold, what Singular's refusal and its skipped holders carry is not reworded" $ do
-            let said = renderNamedStop (NamedFoldRefused sentinel (Just ([(anOutput, sentinel)], 0)))
-            filter (sentinel `isInfixOf`) said `shouldSatisfy` ((== 2) . length)
-            concatMap (filter (`elem` ("\xE000\xE001" :: String))) said `shouldBe` ""
+        it "fold, a line of ours around a quotation: our words are reworded and the quoted ones are not" $ do
+            let line words' = renderNamedStop (NamedReadFailed words')
+            line ("the node's evaluation, the node: " <> librarySaid sentinel)
+                `shouldBe` ["ckeri: registry fold stopped, the provider could not be read: the local evaluation, the provider: " <> librarySaid sentinel, "nothing was submitted; nothing was spent"]
+            line ("the history could not be read at the node; " <> quoted sentinel)
+                `shouldBe` ["ckeri: registry fold stopped, the provider could not be read: the history could not be read at the provider; " <> quoted sentinel, "nothing was submitted; nothing was spent"]
         it "register, the advice about the wallet does not reword what the refusal before it quotes" $ do
             let said = renderRegisterFailure (RegisterWalletAdvice (RegisterTransaction (EvaluationFailed sentinel)) (Left (NodeFailed sentinel)))
             said `shouldSatisfy` any (("the local evaluation refused the booking: " <> sentinel) `isInfixOf`)

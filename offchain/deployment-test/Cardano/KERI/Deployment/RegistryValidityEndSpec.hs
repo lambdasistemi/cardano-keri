@@ -46,7 +46,7 @@ import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Registry.Evidence (NoWitness)
-import Singular.Registry.LedgerProvider (ReadFailure (..), Session)
+import Singular.Registry.LedgerProvider (ReadFailure (..), Session (..))
 import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure (..), NetworkTimeManifest (..), slotStartMs)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.TimeSource (TimeSource (..))
@@ -593,6 +593,15 @@ readsSpec = describe "#734 the two reads of time of a claim and of a settlement"
                 now <- timeOf network tip
                 reached (now - 1) >>= (`shouldBe` ReachedFrom (SlotNo (fromInteger tip)))
                 reached (now - slot - 1) >>= (`shouldBe` ReachedFrom (SlotNo (fromInteger (tip - 1))))
-            it "answers a time seven days ahead, past the ledger's horizon, without converting it to a slot" $ do
+            it "answers a time seven days ahead, past the ledger's horizon, as not reached" $ do
                 now <- timeOf network tip
                 reached (now + 7 * 24 * 3_600_000) >>= (`shouldBe` NotReached now)
+            -- the pinned history's last era is open, so no conversion of a later time fails: only the reads show the order
+            it "asks for no slot of a time not reached: the network's time is read once, for the tip, and twice for a time reached" $ do
+                now <- timeOf network tip
+                let withReads time = atTip network tip $ \session -> do
+                        asked <- newIORef (0 :: Int)
+                        answer <- reachedIn time session{networkTime = modifyIORef' asked (+ 1) >> networkTime session}
+                        (,) answer <$> readIORef asked
+                withReads (now + 7 * 24 * 3_600_000) >>= (`shouldBe` (NotReached now, 1))
+                withReads now >>= (`shouldBe` (ReachedFrom (SlotNo (fromInteger tip)), 2))

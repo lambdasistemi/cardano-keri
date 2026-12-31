@@ -2,7 +2,7 @@
 
 Sources: `docs/user/registry-journey.md` "Deploy"; `ckeri registry deploy --help`.
 
-**Signs and spends.** Publishes the registry's scripts and creates the registry: ten transactions (nine publications, then the registry) signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
+**Signs and spends.** Publishes the registry's scripts and creates the registry: ten transactions (nine publications, then the registry) signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"), fewer when a key file is used and the wallet already published some of the scripts ("Running it again", below). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
 
 ## Before
 
@@ -37,12 +37,27 @@ The receipt says in `registryCreation` whether the registry exists. At a termina
 | `registryCreation` | what it means | what to do |
 |---|---|---|
 | `created` | the registry's creation is on the chain: the registry exists and is complete. The receipt carries `stateToken` and `registry`, and the state token is written to `singular.json` as after a success | do not deploy again; use `stateToken` as from a run that succeeded |
-| `unknown` | nothing shows whether the creation is on the chain: it was sent and not seen, or the run ended without saying whether it was sent. The receipt carries `stateToken`, `registry` and `statusCommand` | before anything else run the line in `statusCommand`, with any KERI identifier in place of `AID` (and, when the line has `FILE`, the path of the file that holds your provider token). A `checkpoint` line in the answer: the registry exists, do not deploy again. `registry-unresolved`: the provider shows no usable registry under that token; a new one can take a few minutes to appear, so run the line again, and look on the chain for the transactions the run named, before any new deploy. Nothing was written to `singular.json`: once the line shows the registry, run the one in `recordCommand` |
-| `not-created` | this run created no registry. The receipt carries no `stateToken` | the publications that landed stay paid for; running the deploy again publishes everything anew |
+| `unknown` | nothing shows whether the creation is on the chain: it was sent and not seen, the run ended without saying whether it was sent, or it was built again after its window closed and the new body is not seen on the chain. The receipt carries `stateToken`, `registry` and `statusCommand` | before anything else run the line in `statusCommand`, with any KERI identifier in place of `AID` (and, when the line has `FILE`, the path of the file that holds your provider token). A `checkpoint` line in the answer: the registry exists, do not deploy again. `registry-unresolved`: the provider shows no usable registry under that token; a new one can take a few minutes to appear, so run the line again, and look on the chain for the transactions the run named, before any new deploy. Nothing was written to `singular.json`: once the line shows the registry, run the one in `recordCommand` |
+| `not-created` | this run created no registry. The receipt carries no `stateToken` | the publications that landed stay paid for; a run again with the same key file uses the scripts this wallet already published and publishes only the others (a vault run publishes everything anew) |
 
 A run from a vault that stops after building can carry an `expected` object in its receipt: it is what the run set out to make, not what exists.
 
 A refusal before the run starts (of the line, the blueprint or a file the deploy was asked to write) has no `registryCreation` field: nothing was sent.
+
+## Running it again
+
+With a key file (`--signing-key FILE`), `deploy` run again, after a stop or for a second registry, publishes only the scripts the paying wallet does not already carry. Before the first transaction is sent, the screen names each script it uses, then one sentence:
+
+```
+already on the chain, used: publish-application TXID#N
+keep these outputs unspent: every registry that uses one shares it, and if no other output on the chain carries that script, spending it to take its ada back stops them all
+```
+
+The receipt names the same outputs in `alreadyPublished` (`step`, `output`), with no fee for them. The money asked for covers only what is still to be published.
+
+**Outputs to leave unspent.** Registries of the same wallet and terms share their published scripts. If no other output on the chain carries a script, spending the output that does, to take its ada back, stops all of those registries until the script is published again. After a stopped deploy, leave also unspent the output the screen names in `leave TXID#N unspent: …`: the registry is created from it.
+
+With a vault (`--signing-key-vault`) or an external signer (`--wallet-address` with `--bundle`), nothing is reused: a second run publishes everything again and the wallet needs the whole amount again.
 
 ## Exit codes and refusals
 

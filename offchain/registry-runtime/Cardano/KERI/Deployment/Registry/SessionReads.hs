@@ -16,6 +16,8 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     ProviderUnreadable (..),
     providerDown,
     providerOutage,
+    readWords,
+    spelledOutput,
     sessionReads,
     overlayReads,
     Acquire,
@@ -25,6 +27,7 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
@@ -43,6 +46,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.Registry.ChainedView (StagedTransaction (..), chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
@@ -95,7 +99,7 @@ instance Show ProviderUnreadable where
 instance Exception ProviderUnreadable
 
 {- | Whether the failure of a call is the provider being unreachable, failing at its backend or unable to give the session asked for, and the words that say it: Singular's own backend failure of a read, of
-the acquisition of a session or of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. A provider that refuses a read as unavailable is down; what the service said is withheld, so it is said as it is shown: without it. Every other failure of a call, the chain's own
+the acquisition of a session or of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. A provider that gives a read as unavailable is down, and the words are 'readWords': what the failure may be, without what the service said. Every other failure of a call, the chain's own
 answers among them (an output that is not there, a conflicting output, a time that disagrees), is not the provider being down. The acquisition of a session that fails
 because the network differs from the one asked for, or because the provider does not support the point asked for, is the provider not giving the session: it is down
 for the command that asked, whatever the reason.
@@ -117,12 +121,31 @@ providerOutage failure
     said = Just (show failure)
     backendRead = \case
         BackendReadFailure _ -> said
-        ProviderUnavailable _ -> said
+        unanswered@ProviderUnavailable{} -> Just (readWords unanswered)
         _ -> Nothing
     backendAcquire = \case
         AcquisitionReadFailure read' -> backendRead read'
         WrongNetwork{} -> said
         PointNotSupported{} -> said
+
+{- | What a failed read says. The words a service sent are kept out where the failure keeps them out. A read the provider gives as unavailable may be one it did not answer, one
+it failed or one it refused, a key or a limit among the causes: which of these it was is not given, so all are said and none as what happened.
+-}
+readWords :: ReadFailure -> String
+readWords = \case
+    BackendReadFailure why -> T.unpack why
+    ProviderUnavailable kept ->
+        "the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: \
+        \check the address, the key and the service; anything it said is "
+            <> show kept
+    ReleasedSession _ -> "the session of the provider ended"
+    MissingOutput ref -> "the provider shows no output " <> spelledOutput ref
+    ConflictingOutput ref -> "the provider shows conflicting outputs for " <> spelledOutput ref
+    NetworkTimeRefusal why -> "the network time was refused: " <> show why
+
+-- | An output as a person reads it: the transaction id, @#@ and the output's index.
+spelledOutput :: TxIn -> String
+spelledOutput (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
 -- | Whether the failure of a call is the provider being down: 'providerOutage' says it.
 providerDown :: SomeException -> Bool

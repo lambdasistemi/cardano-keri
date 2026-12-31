@@ -65,6 +65,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment, V
 import Cardano.KERI.Deployment.Registry.Write (errorsAreATerminal, finishCommand, preflight, refusedWithPlanned, say, stopClass, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
+import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (IOException, try)
 import Control.Monad (unless, when)
@@ -243,6 +244,7 @@ runRegistryRegisterAsking person resolver writer settings = finishCommand (rgTra
             registerRegistration
                 counted
                 ( \event -> do
+                    mapM_ (say stderr) (saidOfHeld event)
                     let said = registerEventFields (bookingWidth (riApplicationParameters identity)) event
                     modifyIORef' reported (<> said)
                     case event of
@@ -256,6 +258,9 @@ runRegistryRegisterAsking person resolver writer settings = finishCommand (rgTra
                     , registerExport = export
                     , registerPayer = payer
                     , registerDeposit = rgDeposit settings
+                    , registerReusesPaid = case rgSigner settings of
+                        SignerKeyFile _ -> True
+                        _ -> False
                     }
         reportedFields <- (<> waitingFields waiting) . textFields . (note <>) <$> readIORef reported
         stagedCount <- readIORef stagedSoFar
@@ -276,7 +281,7 @@ runRegistryRegisterAsking person resolver writer settings = finishCommand (rgTra
                         else
                             refusedWithPlanned
                                 (registerStopClass staged failure)
-                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> map fst (waitingFields waiting) <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label || "-foreseen-units" `T.isSuffixOf` label] <> settledLabels)
+                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units", "held-proof-output", "held-outputs-not-used"] <> map fst (waitingFields waiting) <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label || "-foreseen-units" `T.isSuffixOf` label] <> settledLabels)
                                 (unlines (renderRegisterFailure failure))
                                 fields
 
@@ -294,6 +299,9 @@ said (the handoff of the booking to the node) makes no field.
 -}
 registerEventFields :: Integer -> RegisterEvent -> [(Text, Text)]
 registerEventFields intended = \case
+    CertificateHeld index output -> [("certificate-" <> T.pack (show index) <> "-held-output", T.pack (renderTxIn output))]
+    ProofHeld output -> [("held-proof-output", T.pack (renderTxIn output))]
+    HeldSetAside outputs -> [("held-outputs-not-used", T.pack (intercalate ", " (map renderTxIn outputs)))]
     CertificateSettled settled ->
         let label field = "certificate-" <> T.pack (show (settledChunk settled)) <> "-" <> field
          in [ (label "transaction", renderTransactionId (settledTransaction settled))
@@ -331,6 +339,18 @@ registerEventFields intended = \case
         Just PremintStep -> "premint"
         Nothing -> "booking"
 
+-- | What the person is told of what an earlier run left on the chain: nothing for any other event.
+saidOfHeld :: RegisterEvent -> [String]
+saidOfHeld = \case
+    CertificateHeld index output -> ["ckeri: already on the chain, used: the certificate of chunk " <> show index <> ", output " <> renderTxIn output <> "; it is not minted or paid again"]
+    ProofHeld output -> ["ckeri: already on the chain, used: the hash proof of this event, output " <> renderTxIn output <> "; nothing is preminted or paid for it"]
+    HeldSetAside outputs -> ["ckeri: found on the chain and not used: " <> outputWords outputs <> "; the registration cannot be built with what was found, so it is paid again"]
+    _ -> []
+
+-- | Outputs as a sentence names them.
+outputWords :: [TxIn] -> String
+outputWords outputs = intercalate ", " ["output " <> renderTxIn output | output <- outputs]
+
 -- | The units the node measured for a transaction: its memory and its steps, as the limits are stated.
 renderUnits :: ExUnits -> String
 renderUnits (ExUnits memory steps) = show memory <> " memory, " <> show steps <> " steps"
@@ -342,6 +362,7 @@ registerStopClass :: Bool -> RegisterFailure -> OutcomeClass
 registerStopClass staged = \case
     RegisterWalletAdvice failure _ -> registerStopClass staged failure
     RegisterTransaction (NodeDown _) -> NodeUnavailable
+    RegisterWithHeldProof _ (NodeDown _) -> NodeUnavailable
     RegisterStepStopped _ (NodeDown _) -> NodeUnavailable
     -- a stop after certificates settled: the provider being down is then a refusal that names what was sent, as after the premint
     RegisterAfterCertificates _ inner -> case inner of
@@ -406,6 +427,17 @@ renderStop =
             ]
         RegisterRefused refusal ->
             ["ckeri: registry register " <> phrase Command <> ": " <> renderRefusal refusal, zeroSpend]
+        RegisterHeldSpent outputs ->
+            [ "ckeri: registry register stopped: " <> outputWords outputs <> ", found on the chain, is no longer unspent; nothing more was paid, and a run again reads the chain afresh"
+            , zeroSpend
+            ]
+        RegisterWithHeldProof _ failure@(SettledReportInterrupted _ message) ->
+            ["ckeri: registry register settled; the command was cut short after that: " <> evidence message]
+                <> failureRow "booking" failure
+        RegisterWithHeldProof proof failure ->
+            bookingStopped failure
+                <> ["the hash proof already on the chain, output " <> renderTxIn proof <> ", stays with the controller"]
+                <> (if knownNothingSpent failure then ["the booking was not submitted", zeroSpend] else [])
         -- the evaluation of a transaction refused it, at the redeemer purpose the evaluator named: the command did not pre-empt it
         RegisterTransaction (EvaluationFailed message) ->
             [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the booking: " <> evidence message

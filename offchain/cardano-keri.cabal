@@ -242,6 +242,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Chain
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
+    Cardano.KERI.Deployment.Registry.Paid
     Cardano.KERI.Deployment.Registry.Rebuild
     Cardano.KERI.Deployment.Registry.Register
     Cardano.KERI.Deployment.Registry.Rehearsal
@@ -615,6 +616,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryRebuildSpec
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
     Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec
+    Cardano.KERI.Deployment.RegistryRegisterReuseSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
     Cardano.KERI.Deployment.RegistryRepaymentFundingSpec

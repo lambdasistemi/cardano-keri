@@ -107,9 +107,9 @@ memory for an inception of 1,050 bytes with an empty anchor, is the transaction 
 | 1,025 to 2,048 bytes | 4: one certificate per chunk (two), the premint, then the booking |
 
 Above 2,048 bytes every layer refuses before any transaction, with the length error. A certificate stays with the registering wallet
-(the controller or a benefactor) after the premint reads it, 1,142,150 lovelace each on preprod ([measured below](#preprod)), recoverable by spending the output. The command mints the
-certificates again on every registration of an event over 1,024 bytes: it does not look for certificates an earlier run left, so a
-retried registration pays for them again (reusing a held certificate would save that chunk's 5.4 G steps and is not implemented).
+(the controller or a benefactor) after the premint reads it, 1,142,150 lovelace each on preprod ([measured below](#preprod)), recoverable by spending the output. A registration signed
+with a key file, run again after a stop, uses the certificates an earlier run left at the paying address and mints only the missing
+ones. A registration signed from a vault or by an external signer mints the certificates again each time, and pays for them again.
 
 ## Preprod
 

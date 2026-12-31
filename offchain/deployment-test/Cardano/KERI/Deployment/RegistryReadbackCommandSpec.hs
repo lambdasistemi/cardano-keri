@@ -25,7 +25,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, replayJointExport, streamEvents)
 import Cardano.KERI.Deployment.RecordedHistory (outputsSession)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
-import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), WriterMissing (..), advanceRegistration)
+import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), advanceRegistration)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, renderInstantUtc, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, RegistryReadMode (..), registryReadMode)
@@ -34,7 +34,7 @@ import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
     ScriptReference (..),
  )
-import Cardano.KERI.Deployment.Registry.Readback (Link (..), LinkFailure (..), readCheckpoint, verifyInstalledWriter, writerOf)
+import Cardano.KERI.Deployment.Registry.Readback (readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
@@ -192,11 +192,11 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 verifyInstalledWriter registry genuineSession configurationRef readback claimed tip >>= (`shouldBe` Right ())
                 strippedSession <- sessionWith stripped (advancedSuccessor final)
                 verifyInstalledWriter registry strippedSession configurationRef readback claimed tip >>= (`shouldSatisfy` either ("registry-bound token" `isInfixOf`) (const False))
-                -- the history of the active token cannot be served: the read says what it said before an outage was told apart from an absence, word for word
+                -- the history of the active token cannot be served: the read says the provider could not be read, and names nothing of the program
                 let outage = HistoryReadFailure (BackendReadFailure "the provider is down")
                     downSession = genuineSession{tokenPath = \_ _ -> pure (Left outage)}
                 verifyInstalledWriter registry downSession configurationRef readback claimed tip
-                    >>= (`shouldBe` Left (show (NoProducingTransaction (show AtFoldTransaction <> ": " <> show (ProviderRefused AtFoldTransaction (show outage))))))
+                    >>= (`shouldBe` Left "the provider could not be read: the read of the fold-transaction failed: the provider is down")
             _ -> expectationFailure "expected the controlled inception and two rotations"
     it "reads a registry of the deployed generation and refuses protected qualification of its state" $ do
         artifact <- getEnv "KERI_ATTESTED_BLUEPRINT"

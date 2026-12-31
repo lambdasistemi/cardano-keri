@@ -54,10 +54,10 @@ import Cardano.KERI.Deployment.Registry.Pending (PendingBooking (..), bookingIsP
 import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, shownHost, withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (
-    Link (..),
     LinkFailure (..),
     Linked (..),
     Readback (..),
+    renderLink,
     verifyInstalledWriter,
  )
 import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
@@ -455,15 +455,6 @@ renderFoldPoint :: Either String (SlotNo, ByteString) -> String
 renderFoldPoint = \case
     Right (SlotNo slot, blockHash) -> "fold-chain-point: slot " <> show slot <> " block " <> hex blockHash
     Left why -> "fold-chain-point: not linked (" <> why <> ")"
-
-renderLink :: Link -> String
-renderLink = \case
-    AtFoldTransaction -> "fold-transaction"
-    AtPendingOutput -> "pending-output"
-    AtBookingTransaction -> "booking-transaction"
-    AtBookingEvidence -> "booking-evidence"
-    AtSignedIdentifier -> "signed-identifier"
-    AtCheckpointToken -> "checkpoint-token"
 
 renderLinkFailure :: LinkFailure -> String
 renderLinkFailure = \case

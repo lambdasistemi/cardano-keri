@@ -30,6 +30,7 @@ module Cardano.KERI.Deployment.Registry.Readback (
     writerOf,
     verifyInstalledWriter,
     signedDigest,
+    renderLink,
 ) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
@@ -56,12 +57,13 @@ import Cardano.KERI.AID.Checkpoint.Suspension (
  )
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
-import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
+import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..), renderWriterMissing)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage, readWords, spelledOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
@@ -92,6 +94,7 @@ import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import KERI.CESR (Primitive (..), aidDigest, parsePrimitive)
 import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
@@ -100,7 +103,7 @@ import Singular.Registry.LedgerProvider (
     ArchivedTransaction (..),
     ChainPoint (..),
     HistoricalTransaction (..),
-    HistoryFailure,
+    HistoryFailure (..),
     InclusionStatus (..),
     OutputQuery (..),
     Outputs,
@@ -350,9 +353,7 @@ bookingTransaction session bookingId =
         Right (NotHeldByArchive missing :| []) -> pure (Left (AtBookingTransaction, ProviderRefused AtBookingTransaction (notHeld missing)))
         Right _ -> pure (Left (AtBookingTransaction, ProviderRefused AtBookingTransaction "the provider answered for another number of transactions than the one asked"))
   where
-    refused failure
-        | Just said <- providerOutage (toException failure) = (AtBookingTransaction, ProviderUnreachable AtBookingTransaction said)
-        | otherwise = (AtBookingTransaction, ProviderRefused AtBookingTransaction (show failure))
+    refused = historyTrouble AtBookingTransaction
 
 {- | The booking transaction with the outputs it spends: each is read from the transaction that made it, by that transaction's id, as the archive of the provider holds it. An id the archive does not hold
 refuses the read and names the transaction.
@@ -371,9 +372,7 @@ withSpentOutputs session tx = case NE.nonEmpty (nub [made | TxIn made _ <- spent
                         Nothing -> Left (AtBookingEvidence, NotShown AtBookingEvidence)
                         Just spent -> Right tx{spentOutputs = spent}
   where
-    refused failure
-        | Just said <- providerOutage (toException failure) = (AtBookingEvidence, ProviderUnreachable AtBookingEvidence said)
-        | otherwise = (AtBookingEvidence, ProviderRefused AtBookingEvidence (show failure))
+    refused = historyTrouble AtBookingEvidence
     held made = \case
         HeldByArchive archived -> Right archived
         NotHeldByArchive _ -> Left made
@@ -407,13 +406,33 @@ transactionsOf ::
     IO (Either (Link, LinkFailure) [HistoricalTransaction])
 transactionsOf session link asset =
     tokenPath session asset [] >>= \case
-        Left failure -> pure (Left (refused failure))
+        Left failure -> pure (Left (historyTrouble link failure))
         Right path -> pure (Right (pathSteps path))
+
+{- | A failed read of a history at a link: the provider could not be read when the failure is one of those 'providerOutage' names, and refused the read otherwise. The words are those of
+the failure, without the names of the program.
+-}
+historyTrouble :: Link -> HistoryFailure -> (Link, LinkFailure)
+historyTrouble link failure
+    | isJust (providerOutage (toException failure)) = (link, ProviderUnreachable link said)
+    | otherwise = (link, ProviderRefused link said)
   where
-    refused :: HistoryFailure -> (Link, LinkFailure)
-    refused failure
-        | Just said <- providerOutage (toException failure) = (link, ProviderUnreachable link said)
-        | otherwise = (link, ProviderRefused link (show failure))
+    said = case failure of
+        HistoryReadFailure read' -> readWords read'
+        HistoryMaterialMismatch txId why -> "what was given for the transaction " <> named txId <> " does not match it: " <> T.unpack why
+        HistoryTransactionUnavailable txId -> "the provider does not supply the transaction " <> named txId
+        HistoryWalkRefused why -> T.unpack why
+    named = T.unpack . renderTransactionId
+
+-- | The name a readback and a failure give a link.
+renderLink :: Link -> String
+renderLink = \case
+    AtFoldTransaction -> "fold-transaction"
+    AtPendingOutput -> "pending-output"
+    AtBookingTransaction -> "booking-transaction"
+    AtBookingEvidence -> "booking-evidence"
+    AtSignedIdentifier -> "signed-identifier"
+    AtCheckpointToken -> "checkpoint-token"
 
 {- | The signed bytes of the Issue evidence at an output index of a booking
 transaction: the redeemer of its attestation policy.
@@ -803,7 +822,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                         _ -> ProofAbsent why
             Right history -> pure (first ProofAbsent (lineage history name [] proofIn))
     -- every refusal of the lineage names the live checkpoint the walk serves and the last output reference it reached
-    lineageRefusal reached why = "the proof lineage of checkpoint " <> show checkpoint <> " stops at the output " <> show reached <> ": " <> why
+    lineageRefusal reached why = "the proof lineage of checkpoint " <> spelledOutput checkpoint <> " stops at the output " <> spelledOutput reached <> ": " <> why
     lineage history name visited proofIn@(TxIn proofTx _)
         | proofIn `elem` visited = Left (lineageRefusal proofIn "the lineage meets this output reference a second time, a cycle.")
         | otherwise = case find ((== proofTx) . historicalId) history of
@@ -848,10 +867,10 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
         _ -> False
     nubBytesText = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
 
--- | What a reader of the readback is told of a writer that is missing: an outage of the provider is said as the answer it replaces, as it was before the outage was told apart.
+-- | What a reader of the readback is told of a writer that is missing: an outage of the provider is said as one, in the words an advance says it.
 readText :: WriterMissing -> String
 readText = \case
-    WriterProviderDown inner -> show inner
+    down@WriterProviderDown{} -> renderWriterMissing down
     other -> show other
 
 -- | Why no opening was found in the history of a proof the booking spends: the provider could not give the history, or the history does not show an opening.
@@ -874,12 +893,11 @@ missingFor link failure = case failure of
     _ -> NoProducingTransaction (renderLinkTrouble link failure)
 
 renderLinkTrouble :: Link -> LinkFailure -> String
-renderLinkTrouble link failure = show link <> ": " <> show (asRefused failure)
-  where
-    -- an outage of the provider is worded as the refusal of the read, as every reader of this text has always had it
-    asRefused = \case
-        ProviderUnreachable at why -> ProviderRefused at why
-        other -> other
+renderLinkTrouble link = \case
+    NotShown at -> "the provider does not show the " <> renderLink at
+    ProviderRefused at why -> "the provider refused the read of the " <> renderLink at <> ": " <> why
+    ProviderUnreachable at why -> "the read of the " <> renderLink at <> " failed: " <> why
+    other -> "the read of the " <> renderLink link <> " failed: " <> show other
 
 -- | The datum with the frozen flag set, and with the top-up mark set: what a Freeze and a TopUp leave of a live datum.
 frozenOf, markedOf :: CheckpointDatumV2 -> CheckpointDatumV2

@@ -57,10 +57,12 @@ import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
 import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (providerRuntimeOf)
+import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..), RegisterRequest (..), SettledCertificate (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Certificate (certificateName, certificatePolicyId, chunkCertificatesOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
@@ -119,7 +121,7 @@ import Cardano.Wallet.Tools.Vault.Payload (PaymentSigningKey, VaultPayloadRefusa
 import Cardano.Wallet.Tools.Vault.Scrypt (sealVault, vaultWorkFactorCap)
 import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
-import Control.Exception (IOException, SomeException, try)
+import Control.Exception (IOException, SomeException, throwIO, try)
 import Control.Monad (forM, forM_, unless, when, (>=>))
 import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', encode, object, (.=))
 import Data.Aeson.Key qualified as Key
@@ -134,7 +136,7 @@ import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime, utcTimeToPOSIXSeconds)
@@ -520,7 +522,105 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         "return of a request that was returned"
         (returnArgs secondRef)
         ["request-unavailable", "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
+    -- a registration by key file that stopped part way, run again, sends only what the chain lacks: the first run is made through the library,
+    -- over the provider the command uses, and stops as soon as the step named has settled; what the run again sends is counted from the
+    -- provider's record of what it forwarded to the node
+    when (foldKey == FoldWithKeyFile) $ do
+        blueprint <- loadBlueprint blueprintPath >>= either fail pure
+        providerSettings <- facadeProviderSettings socket
+        (_, deployedRecord) <- Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
+        let deployment = deploymentOf env0
+        certificates <- requireJust "the registry has no chunk-certificate policy" (certificatePolicyId deployment)
+        let made name spec = do
+                let bytes = KelFixtures.stream [KelFixtures.inception spec]
+                    path = scratch </> name
+                BS.writeFile path bytes
+                export' <- either fail pure (parseInceptionExport bytes)
+                pure (path, export')
+            stoppedAfter label export' settled = do
+                ran <- withRegistryProvider providerSettings $ \ledger -> do
+                    base <- providerRuntimeOf 42 (SignerKeyFile payerKeyFile) Nothing ledger
+                    seen <- newIORef []
+                    let report event = do
+                            modifyIORef' seen (event :)
+                            when (settled event) $ throwIO (userError "the run stops here")
+                    _ <-
+                        try @SomeException $
+                            registerRegistration
+                                base{rtSettle = settledByNode provider ltxs}
+                                report
+                                (RegisterRequest blueprint identity deployedRecord export' genesisAddr Nothing True)
+                    reverse <$> readIORef seen
+                events <- either (fail . Text.unpack) pure ran
+                unless (any settled events) $ fail (label <> ": the first run did not reach the step it was to stop after")
+                pure events
+            runAgain label path = do
+                sentBefore <- submissionCount socket
+                (code, out, err) <- runCkeri label (registerArgsFor path)
+                sentAfter <- submissionCount socket
+                unless (code == ExitSuccess) $ fail (label <> " failed: " <> show code <> " " <> err)
+                requireReconciled label out
+                ref <- lineValue "booking-output" out & requireJust (label <> ": no booking output printed") >>= outputReferenceText
+                booking <- read' ref >>= requireJust (label <> ": the output is not a booked request") . registrationOfOutput
+                pure (sentAfter - sentBefore, out, err, ref, booking)
+            saysUsed label what held err =
+                unless (("already on the chain, used: " <> what <> ", output " <> requestText held) `isInfixOf` err) $
+                    fail (label <> ": the run does not name " <> what <> " it used: " <> err)
+            holdersOf certificate = do
+                outputs <- withinSecs 30 "query the payer" (queryUTxOs provider genesisAddr)
+                pure [ref | (ref, out) <- outputs, holds (certificateName certificate) out]
+            holds name out = case out ^. valueTxOutL of
+                MaryValue _ (MultiAsset assets) -> maybe False (>= 1) (Map.lookup certificates assets >>= Map.lookup (AssetName (SBS.toShort name)))
+        -- an event over 1,024 bytes, stopped after its first certificate: the other certificate, the premint and the booking are sent
+        (largePath, large) <-
+            made "run-again-large.cesr" (KelFixtures.Inception [51, 52, 53] (KelFixtures.Count 2) [54, 55, 56] (KelFixtures.Count 2) [60 .. 71] 9 [])
+        needed <- either (fail . show) pure (chunkCertificatesOf large)
+        unless (length needed == 2) $ fail ("the large event has " <> show (length needed) <> " chunks, not two")
+        stoppedLarge <- stoppedAfter "the large event" large (\case CertificateSettled{} -> True; _ -> False)
+        heldCertificate <- case [settledOutput settled | CertificateSettled settled <- stoppedLarge] of
+            [ref] -> pure ref
+            settled -> fail ("the first run of the large event settled " <> show (length settled) <> " certificates, not one")
+        do
+            let label = "the large event run again"
+            (count, out, err, _, booking) <- runAgain label largePath
+            unless (count == 3) $ fail (label <> " sent " <> show count <> " transactions, not the missing certificate, the premint and the booking")
+            saysUsed label "the certificate of chunk 0" heldCertificate err
+            unless (lineValue "certificate-0-held-output" out == Just (requestText heldCertificate)) $
+                fail (label <> ": the receipt does not name the certificate it used")
+            holders <- mapM holdersOf needed
+            unless (take 1 holders == [[heldCertificate]] && map length holders == [1, 1]) $
+                fail (label <> ": the payer does not hold one certificate of each chunk, the first run's for chunk 0: " <> show holders)
+            unless (requestKey booking == checkpointKey env0 large) $ fail (label <> ": the booked request is not the event's identity")
+        -- an event of one chunk, stopped after its premint: the booking is sent alone, over the hash proof the first run made, and folds
+        (smallPath, small) <-
+            made "run-again-small.cesr" (KelFixtures.Inception [81] (KelFixtures.Count 1) [82] (KelFixtures.Count 1) [20, 21, 22] 2 [])
+        stoppedSmall <- stoppedAfter "the event of one chunk" small (\case PremintSettledForBooking{} -> True; _ -> False)
+        proof <- case [eventProof event | event@PremintSettledForBooking{} <- stoppedSmall] of
+            [ref] -> pure ref
+            refs -> fail ("the first run of the event of one chunk made " <> show (length refs) <> " hash proofs, not one")
+        let label = "the event of one chunk run again"
+        (count, out, err, request, booking) <- runAgain label smallPath
+        unless (count == 1) $ fail (label <> " sent " <> show count <> " transactions, not the booking alone")
+        saysUsed label "the hash proof of this event" proof err
+        unless (lineValue "held-proof-output" out == Just (requestText proof) && isNothing (lineValue "premint-transaction" out)) $
+            fail (label <> ": the receipt does not name the hash proof it used, or names a premint")
+        unspent <- withinSecs 30 "query the held proof" (queryUTxOByTxIn provider (Set.singleton proof))
+        unless (Map.null unspent) $ fail (label <> ": the hash proof it used is still unspent")
+        heldFold <- succeeds "fold of the booking made over the held proof" (foldArgs (requestText request))
+        heldCheckpoint <- checkpointOutputOf env0 provider heldFold >>= read'
+        unless (inlineDatumOf heldCheckpoint == Just (requestInitialDatum booking)) $
+            fail "the fold of the booking made over the held proof did not deliver its checkpoint"
     Dir.removeDirectoryRecursive scratch
+
+{- | A transaction settled for a run made through the library: signed with the payer's key, submitted through the journey's node channel, and
+refused, not passed, unless its first output is seen on the node within the journey's usual wait.
+-}
+settledByNode :: Provider IO -> LTxSChannel -> Text.Text -> ConwayTx -> IO ConwayTx
+settledByNode provider ltxs label tx = do
+    let step = Text.unpack label
+    txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
+    seen <- pollOutput provider txId [0] (const True)
+    maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
 
 -- | Whether a text holds one of the passphrases of the vault journey.
 printsAPassphrase :: String -> Bool
@@ -1852,16 +1952,10 @@ spellingExportJourney _startMs socket lsq ltxs = do
     historicalBlueprint <- loadBlueprint blueprintPath >>= either fail pure
     providerSettings <- facadeProviderSettings socket
     -- Test support, run by the hosted job of this journey (the shard registry-signed-exports in flake.nix): the commands write through Singular's submit core, and this journey deploys the witnessless
-    -- historical generation in process (the command deploys joint-witness registries only). Each transaction is signed with the payer's key, submitted
-    -- through the journey's node channel and refused, not passed, unless its first output is seen on the node within the journey's usual wait.
-    let settleOnDevnet label tx = do
-            let step = Text.unpack label
-            txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
-            seen <- pollOutput provider txId [0] (const True)
-            maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
+    -- historical generation in process (the command deploys joint-witness registries only).
     deployedOver <- withRegistryProvider providerSettings $ \ledger -> do
         base <- providerRuntimeOf 42 (SignerKeyFile payerKeyFile) Nothing ledger
-        Deploy.deployRegistry base{rtSettle = settleOnDevnet} (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing)
+        Deploy.deployRegistry base{rtSettle = settledByNode provider ltxs} (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing)
     deployed <- either (fail . Text.unpack) pure deployedOver >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
     tok <- either fail (pure . Text.unpack . renderStateToken) (registryToken (Deploy.deployedIdentity deployed))

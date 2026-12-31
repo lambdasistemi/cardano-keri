@@ -309,11 +309,13 @@ Come here when a register, a fold or a return did not end with `success`, and be
 ckeri status --aid "$aid"
 ```
 
+If ada came to your controller's address from anywhere else since you wrote the balance down (the explorer lists it), take that amount off the balance first; what a return of your own booking brought back is not taken off.
+
 | what you see | what it means | what you do |
 |---|---|---|
 | the status shows your key | you are in | go on to the section after this one |
 | `checkpoint: none`, and the balance is about 78 ada or more below what you wrote down | a booking of yours holds them | **do not book.** Fold it, or return it after its deadline |
-| `checkpoint: none`, and the balance is lower only by a few ada of fees | no booking holds your ada | you may book; write the new balance down first |
+| `checkpoint: none`, and the balance is the same, or lower only by a few ada of fees | no booking holds your ada | you may book; write the new balance down first |
 | anything else | nothing is settled | do not book; wait, and look again |
 
 This look rests on the explorer. If it misleads you and you book a second time, another 78.5 test ada are locked until that booking is folded or returned.

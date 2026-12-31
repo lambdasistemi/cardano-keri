@@ -2,7 +2,7 @@
 
 This page describes release 0.15.0 of cardano-keri; wherever it says "the release", it means that one. It is for anyone who wants to know what the release can do today, before reading how it works. A KERI controller, or someone who books on the controller's behalf, puts a KERI identifier into a registry on Cardano, keeps its checkpoint current as the keys rotate, and lets a relying party read the current keys. The witnesses of the identifier can put on the chain, with a date, that the checkpoint holds the key state they know.
 
-Everything on this page runs on a local test chain. Two parts have a record on the preprod test network, made with earlier builds: [the registration of events over 1,024 bytes](architecture/chunk-certificate-preprod-record.md) and [a registration, an advance and a freshness attestation](architecture/attestation-preprod-record.md). This code is not for mainnet.
+Everything on this page runs on a local test chain. To run the release on the preprod test network, follow [Register an identifier on preprod](user/preprod-journey.md), which says which of its steps have been run there. Two parts have a record on the preprod test network, made with earlier builds: [the registration of events over 1,024 bytes](architecture/chunk-certificate-preprod-record.md) and [a registration, an advance and a freshness attestation](architecture/attestation-preprod-record.md). This code is not for mainnet.
 
 ```mermaid
 flowchart TD

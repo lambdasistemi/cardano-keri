@@ -44,6 +44,7 @@ nav:
   - Home: index.md
   - What the release does: what-it-does.md
   - Use it:
+      - Register an identifier on preprod: user/preprod-journey.md
       - Register, read and rotate: user/registry-journey.md
       - Attest the freshness of a checkpoint: user/attestation-journey.md
       - Check a transaction before you sign it: user/signer-rules.md

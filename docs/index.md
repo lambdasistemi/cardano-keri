@@ -1,6 +1,6 @@
 # Keep a KERI identity on Cardano
 
-A KERI controller wants a Cardano application to recognise the same identifier after the keys rotate. cardano-keri puts the identifier into a registry on Cardano, where a checkpoint holds its current keys, moves to each rotation that somebody submits and enough of the former witnesses confirmed, and lets a relying party read the keys of the registry it trusts. [Register, read and rotate one identity](user/registry-journey.md) runs the whole journey on a private test chain.
+A KERI controller wants a Cardano application to recognise the same identifier after the keys rotate. cardano-keri puts the identifier into a registry on Cardano, where a checkpoint holds its current keys, moves to each rotation that somebody submits and enough of the former witnesses confirmed, and lets a relying party read the keys of the registry it trusts. [Register an identifier on preprod](user/preprod-journey.md) takes you from the released files, without Nix, to an identifier of your own on the preprod test network. [Register, read and rotate one identity](user/registry-journey.md) runs the whole journey on a private test chain.
 
 ## What you can do
 

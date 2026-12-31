@@ -14,17 +14,13 @@ Words this page uses:
 - **booking** and **folding**: you enter in two steps. You book a request; someone folds it into the registry. Here that someone is also you, with a second wallet.
 
 ```mermaid
-sequenceDiagram
-    participant Y as You
-    participant W as Three witnesses
-    participant C as Preprod registry
-    Y->>W: make an identifier, collect receipts
-    Y->>C: book it, with your first wallet
-    Y->>C: fold the booking, with your second wallet
-    C-->>Y: status shows your first key
-    Y->>W: change the key, collect receipts
-    Y->>C: send the change to the registry
-    C-->>Y: status shows your new key
+flowchart TD
+    make["Make an identifier"] -->|three witnesses sign receipts| book["Book it, with your first wallet"]
+    book -->|a booking waits| fold["Fold it, with your second wallet"]
+    fold -->|the registry holds your key| read["Read its status"]
+    read -->|when you want a new key| change["Change the key"]
+    change -->|three witnesses sign receipts| send["Send the change to the registry"]
+    send -->|the registry holds the new key| again["Read its status again"]
 ```
 
 Type one command at a time and read what it prints before the next one. [What was tried](#what-was-tried) says which steps have been run, and where.

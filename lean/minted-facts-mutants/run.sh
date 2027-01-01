@@ -16,6 +16,11 @@ dir=minted-facts-mutants
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 sha256sum "$module" "$dir"/{Probes.lean,mutants.tsv,run.sh}
+# A row with an empty or missing column would run a loop over nothing and count as killed.
+awk -F'\t' '
+  /^#/ || /^$/ {next}
+  {bad = NF != 6; for (i = 1; i <= 6; i++) {value = $i; if (i > 3) gsub(/[ ,]/, "", value); if (value == "") bad = 1}}
+  bad {print "mutants.tsv row " NR ": a column is empty or missing"; exit 1}' "$dir/mutants.tsv" >&2
 
 probe() {
   { cat "$1"; cat "$dir/Probes.lean"; } >"$work/Test.lean"

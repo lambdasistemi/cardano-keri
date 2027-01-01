@@ -42,7 +42,7 @@ probe() {
     answer = $0
     while (answer ~ /axioms: \[/ && answer !~ /\]$/ && (getline more) > 0) answer = answer more
     print answer}' "$work/out" >"$work/axioms"
-  [[ $(wc -l <"$work/axioms") == 3 ]] || { cat "$work/out" >&2; exit 1; }
+  [[ $(wc -l <"$work/axioms") == 4 ]] || { cat "$work/out" >&2; exit 1; }
   grep sorryAx "$work/axioms" | sed -E "s/^'CardanoKeri\.MintedFacts\.([a-z_]+)'.*/\1/" | sort >"$work/lost" || true
 }
 

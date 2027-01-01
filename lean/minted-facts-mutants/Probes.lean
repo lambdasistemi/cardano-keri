@@ -36,6 +36,7 @@ instance (tx : SingularApplicationHeld.Assets.TxView) : Decidable (policy.accept
 
 end CardanoKeri.MintedFacts.Probes
 
+#print axioms CardanoKeri.MintedFacts.held_fact_was_minted
 #print axioms CardanoKeri.MintedFacts.burned_fact_was_minted_earlier
 #print axioms CardanoKeri.MintedFacts.presented_fact_was_checked
 #print axioms CardanoKeri.MintedFacts.unmoved_fact_is_not_presented

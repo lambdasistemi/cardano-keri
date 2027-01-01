@@ -7,7 +7,8 @@ import SingularApplicationHeld.HistorySupplyProofs
 A policy checks a fact and mints a token named for it. The token can be held, and burned where the
 fact is used. A fact presented in a transaction, by a mint or a burn of its token, was checked: by the
 policy's run in that transaction, or by its run in an earlier transaction of the ledger's history, one
-whose mint fields each hold one net quantity per asset. A token only held presents nothing.
+whose mint fields each hold one net quantity per asset. A token only held presents nothing:
+holding shows that the fact was checked once, it does not present it in this transaction.
 
 `checked` is what the policy verifies and `digest` the name it gives a fact; both are parameters. That
 no other checked fact has the name of the fact at hand is asked of each use, as a premise. -/
@@ -66,7 +67,9 @@ private theorem positive_was_checked (p : Policy α) (checked : α → Bool) (tx
     rw [this] at good
     exact good
 
-private theorem held_fact_was_minted (p : Policy α) (checked : α → Bool) (f : α)
+/-- **A token that lies in an unspent output was minted after its fact was checked.** `Transaction` does not say that
+a reference input is an unspent output, so this says nothing of a reference input until that is shown. -/
+theorem held_fact_was_minted (p : Policy α) (checked : α → Bool) (f : α)
     (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f) {past : List TxView}
     {w : CandidateWorld}
     (before : History p checked past w) (held : 0 < totalQuantity w.unspent (p.asset f)) :

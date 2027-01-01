@@ -83,6 +83,12 @@ const positions = {
   outer: weight => ({group: {weight, members: [one]}}),
   member: weight => ({group: {weight: one, members: [weight]}}),
 };
+// A key that cannot rotate signs with the number one: a weight of one on its only key is not that, though the same
+// signature satisfies it.
+const sole = {nextKeys: [], nextThreshold: {count: {required: 0}}, extension: []};
+checkRegistration(sole, true, 'key that cannot rotate, the number one', true, "B");
+checkRegistration({...sole, threshold: {weighted: {clauses: [[positions.flat(one)]]}}}, false,
+  'key that cannot rotate, a weight of one', true, "B");
 // The signed inceptions in the keripy reference differ only in the declared next rule.
 // A key that can rotate is refused, whatever its inception promises (issue 1006).
 checkRegistration({}, true, 'digest identifier');

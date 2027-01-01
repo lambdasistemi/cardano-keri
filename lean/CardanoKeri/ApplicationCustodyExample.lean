@@ -219,6 +219,7 @@ def inceptionReferenceCases : List (String × Bool) :=
    ("D witness", prefixBooking (readsFor "D" witnessed)),
    ("B seal", booking "B" {prefixEvent [] with extension := [7]}),
    ("D seal", booking "D" {prefixEvent [] with extension := [7]}),
+   ("B weighted one", booking "B" {prefixEvent [] with threshold := .weighted [[.key ⟨1,1⟩]]}),
    ("D weighted one", booking "D" {prefixEvent [] with threshold := .weighted [[.key ⟨1,1⟩]]}),
    ("E digest", prefixBooking (readsFor "E" basic (some 11))),
    ("D missing next", booking "D" {prefixEvent [] with nextThreshold := .count 1}),

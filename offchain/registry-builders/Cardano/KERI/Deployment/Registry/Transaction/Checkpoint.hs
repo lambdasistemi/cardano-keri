@@ -139,8 +139,8 @@ data CheckpointMove = CheckpointMove
     }
 
 {- | What a spend of the checkpoint does with the attestations it carries: an advance (a rotation, a depositing
-rotation, the refutation of a claim by its own rotation, or the lift of a suspension), a freeze, or the refutation of
-a claim by a strictly earlier rotation.
+rotation, the refutation of a claim, or the lift of a suspension), a freeze, or the earlier refutation of a claim, which
+only the contracts of releases 0.10.0 to 0.15.0 have.
 -}
 data Move
     = MoveAdvance !BondOption
@@ -150,9 +150,10 @@ data Move
 {- | An advance of a checkpoint of the attested generation, a rotation or a depositing rotation: the
 checkpoint spent with the successor at the first output and the premium, when the pool covers it, at the
 second; the change attestation of the claim and the fact attestation of the signed fact minted, each under its
-own policy by reference, with no withdrawal and no certificate. A checkpoint under a claim is refuted by its own
-rotation, with the stake split between the treasury donation and the payee; a suspended checkpoint is lifted by the
-rotation it was settled on, keeping the bond option.
+own policy by reference, with no withdrawal and no certificate. A checkpoint under a claim is refuted by this advance,
+with the stake split between the treasury donation and the payee (which rotations the contracts take there is
+'Cardano.KERI.Deployment.Script.RefutationRule'); a suspended checkpoint is lifted by the rotation it was settled on,
+keeping the bond option.
 -}
 advanceAttested ::
     PParams ConwayEra ->
@@ -183,7 +184,8 @@ advanceAttestedUntil end parameters deployment references payer move bond =
     checkpointMove end parameters deployment references payer move (MoveAdvance bond)
 
 {- | The refutation of a claim by a confirmed rotation strictly earlier than the claimed one: the same
-transaction as an advance, under the spend redeemer that names this arm.
+transaction as an advance, under the spend redeemer that names this arm. Only the contracts of releases 0.10.0 to
+0.15.0 have the arm; later ones take the advance.
 -}
 refuteEarlierAttested ::
     PParams ConwayEra ->

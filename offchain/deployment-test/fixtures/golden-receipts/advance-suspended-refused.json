@@ -3,6 +3,6 @@
     "receipt": {
         "command": "registry advance",
         "outcome": "client-refusal",
-        "reason": "ckeri: registry advance refused by the command, before any transaction: checkpoint-suspended: checkpoint 2ac1946fac098a93318379aab9ec526622ee161763f5fda76ef9cb17a2f6c38c#0 is suspended on the rotation to sequence number 1; to bring it back use ckeri registry lift\nnothing was submitted; nothing was spent\nthe checkpoint output is where it was\n"
+        "reason": "ckeri: registry advance refused by the command, before any transaction: checkpoint-suspended: checkpoint f07052e027edec20cbb2b2b481f5f7d7655f56dd64f03eca9266bd7b0bb9a15e#0 is suspended on the rotation to sequence number 1; to bring it back use ckeri registry lift\nnothing was submitted; nothing was spent\nthe checkpoint output is where it was\n"
     }
 }

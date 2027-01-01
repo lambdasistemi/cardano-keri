@@ -128,7 +128,7 @@ statusOf = T.pack . Reader.statusWord
 liftSuspension :: RegistryRuntime -> (LiftEvent -> IO ()) -> LiftRequest -> IO (Either LiftFailure Lifted)
 liftSuspension rt report request = do
     let plan = liftPlan (riMaxEquivocators (advanceIdentity request)) (advanceAid request) (advanceExport request)
-    spent <- spendByRotation (\_ -> pure ()) LiftRefused plan rt report request
+    spent <- spendByRotation (\_ -> pure ()) LiftRefused (const plan) rt report request
     pure $ case spent of
         Left (SpendRefused refusal) -> Left (LiftNotBuilt refusal)
         Left (SpendTransaction failure) -> Left (LiftTransaction failure)

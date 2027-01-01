@@ -2,21 +2,21 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.ClaimRule
-Description : Which rotation refutes an open claim on the contracts of today
+Description : Which rotation refutes an open claim
 
-The rule of the contracts of today, and narrower than the model's, which lets every rotation the registry could follow
-without the claim refute it (https://github.com/lambdasistemi/cardano-keri/issues/997). It belongs, with its two
-refusals, to registries on today's contracts; a registry on later ones needs its own. Nothing else knows it.
+The rule is the registry's: its deployment reads it from the blueprint its contracts come from
+('Cardano.KERI.Deployment.Script.RefutationRule'). The model lets every rotation the registry could follow without the
+claim refute it, and contracts that do so take the ordinary advance for every one of them.
 
-The checkpoint validator takes the ordinary advance over a claim only to the claimed sequence number, and the change
-policy asks the event at that number to have the claimed digest. The validator takes the earlier refutation only to a
-lower number, and the rotation predicate only to one later than the checkpoint's, which the export's reader has
-already asked.
+The contracts of releases 0.10.0 to 0.15.0 are narrower. Their checkpoint validator takes the ordinary advance over a
+claim only to the claimed sequence number, and their change policy asks the event at that number to have the claimed
+digest. Their validator takes the earlier refutation only to a lower number, and the rotation predicate only to one
+later than the checkpoint's, which the export's reader has already asked. The two refusals belong to those registries.
 -}
 module Cardano.KERI.Deployment.Registry.ClaimRule (
     RefutationBy (..),
     ClaimRefusal (..),
-    refutationToday,
+    refutationUnder,
     renderClaimRefusal,
 ) where
 
@@ -24,16 +24,17 @@ import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (KeyStateView (..), blake2b_256)
 import Cardano.KERI.AID.Checkpoint.Suspension (SuspensionClaim (..))
 import Cardano.KERI.Deployment.KEL (RotationExport (..))
+import Cardano.KERI.Deployment.Script (RefutationRule (..))
 
 -- | The spend that ends a claim by a rotation.
 data RefutationBy
-    = -- | the ordinary advance, by the claimed rotation itself
-      ByTheClaimed
-    | -- | the earlier refutation, by a rotation of a lower native sequence
+    = -- | the ordinary advance
+      ByAdvance
+    | -- | the earlier refutation, which only contracts of the earlier rule have, by a rotation of a lower native sequence
       ByALower
     deriving stock (Eq, Show)
 
--- | Why the contracts of today accept no refutation by a rotation.
+-- | Why a registry of the earlier rule accepts no refutation by a rotation.
 data ClaimRefusal
     = -- | the native sequence claimed, and the higher one of the rotation
       RotationPastTheClaim !Integer !Integer
@@ -41,12 +42,15 @@ data ClaimRefusal
       ClaimForAnotherRotation !Integer
     deriving stock (Eq, Show)
 
--- | The spend by which a rotation, already read over the checkpoint, ends the claim on it, or why none does.
-refutationToday :: SuspensionClaim -> RotationExport -> Either ClaimRefusal RefutationBy
-refutationToday claim rotation
+{- | The spend by which a rotation, already read over the checkpoint, ends the claim on it under the registry's rule,
+or why none does.
+-}
+refutationUnder :: RefutationRule -> SuspensionClaim -> RotationExport -> Either ClaimRefusal RefutationBy
+refutationUnder AnyAcceptedRotation _ _ = Right ByAdvance
+refutationUnder ClaimedRotationOrEarlier claim rotation
     | offered > claimed = Left (RotationPastTheClaim claimed offered)
     | offered < claimed = Right ByALower
-    | blake2b_256 (aeEventBytes (rotationEvidence rotation)) == scDigest claim = Right ByTheClaimed
+    | blake2b_256 (aeEventBytes (rotationEvidence rotation)) == scDigest claim = Right ByAdvance
     | otherwise = Left (ClaimForAnotherRotation claimed)
   where
     claimed = scSn claim

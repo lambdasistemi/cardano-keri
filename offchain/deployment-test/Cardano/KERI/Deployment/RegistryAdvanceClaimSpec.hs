@@ -32,8 +32,14 @@ module Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (
     second',
     sibling,
     afterSibling,
+    firstInteraction,
+    pastTheClaim,
     prepare,
     prepareFor,
+    prepareOver,
+    prepareFrom,
+    currentContracts,
+    releasedContracts,
     plainly,
     ranWith,
     evaluationRefusing,
@@ -82,7 +88,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
     suspendAttested,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryReferences (..))
-import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid, base, outputWith, rotates, successorOf)
+import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid, base, interacts, outputWith, rotates, successorOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
@@ -154,6 +160,18 @@ sibling, afterSibling :: Made
 sibling = again [0x20, 0x22] base 1
 afterSibling = again [0x20, 0x21] sibling 2
 
+-- | An interaction at the number of 'first\'', and the rotation after it: its number is past a claim of 'first\''.
+firstInteraction, pastTheClaim :: Made
+firstInteraction = interacts base 1 [0x10 .. 0x14]
+pastTheClaim = again [0x20, 0x21] firstInteraction 2
+
+{- | The variables that name the blueprint a registry is deployed from: these sources', whose registries let every
+rotation they would take without a claim refute it, and release 0.15.0's, whose registries keep the earlier rule.
+-}
+currentContracts, releasedContracts :: String
+currentContracts = "KERI_ATTESTED_BLUEPRINT"
+releasedContracts = "KERI_RELEASED_BLUEPRINT"
+
 -- ---------------------------------------------------------------------------
 -- A registry whose checkpoint is claimed or suspended by the builders
 -- ---------------------------------------------------------------------------
@@ -180,6 +198,8 @@ data Prepared = Prepared
     -- ^ the facts an advance from the fold's checkpoint to the claimed rotation writes
     , preparedReferences :: AttestedReferences
     -- ^ the reference scripts and records a move of the checkpoint reads
+    , preparedBlueprint :: String
+    -- ^ the variable that names the blueprint the registry was deployed from
     }
 
 claimant :: Addr
@@ -198,8 +218,12 @@ prepare = prepareFor claimant
 
 -- | The same registry, the claim naming the address given.
 prepareFor :: Addr -> State -> Claimed -> IO Prepared
-prepareFor suspender state (Claimed between named) = do
-    world <- newJointWorld 1 1_000
+prepareFor = prepareOver (newJointWorld 1 1_000)
+
+-- | The same over a registry of the caller's.
+prepareOver :: IO World -> Addr -> State -> Claimed -> IO Prepared
+prepareOver newRegistry suspender state (Claimed between named) = do
+    world <- newRegistry
     let runtime = runtimeOf noFaults world
         deployed = worldDeployed world
         bound = riMaxEquivocators (deployedIdentity deployed)
@@ -279,7 +303,13 @@ prepareFor suspender state (Claimed between named) = do
     spentOut <- outputAt world spentRef'
     let Coin liveCoin = liveOut ^. coinTxOutL
         Coin spentCoin = spentOut ^. coinTxOutL
-    pure (Prepared world deployment live liveCoin (spentRef', spentCoin) (oneEpochAfter live successor) references)
+    pure (Prepared world deployment live liveCoin (spentRef', spentCoin) (oneEpochAfter live successor) references currentContracts)
+
+-- | The same over a registry deployed from the blueprint the variable names, which the command is then given too.
+prepareFrom :: String -> Addr -> State -> Claimed -> IO Prepared
+prepareFrom contracts suspender state claim = do
+    prepared <- prepareOver (newJointWorldOver contracts 1 1_000) suspender state claim
+    pure prepared{preparedBlueprint = contracts}
 
 -- | The second facts, at the epoch one advance of the first would write.
 oneEpochAfter :: CheckpointDatumV2 -> CheckpointDatumV2 -> CheckpointDatumV2
@@ -351,9 +381,14 @@ words of this history's reader are set aside before that is judged.
 heldUnderClaim :: (Prepared -> Run) -> [Made] -> (String -> [String]) -> IO ()
 heldUnderClaim run log' said = do
     prepared <- prepare UnderClaim claimedFirst
+    stoppedUnderClaim prepared (run prepared) log' said
+
+-- | The advance over the claim prepared stops, and what it says does not call the checkpoint live.
+stoppedUnderClaim :: Prepared -> Run -> [Made] -> (String -> [String]) -> IO ()
+stoppedUnderClaim prepared run log' said = do
     let world = preparedWorld prepared
     sentBefore <- submissionsMade world
-    ran <- ranWith advanceCommand (run prepared) prepared log'
+    ran <- ranWith advanceCommand run prepared log'
     ranCode ran `shouldNotBe` ExitSuccess
     submissionsMade world `shouldReturn` sentBefore
     mapM_ (ranSaid ran `shouldContain`) (said (renderTxIn (fst (preparedSpent prepared))) <> ["the checkpoint output is where it was"])
@@ -485,7 +520,7 @@ drained prepared = do
 
 ranWith :: Command -> Run -> Prepared -> [Made] -> IO Ran
 ranWith command run prepared log' = withSystemTempDirectory "advance-claim" $ \scratch -> do
-    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    blueprint <- getEnv (preparedBlueprint prepared)
     let world = preparedWorld prepared
         work = scratch </> "work"
         exportFile = scratch </> "rotation.cesr"
@@ -539,9 +574,9 @@ refusedByTheEvaluation command verb prepared = do
     submissionsMade world `shouldReturn` sentBefore
 
 -- | The advance over a suspended checkpoint is refused with the command that lifts it.
-suspendedRefused :: Run -> Claimed -> [Made] -> Integer -> IO ()
-suspendedRefused run claim log' suspendedOn = do
-    prepared <- prepare Suspended claim
+suspendedRefused :: String -> Run -> Claimed -> [Made] -> Integer -> IO ()
+suspendedRefused contracts run claim log' suspendedOn = do
+    prepared <- prepareFrom contracts claimant Suspended claim
     refusedUnbuiltBy
         (ranWith advanceCommand run)
         prepared
@@ -614,11 +649,39 @@ termsOf prepared =
 
 -- | The ordinary facts an advance to the first rotation writes over the checkpoint the fold delivered.
 rotatedOnce :: Prepared -> IO CheckpointDatumV2
-rotatedOnce prepared = do
+rotatedOnce prepared = advancedTo prepared [first']
+
+-- | The ordinary facts the advance over the export writes on the checkpoint the fold delivered.
+advancedTo :: Prepared -> [Made] -> IO CheckpointDatumV2
+advancedTo prepared log' = do
     let world = preparedWorld prepared
         bound = riMaxEquivocators (deployedIdentity (worldDeployed world))
-    (move, _) <- plan bound world (fst (preparedSpent prepared)) (preparedLive prepared) [base] first'
+    (move, _) <-
+        either (fail . show) pure $
+            planAdvanceFor bound (stream (base : log')) [madeEvent base] walletAddress (fst (preparedSpent prepared), outputWith world (preparedLive prepared))
     successorOf move
+
+{- | The advance over the claim is accepted and refutes it: the checkpoint moves to the export's rotation and the
+stake is split as a refutation splits it.
+-}
+refutedByTheAdvance :: String -> Claimed -> [Made] -> Integer -> IO ()
+refutedByTheAdvance contracts claim log' movedTo = do
+    prepared <- prepareFrom contracts claimant UnderClaim claim
+    (_, moved) <- movedBy advanceCommand prepared log'
+    rotated <- advancedTo prepared log'
+    let (terms, pool) = termsOf prepared
+        premium = termsPremium terms
+        stake = claimStake (termsClaim terms)
+        treasury = claimRefutedTreasuryAmount (termsClaim terms)
+    pool `shouldSatisfy` (>= premium)
+    lvSn rotated `shouldBe` movedTo
+    moved
+        `shouldBe` Moved
+            { movedPayee = (walletAddress, premium + stake - treasury)
+            , movedDonation = treasury
+            , movedByPayer = 0
+            , movedSuccessor = (Just (NoRecordDatum rotated), preparedLiveCoin prepared - premium)
+            }
 
 spec :: Spec
 spec = describe "the registry advance command over a claimed and a suspended checkpoint" $ do
@@ -655,21 +718,41 @@ spec = describe "the registry advance command over a claimed and a suspended che
                     , movedByPayer = 0
                     , movedSuccessor = (Just (NoRecordDatum rotated), preparedLiveCoin prepared - premium)
                     }
+        it "is refuted by a sibling at the claimed number, by the ordinary advance" $
+            refutedByTheAdvance currentContracts claimedFirst [sibling, afterSibling] 1
+        it "is refuted by a rotation numbered past the claimed one, by the ordinary advance" $
+            refutedByTheAdvance currentContracts claimedFirst [firstInteraction, pastTheClaim] 2
+        it "says an evaluation's refusal in the provider's words, with no mark, and sends nothing" $
+            prepare UnderClaim claimedFirst >>= refusedByTheEvaluation advanceCommand "advance"
+    describe "a claimed checkpoint of a registry of release 0.15.0, which keeps the earlier rule" $ do
+        it "is advanced by the claimed rotation: the claim is refuted" $
+            refutedByTheAdvance releasedContracts claimedFirst [first', second'] 1
+        it "is refuted by a rotation numbered below the claimed one" $
+            refutedByTheAdvance releasedContracts claimedSecond [first', second'] 1
         it "refuses by name a sibling at the claimed number, and builds nothing" $ do
-            prepared <- prepare UnderClaim claimedFirst
+            prepared <- prepareFrom releasedContracts claimant UnderClaim claimedFirst
             refusedUnbuilt
                 advanceCommand
                 prepared
                 [sibling, afterSibling]
                 "rotation-is-another: a claim is open for another rotation to sequence number 1, and this registry accepts only that one, or one with a lower number"
             -- the same export is accepted when the claim names the sibling, so what was refused is the event, not the export
-            named <- prepare UnderClaim (Claimed [] sibling)
+            named <- prepareFrom releasedContracts claimant UnderClaim (Claimed [] sibling)
             sentBefore <- submissionsMade (preparedWorld named)
             ran <- ranWith advanceCommand plainly named [sibling, afterSibling]
             ranCode ran `shouldBe` ExitSuccess
             submissionsMade (preparedWorld named) `shouldReturn` (sentBefore + 1)
-        it "says an evaluation's refusal in the provider's words, with no mark, and sends nothing" $
-            prepare UnderClaim claimedFirst >>= refusedByTheEvaluation advanceCommand "advance"
+        it "refuses by name a rotation numbered past the claimed one, and builds nothing" $ do
+            prepared <- prepareFrom releasedContracts claimant UnderClaim claimedFirst
+            refusedUnbuilt
+                advanceCommand
+                prepared
+                [firstInteraction, pastTheClaim]
+                "rotation-past-the-claim: a claim is open for the rotation to sequence number 1, and this registry accepts no rotation past it; yours is to 2"
+        it "is not called live when the export's rotation is another than the claimed one" $ do
+            prepared <- prepareFrom releasedContracts claimant UnderClaim claimedFirst
+            stoppedUnderClaim prepared plainly [sibling, afterSibling] $
+                const ["ckeri: registry advance of the claimed checkpoint refused by the command, ", "rotation-is-another: "]
     describe "a claimed checkpoint the advance stops over is not called live" $ do
         it "when the history shows nothing that wrote it" $
             heldUnderClaim (const plainly{runHistory = silent}) [first'] $ \ref ->
@@ -686,9 +769,6 @@ spec = describe "the registry advance command over a claimed and a suspended che
         it "when the evaluation refuses the transaction" $
             heldUnderClaim (\prepared -> plainly{runOver = evaluationRefusing prepared}) [first'] $
                 const ["ckeri: registry advance of the claimed checkpoint stopped, "]
-        it "when the export's rotation is another than the claimed one" $
-            heldUnderClaim (const plainly) [sibling, afterSibling] $
-                const ["ckeri: registry advance of the claimed checkpoint refused by the command, ", "rotation-is-another: "]
         it "and a live checkpoint is called live in the words it was" $ do
             prepared <- prepare Unclaimed claimedFirst
             ran <- ranWith advanceCommand plainly{runOver = evaluationRefusing prepared} prepared [first']
@@ -697,9 +777,11 @@ spec = describe "the registry advance command over a claimed and a suspended che
             filter ("claimed" `isInfixOf`) (lines (ranSaid ran)) `shouldBe` []
     describe "what the scripts say of the advances the command does not build, or builds another way" $ do
         -- (the case, how the checkpoint is found, the export, what refuses: the spend, the fact policy, the change policy)
-        let cases =
-                [ ("a claim of the second rotation, advanced by the first as an ordinary advance", UnderClaim, claimedSecond, [first', second'], (True, False, False))
-                , ("a claim of the first rotation, advanced by a sibling at its number", UnderClaim, claimedFirst, [sibling, afterSibling], (False, False, True))
+        let cases lower another =
+                [ ("a claim of the second rotation, advanced by the first as an ordinary advance", UnderClaim, claimedSecond, [first', second'], lower)
+                , ("a claim of the first rotation, advanced by a sibling at its number", UnderClaim, claimedFirst, [sibling, afterSibling], another)
+                , ("a claim of the first rotation, advanced by a rotation numbered past it", UnderClaim, claimedFirst, [firstInteraction, pastTheClaim], lower)
+                , ("a suspension on the first rotation, advanced by a rotation numbered past it", Suspended, claimedFirst, [firstInteraction, pastTheClaim], (True, False, False))
                 , ("a suspension on the second rotation, advanced by the first", Suspended, claimedSecond, [first', second'], (True, False, False))
                 , ("a suspension on the first rotation, advanced by a sibling at its number", Suspended, claimedFirst, [sibling, afterSibling], (False, False, True))
                 , ("control: a claim of the first rotation, advanced by it", UnderClaim, claimedFirst, [first'], (False, False, False))
@@ -707,16 +789,23 @@ spec = describe "the registry advance command over a claimed and a suspended che
                 , ("control: a suspension on the first rotation, advanced by it", Suspended, claimedFirst, [first'], (False, False, False))
                 , ("control: a suspension on the sibling, advanced by it", Suspended, Claimed [] sibling, [sibling], (False, False, False))
                 ]
-        forM_ cases $ \(name, state, claim, log', refusing) ->
-            it name $ do
-                prepared <- prepare state claim
-                refusingScripts prepared log' `shouldReturn` refusing
-    describe "a suspended checkpoint" $ do
-        it "is not advanced by the settled rotation: the command names lift" $
-            suspendedRefused plainly claimedFirst [first', second'] 1
-        it "is not advanced when another valid rotation comes before the settled one" $
-            suspendedRefused plainly claimedSecond [first', second'] 2
-        it "is not advanced when a sibling at the settled number comes, then a later one" $
-            suspendedRefused plainly claimedFirst [sibling, afterSibling] 1
-        it "is refused before its history is read" $
-            suspendedRefused plainly{runHistory = const noSessionProvider} claimedFirst [first', second'] 1
+            generations =
+                [ ("over the contracts of these sources", currentContracts, (False, False, False), (False, False, False))
+                , ("over the contracts of release 0.15.0", releasedContracts, (True, False, False), (False, False, True))
+                ]
+        forM_ generations $ \(generation, contracts, lower, another) ->
+            describe generation $
+                forM_ (cases lower another) $ \(name, state, claim, log', refusing) ->
+                    it name $ do
+                        prepared <- prepareFrom contracts claimant state claim
+                        refusingScripts prepared log' `shouldReturn` refusing
+    forM_ [("over the contracts of these sources", currentContracts), ("over the contracts of release 0.15.0", releasedContracts)] $ \(generation, contracts) ->
+        describe ("a suspended checkpoint, " <> generation) $ do
+            it "is not advanced by the settled rotation: the command names lift" $
+                suspendedRefused contracts plainly claimedFirst [first', second'] 1
+            it "is not advanced when another valid rotation comes before the settled one" $
+                suspendedRefused contracts plainly claimedSecond [first', second'] 2
+            it "is not advanced when a sibling at the settled number comes, then a later one" $
+                suspendedRefused contracts plainly claimedFirst [sibling, afterSibling] 1
+            it "is refused before its history is read" $
+                suspendedRefused contracts plainly{runHistory = const noSessionProvider} claimedFirst [first', second'] 1

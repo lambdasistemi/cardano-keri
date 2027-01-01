@@ -39,7 +39,7 @@ import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import System.Timeout (timeout)
 import Test.Hspec
 
--- | The five registry commands, with a line that is complete for each of them on a provider nobody listens on.
+-- | The six registry commands, with a line that is complete for each of them on a provider nobody listens on.
 data Command = Command
     { commandName :: String
     , commandComplete :: FilePath -> [String]
@@ -63,6 +63,7 @@ commands =
     [ Command "deploy" (\d -> signerIn d <> provider <> ["--blueprint", "b.json", "--registration-cost", "1", "--minimum-tip", "1", "--process-time", "1", "--booking-width", "1", "--max-equivocators", "1"])
     , Command "register" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--kli-export", "e.cesr"])
     , Command "advance" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--aid", "Dexample", "--rotation-export", "r.cesr"])
+    , Command "lift" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--aid", "Dexample", "--rotation-export", "r.cesr"])
     , foldCommand
     , Command "return" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--request", concat (replicate 32 "aa") <> "#0"])
     ]
@@ -81,6 +82,7 @@ verbOf command = case commandName command of
     "deploy" -> Deploy
     "register" -> Register
     "advance" -> Advance
+    "lift" -> Lift
     "fold" -> Fold
     _ -> Return
 
@@ -203,10 +205,10 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
                 check opened "the pipe was not opened for reading by a run line, so it cannot show that a help request did not open it"
 
     describe "the group" $ do
-        it "prints its page, with the five commands, for --help" $ do
+        it "prints its page, with the six commands, for --help" $ do
             ran <- runIn [] (const (pure ())) ["registry", "--help"]
             check (ranStatus ran == ExitSuccess && null (ranErr ran)) ("not a help page: " <> said ran)
-            check (all (\command -> commandName command `isInfixOf` ranOut ran) commands) ("the page does not name the five commands: " <> said ran)
+            check (all (\command -> commandName command `isInfixOf` ranOut ran) commands) ("the page does not name the six commands: " <> said ran)
         it "is still refused when no command and no help is asked (control)" $ do
             ran <- runIn [] (const (pure ())) ["registry"]
             check (ranStatus ran == ExitFailure 2) ("a bare registry was not refused with status 2: " <> said ran)

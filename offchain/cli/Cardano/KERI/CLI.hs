@@ -8,7 +8,7 @@ Description : Production @ckeri@ command composition
 
 The top-level 'Instructions' parser/dispatcher: the two reads, @status@ and
 @checkpoint@, which read the registry through the ledger provider, and the
-five registry commands, which Singular's reader reads before opt-env-conf.
+six registry commands, which Singular's reader reads before opt-env-conf.
 -}
 module Cardano.KERI.CLI (
     Instructions (..),
@@ -38,6 +38,7 @@ import Cardano.KERI.Deployment.Registry.Command.Deploy (
     runRegistryDeploy,
  )
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings, runRegistryFold)
+import Cardano.KERI.Deployment.Registry.Command.Lift (runRegistryLift)
 import Cardano.KERI.Deployment.Registry.Command.Line (
     RegistryRequest (..),
     RegistrySettings (..),
@@ -88,6 +89,7 @@ data Instructions
     | RegistryDeploy !RegistryDeploySettings
     | RegistryRegister !RegistryRegisterSettings
     | RegistryAdvance !RegistryAdvanceSettings
+    | RegistryLift !RegistryAdvanceSettings
     | RegistryFold !RegistryFoldSettings
     | RegistryReturn !RegistryReturnSettings
     | AttestationPublish !AttestationPublishSettings
@@ -126,7 +128,7 @@ instance Opt.HasParser Instructions where
                     (Opt.checkMapIO (\() -> pure (Left "ckeri wallet is run by the wallet library before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "registry"
-                    "Operate a registry: deploy, register, advance, fold, return, overlay, rules-package, use; each is read by Singular's reader, see ckeri registry <command>"
+                    "Operate a registry: deploy, register, advance, lift, fold, return, overlay, rules-package, use; each is read by Singular's reader, see ckeri registry <command>"
                     (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "attestation"
@@ -145,6 +147,7 @@ runInstructionsWith opener resolver = \case
     RegistryDeploy settings -> runRegistryDeploy settings
     RegistryRegister settings -> runRegistryRegister settings
     RegistryAdvance settings -> runRegistryAdvance settings
+    RegistryLift settings -> runRegistryLift settings
     RegistryFold settings -> runRegistryFold settings
     RegistryReturn settings -> runRegistryReturn settings
     AttestationPublish settings -> runAttestationPublish settings
@@ -173,7 +176,7 @@ dieConcisely message = do
     exitFailure
 
 {- | The one entry that reads a command line into 'Instructions', shared by the shipped command and the tests. A line of
-the five registry commands (@registry deploy|register|advance|fold|return@) is read by Singular's reader with ckeri's
+the six registry commands (@registry deploy|register|advance|lift|fold|return@) is read by Singular's reader with ckeri's
 declaration, outside opt-env-conf: its refusal comes back as one error carrying the text the reader prints, behind the program
 name, with the usage and the hint. Every other line is read by 'readByOptEnvConf', a refusal ckeri says itself carried the same way.
 -}
@@ -384,6 +387,7 @@ registryInstructions environment args request = case request of
         DeploySettingsOf s -> RegistryDeploy s
         RegisterSettingsOf s -> RegistryRegister s
         AdvanceSettingsOf s -> RegistryAdvance s
+        LiftSettingsOf s -> RegistryLift s
         FoldSettingsOf s -> RegistryFold s
         ReturnSettingsOf s -> RegistryReturn s
         PublishSettingsOf s -> AttestationPublish s

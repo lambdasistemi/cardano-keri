@@ -240,8 +240,10 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Advance
     Cardano.KERI.Deployment.Registry.Attestation
     Cardano.KERI.Deployment.Registry.Chain
+    Cardano.KERI.Deployment.Registry.ClaimRule
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
+    Cardano.KERI.Deployment.Registry.Lift
     Cardano.KERI.Deployment.Registry.Paid
     Cardano.KERI.Deployment.Registry.Rebuild
     Cardano.KERI.Deployment.Registry.Register
@@ -437,12 +439,14 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Common
     Cardano.KERI.Deployment.Registry.Command.Deploy
     Cardano.KERI.Deployment.Registry.Command.Fold
+    Cardano.KERI.Deployment.Registry.Command.Lift
     Cardano.KERI.Deployment.Registry.Command.Line
     Cardano.KERI.Deployment.Registry.Command.Overlay
     Cardano.KERI.Deployment.Registry.Command.Read
     Cardano.KERI.Deployment.Registry.Command.Register
     Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
+    Cardano.KERI.Deployment.Registry.Command.Rotation
     Cardano.KERI.Deployment.Registry.Command.RulesPackage
     Cardano.KERI.Deployment.Registry.Command.Use
     Cardano.KERI.Deployment.Registry.LedgerRefusal
@@ -572,6 +576,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryAdvanceClaimSpec
     Cardano.KERI.Deployment.RegistryAdvanceEnoughSpec
     Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec
+    Cardano.KERI.Deployment.RegistryAdvanceNoticeSpec
     Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec
     Cardano.KERI.Deployment.RegistryAdvanceSpec
     Cardano.KERI.Deployment.RegistryApplicationSpec
@@ -586,6 +591,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
     Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryChunkCertificateSpec
+    Cardano.KERI.Deployment.RegistryClaimRuleSpec
     Cardano.KERI.Deployment.RegistryClaimValueTraceSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
@@ -605,6 +611,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryLedgerCommandSpec
     Cardano.KERI.Deployment.RegistryLedgerRefusalSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
+    Cardano.KERI.Deployment.RegistryLiftCommandSpec
+    Cardano.KERI.Deployment.RegistryLiftSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec
     Cardano.KERI.Deployment.RegistryProtectedRefutationSpec
@@ -1130,6 +1138,7 @@ test-suite e2e-tests
     E2E.Registry.InstalledDeploy
     E2E.Registry.Library
     E2E.Registry.Suspension
+    E2E.Registry.SuspensionCommands
     E2E.Registry.Termination
     Paths_cardano_keri
     ReferenceInputMarginsE2ESpec
@@ -1183,5 +1192,6 @@ test-suite e2e-tests
     , singular-registry:registry-cli
     , text
     , time
+    , unix
 
   ghc-options:      -threaded -with-rtsopts=-N

@@ -47,7 +47,7 @@ spec = describe "#997 the rule of the contracts of today: which rotation refutes
                 ]
         forM_ rows $ \(row, claim, verdict) -> (row :: String, refutationToday claim export) `shouldBe` (row, verdict)
     it "says which rotation refutes, in the words the claim is asked with" $
-        refutedByToday `shouldBe` "the claimed rotation, or one with a lower sequence number, confirmed by the checkpoint's witnesses refutes it"
+        refutedByToday `shouldBe` "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
     it "says why there is none" $ do
         renderClaimRefusal (RotationPastTheClaim 1 2)
             `shouldBe` "rotation-past-the-claim: a claim is open for the rotation to sequence number 1, and this registry accepts no rotation past it; yours is to 2"

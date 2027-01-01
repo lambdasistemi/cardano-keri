@@ -167,6 +167,8 @@ Checkpoint flow and Registry flow beside their full states.
 
 ## Booking and fold economics
 
+Every payment of a checkpoint's life, with its source, recipient, amount and transaction, is in one table on [who pays and who is paid](checkpoint-payments.md).
+
 Given `Mr + tip ≤ Mc`, booking splits the carrier minimum ADA exactly:
 
 - `Mr + tip` funds the termination request.

@@ -2,7 +2,7 @@
 # The user guide's deploy / register / fold workflow (docs/user/registry-journey.md) against the packaged ckeri.
 #   check-registry-journey-guide.sh PACKAGED_CKERI [GUIDE.md] [RECEIPT_DIRECTORY] [OLD_GUIDE.md]
 #
-# Two things are exercised, on the guide's own text, and neither may be satisfied by a shell failure that happens before ckeri is reached:
+# Three things are exercised, on the guide's own text, and none may be satisfied by a shell failure that happens before ckeri is reached:
 #   1. the argument construction on the PACKAGED command. Every `"$ckeri" ...` command of the guide's bash blocks is run in the shell the guide builds its argument arrays in, with the
 #      variables the guide establishes before it, against an unreachable provider and missing
 #      vaults and blueprint. A spy in front of the packaged command logs each invocation: a command that never reached ckeri (an unbound variable, a failed expansion) FAILS the check. A
@@ -15,6 +15,7 @@
 #      they must name Bob's own vault and the registry's state token, and the same arguments handed to the packaged fold must reach its reader. Controls: the old
 #      guide's blocks stop before the fold with an empty reference; with a successor reference in the closing read that differs from the advance receipt's, the replay fails AT the
 #      closing block (every block before it ran, it did not).
+#   3. what Bob reads: every command that writes or signs, in the shell and the console blocks, is one party's, and none of Bob's names a value or a receipt of Alice's commands.
 # The folder is given no reference (https://github.com/lambdasistemi/cardano-keri/issues/631): the fold finds the booked request on the chain, and the guide must say so by not naming one.
 # The replay is not a live run: ckeri answers from retained receipts (the deploy receipt of one devnet run, the booking and fold receipts of another), kli is stubbed and the advance
 # receipt is representative.
@@ -265,6 +266,130 @@ check "CONTROL: the vault refusal condition holds for the packaged fold's own re
 replay "$guide" mismatch differs
 [[ $replay_rc -ne 0 && -n $closing_index && $replay_markers -eq $((closing_index - 1)) ]]
 check "CONTROL: a successor reference in the closing read that differs from the advance receipt's fails the replay AT the closing comparisons (exit $replay_rc: $replay_markers blocks completed, the closing block is number $closing_index of $total_blocks)" $?
+
+# --- 3. what Bob reads ---
+# Roles meet only on the chain: Bob's commands name nothing that came from Alice. The bash, sh, shell and console blocks are read, in page order.
+# Every command that writes or signs is one party's: any ckeri command that is not one of the reading forms below, and any command with a writing subcommand or an array whatever the binary
+# is called. It carries exactly one of the arrays ${alice[@]} and ${bob[@]}, and names no vault, passphrase file or address of the other.
+# Exceptions, all of them:
+#   - reading forms, which write and sign nothing: checkpoint, status, attestation read, wallet bundle, --help, --version, each without a signing-key or passphrase flag;
+#   - a staged write (--wallet-address with --bundle) signs nothing and carries no array: its party is the address variable it names;
+#   - `wallet sign BUNDLE` carries no array: its party is the vault variable it names;
+#   - `wallet submit BUNDLE` carries no key: its party is Alice's when the bundle is Alice's file, and it is refused otherwise.
+# What is Alice's stays Alice's: her vault, passphrase file, address and array, every file one of her commands writes, and every variable or file made from a command that names one of
+# these. A variable or file made from something else is cleared. The registry's state token is the one value both name, its public name.
+# The rule reads names, so a reference typed as a literal is not seen.
+# Kept, refusing too much and never too little: an array spelled out as flags is refused though correct; a path with the same file name in another folder counts as Alice's; overwriting one of her files counts as reading it.
+commands() { # commands GUIDE: every command of the shell and console blocks, one a line; a command goes on after a backslash and while a quote is open
+  awk '
+    function scan(s,   i, c, top) { # stack of what is open: p a parenthesis, d a double quote, q a single quote
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1); top = substr(stack, length(stack), 1)
+        if (top == "q") { if (c == "\047") stack = substr(stack, 1, length(stack) - 1); continue }
+        if (c == "\\") { i++; continue }
+        if (c == "$" && substr(s, i + 1, 1) == "(") { stack = stack "p"; i++; continue }
+        if (top == "d") { if (c == "\"") stack = substr(stack, 1, length(stack) - 1); continue }
+        if (c == "\047") stack = stack "q"
+        else if (c == "\"") stack = stack "d"
+        else if (c == "(") stack = stack "p"
+        else if (c == ")" && top == "p") stack = substr(stack, 1, length(stack) - 1)
+        else if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[[:space:];]/)) return
+      }
+    }
+    function end_of_block() { if (stack != "") print "quote-left-open: " stmt; else if (stmt != "") print stmt; stmt = ""; stack = "" }
+    !inblock && /^[[:space:]]*```(bash|sh|shell|console)$/ { inblock = 1; console = ($0 ~ /console$/); indent = index($0, "`") - 1; stmt = ""; stack = ""; next }
+    inblock && /^[[:space:]]*```$/ { inblock = 0; end_of_block(); next }
+    !inblock { next }
+    { line = substr($0, indent + 1) }
+    console && stmt == "" && line !~ /^\$ / { next }
+    { if (console) sub(/^\$ /, "", line)
+      scan(line)
+      more = (line ~ /\\$/); sub(/[[:space:]]*\\$/, "", line)
+      stmt = stmt line " "
+      if (!more && stack == "") { print stmt; stmt = "" } }
+    END { end_of_block() }
+  ' "$1"
+}
+bob_rule() { # bob_rule GUIDE: a "bob-rule:" line for each command that breaks the rule, then "seen ALICE_COMMANDS BOB_COMMANDS ALICE_VALUES"
+  local line rest name file party a b alices receipt alice_files=" " alice_vars=" alice ALICE_VAULT ALICE_PASSPHRASE_FILE ALICE_ADDRESS " alice_commands=0 bob_commands=0 values=0
+  local ckeri_word='(^|[[:space:];|&(])("\$ckeri"|"\$\{ckeri\}"|\$ckeri|\$\{ckeri\}|ckeri)[[:space:]]+'
+  local reads_only='(checkpoint|status|attestation[[:space:]]+read|wallet[[:space:]]+bundle|--help|--version)([[:space:]]|$)'
+  local writes='[[:space:]](registry[[:space:]]+(deploy|register|advance|fold|return|overlay|rules-package)|attestation[[:space:]]+(publish|mint|burn)|wallet[[:space:]]+(create|seal|sign|sign-tx|send|submit|local-overlay))([[:space:]]|$)'
+  local key_flag='--(signing-key|passphrase)'
+  local target='(>>?|[[:space:]]tee([[:space:]]+-a)?|--bundle|--qualified-export)[[:space:]]*"?([A-Za-z0-9_./-]+)'
+  names() { [[ $1 =~ \$\{?($2)([^A-Za-z0-9_]|$) ]]; } # names LINE VARIABLE_PATTERN
+  while IFS= read -r line; do
+    if [[ $line == 'quote-left-open: '* ]]; then printf 'bob-rule: quote left open: %s\n' "${line#quote-left-open: }"; continue; fi
+    alices='' receipt=''
+    for name in $alice_vars; do names "$line" "$name" && alices=1; done
+    for file in $alice_files; do [[ $line =~ (^|[^A-Za-z0-9_.-])"$file"([^A-Za-z0-9_.-]|$) ]] && alices=1 receipt=1; done
+    party=
+    if { [[ $line =~ $ckeri_word ]] && { [[ $line =~ $key_flag ]] || ! [[ $line =~ $ckeri_word$reads_only ]]; }; } || [[ $line =~ $writes || $line == *'"${alice[@]}"'* || $line == *'"${bob[@]}"'* ]]; then
+      a='' b=''
+      [[ $line == *'${alice[@]}'* ]] && a=1
+      [[ $line == *'${bob[@]}'* ]] && b=1
+      if [[ -z $a$b ]]; then
+        if [[ $line == *--wallet-address* && $line == *--bundle* && ! $line =~ $key_flag ]]; then
+          names "$line" ALICE_ADDRESS && a=1
+          names "$line" BOB_ADDRESS && b=1
+        elif [[ $line =~ [[:space:]]wallet[[:space:]]+sign[[:space:]] ]]; then
+          names "$line" ALICE_VAULT && a=1
+          names "$line" BOB_VAULT && b=1
+        elif ! [[ $line =~ $key_flag ]] && [[ $line =~ [[:space:]]wallet[[:space:]]+submit[[:space:]]+([A-Za-z0-9_./-]+) ]]; then
+          [[ $alice_files == *" ${BASH_REMATCH[1]} "* ]] && a=1
+        fi
+      fi
+      if [[ -n $a && -z $b ]] && ! names "$line" 'BOB_(VAULT|PASSPHRASE_FILE|ADDRESS)'; then
+        party=alice
+        alice_commands=$((alice_commands + 1))
+      elif [[ -n $b && -z $a ]] && ! names "$line" 'ALICE_(VAULT|PASSPHRASE_FILE|ADDRESS)'; then
+        party=bob
+        bob_commands=$((bob_commands + 1))
+        [[ -z $alices ]] || printf 'bob-rule: reads Alice: %s\n' "$line"
+      else
+        printf 'bob-rule: no single party: %s\n' "$line"
+      fi
+    fi
+    # variables: what the line assigns is Alice's when the line names something of hers, and is cleared when a plain assignment does not
+    if [[ -n $alices ]]; then
+      rest=$line
+      while [[ $rest =~ (^|[[:space:];\&|\(\{])([A-Za-z_][A-Za-z0-9_]*)\+?= ]]; do
+        name=${BASH_REMATCH[2]}
+        rest=${rest#*"${BASH_REMATCH[0]}"}
+        [[ $name == STATE_TOKEN || $alice_vars == *" $name "* ]] && continue
+        alice_vars+="$name "
+        [[ -z $receipt ]] || values=$((values + 1))
+      done
+      if [[ $line =~ (^|[[:space:];\&|\(\{])(read|mapfile|printf[[:space:]]+-v)[[:space:]]+([^\<\|\;]*) ]]; then
+        for name in ${BASH_REMATCH[3]}; do
+          if [[ $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ && $alice_vars != *" $name "* ]]; then alice_vars+="$name "; fi
+        done
+      fi
+    elif [[ $line =~ ^[[:space:]]*((export|local|declare|readonly)[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)= && ${BASH_REMATCH[3]} != alice ]]; then
+      alice_vars=${alice_vars/ ${BASH_REMATCH[3]} / }
+    fi
+    # files: what the line writes is Alice's when her command writes it or the line names something of hers, and is cleared when it is overwritten by another
+    rest=$line
+    while [[ $rest =~ $target ]]; do
+      file=${BASH_REMATCH[3]} name=${BASH_REMATCH[1]}
+      rest=${rest#*"${BASH_REMATCH[0]}"}
+      if [[ $party == alice || -n $alices ]]; then
+        [[ $alice_files == *" $file "* ]] || alice_files+="$file "
+      elif [[ $name != '>>' ]]; then
+        alice_files=${alice_files/ $file / }
+      fi
+    done
+    if [[ -n $alices && $line =~ (^|[[:space:];\&|])(cp|mv|ln)[[:space:]].*[[:space:]]\"?([A-Za-z0-9_./-]+)\"?[[:space:]]*$ ]]; then
+      alice_files+="${BASH_REMATCH[3]} "
+    fi
+  done < <(commands "$1")
+  echo "seen $alice_commands $bob_commands $values"
+}
+rule_report=$(bob_rule "$guide")
+read -r _ alice_commands bob_commands alice_values <<<"$(tail -n 1 <<<"$rule_report")"
+grep '^bob-rule: ' <<<"$rule_report" >&2
+! grep -q '^bob-rule: ' <<<"$rule_report" && [[ $alice_commands -gt 0 && $bob_commands -gt 0 && $alice_values -gt 0 ]]
+check "every command that writes or signs is one party's ($alice_commands of Alice's, $bob_commands of Bob's), and none of Bob's names any of the $alice_values values read from Alice's receipts" $?
 
 if [[ -n $old_guide ]]; then
   replay "$old_guide" old

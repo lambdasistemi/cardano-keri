@@ -196,7 +196,7 @@ spec = describe "#621 the settings of each registry command, from the line the s
         it "has a help page that says who is paid, what it costs, what it does too early, and an example" $
             helpSays
                 "settle"
-                [ "Settle a claim that nobody refuted in time. The checkpoint is suspended. Anyone can send it and pays only the fee; the stake and the freeze bond go to the claimant, not to you. Before the time has come it says how long is left and sends nothing."
+                [ "Settle a claim that nobody refuted in time. The checkpoint is suspended. Anyone can send it and pays only the fee; the stake and the freeze bond go to the claimant, not to you. Before the time has come it says how long is left and sends nothing. Under the rules package of ckeri registry rules-package it passes only when the claimant signs it."
                 , "the identifier whose claim is settled"
                 , "ckeri registry settle --aid \"$AID\" --signing-key-vault alice.vault"
                 ]

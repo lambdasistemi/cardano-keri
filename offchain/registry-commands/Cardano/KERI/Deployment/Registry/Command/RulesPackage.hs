@@ -39,8 +39,9 @@ import Cardano.Crypto.Hash.Class (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), Credential (KeyCredential, ScriptCredential), HeldDatum (Configuration, Registration), PlutusAddress (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), heldDatumData, spendActionData, unstakedAddress)
 import Cardano.KERI.AID.Checkpoint.BountyCommitment (BountySpend (..), ExpiredCommitmentSweepV1 (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (V2), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumToData)
+import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), SuspensionClaim (..), recordedDatumToData)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (Unweighted))
-import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, convictSpendRedeemerData)
+import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, convictSpendRedeemerData, settleSpendRedeemerData, suspendSpendRedeemerData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
@@ -59,7 +60,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (redeemerMap, script
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), repaymentDatumOf, repaymentOutput, scriptOfProgram)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deriveCommitmentFamily, scriptHashBytes)
-import Cardano.Ledger.Address (AccountAddress (..), AccountId (..), Addr (..), Withdrawals (..))
+import Cardano.Ledger.Address (AccountAddress (..), AccountId (..), Addr (..), Withdrawals (..), serialiseAddr)
 import Cardano.Ledger.Allegra.Scripts (mkRequireAllOfTimelock)
 import Cardano.Ledger.Alonzo.Scripts (AlonzoScript (NativeScript), AsIx (..))
 import Cardano.Ledger.Api.Scripts.Data (Datum (DatumHash))
@@ -268,7 +269,7 @@ packageFiles inputs = do
     let unburning = Setting{settingNetwork = Testnet, settingPayer = examplePayer, settingApplication = application, settingCheckpoint = checkpoint, settingPolicy = policyHash, settingObservers = [enforcement, entitlement], settingCommitment = commitment, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published, settingMint = mempty, settingRegistry = RegistryIdentity (osStateProgram scripts) (osStateTokenName scripts), settingConfigurationName = osConfigurationName scripts}
         setting = unburning{settingMint = maybe mempty (burnOf unburning) (piBurnAttestation inputs)}
         entries =
-            [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs) <> repaymentControls setting <> foldControls setting) (honestPayments setting : repaymentSteps setting <> foldSteps setting)
+            [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs) <> repaymentControls setting <> foldControls setting <> suspensionControls setting) (honestPayments setting : repaymentSteps setting <> foldSteps setting <> suspensionSteps setting)
             , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
             , Entry "only-the-deployments-scripts.shacl.ttl" scriptsText (scriptsControls setting) (scriptsSteps setting)
             , Entry "only-registry-tokens-at-the-registry.shacl.ttl" tokensText (tokensControls setting) (tokensSteps setting)
@@ -296,6 +297,8 @@ packageFiles inputs = do
             <> [("examples/producer-application-two-requests.hex", hexOf (twoRequestsProducer setting) <> "\n")]
             <> [(file, hexOf tx <> "\n") | (file, tx) <- configurationProducers setting]
             <> [("examples/producer-checkpoint-refunding.hex", hexOf (refundingProducer setting) <> "\n")]
+            <> [(claimedProducerFile, hexOf (claimedProducer setting (settingPayer setting)) <> "\n")]
+            <> [(claimedByAnotherProducerFile, hexOf (claimedProducer setting (otherKeyAddress setting)) <> "\n")]
             <> [(terminationProducerFile, hexOf (terminationProducer setting) <> "\n")]
             <> [(stateProducerFile, hexOf (stateProducer setting) <> "\n")]
             <> exampleFiles
@@ -495,6 +498,66 @@ repaymentSteps setting =
     stakedRefundInput = TxIn (txIdTx (stakedRefundProducer setting)) (TxIx 0)
     firstRequest = TxIn (txIdTx (twoRequestsProducer setting)) (TxIx 0)
     secondRequest = TxIn (txIdTx (twoRequestsProducer setting)) (TxIx 1)
+
+{- | The payment rule's satisfying examples for a claim and its settlement. A claim spends the live checkpoint of 'producerAt' and places the claimed one: the stake
+goes into it and only the change comes back. A settlement spends a claimed checkpoint and pays the claimant the freeze bond and the stake by an output with the
+repayment datum naming it. The rule reads that datum as a payment for a return and a conviction only, so the claimant's own settlement passes as an output at the
+payer's address.
+-}
+suspensionSteps :: Setting -> [Example]
+suspensionSteps setting =
+    [ Example "claim" (repaying setting (producedAt setting (settingCheckpoint setting)) (suspendSpendRedeemerData 0) [claimedCheckpoint setting (settingPayer setting), output (settingPayer setting)]) Nothing "synthetic, built for the package and not captured from a run: a claim spends the live checkpoint and places the claimed one, which holds the stake; only the change returns to the payer"
+    , Example "settlement-by-the-claimant" (settling setting (settingPayer setting)) Nothing "synthetic: the claimant, who is the payer, settles their own claim (`examples/producer-checkpoint-claimed.hex`) and is paid the freeze bond and the stake at their own address"
+    ]
+
+-- | The payment rule's violating example for a settlement: the claimant's own settlement with another key as the claimant, which the payer then pays.
+suspensionControls :: Setting -> [Example]
+suspensionControls setting =
+    [ Example "settlement-for-another-claimant" (settling setting (otherKeyAddress setting)) (Just "the claim records another key than the payer's as its claimant, and the settlement pays that key") "reported: an output pays a repayment datum that names an input the step does not repay"
+    ]
+
+-- | The settlement of the claim the claimant given opened, which pays them the freeze bond and the stake.
+settling :: Setting -> Addr -> ConwayTx
+settling setting claimant =
+    repaying setting spent (settleSpendRedeemerData 1 0) [suspendedCheckpoint setting, repaymentOutput claimant 27000000 spent, output (settingPayer setting)]
+  where
+    spent = TxIn (txIdTx (claimedProducer setting claimant)) (TxIx 0)
+
+-- | The claim the examples record for the claimant given: of the next rotation, with the stake the release asks.
+claimBy :: Addr -> SuspensionClaim
+claimBy claimant =
+    SuspensionClaim
+        { scSuspender = serialiseAddr claimant
+        , scSn = 1
+        , scDigest = constantBytes 32 0x99
+        , scOpenedAt = 1000
+        , scStake = 22000000
+        }
+
+-- | The live facts of the checkpoint the examples claim and settle: those of the checkpoint of 'producerAt'.
+claimedFacts :: Setting -> CheckpointDatumV2
+claimedFacts setting = checkpointRefundingTo (BS.cons 0x60 (payerKeyBytes setting))
+
+-- | The producer of a checkpoint under the claim of the claimant given.
+claimedProducer :: Setting -> Addr -> ConwayTx
+claimedProducer setting claimant =
+    producerWith setting (settingCheckpoint setting) (Just (recordedDatumToData (CheckpointClaimedDatum (claimedFacts setting) (claimBy claimant))))
+
+claimedProducerFile, claimedByAnotherProducerFile :: FilePath
+claimedProducerFile = "examples/producer-checkpoint-claimed.hex"
+claimedByAnotherProducerFile = "examples/producer-checkpoint-claimed-by-another.hex"
+
+-- | The claimed checkpoint a claim places: what the live one held and the stake.
+claimedCheckpoint :: Setting -> Addr -> TxOut ConwayEra
+claimedCheckpoint setting claimant =
+    mkBasicTxOut (scriptAddress setting (settingCheckpoint setting)) (inject (Coin 72000000))
+        & datumTxOutL .~ mkInlineDatum (recordedDatumToData (CheckpointClaimedDatum (claimedFacts setting) (claimBy claimant)))
+
+-- | The suspended checkpoint a settlement places: what the claimed one held less the freeze bond and the stake.
+suspendedCheckpoint :: Setting -> TxOut ConwayEra
+suspendedCheckpoint setting =
+    mkBasicTxOut (scriptAddress setting (settingCheckpoint setting)) (inject (Coin 23000000))
+        & datumTxOutL .~ mkInlineDatum (recordedDatumToData (CheckpointSuspendedDatum (claimedFacts setting) (RecordedRotation 1 (constantBytes 32 0x99))))
 
 -- | What a request of the examples holds, the minimum tips of this registry and of another, and what a return of this registry therefore owes.
 contributed, tip, otherTip, refundAmount :: Integer
@@ -1173,7 +1236,7 @@ exampleNotes entries =
     T.unlines $
         [ "# Examples"
         , ""
-        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input. The examples that repay an input (the names that begin with `repayment`) spend instead an output of a transaction that pays the script their action belongs to (`examples/producer-application.hex`, `examples/producer-application-payer-refund.hex` (the same, for a request whose refund address is the payer's), `examples/producer-application-staked-refund.hex` (the same, for a request whose refund address has a stake credential), `examples/producer-application-two-requests.hex` (the same, with the request at two outputs, both of which the examples of two returns to one refund address spend, each with a spend redeemer of its own), `examples/producer-checkpoint.hex`, or `examples/producer-foreign.hex`, a script the deployment does not name), with the spend redeemer of the repaying action; that output holds the datum the script holds in a deployment (a booked request at the application script, whose refund address the return of the step pays, a live checkpoint at the checkpoint script); the sweeps of an expired commitment (the names that begin with `sweep`) spend one at the commitment script of the deployment (`examples/producer-commitment.hex`), with the commitment program's sweep redeemer; the examples of the rule on the scripts that run spend one at the script each is about. The examples of the registry's state (the names that begin with `state`) are synthetic: each spends the state of `examples/producer-state.hex` and places the next one, with no datum. `repayment-conviction` and the two `sweep` examples are synthetic: built by the command for this package from the action of the step, not captured from a run, because the conviction and the sweep as the end-to-end harness builds them are reported on purpose (the co-signer's deposit refund of the conviction, the harness funding wallet's change of the sweep). The refund of a return is read from the datum of the request the return spends, which the producer of an example carries, and its amount from the minimum tip in the configuration record the return reads by reference (`examples/producer-configuration.hex`; `examples/producer-configuration-of-another-registry.hex` is the record of a second registry); the manifest names those producers too. The folds (the names that begin with `fold`) are synthetic too: each spends booked requests at the application script with a fold action, or the termination request of `examples/producer-termination.hex`, reads the configuration record, and gives the treasury an amount; what a fold owes is the registration cost of that record for each registration and, for a termination, the request's lovelace less the minimum tip. The checkpoint refund of a conviction is read from the datum of the spent checkpoint (`Live.refund_to`, the ledger bytes of an address), which `examples/producer-checkpoint-refunding.hex` carries for a checkpoint that owes one."
+        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input. The examples that repay an input (the names that begin with `repayment`) spend instead an output of a transaction that pays the script their action belongs to (`examples/producer-application.hex`, `examples/producer-application-payer-refund.hex` (the same, for a request whose refund address is the payer's), `examples/producer-application-staked-refund.hex` (the same, for a request whose refund address has a stake credential), `examples/producer-application-two-requests.hex` (the same, with the request at two outputs, both of which the examples of two returns to one refund address spend, each with a spend redeemer of its own), `examples/producer-checkpoint.hex`, or `examples/producer-foreign.hex`, a script the deployment does not name), with the spend redeemer of the repaying action; that output holds the datum the script holds in a deployment (a booked request at the application script, whose refund address the return of the step pays, a live checkpoint at the checkpoint script); the sweeps of an expired commitment (the names that begin with `sweep`) spend one at the commitment script of the deployment (`examples/producer-commitment.hex`), with the commitment program's sweep redeemer; the examples of the rule on the scripts that run spend one at the script each is about. The claim and the settlements (the names that begin with `claim` or `settlement`) are synthetic: the claim spends the live checkpoint of `examples/producer-checkpoint.hex`, and each settlement a claimed one, of `examples/producer-checkpoint-claimed.hex` for the payer as claimant and of `examples/producer-checkpoint-claimed-by-another.hex` for another key. The examples of the registry's state (the names that begin with `state`) are synthetic: each spends the state of `examples/producer-state.hex` and places the next one, with no datum. `repayment-conviction` and the two `sweep` examples are synthetic: built by the command for this package from the action of the step, not captured from a run, because the conviction and the sweep as the end-to-end harness builds them are reported on purpose (the co-signer's deposit refund of the conviction, the harness funding wallet's change of the sweep). The refund of a return is read from the datum of the request the return spends, which the producer of an example carries, and its amount from the minimum tip in the configuration record the return reads by reference (`examples/producer-configuration.hex`; `examples/producer-configuration-of-another-registry.hex` is the record of a second registry); the manifest names those producers too. The folds (the names that begin with `fold`) are synthetic too: each spends booked requests at the application script with a fold action, or the termination request of `examples/producer-termination.hex`, reads the configuration record, and gives the treasury an amount; what a fold owes is the registration cost of that record for each registration and, for a termination, the request's lovelace less the minimum tip. The checkpoint refund of a conviction is read from the datum of the spent checkpoint (`Live.refund_to`, the ledger bytes of an address), which `examples/producer-checkpoint-refunding.hex` carries for a checkpoint that owes one."
         , "`ckeri registry rules-package` builds them from the overlay of this package: the deployment's scripts and the chosen attestation, and a payer of their own: the test key of the end-to-end journeys,"
         , "which `payer.local-overlay.ttl` names in the layout `cwt local-overlay` writes. The overlay of the package names no payer. A check joins `payer.local-overlay.ttl`"
         , "to the overlay of the package, as `cwt sign --local-overlay` joins a signer's own, before it judges an example."
@@ -1237,6 +1300,9 @@ producerOf example = case exampleName example of
     "repayment-return-with-another-stake-credential" -> "examples/producer-application-staked-refund.hex"
     "repayment-two-returns-both-paid" -> "examples/producer-application-two-requests.hex"
     "repayment-two-returns-the-second-unpaid" -> "examples/producer-application-two-requests.hex"
+    "claim" -> "examples/producer-checkpoint.hex"
+    "settlement-by-the-claimant" -> claimedProducerFile
+    "settlement-for-another-claimant" -> claimedByAnotherProducerFile
     "sweep-to-the-payer" -> "examples/producer-commitment.hex"
     "sweep-to-a-stranger" -> "examples/producer-commitment.hex"
     "sweep-of-a-commitment" -> "examples/producer-commitment.hex"

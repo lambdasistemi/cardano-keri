@@ -5448,15 +5448,15 @@
       "declaration": "CardanoKeri.CheckpointDatum.mapM_some_inverse",
       "path": "lean/CardanoKeri/CheckpointDatumGoals.lean",
       "line": 576,
-      "statement": "theorem mapM_some_inverse {α β : Type} {f : α → Option β} {g : β → α}\n    (h : ∀ a b, f a = some b → a = g b) :\n    ∀ (as : List α) (bs : List β), as.mapM f = some bs → as = bs.map g\n  | [], bs, hm => by simp at hm; subst hm; rfl\n  | a :: as, bs, hm => by\n    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at hm\n    obtain ⟨b, hb, bs', hbs, rfl⟩",
-      "statementSha256": "21c418cb36e5527dd450fe3aacbdd6cd1a9005e7a7990f95e8d359aafd88d10a",
+      "statement": "theorem mapM_some_inverse {α β : Type} {f : α → Option β} {g : β → α}\n    (h : ∀ a b, f a = some b → a = g b) :\n    ∀ (as : List α) (bs : List β), as.mapM f = some bs → as = bs.map g",
+      "statementSha256": "58dca41c81183f2ff900aebddf28a97cba2352f8b04233090a32d3f99b7a3550",
       "sourceStory": "Given a reader whose every success reads back what a writer writes; when it reads a whole list successfully; then the list is the writer's output of the result.",
       "story": {
         "given": "{α β : Type} {f : α → Option β} {g : β → α}\n    (h : ∀ a b, f a = some b → a = g b)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∀ (as : List α) (bs : List β), as.mapM f = some bs → as = bs.map g\n  | [], bs, hm => by simp at hm; subst hm; rfl\n  | a :: as, bs, hm => by\n    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at hm\n    obtain ⟨b, hb, bs', hbs, rfl⟩"
+        "then": "∀ (as : List α) (bs : List β), as.mapM f = some bs → as = bs.map g"
       },
-      "storySha256": "23fdfd625534222afb466cec2d2522b7372fa037482a1fb3e0c974bb914baa87"
+      "storySha256": "f02094805f948f68376ad987b1a94f8088729722d286f328864a54d5f3729e97"
     },
     {
       "declaration": "CardanoKeri.CheckpointDatum.bool?_boolData",
@@ -9186,43 +9186,43 @@
       "declaration": "CardanoKeri.Checkpoint.Suspension.numbers_at_most_the_newest",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
       "line": 986,
-      "statement": "private theorem numbers_at_most_the_newest :\n    ∀ log : EventHistory, RevealsCommitted log →\n      ∀ s ∈ establishmentSns log, s ≤ log.writer.event.sn\n  | .inception event _, _, s, member => by\n      simp [establishmentSns] at member\n      simp [EventHistory.writer, member]\n  | .rotation previous event, reveals, s, member => by\n      obtain ⟨newer, _, _, _⟩",
-      "statementSha256": "610a67f82d380c88f57972e9fae8a8143eac7cec2b29bda270bb508a00287e4b",
+      "statement": "private theorem numbers_at_most_the_newest :\n    ∀ log : EventHistory, RevealsCommitted log →\n      ∀ s ∈ establishmentSns log, s ≤ log.writer.event.sn",
+      "statementSha256": "2cd78049f0d3de63dc702c70e76e9bd41a804802dca7b004255695ad3414b5e9",
       "sourceStory": "",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∀ log : EventHistory, RevealsCommitted log →\n      ∀ s ∈ establishmentSns log, s ≤ log.writer.event.sn\n  | .inception event _, _, s, member => by\n      simp [establishmentSns] at member\n      simp [EventHistory.writer, member]\n  | .rotation previous event, reveals, s, member => by\n      obtain ⟨newer, _, _, _⟩"
+        "then": "∀ log : EventHistory, RevealsCommitted log →\n      ∀ s ∈ establishmentSns log, s ≤ log.writer.event.sn"
       },
-      "storySha256": "e56ff53398983a4266351006e64ffa672c671d2c7e872909c69f41480e2319d9"
+      "storySha256": "c8c02d863296768ce7f5c5f840ef95f83bea8cbedc9614d117abe487a730377a"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.same_event_of_shared_key",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
       "line": 1000,
-      "statement": "private theorem same_event_of_shared_key {k : Nat} {a b : Content}\n    (ka : k ∈ a.nextKeys) (kb : k ∈ b.nextKeys) :\n    ∀ events : List Content, (events.flatMap (·.nextKeys)).Nodup →\n      a ∈ events → b ∈ events → a = b\n  | [], _, ha, _ => by cases ha\n  | x :: xs, once, ha, hb => by\n      rw [List.flatMap_cons] at once\n      obtain ⟨_, rest, apart⟩",
-      "statementSha256": "c3848102593b162ec87619752461fdb41d1a4f7be1d2153245fc25740b844f0c",
+      "statement": "private theorem same_event_of_shared_key {k : Nat} {a b : Content}\n    (ka : k ∈ a.nextKeys) (kb : k ∈ b.nextKeys) :\n    ∀ events : List Content, (events.flatMap (·.nextKeys)).Nodup →\n      a ∈ events → b ∈ events → a = b",
+      "statementSha256": "f76e0b26358779b478feab21934035f8254028464aa95745616d896b9a9363c7",
       "sourceStory": "",
       "story": {
         "given": "{k : Nat} {a b : Content}\n    (ka : k ∈ a.nextKeys) (kb : k ∈ b.nextKeys)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∀ events : List Content, (events.flatMap (·.nextKeys)).Nodup →\n      a ∈ events → b ∈ events → a = b\n  | [], _, ha, _ => by cases ha\n  | x :: xs, once, ha, hb => by\n      rw [List.flatMap_cons] at once\n      obtain ⟨_, rest, apart⟩"
+        "then": "∀ events : List Content, (events.flatMap (·.nextKeys)).Nodup →\n      a ∈ events → b ∈ events → a = b"
       },
-      "storySha256": "5739111ab0c4d22bb3a10da505d5a9d6f936f5588a338ab8f69459919d22b0a7"
+      "storySha256": "61eb568deefd6c6cf70cf19d85eb939babd9638bb0b3fd5e24a369ea3b413346"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.opening_event_is_first",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
       "line": 1017,
-      "statement": "private theorem opening_event_is_first {atTip ev : Content} (after : atTip.sn < ev.sn)\n    (opens : ∀ k ∈ ev.keys, k ∈ atTip.nextKeys) :\n    ∀ log : EventHistory, RevealsCommitted log → NoKeyCommittedTwice log →\n      atTip ∈ establishmentEvents log → ev ∈ establishmentEvents log →\n      ∀ s ∈ establishmentSns log, atTip.sn < s → ev.sn ≤ s\n  | .inception event _, _, _, mem, found, _, _, _ => by\n      simp [establishmentEvents] at mem found\n      rw [mem, found] at after\n      exact absurd after (Nat.lt_irrefl _)\n  | .rotation previous event, reveals, once, mem, found, s, member, above => by\n      obtain ⟨newer, revealed, committed, older⟩",
-      "statementSha256": "8aec892591b2d25007152a1eaedfb816c2e13f564b92d94fc67a24ecc2d1c019",
+      "statement": "private theorem opening_event_is_first {atTip ev : Content} (after : atTip.sn < ev.sn)\n    (opens : ∀ k ∈ ev.keys, k ∈ atTip.nextKeys) :\n    ∀ log : EventHistory, RevealsCommitted log → NoKeyCommittedTwice log →\n      atTip ∈ establishmentEvents log → ev ∈ establishmentEvents log →\n      ∀ s ∈ establishmentSns log, atTip.sn < s → ev.sn ≤ s",
+      "statementSha256": "caba20d949c6bafb312aed185f7645352680ca37ac2981ddd4909e42b88168d9",
       "sourceStory": "",
       "story": {
         "given": "{atTip ev : Content} (after : atTip.sn < ev.sn)\n    (opens : ∀ k ∈ ev.keys, k ∈ atTip.nextKeys)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∀ log : EventHistory, RevealsCommitted log → NoKeyCommittedTwice log →\n      atTip ∈ establishmentEvents log → ev ∈ establishmentEvents log →\n      ∀ s ∈ establishmentSns log, atTip.sn < s → ev.sn ≤ s\n  | .inception event _, _, _, mem, found, _, _, _ => by\n      simp [establishmentEvents] at mem found\n      rw [mem, found] at after\n      exact absurd after (Nat.lt_irrefl _)\n  | .rotation previous event, reveals, once, mem, found, s, member, above => by\n      obtain ⟨newer, revealed, committed, older⟩"
+        "then": "∀ log : EventHistory, RevealsCommitted log → NoKeyCommittedTwice log →\n      atTip ∈ establishmentEvents log → ev ∈ establishmentEvents log →\n      ∀ s ∈ establishmentSns log, atTip.sn < s → ev.sn ≤ s"
       },
-      "storySha256": "547a73321881d40f6b05fea14477a0dfd5365ecf05fe199dd78c7ebfc4abe56d"
+      "storySha256": "7d8df571456fcbed870d649291312bd6b0044e02c76ed2882381bb429f010467"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.opens_only_at_the_first",
@@ -12266,43 +12266,43 @@
       "declaration": "CardanoKeri.PaymentAuthorization.clauseSum_positive",
       "path": "lean/CardanoKeri/PaymentAuthorization.lean",
       "line": 127,
-      "statement": "private theorem clauseSum_positive : ∀ (clause : List Duplicity.Weight), Plain clause →\n    ∀ signed, 0 < (Duplicity.clauseSum clause signed).denominator\n  | [], _, _ => by simp [Duplicity.clauseSum]\n  | w :: rest, plain, signed => by\n    obtain ⟨f, rfl, positive⟩",
-      "statementSha256": "f47a454594c5cda75adaaadb0b6103bd253ec29b84c520639150c0b1feeb7b2a",
+      "statement": "private theorem clauseSum_positive : ∀ (clause : List Duplicity.Weight), Plain clause →\n    ∀ signed, 0 < (Duplicity.clauseSum clause signed).denominator",
+      "statementSha256": "3a167248b6c7a6ad92cb9f440dd5e6618cc256590495aae87a9efa2f63e0d61d",
       "sourceStory": "",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
-        "then": "∀ (clause : List Duplicity.Weight), Plain clause →\n    ∀ signed, 0 < (Duplicity.clauseSum clause signed).denominator\n  | [], _, _ => by simp [Duplicity.clauseSum]\n  | w :: rest, plain, signed => by\n    obtain ⟨f, rfl, positive⟩"
+        "then": "∀ (clause : List Duplicity.Weight), Plain clause →\n    ∀ signed, 0 < (Duplicity.clauseSum clause signed).denominator"
       },
-      "storySha256": "f8783418cc96d02a111cec25b72c2a7b9040b09dceef2a8f6f94d83dd5e0808c"
+      "storySha256": "706b83ab52d06aea9c3abed8fc34053b5c4ef8d56dd92daea9ad54efcbf407f2"
     },
     {
       "declaration": "CardanoKeri.PaymentAuthorization.clauseSum_below",
       "path": "lean/CardanoKeri/PaymentAuthorization.lean",
       "line": 139,
-      "statement": "private theorem clauseSum_below (p q : Nat → Bool) (more : ∀ x, p x = true → q x = true) :\n    ∀ (clause : List Duplicity.Weight), Plain clause → ∀ keys : List Nat,\n      below (Duplicity.clauseSum clause (keys.map p)) (Duplicity.clauseSum clause (keys.map q))\n  | [], _, _ => by simp [Duplicity.clauseSum, below]\n  | w :: rest, plain, keys => by\n    obtain ⟨f, rfl, _⟩",
-      "statementSha256": "d9eca9651af15769e0d2bba1c250b4aaf94b6b9788c8b5abde802a1d73930b19",
+      "statement": "private theorem clauseSum_below (p q : Nat → Bool) (more : ∀ x, p x = true → q x = true) :\n    ∀ (clause : List Duplicity.Weight), Plain clause → ∀ keys : List Nat,\n      below (Duplicity.clauseSum clause (keys.map p)) (Duplicity.clauseSum clause (keys.map q))",
+      "statementSha256": "7c6925f9f30aad9ab90eb7523c1e90be4537444da4082db21f221765a87649f5",
       "sourceStory": "",
       "story": {
         "given": "(p q : Nat → Bool) (more : ∀ x, p x = true → q x = true)",
         "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
-        "then": "∀ (clause : List Duplicity.Weight), Plain clause → ∀ keys : List Nat,\n      below (Duplicity.clauseSum clause (keys.map p)) (Duplicity.clauseSum clause (keys.map q))\n  | [], _, _ => by simp [Duplicity.clauseSum, below]\n  | w :: rest, plain, keys => by\n    obtain ⟨f, rfl, _⟩"
+        "then": "∀ (clause : List Duplicity.Weight), Plain clause → ∀ keys : List Nat,\n      below (Duplicity.clauseSum clause (keys.map p)) (Duplicity.clauseSum clause (keys.map q))"
       },
-      "storySha256": "197c7b340b22cb48fd4937eaaa29b6feb27422494b5a30a419876c4bc7dc6ed1"
+      "storySha256": "6589cb158c9d89253a1c3a9525d72fabb553014b1b69396af5d0333734a6c14c"
     },
     {
       "declaration": "CardanoKeri.PaymentAuthorization.authorized_more",
       "path": "lean/CardanoKeri/PaymentAuthorization.lean",
       "line": 157,
-      "statement": "private theorem authorized_more (p q : Nat → Bool) (more : ∀ x, p x = true → q x = true) :\n    ∀ (clauses : List (List Duplicity.Weight)), (∀ c ∈ clauses, Plain c) → ∀ keys : List Nat,\n      Duplicity.clausesAuthorized clauses (keys.map p) = true →\n      Duplicity.clausesAuthorized clauses (keys.map q) = true\n  | [], _, keys, ok => by\n    simp only [Duplicity.clausesAuthorized, List.isEmpty_map] at ok ⊢; exact ok\n  | c :: cs, plain, keys, ok => by\n    simp only [Duplicity.clausesAuthorized, Bool.and_eq_true, ← List.map_take, ← List.map_drop] at ok ⊢\n    have here := plain c (List.mem_cons_self ..)\n    exact ⟨atLeastOne_below (clauseSum_below p q more c here _) (clauseSum_positive c here _) ok.1,\n      authorized_more p q more cs (fun x m => plain x (List.mem_cons_of_mem _ m)) _ ok.2⟩\n\n/-- The rules the datum can spell are a number, or weights of keys without groups. -/\nprivate theorem spelled {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) :\n    (∃ n, t = .count n) ∨\n    (∃ cs, t = .weighted cs ∧ (∀ c ∈ cs, ∀ w ∈ c, ∃ f, w = Duplicity.Weight.key f))",
-      "statementSha256": "ac2b709d6da8ec8b5de011dda612b1b1ac74114fb477f96eebce16948e37ad69",
+      "statement": "private theorem authorized_more (p q : Nat → Bool) (more : ∀ x, p x = true → q x = true) :\n    ∀ (clauses : List (List Duplicity.Weight)), (∀ c ∈ clauses, Plain c) → ∀ keys : List Nat,\n      Duplicity.clausesAuthorized clauses (keys.map p) = true →\n      Duplicity.clausesAuthorized clauses (keys.map q) = true",
+      "statementSha256": "2ae1a64ad157f7c5e6e7405fd9196ed7a0f783782c703717abb604159ab0e8d6",
       "sourceStory": "",
       "story": {
         "given": "(p q : Nat → Bool) (more : ∀ x, p x = true → q x = true)",
         "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
-        "then": "∀ (clauses : List (List Duplicity.Weight)), (∀ c ∈ clauses, Plain c) → ∀ keys : List Nat,\n      Duplicity.clausesAuthorized clauses (keys.map p) = true →\n      Duplicity.clausesAuthorized clauses (keys.map q) = true\n  | [], _, keys, ok => by\n    simp only [Duplicity.clausesAuthorized, List.isEmpty_map] at ok ⊢; exact ok\n  | c :: cs, plain, keys, ok => by\n    simp only [Duplicity.clausesAuthorized, Bool.and_eq_true, ← List.map_take, ← List.map_drop] at ok ⊢\n    have here := plain c (List.mem_cons_self ..)\n    exact ⟨atLeastOne_below (clauseSum_below p q more c here _) (clauseSum_positive c here _) ok.1,\n      authorized_more p q more cs (fun x m => plain x (List.mem_cons_of_mem _ m)) _ ok.2⟩\n\n/-- The rules the datum can spell are a number, or weights of keys without groups. -/\nprivate theorem spelled {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) :\n    (∃ n, t = .count n) ∨\n    (∃ cs, t = .weighted cs ∧ (∀ c ∈ cs, ∀ w ∈ c, ∃ f, w = Duplicity.Weight.key f))"
+        "then": "∀ (clauses : List (List Duplicity.Weight)), (∀ c ∈ clauses, Plain c) → ∀ keys : List Nat,\n      Duplicity.clausesAuthorized clauses (keys.map p) = true →\n      Duplicity.clausesAuthorized clauses (keys.map q) = true"
       },
-      "storySha256": "81f544eafbad01ad9bc2a2cf6a7cd79e6f6abf188a001980da6cb828edab740a"
+      "storySha256": "bf7cdfcd17ea9cbbb2fb3b20cd569e5fde9b470bbcb4127b7e8717b350cd87c7"
     },
     {
       "declaration": "CardanoKeri.PaymentAuthorization.spelled",
@@ -12336,15 +12336,15 @@
       "declaration": "CardanoKeri.PaymentAuthorization.unsigned_clause",
       "path": "lean/CardanoKeri/PaymentAuthorization.lean",
       "line": 216,
-      "statement": "private theorem unsigned_clause : ∀ (clause : List Duplicity.Weight),\n    (∀ w ∈ clause, ∃ f, w = Duplicity.Weight.key f) → ∀ signed : List Bool, (∀ b ∈ signed, b = false) →\n    (Duplicity.clauseSum clause signed).numerator = 0\n  | [], _, _, _ => rfl\n  | w :: rest, keyed, signed, all => by\n    obtain ⟨f, rfl⟩",
-      "statementSha256": "00391b7234969aa6aba8aa471a04ebcc3105bcc98a1ef91141106f67eb41bda1",
+      "statement": "private theorem unsigned_clause : ∀ (clause : List Duplicity.Weight),\n    (∀ w ∈ clause, ∃ f, w = Duplicity.Weight.key f) → ∀ signed : List Bool, (∀ b ∈ signed, b = false) →\n    (Duplicity.clauseSum clause signed).numerator = 0",
+      "statementSha256": "feb02315ec55ea8b63f867733a0295c61a7286fd1a1263008436f9d08f57ccaf",
       "sourceStory": "",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
-        "then": "∀ (clause : List Duplicity.Weight),\n    (∀ w ∈ clause, ∃ f, w = Duplicity.Weight.key f) → ∀ signed : List Bool, (∀ b ∈ signed, b = false) →\n    (Duplicity.clauseSum clause signed).numerator = 0\n  | [], _, _, _ => rfl\n  | w :: rest, keyed, signed, all => by\n    obtain ⟨f, rfl⟩"
+        "then": "∀ (clause : List Duplicity.Weight),\n    (∀ w ∈ clause, ∃ f, w = Duplicity.Weight.key f) → ∀ signed : List Bool, (∀ b ∈ signed, b = false) →\n    (Duplicity.clauseSum clause signed).numerator = 0"
       },
-      "storySha256": "a9a8a0cedb3e785e5abf0bd2ea661f0272af93f9b587d8d6bf2ac277b4f0e9c8"
+      "storySha256": "6cafa4c6cd763bd9585a2c326417ca9a1b796e5f33f9014d7a46e68e62b5a0d2"
     },
     {
       "declaration": "CardanoKeri.PaymentAuthorization.nobody",
@@ -12406,43 +12406,43 @@
       "declaration": "CardanoKeri.PaymentAuthorization.stands_at",
       "path": "lean/CardanoKeri/PaymentAuthorization.lean",
       "line": 289,
-      "statement": "private theorem stands_at : ∀ {keys : List (List Nat)} {read : List Nat → Option Nat} {listed : List Nat}\n    {i : Nat} {key : List Nat}, keys.mapM read = some listed → keys[i]? = some key →\n      ∃ identity, read key = some identity ∧ listed[i]? = some identity\n  | [], _, _, _, _, _, found => by simp at found\n  | k :: ks, read, listed, i, key, all, found => by\n    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at all\n    obtain ⟨first, hfirst, rest, hrest, rfl⟩",
-      "statementSha256": "823f1bb767f8620bc09e3e1adb889ccb522cc508ed6854eab82f5f87240979ce",
+      "statement": "private theorem stands_at : ∀ {keys : List (List Nat)} {read : List Nat → Option Nat} {listed : List Nat}\n    {i : Nat} {key : List Nat}, keys.mapM read = some listed → keys[i]? = some key →\n      ∃ identity, read key = some identity ∧ listed[i]? = some identity",
+      "statementSha256": "8dae543e05d1eb381e3477d4b6fb245cac5bbe49ba92b04663c003457a3932ff",
       "sourceStory": "",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
-        "then": "∀ {keys : List (List Nat)} {read : List Nat → Option Nat} {listed : List Nat}\n    {i : Nat} {key : List Nat}, keys.mapM read = some listed → keys[i]? = some key →\n      ∃ identity, read key = some identity ∧ listed[i]? = some identity\n  | [], _, _, _, _, _, found => by simp at found\n  | k :: ks, read, listed, i, key, all, found => by\n    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at all\n    obtain ⟨first, hfirst, rest, hrest, rfl⟩"
+        "then": "∀ {keys : List (List Nat)} {read : List Nat → Option Nat} {listed : List Nat}\n    {i : Nat} {key : List Nat}, keys.mapM read = some listed → keys[i]? = some key →\n      ∃ identity, read key = some identity ∧ listed[i]? = some identity"
       },
-      "storySha256": "a8eb8a91685eaeaea63ad1303a92693a7136d6354051f2b418d73d04c384f583"
+      "storySha256": "9bbec25c448742aadfd709ca153ed8f3a32767edc56ea9a81cf14eb09f33e0fe"
     },
     {
       "declaration": "CardanoKeri.PaymentAuthorization.dedup_no_longer",
       "path": "lean/CardanoKeri/PaymentAuthorization.lean",
       "line": 304,
-      "statement": "private theorem dedup_no_longer : ∀ l : List Nat, l.eraseDups.length ≤ l.length\n  | [] => by simp\n  | a :: as => by\n    have ih := dedup_no_longer (as.filter fun b => !b == a)\n    have shorter := List.length_filter_le (fun b => !b == a) as\n    rw [List.eraseDups_cons]\n    simp only [List.length_cons]\n    omega\ntermination_by l => l.length\ndecreasing_by\n  have := List.length_filter_le (fun b => !b == a) as\n  simp only [List.length_cons]\n  omega\n\nprivate theorem listed_once : ∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup\n  | [], _ => List.nodup_nil\n  | a :: as, once => by\n    simp only [Duplicity.distinct, beq_iff_eq, List.eraseDups_cons, List.length_cons,\n      Nat.add_right_cancel_iff] at once\n    have first := dedup_no_longer (as.filter fun b => !b == a)\n    have second := List.length_filter_le (fun b => !b == a) as\n    have kept : (as.filter fun b => !b == a).length = as.length := by omega\n    have all := List.length_filter_eq_length_iff.1 kept\n    have same : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 all\n    rw [same] at once\n    refine List.nodup_cons.2 ⟨fun inside => ?_, listed_once (l := as) (by simpa [Duplicity.distinct] using once)⟩\n    simpa using all a inside\ntermination_by l => l.length\n\nprivate theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true",
-      "statementSha256": "dd54bd0c334ab0526deb7f277db4bad5b97906694980e8ed2ce97cca59e4bcbd",
+      "statement": "private theorem dedup_no_longer : ∀ l : List Nat, l.eraseDups.length ≤ l.length",
+      "statementSha256": "30aea4b294fc34c33e805f73ee0c246b6635f8578f7c87bfe0ba4c41c6563c97",
       "sourceStory": "",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
-        "then": "∀ l : List Nat, l.eraseDups.length ≤ l.length\n  | [] => by simp\n  | a :: as => by\n    have ih := dedup_no_longer (as.filter fun b => !b == a)\n    have shorter := List.length_filter_le (fun b => !b == a) as\n    rw [List.eraseDups_cons]\n    simp only [List.length_cons]\n    omega\ntermination_by l => l.length\ndecreasing_by\n  have := List.length_filter_le (fun b => !b == a) as\n  simp only [List.length_cons]\n  omega\n\nprivate theorem listed_once : ∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup\n  | [], _ => List.nodup_nil\n  | a :: as, once => by\n    simp only [Duplicity.distinct, beq_iff_eq, List.eraseDups_cons, List.length_cons,\n      Nat.add_right_cancel_iff] at once\n    have first := dedup_no_longer (as.filter fun b => !b == a)\n    have second := List.length_filter_le (fun b => !b == a) as\n    have kept : (as.filter fun b => !b == a).length = as.length := by omega\n    have all := List.length_filter_eq_length_iff.1 kept\n    have same : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 all\n    rw [same] at once\n    refine List.nodup_cons.2 ⟨fun inside => ?_, listed_once (l := as) (by simpa [Duplicity.distinct] using once)⟩\n    simpa using all a inside\ntermination_by l => l.length\n\nprivate theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true"
+        "then": "∀ l : List Nat, l.eraseDups.length ≤ l.length"
       },
-      "storySha256": "51cd1a8e5fa0f7d07964fbeec9d900836d34ad536a0a973faf16a6ca37d081fa"
+      "storySha256": "18cc497090b050017fb9cfd86bf865a7187f9d95c17760edbe0a1da110b19765"
     },
     {
       "declaration": "CardanoKeri.PaymentAuthorization.listed_once",
       "path": "lean/CardanoKeri/PaymentAuthorization.lean",
       "line": 318,
-      "statement": "private theorem listed_once : ∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup\n  | [], _ => List.nodup_nil\n  | a :: as, once => by\n    simp only [Duplicity.distinct, beq_iff_eq, List.eraseDups_cons, List.length_cons,\n      Nat.add_right_cancel_iff] at once\n    have first := dedup_no_longer (as.filter fun b => !b == a)\n    have second := List.length_filter_le (fun b => !b == a) as\n    have kept : (as.filter fun b => !b == a).length = as.length := by omega\n    have all := List.length_filter_eq_length_iff.1 kept\n    have same : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 all\n    rw [same] at once\n    refine List.nodup_cons.2 ⟨fun inside => ?_, listed_once (l := as) (by simpa [Duplicity.distinct] using once)⟩\n    simpa using all a inside\ntermination_by l => l.length\n\nprivate theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true",
-      "statementSha256": "e5467397366d92858713017767011b4e3192e35d16e5ec95d8462c68897d5996",
+      "statement": "private theorem listed_once : ∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup",
+      "statementSha256": "4c262642290f77b2e3526874f5faaae65c3af08aa7f714d969c8c229b12caa88",
       "sourceStory": "",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
-        "then": "∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup\n  | [], _ => List.nodup_nil\n  | a :: as, once => by\n    simp only [Duplicity.distinct, beq_iff_eq, List.eraseDups_cons, List.length_cons,\n      Nat.add_right_cancel_iff] at once\n    have first := dedup_no_longer (as.filter fun b => !b == a)\n    have second := List.length_filter_le (fun b => !b == a) as\n    have kept : (as.filter fun b => !b == a).length = as.length := by omega\n    have all := List.length_filter_eq_length_iff.1 kept\n    have same : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 all\n    rw [same] at once\n    refine List.nodup_cons.2 ⟨fun inside => ?_, listed_once (l := as) (by simpa [Duplicity.distinct] using once)⟩\n    simpa using all a inside\ntermination_by l => l.length\n\nprivate theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true"
+        "then": "∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup"
       },
-      "storySha256": "060b8137300cf197c341e7961ee9f3fc1215f83362c0b212c559dabbfea5e271"
+      "storySha256": "ba0e67cfbfd783a2bed1cb27dcec5a8d916a95fac6c6870cb7259428c9e7fd55"
     },
     {
       "declaration": "CardanoKeri.PaymentAuthorization.admitted_keys",

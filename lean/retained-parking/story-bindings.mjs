@@ -13,13 +13,18 @@ const files=fs.readdirSync(dir).filter(f=>/^(AbandonmentExamples|Attestation|App
 function separator(text, wanted) {
   let depth = 0;
   let letBinding = false;
+  let matching = false;
   // A let in the result type has its own assignment before the proof begins.
-  for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|--[^\n]*|\b(?:let|have)\b|:=|[(){}\[\]:]/g)) {
+  // A theorem proved by equations has no assignment before its proof: its statement ends at the first line that starts
+  // an equation, unless the result type has a match of its own.
+  for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|--[^\n]*|\b(?:let|have|match)\b|\n[ \t]*\|(?!\|)|:=|[(){}\[\]:]/g)) {
     const value = token[0];
     if ('({['.includes(value)) depth++;
     else if (')}]'.includes(value)) depth--;
     else if (depth === 0) {
       if (value === 'let' || value === 'have') letBinding = true;
+      else if (value === 'match') matching = true;
+      else if (value[0] === '\n') { if (wanted === ':=' && !matching) return token.index; }
       else if (value === ':=' && letBinding) letBinding = false;
       else if (value === wanted) return token.index;
     }
@@ -57,6 +62,10 @@ if(process.argv.includes('--write'))fs.writeFileSync(target,JSON.stringify(curre
 else {assert.deepEqual(JSON.parse(fs.readFileSync(target)),current,'theorem story/source/statement drift');
   const resultType = 'let tip := read checkpoint\n  let event := read tip\n  valid event = true';
   assert.equal(separator(resultType + ' := by decide', ':='), resultType.length + 1);
+  const byEquations = 'theorem same : ∀ n : Nat, n = n';
+  assert.equal(separator(byEquations + '\n  | 0 => rfl\n  | _ + 1 => rfl\n\ndef next := 0', ':='), byEquations.length);
+  const withMatch = 'theorem same (n : Nat) : match n with\n  | 0 => True\n  | _ + 1 => True';
+  assert.equal(separator(withMatch + ' := by cases n <;> trivial', ':='), withMatch.length + 1);
   const missing=structuredClone(current);missing.rows.pop();assert.notDeepEqual(missing,current);
   const altered=structuredClone(current);altered.rows[0].story.then='True';assert.notDeepEqual(altered,current);
 }

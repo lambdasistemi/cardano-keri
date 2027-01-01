@@ -1554,6 +1554,8 @@
                   [ "#734 the suspension of a checkpoint on a bonded claim" ];
                 genesis = "${checkpointGenesis}/genesis";
                 protocol11 = wideWindowGenesis;
+                # the rule files the rules package of the commands is written from
+                environment = ''export KERI_SIGNER_RULES="${../rules}"'';
               };
               double-satisfaction-return = {
                 # #757: a conviction and an expired request return to one refund address, refused unless each is paid by an output that names it, accepted when each is.

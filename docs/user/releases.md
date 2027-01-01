@@ -1,6 +1,6 @@
 # Install and verify a released CLI
 
-A person who wants `ckeri` without building it downloads a release package and checks that it runs.
+A person who wants `ckeri` without building it downloads a release package and checks that it runs. To go on from there to a registered identifier, follow [Register an identifier on preprod](preprod-journey.md).
 
 !!! warning "Not for mainnet"
     The released `ckeri` is for test networks. What a release does is on

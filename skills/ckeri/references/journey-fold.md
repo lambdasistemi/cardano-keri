@@ -25,7 +25,7 @@ With no `--pending` the command finds the booked requests on the chain from the 
 
 A JSON receipt: `outcome` `success`, `fold-transaction`, `fold-fee`, `fold-outputs` (the checkpoint is among them), `folded` (each request with its `output`, `kind` and key; compare the `output` with the `booking-output` of the controller's receipt), `skipped`, `left`.
 
-At a terminal the summary says `folded` and `skipped` one line for each request, after the `receipt:` line: `folded: TXID#INDEX registration IDENTIFIER` (or `termination`) and `skipped: TXID#INDEX REASON`, or `skipped: none`. `IDENTIFIER` is the text of the request's key, which the receipt gives in hexadecimal.
+*(from the next release)* At a terminal the summary says `folded` and `skipped` one line for each request, after the `receipt:` line: `folded: TXID#INDEX registration IDENTIFIER` (or `termination`) and `skipped: TXID#INDEX REASON`, or `skipped: none`. `IDENTIFIER` is the text of the request's key, which the receipt gives in hexadecimal.
 
 ## Refusals (all before anything is submitted, exit 10)
 

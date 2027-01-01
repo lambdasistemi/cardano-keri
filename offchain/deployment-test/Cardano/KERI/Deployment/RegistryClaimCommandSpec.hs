@@ -11,7 +11,18 @@ checkpoint a fold delivered, so the history the command reads holds the event th
 is evaluated by the ledger's script evaluation. The person asked is the test's own. This shows the command's entry
 point over a recorded session, not the packaged binary and not a run on a chain.
 -}
-module Cardano.KERI.Deployment.RegistryClaimCommandSpec (spec) where
+module Cardano.KERI.Deployment.RegistryClaimCommandSpec (
+    spec,
+    beforeSending,
+    claimTermsOf,
+    claimsHeld,
+    heldClaim,
+    movedTo,
+    replaced,
+    timed,
+    unreachable,
+    walletHolding,
+) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..))

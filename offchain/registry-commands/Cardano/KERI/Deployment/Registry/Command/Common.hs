@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     phrase,
     zeroSpend,
     renderInstantUtc,
+    renderWait,
     renderAda,
     orRefuse,
     attemptRow,

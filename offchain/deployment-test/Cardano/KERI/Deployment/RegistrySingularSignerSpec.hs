@@ -12,7 +12,7 @@ The supplied-state fold is retired: no `--request`, `--snapshot` or `--snapshot-
 
 Every example goes through production parsing: the arguments are parsed by the production
 'Instructions' parser and the parsed command is run at its own @Over@ entry over scripted Koios
-scripted writes, for each call site (deploy, register, advance, lift, claim, fold from public history, return). The writes record what they are handed. The load-bearing observation is
+scripted writes, for each call site (deploy, register, advance, lift, claim, settle, fold from public history, return). The writes record what they are handed. The load-bearing observation is
 typed: the type of the signer the opener receives is checked by its type constructor's module and
 name ('Singular.CLI.FlagGroup.Signer', so a local type that merely renders alike is refused) and
 its value by the exact rendering of the expected 'Signer'. The one production field read for it is
@@ -206,6 +206,8 @@ entries =
         ["registry", "claim", "--blueprint", fxBlueprint fx]
             <> registryArgs fx
             <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
+    , Entry "registry settle" $ \fx ->
+        ["registry", "settle", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--aid", "Dexample"]
     , Entry "registry fold (public history only)" $ \fx ->
         ["registry", "fold", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--pending", T.unpack requestText]
     , Entry "registry return" $ \fx ->

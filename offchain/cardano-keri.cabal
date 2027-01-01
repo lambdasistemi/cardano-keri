@@ -451,6 +451,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Command.Rotation
     Cardano.KERI.Deployment.Registry.Command.RulesPackage
+    Cardano.KERI.Deployment.Registry.Command.Settle
     Cardano.KERI.Deployment.Registry.Command.Use
     Cardano.KERI.Deployment.Registry.LedgerRefusal
     Cardano.KERI.Deployment.Registry.Provider
@@ -642,6 +643,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryReturnSpec
     Cardano.KERI.Deployment.RegistryScriptsSpec
     Cardano.KERI.Deployment.RegistrySessionReadsSpec
+    Cardano.KERI.Deployment.RegistrySettleCommandSpec
     Cardano.KERI.Deployment.RegistrySettleSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
     Cardano.KERI.Deployment.RegistryShownAddressSpec

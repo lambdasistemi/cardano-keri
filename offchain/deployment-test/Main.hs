@@ -71,6 +71,7 @@ import Cardano.KERI.Deployment.RegistryReturnCommandSpec qualified as RegistryRe
 import Cardano.KERI.Deployment.RegistryReturnSpec qualified as RegistryReturnSpec
 import Cardano.KERI.Deployment.RegistryScriptsSpec qualified as RegistryScriptsSpec
 import Cardano.KERI.Deployment.RegistrySessionReadsSpec qualified as RegistrySessionReadsSpec
+import Cardano.KERI.Deployment.RegistrySettleCommandSpec qualified as RegistrySettleCommandSpec
 import Cardano.KERI.Deployment.RegistrySettleSpec qualified as RegistrySettleSpec
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
 import Cardano.KERI.Deployment.RegistryShownAddressSpec qualified as RegistryShownAddressSpec
@@ -127,6 +128,7 @@ suite = hspec $ do
     RegistryClaimCommandSpec.spec
     RegistryLiftSpec.spec
     RegistryClaimSpec.spec
+    RegistrySettleCommandSpec.spec
     RegistrySettleSpec.spec
     RegistryLiftCommandSpec.spec
     RegistryAdvanceSpec.spec

@@ -180,6 +180,21 @@ spec = describe "#621 the settings of each registry command, from the line the s
                 ]
         it "leaves the help of --yes of register as it is" $
             helpSays "register" ["Book although a booking is already pending for the identifier, without being asked"]
+    describe "registry settle" $ do
+        let line extra = ["registry", "settle"] <> signedBy <> files <> ["--aid", "Dexample"] <> extra
+        it "takes the identifier, and refuses it missing" $ do
+            refused (line []) `shouldReturn` Nothing
+            refused (["registry", "settle"] <> signedBy <> files) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
+        it "takes neither --yes nor an export: it asks no question and reads none" $
+            forM_ [("--yes", []), ("--rotation-export", ["rotation.cesr"])] $ \(flag, value) ->
+                refused (line (flag : value)) >>= (`shouldSatisfy` any (isInfixOf ("`" <> flag)))
+        it "has a help page that says who is paid, what it costs, what it does too early, and an example" $
+            helpSays
+                "settle"
+                [ "Settle a claim that nobody refuted in time. The checkpoint is suspended. Anyone can send it and pays only the fee; the stake and the freeze bond go to the claimant, not to you. Before the time has come it says how long is left and sends nothing."
+                , "the identifier whose claim is settled"
+                , "ckeri registry settle --aid \"$AID\" --signing-key-vault alice.vault"
+                ]
     describe "what the help of registry advance says of a claim" $
         it "says that an open claim is refuted, who is paid, and what to use on a suspended checkpoint" $
             helpSays

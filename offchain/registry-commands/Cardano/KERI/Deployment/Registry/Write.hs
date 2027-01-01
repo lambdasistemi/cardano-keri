@@ -294,7 +294,7 @@ stopClass sent down
 runbook has the person read: the deployment's state token; a booking's output (the request) and its deadline; a fold's transaction, its fee, the requests it folded, those it skipped and what is left to fold; a return's
 transaction, the request it returned, the refund and the tip it paid; an advance's transaction, its fee, the sequence reached, the checkpoint output it spent and the one it made, and over a claim that it
 refuted it, the part of the stake and the premium paid to the sender and what went to the treasury; a lift's transaction, its fee, the sequence reached, the two checkpoint outputs, the bond restored and the
-premium paid and to whom; a claim's transaction, its fee, the number claimed, the stake, the time it can be settled from, whether the rotation has its receipts, and the two checkpoint outputs. A command that is not one of these shows none.
+premium paid and to whom; a claim's transaction, its fee, the number claimed, the stake, the time it can be settled from, whether the rotation has its receipts, and the two checkpoint outputs; a settlement's transaction, its fee, the number settled, the claimant, what the claimant was paid and the two checkpoint outputs. A command that is not one of these shows none.
 -}
 resultKeysOf :: Text -> [Text]
 resultKeysOf = \case
@@ -304,6 +304,7 @@ resultKeysOf = \case
     "registry return" -> ["return-transaction", "return-request", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"]
     "registry advance" -> ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output", "claim-refuted", "claim-stake-paid", "premium-paid", "treasury-donation"]
     "registry claim" -> ["claim-transaction", "claim-fee", "claimed-sequence-number", "claim-stake", "settle-from", "rotation-receipts", "checkpoint-spent", "checkpoint-output"]
+    "registry settle" -> ["settle-transaction", "settle-fee", "settled-sequence-number", "claimant", "claimant-paid", "checkpoint-spent", "checkpoint-output"]
     "registry lift" -> ["lift-transaction", "lift-fee", "sequence", "checkpoint-spent", "checkpoint-output", "freeze-bond-restored", "premium-paid", "premium-paid-to"]
     "attestation publish" -> ["policy-id", "reference-output", "publish-transaction", "attestation-reference"]
     "attestation mint" -> ["attestation-name", "attestation-output", "mint-transaction", "attestation-replies"]

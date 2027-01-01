@@ -36,18 +36,14 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
     failureRow,
-    loadPrimaryBlueprint,
-    openSignerFor,
-    orRefuse,
+    openedRegistry,
     phrase,
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
     reportingRebuilds,
-    resolveRegistryFor,
     zeroSpend,
  )
-import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
@@ -67,7 +63,6 @@ import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Trace (Trace, TraceRequest)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.IO (hPutStrLn, stderr)
 
 -- | Everything @ckeri registry advance@ is given, and @ckeri registry lift@ too.
 data RegistryAdvanceSettings = RegistryAdvanceSettings
@@ -99,11 +94,7 @@ runByRotation resolver writer verb settings tracer move = do
     let named = T.pack verb
         command = "registry " <> named
     (opened, blueprint, identity, record, export, deployment) <- preflight $ do
-        refuseTakenBundleOf (raSigner settings)
-        hPutStrLn stderr "ckeri: not for mainnet"
-        opened <- openSignerFor verb (raProvider settings) (raSigner settings)
-        primary <- loadPrimaryBlueprint (raBlueprint settings) >>= orRefuse
-        (identity, record) <- resolveRegistryFor tracer resolver verb (raBlueprint settings) (raProvider settings) primary (raRegistry settings) >>= orRefuse
+        (opened, primary, identity, record) <- openedRegistry tracer resolver verb (raBlueprint settings) (raProvider settings) (raSigner settings) (raRegistry settings)
         export <-
             try @IOException (BS.readFile (raRotationExport settings)) >>= \case
                 Left failure -> refuse ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)

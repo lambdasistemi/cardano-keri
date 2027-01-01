@@ -18,6 +18,7 @@ module Cardano.KERI.Deployment.RegistryClaimCommandSpec (
     claimsHeld,
     heldClaim,
     movedTo,
+    prepareOtherTerms,
     replaced,
     timed,
     unreachable,
@@ -147,14 +148,14 @@ releaseAmounts, otherAmounts :: Amounts
 releaseAmounts = Amounts "22" "27" "13.2" "8.8"
 otherAmounts = Amounts "30" "35" "10" "20"
 
--- | The prepared registry whose claims have a window of 40 seconds and a stake and treasury part of their own.
-prepareOtherTerms :: IO Prepared
-prepareOtherTerms = prepareOver otherWorld claimant Unclaimed claimedFirst
+-- | The prepared registry whose claims have the window given, in milliseconds, and a stake and treasury part of their own.
+prepareOtherTerms :: Integer -> State -> IO Prepared
+prepareOtherTerms window state = prepareOver otherWorld claimant state claimedFirst
   where
     otherWorld = do
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
         let checkpoint = registryCheckpointTerms testTerms
-            claim = releaseClaimTerms{claimWindowMilliseconds = 40_000, claimStake = 30_000_000, claimRefutedTreasuryAmount = 10_000_000}
+            claim = releaseClaimTerms{claimWindowMilliseconds = window, claimStake = 30_000_000, claimRefutedTreasuryAmount = 10_000_000}
         newWorldWith testTerms{registryMaxEquivocators = Just 1, registryCheckpointTerms = checkpoint{termsClaim = claim}} blueprint 1_000
 
 -- | The lines of the question, given the amounts, the time it foretells and what it says of the receipts.
@@ -228,7 +229,7 @@ spec = describe "the registry claim command" $ do
                 saysBeforeSigning ran (questionLines releaseAmounts time withoutReceipts)
                 ranSaid ran `shouldNotContain` theQuestion
         it "reads the time and the amounts from the registry's terms, not from the release's" $ do
-            prepared <- prepareOtherTerms
+            prepared <- prepareOtherTerms 40_000 Unclaimed
             time <- foretold prepared
             (person, _) <- answering (Just "y")
             ran <- claimed person False prepared unreceipted

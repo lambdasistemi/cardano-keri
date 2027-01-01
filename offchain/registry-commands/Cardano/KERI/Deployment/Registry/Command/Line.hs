@@ -54,6 +54,7 @@ import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettin
 import Cardano.KERI.Deployment.Registry.Command.Retired (retiredName, retiredSentence, retiredVariableNames)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Settle (RegistrySettleSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..), leadsToAddress)
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
 import Control.Applicative ((<|>))
@@ -105,7 +106,7 @@ import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
 
 -- | The commands this reader reads: those of the registry, and those of the freshness attestation.
-data Verb = Deploy | Register | Advance | Lift | Claim | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay | RulesPackage
+data Verb = Deploy | Register | Advance | Lift | Claim | Settle | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay | RulesPackage
     deriving stock (Eq, Show, Enum, Bounded)
 
 verbName :: Verb -> String
@@ -115,6 +116,7 @@ verbName = \case
     Advance -> "advance"
     Lift -> "lift"
     Claim -> "claim"
+    Settle -> "settle"
     Fold -> "fold"
     Return -> "return"
     Publish -> "publish"
@@ -181,6 +183,7 @@ ownFlags = \case
     Advance -> ["--aid", "--rotation-export"]
     Lift -> ["--aid", "--rotation-export"]
     Claim -> ["--aid", "--rotation-export"]
+    Settle -> ["--aid"]
     Fold -> ["--pending"]
     Return -> []
     Publish -> ["--attestation-reference-out"]
@@ -213,6 +216,7 @@ commonTaken verb =
             Advance -> registrySelectors
             Lift -> registrySelectors
             Claim -> registrySelectors
+            Settle -> registrySelectors
             Fold -> registrySelectors
             Publish -> registrySelectors
             Mint -> registrySelectors
@@ -259,6 +263,7 @@ readRegistryLineFrom sources args = do
             ["registry", "advance"] -> Right Advance
             ["registry", "lift"] -> Right Lift
             ["registry", "claim"] -> Right Claim
+            ["registry", "settle"] -> Right Settle
             ["registry", "fold"] -> Right Fold
             ["registry", "return"] -> Right Return
             ["attestation", "publish"] -> Right Publish
@@ -511,7 +516,9 @@ ckeriProgram =
                 , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map (own verb) (ownShapes verb) <> [Takes (switch' "--yes" said) | Just said <- [yesHelp verb]] <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
-                , leafExamples = ["ckeri registry " <> verbName verb <> " --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault" | verb `elem` [Lift, Claim]]
+                , leafExamples =
+                    ["ckeri registry " <> verbName verb <> " --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault" | verb `elem` [Lift, Claim]]
+                        <> ["ckeri registry settle --aid \"$AID\" --signing-key-vault alice.vault" | verb == Settle]
                 , leafNotes = notes verb
                 }
     useLeaf =
@@ -554,6 +561,11 @@ ckeriProgram =
             , "From this moment nobody should rely on the checkpoint's keys. While your claim is open,"
             , "ckeri registry advance can refute it."
             ]
+        Settle ->
+            [ "Settle a claim that nobody refuted in time. The checkpoint is suspended. Anyone can send"
+            , "it and pays only the fee; the stake and the freeze bond go to the claimant, not to you."
+            , "Before the time has come it says how long is left and sends nothing."
+            ]
         _ -> []
     summary = \case
         Deploy -> "Create a fresh registry"
@@ -561,6 +573,7 @@ ckeriProgram =
         Advance -> "Advance a live checkpoint"
         Lift -> "Lift a suspension of a checkpoint"
         Claim -> "Open a claim on a checkpoint"
+        Settle -> "Settle a claim nobody refuted"
         Fold -> "Fold booked registrations, from public history"
         Return -> "Return a booked request after its deadline"
         Publish -> "Publish the attestation policy as a reference script"
@@ -572,6 +585,7 @@ ckeriProgram =
     own verb = \case
         (True, name) | verb == Lift, Just (metavar, said) <- lookup name liftOptions -> Needs (valued name metavar said)
         (True, name) | verb == Claim, Just (metavar, said) <- lookup name claimOptions -> Needs (valued name metavar said)
+        (True, "--aid") | verb == Settle -> Needs (valued "--aid" "AID" "the identifier whose claim is settled")
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) | Just (metavar, said) <- lookup name optionalFiles -> Takes (valued name metavar said)
         (False, name) -> Takes (valued name "VALUE" "")
@@ -620,6 +634,7 @@ ownShapes = \case
     Advance -> [(True, "--aid"), (True, "--rotation-export")]
     Lift -> [(True, "--aid"), (True, "--rotation-export")]
     Claim -> [(True, "--aid"), (True, "--rotation-export")]
+    Settle -> [(True, "--aid")]
     Fold -> [(False, "--pending")]
     Return -> [(True, "--request")]
     Publish -> [(True, "--attestation-reference-out")]
@@ -670,6 +685,7 @@ data RegistrySettings
     | AdvanceSettingsOf !RegistryAdvanceSettings
     | LiftSettingsOf !RegistryAdvanceSettings
     | ClaimSettingsOf !RegistryClaimSettings
+    | SettleSettingsOf !RegistrySettleSettings
     | FoldSettingsOf !RegistryFoldSettings
     | ReturnSettingsOf !RegistryReturnSettings
     | PublishSettingsOf !AttestationPublishSettings
@@ -717,6 +733,16 @@ registrySettingsOf line = case lineVerb line of
     Advance -> AdvanceSettingsOf <$> rotating
     Lift -> LiftSettingsOf <$> rotating
     Claim -> ClaimSettingsOf <$> (RegistryClaimSettings <$> rotating <*> pure (isJust (lookup "--yes" (lineFlags line))))
+    Settle ->
+        fmap SettleSettingsOf $
+            RegistrySettleSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> signerOf line
+                <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
+                <*> lineRegistry line
+                <*> fmap T.pack (required "--aid")
     Fold ->
         fmap FoldSettingsOf $
             RegistryFoldSettings

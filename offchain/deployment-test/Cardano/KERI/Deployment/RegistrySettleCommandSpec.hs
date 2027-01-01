@@ -20,7 +20,7 @@ import Cardano.KERI.Deployment.Registry.Command.Settle (RegistrySettleSettings (
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec hiding (spec)
 import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryClaimCommandSpec (beforeSending, claimTermsOf, claimsHeld, heldClaim, movedTo, replaced, timed, unreachable, walletHolding)
+import Cardano.KERI.Deployment.RegistryClaimCommandSpec (beforeSending, claimTermsOf, claimsHeld, heldClaim, movedTo, prepareOtherTerms, replaced, timed, unreachable, walletHolding)
 import Cardano.KERI.Deployment.RegistryClaimSpec (evaluatorTime)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
@@ -139,6 +139,16 @@ spec = describe "the registry settle command" $ do
             ran <- ranWith settleCommand outside prepared []
             ranCode ran `shouldBe` ExitSuccess
             receiptField "claimant" (ranOut ran) `shouldBe` Just (renderAddress claimant)
+        it "reads the window and the amounts from the registry's terms, not from the release's" $ do
+            -- longer than the range the prepared claim is sent with
+            prepared <- prepareOtherTerms 400_000 UnderClaim
+            from <- settleFromOf prepared
+            atTime (from - 1_000) prepared
+            refusedUnbuiltBy (ranWith settleCommand (timed prepared)) prepared [] "window-open: the claim cannot be settled before "
+            atTime from prepared
+            ran <- settled prepared
+            ranCode ran `shouldBe` ExitSuccess
+            receiptField "claimant-paid" (ranOut ran) `shouldBe` Just "35000000"
     describe "a claim that cannot be settled" $ do
         it "says before the time how long is left and until when it can be refuted, and sends nothing" $ do
             prepared <- prepare UnderClaim claimedFirst

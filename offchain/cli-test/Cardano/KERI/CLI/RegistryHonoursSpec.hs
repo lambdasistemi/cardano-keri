@@ -29,6 +29,7 @@ import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Settle (RegistrySettleSettings (..))
 import Cardano.KERI.Deployment.Registry.Write (withCommandTracing)
 import Cardano.KERI.TestSupport.PipeWatch (withWatchedPipe)
 import Cardano.KERI.TestSupport.RegistryFlags (acceptedFlags)
@@ -69,6 +70,7 @@ complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own ver
         Advance -> registry <> ["--aid", "Dexample", "--rotation-export", "r.cesr"]
         Lift -> registry <> ["--aid", "Dexample", "--rotation-export", "r.cesr"]
         Claim -> registry <> ["--aid", "Dexample", "--rotation-export", "r.cesr"]
+        Settle -> registry <> ["--aid", "Dexample"]
         Fold -> registry
         Return -> registry <> ["--request", concat (replicate 32 "aa") <> "#0"]
         Publish -> registry <> ["--attestation-reference-out", "reference.json"]
@@ -88,6 +90,7 @@ runsSomething = \case
     RegistryAdvance{} -> True
     RegistryLift{} -> True
     RegistryClaim{} -> True
+    RegistrySettle{} -> True
     RegistryFold{} -> True
     RegistryReturn{} -> True
     AttestationPublish{} -> True
@@ -118,6 +121,7 @@ traceOf = \case
     AdvanceSettingsOf s -> raTrace s
     LiftSettingsOf s -> raTrace s
     ClaimSettingsOf s -> raTrace (rcRotation s)
+    SettleSettingsOf s -> rsTrace s
     FoldSettingsOf s -> rfTrace s
     ReturnSettingsOf s -> rnTrace s
     PublishSettingsOf s -> apTrace s

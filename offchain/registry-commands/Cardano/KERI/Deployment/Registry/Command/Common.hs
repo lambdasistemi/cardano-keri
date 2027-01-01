@@ -47,6 +47,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     parseRequestReference,
     renderAddress,
     openSignerFor,
+    openedRegistry,
     renderTransition,
     loadPrimaryBlueprint,
     renderRegistryRefusal,
@@ -85,7 +86,7 @@ import Cardano.KERI.Deployment.Registry.Derivation (
     renderDerivationRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord, ReferenceRecordError (..))
-import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner)
+import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner, refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.LedgerRefusal (ledgerFailureNames, namingRefusal, refusedForFailures)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
@@ -497,6 +498,18 @@ renderTransition (Transition txId kind basis) =
         RefuteEarlierMove -> "refute-earlier-transaction"
         OtherMove constructor -> "checkpoint-move-transaction (spend constructor " <> show constructor <> ")"
         UnclassifiedMove why -> "unclassified-transaction (" <> why <> ")"
+
+{- | The signer, the blueprint and the registry of a command that spends a checkpoint, read in this order before
+anything of the chain is asked. It runs inside the command's 'preflight'.
+-}
+openedRegistry :: Tracer IO Trace -> RegistryResolver -> String -> FilePath -> ProviderSettings -> Signer -> Asset -> IO (OpenedSigner, Blueprint, ReleaseIdentity, ReferenceRecord)
+openedRegistry tracer resolver verb blueprintPath provider signer registry = do
+    refuseTakenBundleOf signer
+    hPutStrLn stderr "ckeri: not for mainnet"
+    opened <- openSignerFor verb provider signer
+    blueprint <- loadPrimaryBlueprint blueprintPath >>= orRefuse
+    (identity, record) <- resolveRegistryFor tracer resolver verb blueprintPath provider blueprint registry >>= orRefuse
+    pure (opened, blueprint, identity, record)
 
 {- | The blueprint a command was told to build for, read before anything else is asked: a file that cannot be read or is not a blueprint is refused by name,
 before the chain is read, with nothing built, signed or sent.

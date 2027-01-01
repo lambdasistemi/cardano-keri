@@ -28,6 +28,7 @@ import Cardano.KERI.AID.Checkpoint.Suspension (
     recordedDatumFromData,
     recordedDatumToData,
  )
+import Cardano.KERI.AID.Reader qualified as Reader
 import Cardano.KERI.AID.Release (ClaimTerms (..), ReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceRefusal (..), holdsActive, renderAdvanceRefusal)
@@ -172,13 +173,13 @@ planSettle terms aid spent@(spentIn, spentOut) =
                             , movePayee = claimant
                             }
                     }
-        Just (CheckpointSuspendedDatum _ _) -> open "checkpoint-suspended"
-        Just (NoRecordDatum CheckpointLive{}) -> open "checkpoint-live"
-        Just (NoRecordDatum CheckpointConvicted{}) -> open "checkpoint-convicted"
+        Just (CheckpointSuspendedDatum _ _) -> open Reader.CheckpointSuspended
+        Just (NoRecordDatum CheckpointLive{}) -> open Reader.CheckpointLive
+        Just (NoRecordDatum CheckpointConvicted{}) -> open Reader.CheckpointConvicted
         Nothing -> notLive
   where
     checkpointTerms = registryCheckpointTerms terms
-    open = Left . NoOpenClaim aid
+    open = Left . NoOpenClaim aid . T.pack . Reader.statusWord
     notLive :: Either SettleRefusal a
     notLive = Left (SettleNotLive spentIn)
 

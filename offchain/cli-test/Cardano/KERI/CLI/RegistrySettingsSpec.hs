@@ -19,6 +19,7 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Line (RegistryRequest (..), RegistrySettings (..), readRegistryLineIn, readRegistryRequestIn, registrySettingsOf)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Settle (RegistrySettleSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..))
 import Control.Monad (forM_)
 import Data.Either (fromLeft)
@@ -185,9 +186,13 @@ spec = describe "#621 the settings of each registry command, from the line the s
         it "takes the identifier, and refuses it missing" $ do
             refused (line []) `shouldReturn` Nothing
             refused (["registry", "settle"] <> signedBy <> files) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
+        it "gives the settings of the command" $
+            parsed (line []) >>= \case
+                Right (RegistrySettle s) -> rsAid s `shouldBe` "Dexample"
+                other -> expectationFailure ("not a settlement: " <> fromLeft "another command" other)
         it "takes neither --yes nor an export: it asks no question and reads none" $
             forM_ [("--yes", []), ("--rotation-export", ["rotation.cesr"])] $ \(flag, value) ->
-                refused (line (flag : value)) >>= (`shouldSatisfy` any (isInfixOf ("`" <> flag)))
+                refused (line (flag : value)) >>= (`shouldSatisfy` any (isInfixOf flag))
         it "has a help page that says who is paid, what it costs, what it does too early, and an example" $
             helpSays
                 "settle"

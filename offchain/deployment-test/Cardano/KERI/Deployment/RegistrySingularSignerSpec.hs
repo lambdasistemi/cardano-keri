@@ -43,6 +43,7 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..),
 import Cardano.KERI.Deployment.Registry.Command.Lift (runRegistryLiftWith)
 import Cardano.KERI.Deployment.Registry.Command.Register (Asking (..), RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
+import Cardano.KERI.Deployment.Registry.Command.Settle (RegistrySettleSettings (..), runRegistrySettleWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployWriter, registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), newWorld)
@@ -242,6 +243,7 @@ signerParsed = \case
     RegistryAdvance settings -> Just (raSigner settings)
     RegistryLift settings -> Just (raSigner settings)
     RegistryClaim settings -> Just (raSigner (rcRotation settings))
+    RegistrySettle settings -> Just (rsSigner settings)
     RegistryFold settings -> Just (rfSigner settings)
     RegistryReturn settings -> Just (rnSigner settings)
     _ -> Nothing
@@ -288,6 +290,7 @@ dispatch writers = \case
     RegistryAdvance settings -> runRegistryAdvanceWith fixtureResolver (writersRegistry writers) settings
     RegistryLift settings -> runRegistryLiftWith fixtureResolver (writersRegistry writers) settings
     RegistryClaim settings -> runRegistryClaimAsking (Asking (pure False) (const (pure Nothing)) 0) fixtureResolver (writersRegistry writers) settings
+    RegistrySettle settings -> runRegistrySettleWith fixtureResolver (writersRegistry writers) settings
     RegistryFold settings -> runRegistryFoldWith fixtureResolver (writersRegistry writers) settings
     RegistryReturn settings -> runRegistryReturnWith fixtureResolver (writersRegistry writers) settings
     _ -> fail "the arguments were taken for another command"

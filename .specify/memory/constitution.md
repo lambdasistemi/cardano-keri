@@ -1,4 +1,19 @@
 <!--
+Sync impact report, 2027-01-01: 3.0.0 -> 3.1.0. Minor: principle XIV is
+expanded with the identifiers a new registry refuses. Authority: the
+operator's ruling of 2026-12-31 on #1006, to "Shall new registries refuse the
+`D` kind, the single public key that can rotate, with the rule written in the
+Lean model first and then in the contracts?": "ok". The same message said that
+`B` stays as it is and `E` is not affected.
+Replaced in part: the admission of code `D` under #590.
+Amended, principle XIV: the paragraph on identifiers whose inception can be
+replaced.
+Amended, Governance: the list of recorded instructions adds 2026-12-31.
+Dependent guidance synchronized: `lean/EXTERNAL-PREMISES.md`.
+Dependent guidance not synchronized: the validators, the builders and the pages
+on what can register (#1006).
+-->
+<!--
 Sync impact report, 2026-12-28: 2.4.0 -> 3.0.0. Major: principle VI changes
 incompatibly. A validator that convicts on exactly KERI's duplicity conformed
 until now; in a registry with a witness fault bound it no longer does.
@@ -474,6 +489,18 @@ missing quorum. Later witness additions cannot cure a witnessless inception.
 A missing receipt leaves the proposed successor ineligible. Admission of a
 prefix establishes only the history through its tip.
 
+**A registry refuses an identifier whose inception can be replaced**
+(2026-12-31). An identifier that is a public key which can rotate, code `D` and
+the other transferable key codes, fixes only its first key: whoever holds that
+key can sign another inception of the same identifier, with next keys and
+witnesses of their own. No new registry registers one, with a witness fault
+bound or without, whatever its inception promises. In a registry with a bound
+every identifier is therefore the digest of its inception. Without a bound a key
+that cannot rotate, code `B`, registers too; two inceptions of it can differ only
+in what gives no one a key, a witness or a next event. Registries created before
+[#1006](https://github.com/lambdasistemi/cardano-keri/issues/1006) is delivered
+keep what they admit.
+
 **A checkpoint can be suspended on a rotation it has not followed** (amended
 2026-12-12 and 2026-12-30; until 2026-12-12 this paragraph said that conviction
 requires separate evidence under principle VI). Anyone may present a rotation
@@ -565,7 +592,7 @@ See [Joint Confirmed Witness Rotation, §11.5.2](https://raw.githubusercontent.c
 This constitution gates all spec/plan/tasks decisions: a plan that
 violates a principle is reworked, not excepted. It records the operator's
 instructions of 2026-09-11, 2026-10-30, 2026-11-24, 2026-12-03, 2026-12-08,
-2026-12-12, 2026-12-28 and 2026-12-30 and supersedes conflicting repository guidance and
+2026-12-12, 2026-12-28, 2026-12-30 and 2026-12-31 and supersedes conflicting repository guidance and
 prior owner interpretations; an agent or reviewer cannot grant itself an
 exception, and only a later explicit ruling amends it. Amendments are made
 by PR stating the authority, the rationale, the affected principles and the
@@ -575,4 +602,4 @@ expanded principle, a patch for a clarification. Per-issue specs defer to
 this document on conflict. The open escalations live in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).
 
-**Version**: 3.0.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-30
+**Version**: 3.1.0 | **Ratified**: 2026-07-07 | **Last Amended**: 2026-12-31

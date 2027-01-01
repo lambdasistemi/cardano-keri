@@ -13,11 +13,9 @@ point over a recorded session, not the packaged binary and not a run on a chain.
 -}
 module Cardano.KERI.Deployment.RegistryClaimCommandSpec (
     spec,
-    beforeSending,
     claimTermsOf,
     claimsHeld,
     heldClaim,
-    movedTo,
     prepareOtherTerms,
     replaced,
     timed,
@@ -43,14 +41,12 @@ import Cardano.KERI.Deployment.RegistryClaimSpec (claimable, evaluatorTime)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, testTerms, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), loadBlueprint)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL, datumTxOutL, referenceScriptTxOutL)
-import Cardano.Ledger.BaseTypes (Network (..), StrictMaybe (..), TxIx (..))
+import Cardano.Ledger.BaseTypes (Network (..), StrictMaybe (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (KeyHash (..))
-import Cardano.Ledger.TxIn (TxIn (..))
 import Control.Exception (throwIO)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
@@ -333,11 +329,11 @@ spec = describe "the registry claim command" $ do
         forM_ [("an advance of the controller", NoRecordDatum . preparedNamed), ("another claim", \prepared -> CheckpointClaimedDatum (preparedLive prepared) anothers)] $ \(what, datum) ->
             it ("locks nothing and names no loss when " <> what <> " spends the checkpoint first") $ do
                 prepared <- prepare Unclaimed claimedFirst
-                ran <- ranWith (claimBy nobody True) (beforeSending (movedTo (datum prepared) prepared) prepared) prepared [unreceipted]
+                ran <- ranWith (claimBy nobody True) (beforeSending (movedTo (datum prepared) prepared) (timed prepared)) prepared [unreceipted]
                 ranCode ran `shouldNotBe` ExitSuccess
                 ranSaid ran `shouldNotContain` "is spent"
                 ranSaid ran `shouldNotContain` "were spent"
-                ranSaid ran `shouldContain` "nothing was submitted; nothing was spent"
+                saysItMayHaveMoved ran
                 claim <- claimsHeld prepared
                 map scSuspender claim `shouldNotContain` [serialiseAddr walletAddress]
     describe "the refusals of the export and of the evaluation" $ do
@@ -362,26 +358,6 @@ walletHolding lovelace prepared = do
     let only = out & coinTxOutL .~ Coin lovelace
     modifyIORef' (worldChain world) $ \held ->
         held{chainOutputs = Map.insert ref only (Map.filter (not . plain) (chainOutputs held))}
-
--- | The checkpoint spent by somebody else's transaction, which leaves it with this datum.
-movedTo :: RecordedDatum -> Prepared -> IO ()
-movedTo datum prepared = do
-    let world = preparedWorld prepared
-        (ref@(TxIn txId _), _) = preparedSpent prepared
-    chain <- readIORef (worldChain world)
-    out <- maybe (fail "no checkpoint") pure (Map.lookup ref (chainOutputs chain))
-    modifyIORef' (worldChain world) $ \held ->
-        held{chainOutputs = Map.insert (TxIn txId (TxIx 99)) (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData datum)) (Map.delete ref (chainOutputs held))}
-
--- | A run in which this happens once the transaction is built and evaluated, before it is sent.
-beforeSending :: IO () -> Prepared -> Run
-beforeSending happens prepared =
-    (timed prepared)
-        { runOver = \runtime ->
-            let chainRead = evaluatorTime (preparedWorld prepared) runtime
-                transactions = rtTransactions chainRead
-             in chainRead{rtTransactions = transactions{trSign = \tx -> happens >> trSign transactions tx}}
-        }
 
 -- | A provider that fails at its backend on every read of the chain.
 unreachable :: Prepared -> Run

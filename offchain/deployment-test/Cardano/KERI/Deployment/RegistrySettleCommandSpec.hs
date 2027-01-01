@@ -20,7 +20,7 @@ import Cardano.KERI.Deployment.Registry.Command.Settle (RegistrySettleSettings (
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec hiding (spec)
 import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryClaimCommandSpec (beforeSending, claimTermsOf, claimsHeld, heldClaim, movedTo, prepareOtherTerms, replaced, timed, unreachable, walletHolding)
+import Cardano.KERI.Deployment.RegistryClaimCommandSpec (claimTermsOf, claimsHeld, heldClaim, prepareOtherTerms, replaced, timed, unreachable, walletHolding)
 import Cardano.KERI.Deployment.RegistryClaimSpec (evaluatorTime)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
@@ -207,9 +207,9 @@ spec = describe "the registry settle command" $ do
 lostTo :: RecordedDatum -> Prepared -> Expectation
 lostTo datum prepared = do
     sent <- submissionsMade (preparedWorld prepared)
-    ran <- ranWith settleCommand (beforeSending (movedTo datum prepared) prepared) prepared []
+    ran <- ranWith settleCommand (beforeSending (movedTo datum prepared) (timed prepared)) prepared []
     ranCode ran `shouldNotBe` ExitSuccess
     ranSaid ran `shouldNotContain` "is spent"
     ranSaid ran `shouldNotContain` "were spent"
-    ranSaid ran `shouldContain` "nothing was submitted; nothing was spent"
+    saysItMayHaveMoved ran
     submissionsMade (preparedWorld prepared) `shouldReturn` sent

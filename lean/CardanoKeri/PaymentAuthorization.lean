@@ -187,10 +187,13 @@ def formOf (s : Freshness.State) (l : Live) (claim : Claim) (rotation : Rotation
   else if s.claim.isSome then .checkpointClaimed l claim
   else .base (.checkpointLive l)
 
-/-- For an existing checkpoint with one key and a threshold of one, a signer who can sign, a
-transaction that has not expired, a consumer that asks no freshness and an output that is otherwise
-usable, this is the rule of the freshness model's spend: the same key, and both refuse a claim, a
-suspension and another key. -/
+/-- Take an existing checkpoint with one key and a threshold of one, and an output that is otherwise
+usable: authentic, under the checkpoint's script with its one token, carrying the datum written from
+the model's state, with key bytes that are bytes, and neither frozen, poisoned nor young. Take a
+signer who can sign, a transaction that has not expired and a consumer that asks no freshness, and let
+the signature offered at position zero be the signer's own over this payment: it verifies for this
+payment under the signer's key and under no other. Then this rule is the rule of the freshness model's
+spend: the same key, and both refuse a claim, a suspension and another key. -/
 theorem one_key_is_the_freshness_spend (s : Freshness.State) (ks : Freshness.KeyState)
     (atCheckpoint : s.checkpointState = some ks)
     (k : KeyMaterial) (keyed : k.curKeys = [unpack ks.key]) (one : k.curThreshold = .unweighted 1)
@@ -244,7 +247,6 @@ def environment (c : Context) : Environment :=
     checkpointCredential := some c.checkpointCredential }
 
 def alone : KeyMaterial := material [[1]] (.unweighted 1)
-def twoOfThree : KeyMaterial := material [[1], [2], [3]] (.unweighted 2)
 def halves : KeyMaterial := material [[1], [2], [3]] (.weighted [[(1, 2), (1, 2), (1, 2)]])
 
 /-- Alice and Bob sign payment 7. -/
@@ -269,9 +271,34 @@ def danForCarol (aid : Nat) : EventHistory := rotatedTo aid [1, 2, 4]
 /-- Dan and Erin take the places of Bob and Carol: only Alice stays. -/
 def onlyAliceStays (aid : Nat) : EventHistory := rotatedTo aid [1, 4, 5]
 
-/-- The key material the datum carries after an event: its keys, each as its one byte. -/
-def after (history : EventHistory) : KeyMaterial :=
-  material (history.writer.event.keys.map KeyEncoding.symbolic.key) (.unweighted 2)
+/-- A rule of the history as the datum holds it; the rules of these examples are all numbers. -/
+def counted : CardanoKeri.Duplicity.Threshold → CardanoKeri.CheckpointDatum.Threshold
+  | .count n => .unweighted n
+  | .weighted _ => .unweighted 0
+
+/-- The key material of the datum after a history: the last event's keys and rule, its promised keys
+and their rule, and the witnesses, each key and witness as its one byte. -/
+def written (history : EventHistory) : KeyMaterial :=
+  let event := history.writer.event
+  { curKeys := event.keys.map KeyEncoding.symbolic.key, curThreshold := counted event.threshold,
+    nextKeys := event.nextKeys.map KeyEncoding.symbolic.commitment,
+    nextThreshold := counted event.nextThreshold,
+    witnesses := history.datum.witnesses.map KeyEncoding.symbolic.key, toad := event.witnessThreshold }
+
+/-- What the checkpoint machine reads when it takes `history`'s last event as the next rotation of its
+identifier: the attestation for the step from sequence number 0 to 1, and that event. -/
+def reading (history : EventHistory) : CardanoKeri.Checkpoint.Env :=
+  { CardanoKeri.Checkpoint.Examples.env history.writer.event.aid with
+    advanceReads := CardanoKeri.Attestation.Fixtures.advances 0
+      (fun epoch sn next => epoch == 0 && sn == 0 && next == 1),
+    rotationWriter := fun subject _ _ target =>
+      if subject == history.writer.event.aid && target == history.writer.event.sn then
+        some history.writer else none }
+
+/-- The checkpoint as booked: the identifier's history is the booking. -/
+def bookedSystem (aid : Nat) : CardanoKeri.Checkpoint.Sys :=
+  (CardanoKeri.Checkpoint.Sys.init CardanoKeri.Checkpoint.Examples.deployment).set aid
+    (.checkpointLive CardanoKeri.Checkpoint.Examples.live) (some (booked aid))
 
 theorem verify_binds : SignatureBinding verify := by
   sorry
@@ -279,15 +306,17 @@ theorem verify_binds : SignatureBinding verify := by
 theorem text_names_the_payment : OneTextPerPayment text := by
   sorry
 
-/-- The booking and both rotations are admitted, and the checkpoint machine's own rotation gives the
-state both successors carry: the next epoch and the next sequence number. -/
+/-- The booking is admitted. Each of the two rotations is admitted, the checkpoint machine reading its
+event makes the booked history into that rotation's history, and its step gives the state both
+successors carry: the next epoch and the next sequence number. -/
 theorem rotations_are_admitted (aid : Nat) :
     (booked aid).authenticated aid = true ∧
-    (danForCarol aid).authenticated aid = true ∧
-    (onlyAliceStays aid).authenticated aid = true ∧
-    (Checkpoint.stepFn CardanoKeri.Checkpoint.Examples.p (CardanoKeri.Checkpoint.Examples.env 11)
-      (.rotate 1 .keep 7) 3 (.checkpointLive CardanoKeri.Checkpoint.Examples.live)).map Prod.snd =
-      some (.checkpointLive CardanoKeri.Checkpoint.Examples.rotatedLive) := by
+    ∀ history ∈ [danForCarol aid, onlyAliceStays aid],
+      history.authenticated aid = true ∧
+      (bookedSystem aid).rotationHistory (reading history) aid 1 = some history ∧
+      (Checkpoint.stepFn CardanoKeri.Checkpoint.Examples.p (reading history)
+        (.rotate 1 .keep 7) 3 (.checkpointLive CardanoKeri.Checkpoint.Examples.live)).map Prod.snd =
+        some (.checkpointLive CardanoKeri.Checkpoint.Examples.rotatedLive) := by
   sorry
 
 section
@@ -295,10 +324,11 @@ variable (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (now : Slot)
   (old : CardanoKeri.Checkpoint.Examples.live.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now)
 include old
 
-local notation "bookedOutput" => holding economics c twoOfThree CardanoKeri.Checkpoint.Examples.live
+local notation "bookedOutput" =>
+  holding economics c (written (booked c.aid)) CardanoKeri.Checkpoint.Examples.live
 
 local notation "outputAfter" history =>
-  holding economics c (after history) CardanoKeri.Checkpoint.Examples.rotatedLive
+  holding economics c (written history) CardanoKeri.Checkpoint.Examples.rotatedLive
 
 /-- One key. -/
 theorem one_key_releases :

@@ -7,6 +7,7 @@ import Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec qualified as Chunk
 import Cardano.KERI.Deployment.GleifRootSpec qualified as GleifRootSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.ReadSettingsBuiltSpec qualified as ReadSettingsBuiltSpec
+import Cardano.KERI.Deployment.RefutationRuleSpec qualified as RefutationRuleSpec
 import Cardano.KERI.Deployment.RegistrationEvidenceSpec qualified as RegistrationEvidenceSpec
 import Cardano.KERI.Deployment.RegistrationTraitsSpec qualified as RegistrationTraitsSpec
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec qualified as RegistryAdvanceClaimSpec
@@ -98,6 +99,7 @@ suite = hspec $ do
     SpellingExportSpec.spec
     RegistryBudgetSpec.spec
     KELSpec.spec
+    RefutationRuleSpec.spec
     RegistrationEvidenceSpec.spec
     RegistrationTraitsSpec.spec
     RegistryReadbackSpec.spec

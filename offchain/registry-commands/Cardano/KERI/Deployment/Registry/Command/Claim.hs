@@ -31,7 +31,7 @@ import Cardano.KERI.Deployment.Registry.Claim (
     openClaim,
     renderClaimRefusal,
  )
-import Cardano.KERI.Deployment.Registry.ClaimRule (refutedByToday)
+import Cardano.KERI.Deployment.Registry.ClaimRule (refutationSaid)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
@@ -160,13 +160,13 @@ confirmed person yes
 could be settled from if it were built now.
 -}
 questionLines :: Text -> Integer -> Integer -> ClaimPlan -> [String]
-questionLines aid freezeBond from ClaimPlan{planFacts, planRotation, planReceipts, planTerms = ClaimTerms{..}} =
+questionLines aid freezeBond from ClaimPlan{planFacts, planRotation, planReceipts, planRefutation, planTerms = ClaimTerms{..}} =
     map
         ("ckeri: " <>)
         [ "a claim on " <> T.unpack aid <> " at sequence number " <> show live <> ", for the rotation to " <> show (cdNativeSn (rotationDatum planRotation))
         , "it locks " <> stake <> " ADA of your wallet"
         , "if nobody refutes it, it can be settled from about " <> renderInstantUtc from <> ", and you are paid " <> renderAda (claimStake + freezeBond) <> " ADA"
-        , refutedByToday <> "; you then lose the " <> stake <> " ADA: " <> renderAda claimRefutedTreasuryAmount <> " to the treasury, " <> renderAda (claimStake - claimRefutedTreasuryAmount) <> " to whoever refutes it"
+        , refutationSaid planRefutation <> "; you then lose the " <> stake <> " ADA: " <> renderAda claimRefutedTreasuryAmount <> " to the treasury, " <> renderAda (claimStake - claimRefutedTreasuryAmount) <> " to whoever refutes it"
         , case planReceipts of
             ReceiptsSuffice -> "this rotation has its receipts, so anyone can refute the claim; to move the checkpoint use ckeri registry advance"
             ReceiptsMissing why -> "the file lacks receipts that ckeri registry advance asks for (" <> T.unpack why <> "); ask the witnesses that still run first, those the checkpoint knows and those the rotation names: with enough receipts the rotation can be advanced, and also refutes this claim"

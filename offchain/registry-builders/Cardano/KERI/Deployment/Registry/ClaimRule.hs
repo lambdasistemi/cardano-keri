@@ -16,8 +16,8 @@ later than the checkpoint's, which the export's reader has already asked. The tw
 module Cardano.KERI.Deployment.Registry.ClaimRule (
     RefutationBy (..),
     ClaimRefusal (..),
-    refutedByToday,
     refutationUnder,
+    refutationSaid,
     renderClaimRefusal,
 ) where
 
@@ -57,9 +57,11 @@ refutationUnder ClaimedRotationOrEarlier claim rotation
     claimed = scSn claim
     offered = cdNativeSn (rotationDatum rotation)
 
--- | What refutes a claim, as the question of a claim says it.
-refutedByToday :: String
-refutedByToday = "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
+-- | What refutes a claim under the rule, as the question of a claim says it.
+refutationSaid :: RefutationRule -> String
+refutationSaid = \case
+    AnyAcceptedRotation -> "any rotation this registry would accept without the claim refutes it, whatever its number, once it has the receipts an advance asks for"
+    ClaimedRotationOrEarlier -> "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
 
 renderClaimRefusal :: ClaimRefusal -> String
 renderClaimRefusal = \case

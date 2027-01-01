@@ -80,7 +80,7 @@ import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptRefer
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), suspendAttested)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), checkpointAddress)
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..))
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), RefutationRule)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Api.Tx.Out (TxOut)
@@ -125,6 +125,8 @@ data ClaimPlan = ClaimPlan
     -- ^ the claimed rotation, with the signatures the claim carries and no receipt
     , planReceipts :: !ReceiptsFound
     , planTerms :: !ClaimTerms
+    , planRefutation :: !RefutationRule
+    -- ^ which rotation refutes a claim on the registry
     , planClaimant :: !Addr
     -- ^ the address the claim will record, which a settlement pays
     }
@@ -204,9 +206,9 @@ data Claimed = Claimed
 address, or why there is none.
 -}
 planClaim ::
-    RegistryTerms -> ByteString -> [ByteString] -> Addr -> (TxIn, TxOut ConwayEra) -> Either ClaimRefusal ClaimPlan
-planClaim terms export writer claimant spent = do
-    plan <- claimPlan terms claimant spent
+    RegistryTerms -> RefutationRule -> ByteString -> [ByteString] -> Addr -> (TxIn, TxOut ConwayEra) -> Either ClaimRefusal ClaimPlan
+planClaim terms rule export writer claimant spent = do
+    plan <- claimPlan terms rule claimant spent
     plan export writer
 
 {- | What the checkpoint's datum and the claimant's address say of a claim, before any history is read, and then the
@@ -215,10 +217,11 @@ advance would, chosen the same way, and no receipt.
 -}
 claimPlan ::
     RegistryTerms ->
+    RefutationRule ->
     Addr ->
     (TxIn, TxOut ConwayEra) ->
     Either ClaimRefusal (ByteString -> [ByteString] -> Either ClaimRefusal ClaimPlan)
-claimPlan terms claimant spent@(spentIn, spentOut) = do
+claimPlan terms rule claimant spent@(spentIn, spentOut) = do
     facts <- case inlineDatumOf spentOut >>= recordedDatumFromData of
         Just (NoRecordDatum live@CheckpointLive{lvFrozen}) -> if lvFrozen then Left (FrozenCheckpoint spentIn) else Right live
         Just (CheckpointClaimedDatum _ claim) -> Left (AlreadyClaimed spentIn (scOpenedAt claim + claimWindowMilliseconds claimTerms))
@@ -238,6 +241,7 @@ claimPlan terms claimant spent@(spentIn, spentOut) = do
                 , planRotation = unreceipted (onlyAsked Nothing old event offered)
                 , planReceipts = receipts
                 , planTerms = claimTerms
+                , planRefutation = rule
                 , planClaimant = claimant
                 }
   where
@@ -324,7 +328,7 @@ claiming attemptRef rt ask report ClaimRequest{..} = runExceptT $ do
     checkpointScript <- maybe (refuse (ClaimReferenceMissing checkpointRef)) (pure . (,) checkpointRef) (Map.lookup checkpointRef published)
     held <- reading (rtUtxosAt rt (checkpointAddress deployment))
     spent <- maybe (refuse (ClaimNoCheckpoint claimAid)) pure (find (holdsActive deployment (TE.encodeUtf8 claimAid) . snd) held)
-    planned <- either refuse pure (claimPlan (deploymentTerms deployment) claimPayer spent)
+    planned <- either refuse pure (claimPlan (deploymentTerms deployment) (deploymentRefutation deployment) claimPayer spent)
     writer <- reading (claimWriter (fst spent)) >>= either (refuse . ClaimWriterMissing (fst spent)) pure
     plan <- either refuse pure (planned claimExport writer)
     answered <- liftIO (ask plan)

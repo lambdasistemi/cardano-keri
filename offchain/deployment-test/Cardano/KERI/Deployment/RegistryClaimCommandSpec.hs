@@ -189,8 +189,10 @@ questionLines (Amounts stake paid treasury refuter) time lastLine =
     , lastLine
     ]
 
-whatRefutes :: String
-whatRefutes = "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
+-- | What refutes a claim, on a registry of the contracts of these sources and on one of release 0.15.0.
+whatRefutes, whatRefutedEarlier :: String
+whatRefutes = "any rotation this registry would accept without the claim refutes it, whatever its number, once it has the receipts an advance asks for"
+whatRefutedEarlier = "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
 
 withReceipts, withoutReceipts :: String
 withReceipts = "ckeri: this rotation has its receipts, so anyone can refute the claim; to move the checkpoint use ckeri registry advance"
@@ -278,6 +280,13 @@ spec = describe "the registry claim command" $ do
                 asked `shouldReturn` []
                 saysBeforeSigning ran (questionLines releaseAmounts time withoutReceipts)
                 ranSaid ran `shouldNotContain` theQuestion
+        it "says of a registry of release 0.15.0 that the claimed rotation or an earlier one refutes it" $ do
+            prepared <- prepareFrom releasedContracts claimant Unclaimed claimedFirst
+            time <- foretold prepared
+            (person, _) <- answering (Just "y")
+            ran <- claimed person False prepared unreceipted
+            ranCode ran `shouldBe` ExitSuccess
+            saysBeforeSigning ran (map (replaced whatRefutes whatRefutedEarlier) (questionLines releaseAmounts time withoutReceipts))
         it "reads the time and the amounts from the registry's terms, not from the release's" $ do
             prepared <- prepareOtherTerms 40_000 Unclaimed
             time <- foretold prepared

@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, testTer
 import Cardano.KERI.Deployment.RegistryLiftSpec (funded, holding, plant, suspendedOn, termsOf)
 import Cardano.KERI.Deployment.RegistryRebuildSpec (closedWindow)
 import Cardano.KERI.Deployment.RegistryValidityEndSpec (atTip, devnet500, longNetwork, timeOf)
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint)
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), RefutationRule (..), artifactScriptHash, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr (..), decodeAddr, serialiseAddr)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
@@ -195,7 +195,7 @@ planned :: World -> ByteString -> IO ClaimPlan
 planned world export = do
     terms <- termsOf world
     out <- holding world funded NoRecordDatum
-    either (fail . show) pure (planClaim terms export (writtenBy [base]) walletAddress (spentRef, out))
+    either (fail . show) pure (planClaim terms AnyAcceptedRotation export (writtenBy [base]) walletAddress (spentRef, out))
 
 -- | The claim the chain holds at the successor of a claim.
 claimOnChain :: World -> Claimed -> IO (TxOut ConwayEra, CheckpointDatumV2, SuspensionClaim)
@@ -292,7 +292,7 @@ planSpec = describe "the plan" $ do
         live <- liveOfStream (stream [base])
         convicted <- maybe (fail "no convicted form") pure (convictedOf live)
         let window = claimWindowMilliseconds (termsClaim (registryCheckpointTerms terms))
-            over claimant out = planClaim terms (claimExportOf []) (writtenBy [base]) claimant (spentRef, out)
+            over claimant out = planClaim terms AnyAcceptedRotation (claimExportOf []) (writtenBy [base]) claimant (spentRef, out)
             refused claimant out = either Just (const Nothing) (over claimant out)
             opened = CheckpointClaimedDatum live SuspensionClaim{scSuspender = serialiseAddr walletAddress, scSn = 1, scDigest = BS.replicate 32 7, scOpenedAt = 5_000, scStake = 22_000_000}
         out <- holding world funded NoRecordDatum
@@ -316,7 +316,7 @@ planSpec = describe "the plan" $ do
         world <- attestedWorld'
         terms <- termsOf world
         out <- holding world funded NoRecordDatum
-        let refused events = either Just (const Nothing) (planClaim terms (stream events) (writtenBy [base]) walletAddress (spentRef, out))
+        let refused events = either Just (const Nothing) (planClaim terms AnyAcceptedRotation (stream events) (writtenBy [base]) walletAddress (spentRef, out))
             uncommitted = rotation (rotationOver base 1 [0x20, 0x55] [0x20, 0x55] [0x30 .. 0x34]){rotWitnesses = []}
         refused [base] `shouldBe` Just (ClaimRotationRefused spentRef (NoLaterRotation 0))
         refused [base, uncommitted] `shouldBe` Just (ClaimRotationRefused spentRef PriorQuorumUnsatisfied)
@@ -332,7 +332,7 @@ planSpec = describe "the plan" $ do
         bytes <- getDataFileName "deployment-test/fixtures/kli-export-rotation-no-receipts.cesr" >>= BS.readFile
         live <- liveOfStream bytes
         opening <- either fail (maybe (fail "the export holds no event") (pure . streamRaw) . listToMaybe) (streamEvents bytes)
-        case planClaim terms bytes [opening] walletAddress (spentRef, outputWith world live) of
+        case planClaim terms AnyAcceptedRotation bytes [opening] walletAddress (spentRef, outputWith world live) of
             Right plan -> do
                 planReceipts plan `shouldBe` missing ReceiptQuorumUnsatisfied
                 cdNativeSn (rotationDatum (planRotation plan)) `shouldBe` 1

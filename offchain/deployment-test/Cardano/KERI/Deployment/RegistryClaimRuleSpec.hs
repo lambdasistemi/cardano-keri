@@ -52,8 +52,9 @@ spec = describe "#997 which rotation refutes an open claim, under the rule of th
         let other = BS.replicate 32 0x62
         forM_ [claiming sn held | sn <- [1, 2, 3, 5], held <- [digest, other]] $ \claim ->
             (scSn claim, refutationUnder AnyAcceptedRotation claim export) `shouldBe` (scSn claim, Right ByAdvance)
-    it "says which rotation refutes, in the words the claim is asked with" $
-        refutedByToday `shouldBe` "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
+    it "says which rotation refutes, in the words the claim is asked with" $ do
+        refutationSaid AnyAcceptedRotation `shouldBe` "any rotation this registry would accept without the claim refutes it, whatever its number, once it has the receipts an advance asks for"
+        refutationSaid ClaimedRotationOrEarlier `shouldBe` "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
     it "says why there is none" $ do
         renderClaimRefusal (RotationPastTheClaim 1 2)
             `shouldBe` "rotation-past-the-claim: a claim is open for the rotation to sequence number 1, and this registry accepts no rotation past it; yours is to 2"

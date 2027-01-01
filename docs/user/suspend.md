@@ -26,7 +26,9 @@ A claim does not move the checkpoint to your new keys. If your rotation has the 
 | if the claim is settled | you are paid the 22 ADA and the checkpoint's freeze bond, 5 ADA |
 | if somebody refutes it | you lose the 22 ADA: 13.2 go to the Cardano treasury, 8.8 to whoever refutes it |
 
-**Who can refute it.** In the registries that exist today: whoever brings the claimed rotation itself, or one with a lower sequence number, with the receipts of the checkpoint's witnesses. That can be somebody who holds an old key of yours, if those witnesses never saw your rotation. So first ask the witnesses that still run for their receipts, also those you removed: with enough of them you can advance, and you need no claim. ([Issue 736](https://github.com/lambdasistemi/cardano-keri/issues/736) shows one way a removed witness gave its receipt; an export holds such a receipt only when your KERI tool [has stored it](../design/joint-witness-confirmation.md#evidence-available-today).)
+**Who can refute it.** In the registries that exist today: whoever brings the claimed rotation itself, or another one that follows your checkpoint and has a lower sequence number, when it has all the receipts an advance asks for, from the witnesses the checkpoint knows and from those the rotation names. Anybody can bring a rotation that is already signed and confirmed. To make another one, somebody needs enough of the keys your checkpoint commits as next; they can have it confirmed if enough of your former witnesses never saw your rotation. A rotation with the claimed sequence number that is another event does not refute the claim.
+
+So first ask the witnesses that still run for their receipts, the new ones and also those you removed: with enough of them you can advance, and you need no claim. ([Issue 736](https://github.com/lambdasistemi/cardano-keri/issues/736) shows one way a removed witness gave its receipt; an export holds such a receipt only when your KERI tool [has stored it](../design/joint-witness-confirmation.md#evidence-available-today).)
 
 The commands below use the variables that [the journey page](registry-journey.md#prepare-a-test-chain-and-identity) sets.
 
@@ -47,12 +49,15 @@ The claim takes the first rotation after the checkpoint in the export.
   --aid "$AID" --rotation-export rotation.cesr 3<"$ALICE_PASSPHRASE_FILE" | tee claim.json
 ```
 
-Before it signs, the command says what it locks, from about when the claim can be settled, what you are then paid, and who can refute it. At a terminal it then asks `Open the claim? [y/N]`. With `--yes`, or with nobody at a terminal, it says the same and goes on without the question.
+Before it signs, the command says what it locks, from about when the claim can be settled, what you are then paid, and who can refute it. Then it asks `Open the claim? [y/N]`, and anything but yes opens nothing.
+
+!!! warning "It asks only when it can"
+    The question comes only when the command's input and its error output are both a terminal. With `--yes`, in a script, or with the error output sent to a file (`2>claim.log`), it says the same and **goes on without asking**. The command above sends only its receipt to `tee`, so it asks.
 
 Its last line before the question is about the receipts in your file:
 
 - `this rotation has its receipts, so anyone can refute the claim`: answer no, and advance instead.
-- `the file has too few receipts of the checkpoint's witnesses`: this is about the file, and does not prove that the witnesses are gone.
+- `the file lacks receipts that ckeri registry advance asks for`, and which: this is about the file, and does not prove that the witnesses are gone. Sometimes only a new witness has not answered yet.
 
 Keep the receipt. Its `settle-from` is the first moment the claim can be settled.
 
@@ -64,7 +69,7 @@ When the wallet cannot pay, or somebody else moved the checkpoint first, no clai
 "$ckeri" status "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" --aid "$AID"
 ```
 
-The status is `checkpoint-claimed`, and the `keys:` line after it tells readers not to rely on the keys ([what each reader does](status-backends.md#a-checkpoint-with-a-claim)). The command ends with 0 all the same.
+The status is `checkpoint-claimed`, and the `keys:` line after it tells readers not to rely on the keys ([what each reader does](status-backends.md#a-checkpoint-with-a-claim)). The command ends with 0 all the same. That page also tells a controller to answer a claim at once: this is for a claim **somebody else** opened. An advance over your own claim costs you 13.2 ADA, and it does not ask first.
 
 **If the missing receipts arrive now,** you have two ways:
 

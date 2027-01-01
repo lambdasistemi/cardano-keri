@@ -11,7 +11,7 @@ Source: `docs/user/suspend.md`; `ckeri registry claim --help`, `ckeri registry s
 - The status is `checkpoint-live` (`journey-read.md`). A claimed, suspended or frozen checkpoint takes no claim.
 - The person rotated with their KERI tool, and the former witnesses' receipts cannot be had. Ask first whether any of those witnesses still answers: with enough receipts the rotation is advanced (`journey-advance.md`) and no claim is needed.
 - The export holds the rotation. `kli rotate` does not end while too few witnesses answer; the rotation is in the log already. The person stops it, does **not** rotate a second time, and exports. The claim takes the first rotation after the checkpoint.
-- In the registries that exist today the claimed rotation, or one with a lower sequence number, refutes the claim once it is confirmed by the checkpoint's witnesses. Somebody who holds an old key can do that when those witnesses never saw the person's rotation. Tell the person before they lock the stake.
+- In the registries that exist today the claimed rotation, or another one that follows the checkpoint and has a lower sequence number, refutes the claim once it has the receipts an advance asks for, from the witnesses the checkpoint knows and from those the rotation names. Anybody can bring one already confirmed. Somebody who holds enough of the keys the checkpoint commits as next can make another, when enough of the former witnesses never saw the person's rotation. Tell the person before they lock the stake.
 
 ## Open the claim
 
@@ -22,13 +22,13 @@ Source: `docs/user/suspend.md`; `ckeri registry claim --help`, `ckeri registry s
   --aid "$AID" --rotation-export "$ROTATION_EXPORT" 3<"$PASSPHRASE_FILE"
 ```
 
-At a terminal it says what it locks, from about when the claim can be settled, what the person is then paid and who can refute it, and asks `Open the claim? [y/N]`. **The person answers, not you.** Never add `--yes` for them: without a terminal the command does not ask either, so in run mode show them these amounts and get their yes first. When it says `this rotation has its receipts`, the answer is no: advance instead.
+It says what it locks, from about when the claim can be settled, what the person is then paid and who can refute it. It asks `Open the claim? [y/N]` only when its input and its error output are both a terminal; otherwise it **goes on without asking**. **The person answers, not you.** Never add `--yes` for them, never send the error output to a file, and in run mode, where there is no terminal, show them these amounts and get their yes first. When it says `this rotation has its receipts`, the answer is no: advance instead.
 
 The receipt has `claim-transaction`, `claim-fee`, `claimed-sequence-number`, `claim-stake`, `settle-from`, `rotation-receipts` (`missing` or `sufficient`), `checkpoint-spent` and `checkpoint-output`. Keep `settle-from`.
 
 ## While it is open
 
-The status is `checkpoint-claimed`. `ckeri registry advance` with the claimed rotation now refutes the person's own claim and costs them 13.2 ADA. If the receipts arrive in this time they choose: advance at once at that cost, or settle when the time has come and then lift, which keeps the stake unless somebody else with the receipts refutes the claim first.
+The status is `checkpoint-claimed`. Do not follow the advice for a claim somebody else opened ("refute at once"): `ckeri registry advance` with the claimed rotation refutes the person's own claim, costs them 13.2 ADA and does not ask. If the receipts arrive in this time they choose: advance at once at that cost, or settle when the time has come and then lift, which keeps the stake unless somebody else with the receipts refutes the claim first.
 
 ## Settle
 

@@ -26,7 +26,7 @@ flowchart TD
 | `ckeri registry return` | anyone, after the request's deadline | Returns a request that was never folded to its refund address. The returner keeps the tip. |
 | `ckeri registry advance` | the controller, or anyone relaying the controller's rotation | Moves the checkpoint to the next witnessed rotation of the identifier. On a claimed or suspended checkpoint the same command refutes the claim or lifts the suspension, without saying so: see [the warning below](#suspend-a-checkpoint). |
 | `ckeri registry claim` *(from the next release)* | whoever holds a later rotation that the registry cannot follow | Locks a stake and opens a claim on the checkpoint, whose keys are then not to be relied on: [suspend a checkpoint](user/suspend.md). |
-| `ckeri registry settle` *(from the next release)* | anyone, once the time to refute the claim has passed | Settles the claim: the checkpoint is suspended, and the claimant is paid the stake and the freeze bond. |
+| `ckeri registry settle` *(from the next release)* | anyone, from the time the claim can be settled, if nobody has refuted it | Settles the claim: the checkpoint is suspended, and the claimant is paid the stake and the freeze bond. |
 | `ckeri registry lift` *(from the next release)* | anyone who has the settled rotation with its receipts | Brings a suspended checkpoint back, and puts the freeze bond back from the wallet that sends it. |
 | `ckeri registry overlay` | someone who signs for a registry | Writes the names of the registry's scripts for a rule checker. |
 | `ckeri registry rules-package` | someone who signs for a registry | Writes the rules the wallet applies before it signs a transaction of that registry. |

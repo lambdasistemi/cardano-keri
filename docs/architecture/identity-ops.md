@@ -22,8 +22,10 @@ Every operation, one by one: what [the release](../what-it-does.md) does, and wh
     fold, the return and the advance. The freeze, the top-up, the claim, its
     settlement, its refutation by an earlier rotation, the conviction and the
     termination are transactions of the validators that run on a local test
-    chain, and no command builds them. The advance also refutes a claim or lifts
-    a suspension, [without saying so](../what-it-does.md#suspend-a-checkpoint).
+    chain, and no command of release 0.15.0 builds them. Its advance also refutes
+    a claim or lifts a suspension, [without saying so](../what-it-does.md#suspend-a-checkpoint).
+    A later release builds [the claim, its settlement, its refutation and the
+    lift](../user/suspend.md) *(from the next release)*.
 
 A **KERI AID** (Key Event Receipt Infrastructure Autonomic Identifier) has a
 signed **KEL** (Key Event Log). cardano-keri does not put the whole KEL on

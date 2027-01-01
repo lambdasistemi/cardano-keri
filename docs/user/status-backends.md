@@ -89,6 +89,8 @@ settle-from: TIME
 
 The `current-key` lines that follow are what the checkpoint stores, not keys to rely on. What you do next depends on who you are.
 
+To open a claim yourself, because your witnesses are gone, read [Suspend a checkpoint whose witnesses are gone](suspend.md). *(from the next release)*
+
 #### You rely on the identifier
 
 | status line | what you do | how it ends |
@@ -107,7 +109,7 @@ Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-
 !!! warning "Use a `ckeri` that has `registry lift`"
     The steps below are for a `ckeri` later than release 0.15.0. Release 0.15.0 has no `registry lift`. Its `ckeri registry advance` takes the first rotation after the checkpoint in your export. With the required receipts, it refutes a claim only if that rotation is the claimed one, and lifts a suspension only if it is the settled one. It reports either as an ordinary advance, and a lift puts the freeze bond back from your wallet. A claim can settle between your read and your advance. So before you send anything run `"$ckeri" registry lift --help`, with the same `$ckeri` as in the commands below, and go on only when it prints the help of `registry lift` itself. Read the status with that program too, and keep the same provider, blueprint and registry. The variables in the commands are the ones [the journey page](registry-journey.md#prepare-a-test-chain-and-identity) sets.
 
-**While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on anyone can send a settlement, which suspends the checkpoint. Until one is on the chain you may still be in time.
+**While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on anyone can send a settlement (`ckeri registry settle`), which suspends the checkpoint. Until one is on the chain you may still be in time.
 
 **First look at whose rotation is claimed.** The status shows its sequence number only. If your own log has no rotation at that number, it is not yours. If it has one, the claim can still be on another event with the same number. `ckeri registry advance` compares the two only when that rotation is the first one after the checkpoint in your export: it then refutes if they are the same event, and refuses with `rotation-is-another` if not. When an earlier rotation refutes the claim, nothing is compared, and a success says nothing of whose the claimed rotation was. If you cannot tell, act as if it is not yours.
 

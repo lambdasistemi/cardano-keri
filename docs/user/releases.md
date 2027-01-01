@@ -38,8 +38,10 @@ TLS verification.
 *(from the next release)*
 
 `ckeri-kli-<version>.py` is the `kli` of the demo shell in one file: keripy 1.3.5's command line, with the witness pool of the preprod deployment built
-in, the passcode asked at a hidden prompt, the witness threshold kept on a rotation and a rotation refused after a stopped one. It needs no Nix. It needs
-[uv](https://docs.astral.sh/uv/getting-started/installation/) and libsodium, and it is tried on Ubuntu, Debian and Fedora:
+in and the passcode asked at a hidden prompt. `kli rotate` keeps the identifier's witness threshold when neither the command line nor its options file
+gives one and the witnesses stay as they are. It refuses while the last event has fewer witness receipts than the threshold; with the threshold met and a
+receipt missing, it warns and goes on. The file needs no Nix. It needs [uv](https://docs.astral.sh/uv/getting-started/installation/) and libsodium, and
+it is tried on Ubuntu, Debian and Fedora:
 
 ```bash
 # Debian and Ubuntu
@@ -63,8 +65,9 @@ So installed, the `kli` commands of the guides are typed as they are written. Wi
 same words runs it.
 
 The first run fetches over the network a Python 3.12, if uv finds none on the machine that it accepts, and the Python packages the file names: each at
-the version the head of the file states (versions, not contents), none published after the release's commit. Later runs use uv's cache and need no
-network. uv reports its work on standard error, so what `kli export` writes holds the key event log alone.
+the version the head of the file states (versions, not contents), none published after the release's commit. On later runs uv takes these from its
+cache and needs no network for that; the witnesses are still reached over the network. uv reports its work on standard error, so what `kli export`
+writes holds the key event log alone.
 
 A Python that already has keri 1.3.5 runs the file too (`python ckeri-kli-<version>.py`) and fetches nothing. With another keri, or none, the file says
 so and changes nothing that is installed.

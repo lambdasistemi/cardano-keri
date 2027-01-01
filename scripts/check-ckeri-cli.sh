@@ -411,11 +411,21 @@ mkdir "$unreadable"
 for name in blueprint export rotation vault key; do
   mkfifo "$unreadable/$name"
 done
-exec 7<>"$unreadable/blueprint" 8<>"$unreadable/export" 9<>"$unreadable/rotation" 10<>"$unreadable/vault" 11<>"$unreadable/key"
-if timeout 2 cat "$unreadable/vault" >/dev/null 2>&1; then
-  echo 'a named pipe that is held open ended a read here: the refusal checks below would prove nothing (#553)' >&2
-  exit 1
-fi
+# one `exec` for each: when the caller already holds one of these numbers, bash keeps the old descriptor on 10 or above until that `exec`
+# ends and then closes that number, so a single `exec` for all five closed the vault and key pipes it had just put there
+exec 7<>"$unreadable/blueprint"
+exec 8<>"$unreadable/export"
+exec 9<>"$unreadable/rotation"
+exec 10<>"$unreadable/vault"
+exec 11<>"$unreadable/key"
+held=7
+for name in blueprint export rotation vault key; do
+  if ! [[ -p "$unreadable/$name" && /dev/fd/$held -ef "$unreadable/$name" ]]; then
+    printf 'descriptor %s does not hold the named pipe %s open: the refusal checks below would prove nothing (#553)\n' "$held" "$name" >&2
+    exit 1
+  fi
+  held=$((held + 1))
+done
 state_token="$(printf 'aa%.0s' {1..28}).$(printf 'bb%.0s' {1..32})"
 provider_wait=20
 provider_expect_hang=
@@ -440,7 +450,7 @@ registry_refusal() {
     exit 1
   fi
   if ! grep -qF -- "$wanted" <<<"$refused"; then
-    printf 'registry %s was not refused as "%s": %s\n' "$verb" "$wanted" "$(head -c 300 <<<"$refused")" >&2
+    printf 'registry %s was not refused as "%s": %s\n' "$verb" "$wanted" "$refused" >&2
     exit 1
   fi
   if grep -qE "unreadable" <<<"$(grep -v "^ckeri: Unrecognised args:" <<<"$refused")"; then
@@ -479,7 +489,7 @@ done
 provider_wait=3 provider_expect_hang=1 registry_refusal register unused --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1
 if [[ "$provider_status" != 124 ]]; then
   printf 'the refusal check cannot tell a command that reads a file from one that refuses: status %s, not 124 (#546)\n' "$provider_status" >&2
-  printf 'the command said: %s\n' "$(head -c 300 <<<"$provider_output")" >&2
+  printf 'the command said: %s\n' "$provider_output" >&2
   printf 'load of the machine: %s\n' "$(cat /proc/loadavg 2>/dev/null || echo unknown)" >&2
   exit 1
 fi
@@ -548,7 +558,7 @@ attestation_refusal() { # attestation_refusal VERB WANTED ARGUMENT...
     exit 1
   fi
   grep -qF -- "$wanted" <<<"$refused" || { printf 'attestation %s was not refused as "%s": %s
-' "$verb" "$wanted" "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+' "$verb" "$wanted" "$refused" >&2; exit 1; }
   if grep -qE "unreadable" <<<"$(grep -v "^ckeri: Unrecognised args:" <<<"$refused")"; then printf 'attestation %s read a file before it refused the line
 ' "$verb" >&2; exit 1; fi
 }
@@ -564,11 +574,11 @@ attestation_refusal read "Missing option: --koios-url"
 for verb in publish mint read burn; do
   refused="$(cd "$outside" && timeout 20 "$ckeri" attestation "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --koios-url http://koios.invalid/api/v1     --signing-key "$unreadable/key" 2>&1 </dev/null || true)"
   grep -qF -- "missing --state-token" <<<"$refused" || [[ "$verb" == read ]] || { printf 'attestation %s with no registry was not refused for it: %s
-' "$verb" "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+' "$verb" "$refused" >&2; exit 1; }
 done
 refused="$(cd "$outside" && timeout 20 "$ckeri" attestation read --network-magic 42 --blueprint "$unreadable/blueprint" --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
 grep -qF -- "missing --state-token" <<<"$refused" || { printf 'attestation read with no registry was not refused for it: %s
-' "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+' "$refused" >&2; exit 1; }
 # the command of a verb that does not exist is no command of the group
 [[ "$(registry_verdict attestation publish)" == recognised ]]
 [[ "$(registry_verdict attestation mint)" == recognised ]]

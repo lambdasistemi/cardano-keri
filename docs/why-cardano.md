@@ -84,7 +84,7 @@ anyone else may.
 ### What that is worth, item by item
 
 Each line below is a property of the [accepted design](architecture/follow-one-identity.md),
-stated in `lean/CardanoKeri/Checkpoint.lean`. The validators enforce them, with
+stated in `lean/CardanoKeri/Checkpoint.lean`. The validators of the release enforce them, with
 three differences: no validator has the poison; a conviction is judged by
 another rule than the model's
 ([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)); and

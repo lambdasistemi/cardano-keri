@@ -130,6 +130,9 @@ toolchain:
 
 ```sh
 bash simulator/check-gates.sh                                  # all of the rows below
+node simulator/checkpoint-system-trace-gate.mjs                # the associated system: its corpus, its command line, its page actions
+node simulator/checkpoint-system-trace-gate.mjs --selftest     # corrupted corpora refused, and a cold rebuild
+node simulator/consumer-gate.mjs --selftest                    # the consumer gate with a cold rebuild
 node simulator/scenario-dsl-gate.mjs --selftest
 node simulator/checkpoint-simulator-scenario-gate.mjs
 node simulator/checkpoint-simulator-selftest-parts.mjs         # its self-test, in six parts side by side
@@ -166,12 +169,6 @@ The required status of main is the job `lean`, which is green only when
 `node scripts/check-architecture-scenarios.mjs --selftest` runs in
 `.github/workflows/deploy-docs.yml`, job "Docs build", step "Check architecture
 scenarios and negative controls".
-
-No hosted job runs this one; run it by hand after a change that reaches it:
-
-```sh
-node simulator/checkpoint-system-trace-gate.mjs --selftest     # with the system page actions
-```
 
 A verdict counts only what ran. A loop that counts itself
 (`for (const x of each('name', list))`, `gate-counts.mjs`) is red on an empty

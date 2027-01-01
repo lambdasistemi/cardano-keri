@@ -270,9 +270,19 @@ The booking policy opens the writer in the committed initial datum using the
 same evidence. The technical implementation of `openTip` must verify the
 datum's commitment against that opening. Lean compares the opened writer, AID,
 keys, thresholds and witnesses and runs the signature and witness quorum checks.
-For a basic prefix it checks the sole qualified key and the numeric threshold
-one. A non-transferable basic prefix also requires empty next commitments,
-witnesses and seals. A transferable basic prefix permits empty next commitments.
+The one basic prefix it admits is a non-transferable one: it checks the sole
+qualified key and the numeric threshold one, and requires empty next
+commitments, witnesses and seals. A transferable basic prefix is refused,
+whatever its inception promises: it fixes its first key alone, so whoever holds
+that key can sign another inception under the same identifier, with next keys
+and witnesses of their own
+([issue 1006](https://github.com/lambdasistemi/cardano-keri/issues/1006)).
+Main's validator still admits it; the conformance report says so.
+
+A self-addressing identifier is bound to its body by a digest. That two bodies
+with one digest are one body is a premise. Lean does not claim it:
+`self_addressing_bookings_derive_one_digest` concludes only that the bytes of
+two bookings of one identifier both derive it.
 The numeric signing threshold must be positive. The next threshold's width
 must fit the signed list of next digests. A weighted declaration must have at
 least one clause. Each clause and each nested group of members must reach
@@ -294,8 +304,8 @@ initial datum through `Env.inceptionBytes`. Its issuer and system readers both
 apply `OpeningReads.accepts` to the same decoded fields. `admitted_initial_history`
 states the correspondence when both readers open the same indexed bytes with
 the same public decoders. The simulator interprets prefix codes and
-digests from finite public read tables. Its historical traces use synthetic
-transferable basic identifiers.
+digests from finite public read tables. A trace without such a table uses
+synthetic digest identifiers, each recorded inception deriving its own.
 
 The model puts no size limit on the signed inception: `decodeEvidence` and
 `deriveIdentifier` are functions of the event bytes alone. The implementation

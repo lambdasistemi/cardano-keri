@@ -46,6 +46,7 @@ import CardanoKeri.CheckpointSuspensionDatumVectors
 import CardanoKeri.CheckpointDeposit
 import CardanoKeri.CheckpointDepositGoals
 import CardanoKeri.CheckpointDepositVectors
+import CardanoKeri.PaymentAuthorization
 import CardanoKeri.Application
 import CardanoKeri.ApplicationGoals
 import CardanoKeri.ApplicationCreationGoals

@@ -393,9 +393,15 @@ renderRegisterFailure = \case
 
 -- | The report of one stop that is not preceded by certificates.
 renderStop :: RegisterFailure -> [String]
-renderStop =
-    map inProviderWords . \case
-        RegisterAfterCertificates _ inner -> renderStop inner
+renderStop = map inProviderWords . stopLines
+
+{- | The same report before it is worded for the provider: it is worded once, so a stop that holds another one takes its lines from here and
+what they quote stays marked until then.
+-}
+stopLines :: RegisterFailure -> [String]
+stopLines =
+    \case
+        RegisterAfterCertificates _ inner -> stopLines inner
         -- the whole chain was evaluated before anything was sent: what stops the booking, and that nothing was spent
         RegisterBookingForeseen (EvaluationFailed message) ->
             [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the booking: " <> evidence message
@@ -414,7 +420,7 @@ renderStop =
         -- the advice is the second sentence, before the line that says nothing was spent
         RegisterWalletAdvice failure advice ->
             let second = either unreadWords (\short -> enoughWords short <> " would be enough for this registration; " <> holdingWords short) advice
-             in case renderStop failure of
+             in case stopLines failure of
                     refusal : rest -> refusal : second : rest
                     [] -> [second]
         RegisterFundsShort short ->

@@ -44,7 +44,7 @@ import Cardano.Ledger.Credential (Credential (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
-import Control.Exception (Exception, SomeAsyncException, SomeException, catch, fromException, throwIO, toException, try)
+import Control.Exception (Exception (..), SomeAsyncException, SomeException, catch, fromException, throwIO, toException, try)
 import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value (..), object, (.=))
 import Data.IORef (newIORef, readIORef, writeIORef)
@@ -187,7 +187,7 @@ rebuilding answered rt step run
                     forM_ gone $ \(expired, waited) ->
                         unless (cancels failure || isJust (closedWindowOf failure)) $ do
                             view <- standing rt expired
-                            when (fmap fst view == Just OnChain) $ throwIO (ClosedWindowEnd waited False (Just (show failure)))
+                            when (fmap fst view == Just OnChain) $ throwIO (ClosedWindowEnd waited False (Just (displayException failure)))
                             rtRebuilt rt (replacing expired waited tx){rebuiltFailed = True}
                     throwIO failure
         outcome <- try (run base{rtSettle = handing})

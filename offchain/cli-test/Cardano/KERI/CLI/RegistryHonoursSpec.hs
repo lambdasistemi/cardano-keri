@@ -66,6 +66,7 @@ complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own ver
         Deploy -> ["--blueprint", "b.json", "--registration-cost", "1", "--minimum-tip", "1", "--process-time", "1", "--booking-width", "1", "--max-equivocators", "1"]
         Register -> registry <> ["--kli-export", "e.cesr"]
         Advance -> registry <> ["--aid", "Dexample", "--rotation-export", "r.cesr"]
+        Lift -> registry <> ["--aid", "Dexample", "--rotation-export", "r.cesr"]
         Fold -> registry
         Return -> registry <> ["--request", concat (replicate 32 "aa") <> "#0"]
         Publish -> registry <> ["--attestation-reference-out", "reference.json"]
@@ -83,6 +84,7 @@ runsSomething = \case
     RegistryDeploy{} -> True
     RegistryRegister{} -> True
     RegistryAdvance{} -> True
+    RegistryLift{} -> True
     RegistryFold{} -> True
     RegistryReturn{} -> True
     AttestationPublish{} -> True
@@ -111,6 +113,7 @@ traceOf = \case
     DeploySettingsOf s -> rdTrace s
     RegisterSettingsOf s -> rgTrace s
     AdvanceSettingsOf s -> raTrace s
+    LiftSettingsOf s -> raTrace s
     FoldSettingsOf s -> rfTrace s
     ReturnSettingsOf s -> rnTrace s
     PublishSettingsOf s -> apTrace s

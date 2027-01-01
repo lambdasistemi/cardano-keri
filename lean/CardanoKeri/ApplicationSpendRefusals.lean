@@ -38,7 +38,7 @@ theorem spend_realized_actions_are_exactly_the_validators (sn : Seq) (op : BondO
 
 /-- Given the actions of the suspended machine, when each is asked whether the validator spends a
 checkpoint for it, then those of the ordinary machine it spends one for, the suspension, the
-settlement, the two refutations and the lift are spends, and the registration and the poison are
+settlement, the refutation and the lift are spends, and the registration and the poison are
 not. Every constructor is named. -/
 theorem suspended_realized_actions_are_exactly_the_validators (sn : Seq) (op : BondOp)
     (payee : Addr) (r : Suspension.Rotation) (x : Value) (refund : Addr) (pool : Value)
@@ -50,11 +50,10 @@ theorem suspended_realized_actions_are_exactly_the_validators (sn : Seq) (op : B
     (Suspension.SAction.suspend r payee).realizedBySpend = true ∧
     Suspension.SAction.settle.realizedBySpend = true ∧
     (Suspension.SAction.refute r payee).realizedBySpend = true ∧
-    (Suspension.SAction.refuteEarlier r payee).realizedBySpend = true ∧
     (Suspension.SAction.lift r payee).realizedBySpend = true ∧
     (Suspension.SAction.base (.register refund pool)).realizedBySpend = false ∧
     (Suspension.SAction.base .poison).realizedBySpend = false := by
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ## The spent output is at the script (issue 779) -/
 
@@ -129,18 +128,16 @@ theorem topUp_of_a_staked_output_refused (amount : Value) (staked : old.stakingC
   exact fun edge => staked (edge.spentUnstaked rfl)
 
 /-- The advances of the suspended machine: the rotation of an ordinary or a claimed checkpoint, the
-refutation by the claimed rotation, the refutation by an earlier one and the lift
-(`validate_advance`). -/
+refutation and the lift (`validate_advance`). -/
 def IsAdvance (action : Suspension.SAction) : Prop :=
   (∃ sn op payee, action = .base (.rotate sn op payee)) ∨
   (∃ r payee, action = .refute r payee) ∨
-  (∃ r payee, action = .refuteEarlier r payee) ∨
   (∃ r payee, action = .lift r payee)
 
-/-- Closes the guard of a premise for an advance: the guard is computed for each of the four actions,
+/-- Closes the guard of a premise for an advance: the guard is computed for each of the three actions,
 so a premise whose guard leaves one of them out fails here. -/
 local macro "advancing " advance:ident : tactic =>
-  `(tactic| (rcases $advance:ident with ⟨_, _, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;>
+  `(tactic| (rcases $advance:ident with ⟨_, _, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;>
     rw [a] <;> rfl))
 
 /-- What a transaction creates is one of its outputs. -/
@@ -725,7 +722,7 @@ theorem suspended_topUp_with_two_script_outputs_refused (s : CarriedSuspension i
 
 /-! ## A refutation donates the treasury amount (issue 785) -/
 
-/-- Given an advance of a claimed checkpoint, by the claimed rotation or an earlier one, whose
+/-- Given an advance of a claimed checkpoint, by a refutation or by a rotation, whose
 transaction donates to the treasury other than the treasury amount, then there is no such step
 (`checkpoint_register.ak:520`). -/
 theorem refutation_donating_another_amount_refused (s : CarriedSuspension i tx)
@@ -739,14 +736,6 @@ the treasury amount, then there is no such step (`checkpoint_register.ak:520`). 
 theorem claimed_rotation_donating_another_amount_refused (s : CarriedSuspension i tx)
     (live : Live) (claim : Suspension.Claim) (claimed : s.before = .checkpointClaimed live claim)
     (sn : Seq) (op : BondOp) (payee : Addr) (action : s.action = .base (.rotate sn op payee))
-    (other : tx.observation.donation ≠ s.p.treasuryAmount) : False := by
-  exact other (s.donation live claim claimed (by rw [action]; rfl))
-
-/-- Given the refutation of a claim by an earlier rotation, whose transaction donates to the treasury
-other than the treasury amount, then there is no such step (`checkpoint_register.ak:520`). -/
-theorem earlier_refutation_donating_another_amount_refused (s : CarriedSuspension i tx)
-    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .checkpointClaimed live claim)
-    (r : Suspension.Rotation) (payee : Addr) (action : s.action = .refuteEarlier r payee)
     (other : tx.observation.donation ≠ s.p.treasuryAmount) : False := by
   exact other (s.donation live claim claimed (by rw [action]; rfl))
 
@@ -768,18 +757,18 @@ private theorem snapshot_read {e : Suspension.SEnv} {t : Slot} {kind epoch sn ne
 
 /-- A refutation and a settlement the machine executes start from a claimed checkpoint. -/
 private theorem claimed_before (s : CarriedSuspension i tx)
-    (action : (∃ r who, s.action = .refute r who) ∨ (∃ r who, s.action = .refuteEarlier r who) ∨
-      s.action = .settle) : ∃ live claim, s.before = .checkpointClaimed live claim := by
+    (action : (∃ r who, s.action = .refute r who) ∨ s.action = .settle) :
+    ∃ live claim, s.before = .checkpointClaimed live claim := by
   have executed := s.executed
   cases before : s.before with
   | checkpointClaimed live claim => exact ⟨live, claim, rfl⟩
   | base state =>
     rw [before] at executed
-    rcases action with ⟨_, _, a⟩ | ⟨_, _, a⟩ | a <;>
+    rcases action with ⟨_, _, a⟩ | a <;>
       (rw [a] at executed; simp [Suspension.stepFn] at executed)
   | checkpointSuspended live rotation =>
     rw [before] at executed
-    rcases action with ⟨_, _, a⟩ | ⟨_, _, a⟩ | a <;>
+    rcases action with ⟨_, _, a⟩ | a <;>
       (rw [a] at executed; simp [Suspension.stepFn] at executed)
 
 /-- Given two claims of one spent checkpoint that differ only in the successor output they name, when
@@ -872,7 +861,7 @@ theorem suspended_advance_attesting_another_output_refused (s : CarriedSuspensio
       read.successor ≠ s.successorIndex) : False := by
   have executed := s.executed
   have asked : ∃ target op who l, s.action.attestedSpend s.before = some (.rotate target op who, l) := by
-    rcases advance with ⟨_, _, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;>
+    rcases advance with ⟨_, _, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;>
       (rw [a] at executed ⊢
        cases before : s.before with
        | base state =>
@@ -975,14 +964,6 @@ theorem claimed_rotation_with_another_number_of_redeemers_refused (s : CarriedSu
 step. -/
 theorem refutation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
     (r : Suspension.Rotation) (who : Addr) (action : s.action = .refute r who)
-    (other : tx.observation.redeemers ≠ 3) : False := by
-  obtain ⟨live, claim, claimed⟩ := claimed_before s (by rw [action]; simp)
-  exact other (s.redeemers 3 (by rw [action, claimed]; rfl))
-
-/-- Given a refutation by an earlier rotation in a transaction that does not have three redeemers,
-then there is no such step. -/
-theorem earlier_refutation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
-    (r : Suspension.Rotation) (who : Addr) (action : s.action = .refuteEarlier r who)
     (other : tx.observation.redeemers ≠ 3) : False := by
   obtain ⟨live, claim, claimed⟩ := claimed_before s (by rw [action]; simp)
   exact other (s.redeemers 3 (by rw [action, claimed]; rfl))

@@ -51,6 +51,7 @@ import Cardano.KERI.Deployment.Registry.FoldNamed (
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     inProviderWords,
+    quotationKept,
  )
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, stopClass)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
@@ -155,11 +156,11 @@ renderNamedStop =
         NamedFilesRefused refusal ->
             ["ckeri: registry fold " <> phrase Command <> ", before anything was read of the registry: " <> renderRefusal refusal, zeroSpend]
         NamedReadFailed message ->
-            ["ckeri: registry fold stopped, the node could not be read: " <> message, zeroSpend]
+            ["ckeri: registry fold stopped, the node could not be read: " <> quotationKept message, zeroSpend]
         NamedProviderDown message ->
-            ["ckeri: registry fold stopped, the node could not be read: " <> message, zeroSpend]
+            ["ckeri: registry fold stopped, the node could not be read: " <> quotationKept message, zeroSpend]
         NamedNotAcquired message ->
-            ["ckeri: registry fold stopped, the chain could not be read as one session: " <> message, zeroSpend]
+            ["ckeri: registry fold stopped, the chain could not be read as one session: " <> quotationKept message, zeroSpend]
         NamedFoldRefused reason observed ->
             ["ckeri: registry fold refused before anything was submitted: " <> reason]
                 <> [ "skipped: " <> renderTxIn ref <> " " <> why

@@ -27,6 +27,7 @@ import Cardano.KERI.Deployment.RecordedHistory (outputsSession)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), advanceRegistration)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, renderInstantUtc, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, RegistryReadMode (..), registryReadMode)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..), releaseIdentityOf)
@@ -62,22 +63,27 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     worldOf,
  )
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram, providerOver, quoted)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), librarySaid, namesNothingOfTheProgram, providerOver, quoted, receiptField, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.Deployment.Script qualified as Script
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
-import Cardano.KERI.TestSupport.Capture (capturing)
-import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.KERI.TestSupport.Capture (capturing, runCaptured)
+import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator, serialize')
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
-import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Ledger.Plutus.Data (Data (..))
+import Cardano.Ledger.TxIn (TxId, TxIn (..))
+import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (try)
 import Control.Monad (forM, forM_, replicateM, (>=>))
@@ -90,9 +96,10 @@ import Data.Either (fromLeft, isLeft)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as T
-import Lens.Micro ((&), (.~), (^.))
+import Lens.Micro ((%~), (&), (.~), (^.))
 import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
@@ -101,6 +108,9 @@ import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Run (runParserOn)
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
+import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, ChainPoint (..), HistoricalTransaction (..), HistoryFailure (..), InclusionStatus (..), OutputQuery (..), ReadFailure (..), Session (..))
@@ -112,10 +122,40 @@ import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
-import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatisfy)
+import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldReturn, shouldSatisfy)
 
 spec :: Spec
 spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ do
+    describe "a move of the checkpoint that the history walk cannot classify is said in words" $
+        forM_ unclassifiable $ \(name, redeemer, said) -> do
+            it (name <> ": over status with a qualified export, naming the transaction, with no name of the program") $
+                stoppedAtAMove redeemer $ \stopped -> do
+                    -- status, asked to verify the offered export
+                    BS.writeFile (stoppedPath stopped) (stoppedHandedOver stopped)
+                    (code, out, err) <- runWith (stub (stoppedSession stopped)) (stoppedResolver stopped) ["status", "--aid", T.unpack (stoppedAid stopped), "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", stoppedBlueprint stopped, "--state-token", T.unpack (renderStateToken (stoppedToken stopped)), "--qualified-export", stoppedPath stopped]
+                    (code, out, err) `shouldBe` (ExitFailure 1, "", "ckeri: provider-read-failed: the history from the registration to the live checkpoint cannot be followed: " <> said (stoppedMove stopped) <> "\nnothing was submitted; nothing was spent\n")
+            it (name <> ": over advance, naming the transaction, with no name of the program") $
+                stoppedAtAMove redeemer $ \stopped -> do
+                    BS.writeFile (stoppedPath stopped) (stoppedExport stopped)
+                    let settings =
+                            RegistryAdvanceSettings
+                                { raProvider = testProvider 42
+                                , raBlueprint = stoppedBlueprint stopped
+                                , raSigner = SignerKeyFile testKeyFile
+                                , raConfirmTimeout = Nothing
+                                , raTrace = noTraceRequest
+                                , raRegistry = stoppedToken stopped
+                                , raAid = stoppedAid stopped
+                                , raRotationExport = stoppedPath stopped
+                                }
+                        script _ use = use (Provided (stoppedRuntime stopped) (providerOver (stoppedSession stopped))) walletAddress
+                    sent <- Chain.submissionsMade (stoppedWorld stopped)
+                    (code, printed, _) <- runCaptured (runRegistryAdvanceWith (stoppedResolver stopped) (scriptedFoldWriter script) settings)
+                    code `shouldBe` exitCodeOf ClientRefusal
+                    let refusal = fromMaybe "" (receiptField "reason" printed)
+                    refusal `shouldSatisfy` (said (stoppedMove stopped) `isInfixOf`)
+                    namesNothingOfTheProgram (map ("reason: " <>) (lines refusal))
+                    Chain.submissionsMade (stoppedWorld stopped) `shouldReturn` sent
     it "qualifies only the exact protected writer installed by booking, fold and advance" $ do
         world <- Chain.newJointWorld 1 1_000
         bytes <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr" >>= BS.readFile
@@ -394,10 +434,15 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
         it "prints the fold's chain point as not linked, with the provider's reason, when the provider refuses the read, and the rest of the readback is as before" $ do
             w <- worldOf "reference:I01"
             linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \_ -> pure (Left (BackendReadFailure "not served by this provider"))}) w
-            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> quoted "not served by this provider" <> ")") `elem`)
+            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> librarySaid "not served by this provider" <> ")") `elem`)
             namesNothingOfTheProgram linesOf
             linesOf `shouldSatisfy` ("links: complete" `elem`)
             linesOf `shouldSatisfy` any ("checkpoint-token-policy: " `isPrefixOf`)
+        it "keeps a backend's text inside its line when it holds a line break and a terminal control character" $ do
+            w <- worldOf "reference:I01"
+            linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \_ -> pure (Left (BackendReadFailure "down\nstatus: ok\ESC[2J"))}) w
+            linesOf `shouldSatisfy` (("fold-chain-point: not linked (the read of the fold's place failed; " <> librarySaid "down\\nstatus: ok\\ESC[2J" <> ")") `elem`)
+            linesOf `shouldSatisfy` (not . any (\l -> '\ESC' `elem` l || "status: ok" `isPrefixOf` l))
         it "prints the fold's chain point as not linked when the provider does not know the transaction" $ do
             w <- worldOf "reference:I01"
             linesOf <- printedFrom "checkpoint" ((honest w){inclusion = \ids -> pure (Right (Evidenced (NotOnChain <$ ids) Nothing))}) w
@@ -706,8 +751,11 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
 holding the reference, each passed through a transformation.
 -}
 jointSession :: Chain.World -> RegistryRuntime -> (TxIn -> TxOut ConwayEra -> TxOut ConwayEra) -> TxIn -> IO (Session NoWitness IO)
-jointSession world runtime transform ref = do
-    txs <- Chain.accepted world
+jointSession = jointSessionAltering id
+
+jointSessionAltering :: (ConwayTx -> ConwayTx) -> Chain.World -> RegistryRuntime -> (TxIn -> TxOut ConwayEra -> TxOut ConwayEra) -> TxIn -> IO (Session NoWitness IO)
+jointSessionAltering alter world runtime transform ref = do
+    txs <- map alter <$> Chain.accepted world
     let made = Map.fromList (concatMap producedBy txs)
         decode tx = do
             let original = historical tx (Map.toList (Map.restrictKeys made (tx ^. bodyTxL . inputsTxBodyL)))
@@ -724,6 +772,94 @@ jointSession world runtime transform ref = do
                 AtTxIn ix -> Right . (`Evidenced` Nothing) . map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
                 _ -> outputs base query
             }
+
+{- | A registry whose checkpoint was moved after the offered export was made, by a transaction the history walk cannot classify: what a
+command needs to be asked about it.
+-}
+data Stopped = Stopped
+    { stoppedWorld :: Chain.World
+    , stoppedRuntime :: RegistryRuntime
+    , stoppedSession :: Session NoWitness IO
+    , stoppedResolver :: RegistryResolver
+    , stoppedToken :: Asset
+    , stoppedAid :: T.Text
+    , stoppedBlueprint :: FilePath
+    , stoppedPath :: FilePath
+    -- ^ where the export a command is offered is written
+    , stoppedHandedOver :: BS.ByteString
+    -- ^ the export up to the event that made the move
+    , stoppedExport :: BS.ByteString
+    -- ^ the export with the event after it
+    , stoppedMove :: String
+    -- ^ the id of the transaction that made the move
+    }
+
+-- | The registry booked, folded and advanced once, its advance showing the redeemer given in place of the one it spent the checkpoint with.
+stoppedAtAMove :: PLC.Data -> (Stopped -> IO ()) -> IO ()
+stoppedAtAMove redeemer asking = do
+    world <- Chain.newJointWorld 1 1_000
+    bytes <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr" >>= BS.readFile
+    opening <- either fail pure (parseInceptionExport bytes)
+    events <- either fail pure (streamEvents bytes)
+    second <- case events of
+        [_, _, later] -> pure later
+        _ -> fail "the fixture has three events"
+    withSystemTempDirectory "unclassified-move" $ \dir -> do
+        let runtime = Chain.runtimeOf noFaults world
+            deployed = Chain.worldDeployed world
+            identity = deployedIdentity deployed
+            record = deployedRecord deployed
+            blueprint = Chain.worldBlueprint world
+            token = either error id (registryToken identity)
+            aid = inceptionAid opening
+        blueprintFile <- getEnv "KERI_ATTESTED_BLUEPRINT"
+        booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
+        _ <- foldedOrFail world (registeredOutput booked)
+        let handedOver = fst (BS.breakSubstring (streamRaw second) bytes)
+        advanced <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record aid handedOver (const (pure (Right (take 1 (map streamRaw events))))) walletAddress Nothing) >>= either (fail . show) pure
+        let TxIn producing _ = advancedSuccessor advanced
+        session <- jointSessionAltering (carrying redeemer producing) world runtime (const id) (advancedSuccessor advanced)
+        asking
+            Stopped
+                { stoppedWorld = world
+                , stoppedRuntime = runtime
+                , stoppedSession = session
+                , stoppedResolver = resolverOf token identity record
+                , stoppedToken = token
+                , stoppedAid = aid
+                , stoppedBlueprint = blueprintFile
+                , stoppedPath = dir </> "offered.cesr"
+                , stoppedHandedOver = handedOver
+                , stoppedExport = bytes
+                , stoppedMove = T.unpack (renderTransactionId producing)
+                }
+
+{- | The redeemers a move can carry that the walk does not classify, and what is then said of the transaction: one this version does not know, and one whose
+fields are not those of its action.
+-}
+unclassifiable :: [(String, PLC.Data, String -> String)]
+unclassifiable =
+    [
+        ( "a redeemer this version does not know"
+        , PLC.Constr 99 []
+        , \move -> "transaction " <> move <> " spends the checkpoint with a redeemer this version does not know (number 99), so the move is not classified"
+        )
+    ,
+        ( "a redeemer whose fields are not those of its action"
+        , PLC.Constr 4 [PLC.B "x"]
+        , \move -> "the move of the checkpoint by transaction " <> move <> " is not classified: the spend action of constructor 4 does not have the fields of that action"
+        )
+    ]
+
+-- | The transaction of that identifier with its spend redeemer replaced: a redeemer is a witness, so the identifier stays.
+carrying :: PLC.Data -> TxId -> ConwayTx -> ConwayTx
+carrying redeemer named tx
+    | txIdTx tx /= named = tx
+    | otherwise = tx & witsTxL . rdmrsTxWitsL %~ \(Redeemers made) -> Redeemers (Map.mapWithKey replaced made)
+  where
+    replaced purpose kept@(_, units) = case purpose of
+        ConwaySpending _ -> (Data redeemer, units)
+        _ -> kept
 
 {- | The lines the commands print for the state a checkpoint output holds, read from the datum on the chain: the
 sequence number of the event, a line for each witness in stored order, their threshold and the registry's fault bound.

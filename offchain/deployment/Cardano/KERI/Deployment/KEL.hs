@@ -14,6 +14,7 @@ module Cardano.KERI.Deployment.KEL (
     parseRotationExport,
     RotationRefusal (..),
     renderRotationRefusal,
+    renderRotationRefusalOver,
     rotationOverWriter,
     jointRotationOverWriter,
     RotationSought (..),
@@ -457,11 +458,15 @@ data RotationRefusal
     deriving stock (Eq, Show)
 
 renderRotationRefusal :: RotationRefusal -> String
-renderRotationRefusal = \case
+renderRotationRefusal = renderRotationRefusalOver "live checkpoint"
+
+-- | What is said of a refused rotation over the checkpoint named: a lift's stands over a suspended one.
+renderRotationRefusalOver :: String -> RotationRefusal -> String
+renderRotationRefusalOver checkpoint = \case
     ExportUnreadable why -> "export-unreadable: " <> why
-    RotationOfAnotherIdentifier -> "rotation-of-other-identity: an event of the export is of another identifier than the live checkpoint's"
-    WriterUnreadable why -> "writer-unreadable: the signed bytes that wrote the live checkpoint are not events this reader reads: " <> why
-    WriterOfAnotherIdentifier -> "writer-of-other-identity: a rotation of the events that wrote the live checkpoint names another identifier than the checkpoint's"
+    RotationOfAnotherIdentifier -> "rotation-of-other-identity: an event of the export is of another identifier than the " <> checkpoint <> "'s"
+    WriterUnreadable why -> "writer-unreadable: the signed bytes that wrote the " <> checkpoint <> " are not events this reader reads: " <> why
+    WriterOfAnotherIdentifier -> "writer-of-other-identity: a rotation of the events that wrote the " <> checkpoint <> " names another identifier than the checkpoint's"
     AlreadyInstalled digest sn ->
         "already-installed: the rotation offered is the event of native sequence "
             <> show sn
@@ -469,14 +474,16 @@ renderRotationRefusal = \case
             <> B8.unpack (qb64Aid digest)
             <> ", which the chain already carries as a writer of the checkpoint"
     WriterDoesNotProject sn ->
-        "writer-does-not-project: the signed events that wrote the live checkpoint do not project to its epoch, native sequence "
+        "writer-does-not-project: the signed events that wrote the "
+            <> checkpoint
+            <> " do not project to its epoch, native sequence "
             <> show sn
             <> " and key state"
-    NoLaterRotation sn -> "no-later-rotation: the export holds no rotation later than the live checkpoint's native sequence " <> show sn
+    NoLaterRotation sn -> "no-later-rotation: the export holds no rotation later than the " <> checkpoint <> "'s native sequence " <> show sn
     SoughtRotationAbsent sn -> "rotation-absent: the export holds no rotation of native sequence " <> show sn <> " with the digest asked for"
-    RotationNotLater live signed -> "rotation-not-later: the rotation is of native sequence " <> show signed <> ", the live checkpoint's is " <> show live
+    RotationNotLater live signed -> "rotation-not-later: the rotation is of native sequence " <> show signed <> ", the " <> checkpoint <> "'s is " <> show live
     PriorQuorumUnsatisfied ->
-        "next-key-commitment: the keys that signed do not satisfy the live checkpoint's next-key threshold over its commitments"
+        "next-key-commitment: the keys that signed do not satisfy the " <> checkpoint <> "'s next-key threshold over its commitments"
     SignatureIndexOutsideKeys event code index keys ->
         event <> ": the " <> code <> " signature at current index " <> show index <> " is outside the " <> show keys <> " keys of the event"
     PriorNextIndexRefused sn current priorNext ->

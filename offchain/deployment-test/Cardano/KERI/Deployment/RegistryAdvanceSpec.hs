@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (
     aid,
     base,
     rotates,
+    interacts,
     judgedMove,
     attestedPolicyIds,
     moveTransaction,
@@ -69,8 +70,9 @@ import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), acceptedAt, accep
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), RegistryRuntime (..), SubmitError (..), ValidityEnd (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
+import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
@@ -79,6 +81,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryD
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
+import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn, walletOf)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
@@ -620,9 +623,32 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
             outcome <- advanceRegistration (runtimeOf noFaults world) (\_ -> pure ()) (requestOf world (Right (writtenBy [base])) (stream [base, rotates base 1 [0x20, 0x55] [0x20, 0x55] [0x30 .. 0x34]]))
             case outcome of
                 Left failure@(AdvanceRefused refusal) -> do
-                    renderAdvanceRefusal refusal `shouldSatisfy` isInfixOf (show planted)
+                    renderAdvanceRefusal refusal `shouldSatisfy` isInfixOf (renderTxIn planted)
                     renderAdvanceFailure failure `shouldSatisfy` elem "nothing was submitted; nothing was spent"
+                    namesNothingOfTheProgram (renderAdvanceFailure failure)
                 other -> expectationFailure ("a refusal was expected: " <> show other)
+        it "words a stopped advance for the provider, leaving the provider's own words as they were and no mark in the report" $ do
+            let theirs = "the node refused by the ledger"
+                report failure = unlines (renderAdvanceFailure (AdvanceTransaction failure))
+                unmarked shown = filter (`elem` ("\xE000\xE001" :: String)) shown `shouldBe` ""
+            report (NodeFailed theirs) `shouldSatisfy` isInfixOf ("the provider could not be read: node-failed: " <> theirs <> "\n")
+            report (EvaluationFailed theirs) `shouldSatisfy` isInfixOf ("the local evaluation refused the advance: " <> theirs <> "\n")
+            unmarked (report (NodeFailed theirs))
+            unmarked (report (EvaluationFailed theirs))
+        it "names every output it refuses over by its transaction and index, and says a deployment that disagrees in words" $ do
+            world <- attestedWorld
+            planted <- liveOfStream (stream [base]) >>= plantLive world
+            let refusals =
+                    [ CheckpointReferenceMissing planted
+                    , CheckpointNotLive planted
+                    , NoValidityWindow planted
+                    , WriterEvidenceMissing planted (WriterEvidenceAbsent "no bytes")
+                    , DeploymentRefused (ReferenceOutputsMissing [planted])
+                    ]
+                lined = concatMap (take 1 . renderAdvanceFailure . AdvanceRefused) refusals
+            -- every refusal is asked before any is judged, so one run shows each that is wrong
+            filter (not . isInfixOf (renderTxIn planted)) lined `shouldBe` []
+            namesNothingOfTheProgram lined
     describe "the signing domain of the model: positive counts, weighted rules spanning the keys, positions in the predecessor's order" $ do
         it "refuses a rotation under a next rule of zero: the declaration is admitted at registration, and signs nothing" $ do
             world <- attestedWorld

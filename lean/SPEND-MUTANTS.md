@@ -50,7 +50,7 @@ They refuse the honest transaction too.
 
 A row named `…-without-<action>`, the `realized-` rows apart, removes the check for that action and leaves it
 in place for the others, with one exception. `attestedIndex-without-rotation` edits the branch of the advance
-correspondence for a rotation, and a refutation, an earlier refutation and a lift of the suspended machine run
+correspondence for a rotation, and a refutation and a lift of the suspended machine run
 that same branch, so it removes the check from them too. The rows `attestedSpend-without-…` and
 `namedIndex-without-…` separate the actions of the suspended machine one by one. In the logged run, every
 theorem of either file of refusals that stops elaborating under one of these rows is stated for an action the
@@ -84,7 +84,6 @@ machines, add an action.
 | `scriptOutput-dropped` | none | `topUp_with_no_script_output_refused`, `topUp_with_two_script_outputs_refused` |
 | `suspended-spentDeployed-without-rotation` | none | `suspended_advance_of_an_output_off_the_script_refused` |
 | `suspended-spentDeployed-without-refutation` | none | `suspended_advance_of_an_output_off_the_script_refused` |
-| `suspended-spentDeployed-without-earlier-refutation` | none | `suspended_advance_of_an_output_off_the_script_refused` |
 | `suspended-spentDeployed-without-lift` | none | `suspended_advance_of_an_output_off_the_script_refused` |
 | `suspended-spentDeployed-without-freeze` | none | `suspended_freeze_of_an_output_off_the_script_refused` |
 | `suspended-spentDeployed-without-conviction` | none | `suspended_conviction_of_an_output_off_the_script_refused` |
@@ -93,7 +92,6 @@ machines, add an action.
 | `suspended-spentDeployed-without-topUp` | none | `suspended_topUp_of_an_output_off_the_script_refused` |
 | `suspended-spentUnstaked-without-rotation` | none | `suspended_advance_of_a_staked_output_refused` |
 | `suspended-spentUnstaked-without-refutation` | none | `suspended_advance_of_a_staked_output_refused` |
-| `suspended-spentUnstaked-without-earlier-refutation` | none | `suspended_advance_of_a_staked_output_refused` |
 | `suspended-spentUnstaked-without-lift` | none | `suspended_advance_of_a_staked_output_refused` |
 | `suspended-spentUnstaked-without-freeze` | none | `suspended_freeze_of_a_staked_output_refused` |
 | `suspended-spentUnstaked-without-conviction` | none | `suspended_conviction_of_a_staked_output_refused` |
@@ -107,7 +105,6 @@ machines, add an action.
 | `suspended-tokenNamed-without-topUp` | none | `realized_token_is_the_identifiers` |
 | `suspended-noMint-without-rotation` | none | `suspended_advance_minting_the_token_refused` |
 | `suspended-noMint-without-refutation` | none | `suspended_advance_minting_the_token_refused` |
-| `suspended-noMint-without-earlier-refutation` | none | `suspended_advance_minting_the_token_refused` |
 | `suspended-noMint-without-lift` | none | `suspended_advance_minting_the_token_refused` |
 | `suspended-noMint-without-freeze` | none | `suspended_freeze_minting_the_token_refused` |
 | `suspended-noMint-without-conviction` | none | `suspended_conviction_minting_the_token_refused` |
@@ -146,7 +143,6 @@ machines, add an action.
 | `suspended-realized-without-refute` | `suspended_refuteRealized` | `suspended_realized_actions_are_exactly_the_validators` |
 | `suspended-realized-without-settle` | `suspended_settleRealized` | `suspended_realized_actions_are_exactly_the_validators` |
 | `suspended-realized-without-lift` | `suspended_liftRealized` | `suspended_realized_actions_are_exactly_the_validators` |
-| `suspended-realized-without-refuteEarlier` | `suspended_refuteEarlierRealized` | `suspended_realized_actions_are_exactly_the_validators` |
 | `suspended-realized-with-register` | `suspended_registrationNotRealized` | `suspended_realized_actions_are_exactly_the_validators` |
 | `suspended-realized-with-poison` | `suspended_poisonNotRealized` | `suspended_realized_actions_are_exactly_the_validators` |
 | `suspended-deployment-any-of-the-script` | none | `realized_step_runs_under_its_deployment` |
@@ -155,16 +151,14 @@ machines, add an action.
 | `successor-split` | none | `suspension_successor_off_the_script_refused`, `settlement_successor_off_the_script_refused` |
 | `donation-without-rotation` | none | `claimed_rotation_donating_another_amount_refused`, `refutation_donating_another_amount_refused` |
 | `donation-without-refutation` | none | `refutation_donating_another_amount_refused` |
-| `donation-without-earlier-refutation` | none | `earlier_refutation_donating_another_amount_refused`, `refutation_donating_another_amount_refused` |
 | `scriptOutput-allows-another` | none | `topUp_sending_its_change_to_the_script_refused`, `topUp_with_two_script_outputs_refused` |
 | `redeemers-without-rotation` | none | `claimed_rotation_with_another_number_of_redeemers_refused` |
 | `redeemers-without-refutation` | none | `refutation_with_another_number_of_redeemers_refused` |
-| `redeemers-without-earlier-refutation` | none | `earlier_refutation_with_another_number_of_redeemers_refused` |
 | `redeemers-without-conviction` | none | `claimed_conviction_with_another_number_of_redeemers_refused` |
 | `redeemers-without-settlement` | none | `settlement_with_another_number_of_redeemers_refused` |
 | `redeemers-rotation-four` | none | `claimed_rotation_with_another_number_of_redeemers_refused` |
 | `redeemers-settlement-two` | none | `settlement_with_another_number_of_redeemers_refused` |
-| `redeemers-dropped` | none | `claimed_rotation_with_another_number_of_redeemers_refused`, `refutation_with_another_number_of_redeemers_refused`, `earlier_refutation_with_another_number_of_redeemers_refused`, `claimed_conviction_with_another_number_of_redeemers_refused`, `settlement_with_another_number_of_redeemers_refused` |
+| `redeemers-dropped` | none | `claimed_rotation_with_another_number_of_redeemers_refused`, `refutation_with_another_number_of_redeemers_refused`, `claimed_conviction_with_another_number_of_redeemers_refused`, `settlement_with_another_number_of_redeemers_refused` |
 | `attestedIndex-dropped` | none | `rotation_attesting_another_output_refused`, `freeze_attesting_another_output_refused`, `rotation_naming_no_output_refused`, `freeze_naming_no_output_refused`, `suspended_advance_attesting_another_output_refused`, `suspended_freeze_attesting_another_output_refused` |
 | `attestedIndex-without-rotation` | none | `rotation_attesting_another_output_refused`, `rotation_naming_no_output_refused`, `suspended_advance_attesting_another_output_refused` |
 | `attestedIndex-without-freeze` | none | `freeze_attesting_another_output_refused`, `freeze_naming_no_output_refused`, `suspended_freeze_attesting_another_output_refused` |
@@ -175,12 +169,10 @@ machines, add an action.
 | `attestedSpend-without-claimed-rotation` | none | `suspended_advance_attesting_another_output_refused` |
 | `attestedSpend-without-freeze` | none | `suspended_freeze_attesting_another_output_refused` |
 | `attestedSpend-without-refutation` | none | `suspended_advance_attesting_another_output_refused` |
-| `attestedSpend-without-earlier-refutation` | none | `suspended_advance_attesting_another_output_refused` |
 | `attestedSpend-without-lift` | none | `suspended_advance_attesting_another_output_refused` |
 | `namedIndex-without-rotation` | none | `suspended_advance_naming_no_output_refused` |
 | `namedIndex-without-freeze` | none | `suspended_freeze_naming_no_output_refused` |
 | `namedIndex-without-refutation` | none | `suspended_advance_naming_no_output_refused` |
-| `namedIndex-without-earlier-refutation` | none | `suspended_advance_naming_no_output_refused` |
 | `namedIndex-without-lift` | none | `suspended_advance_naming_no_output_refused` |
 
 ## What the ledger does not establish

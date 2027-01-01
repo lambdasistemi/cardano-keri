@@ -19,11 +19,20 @@ private def history : Checkpoint.EventHistory := .rotation inception context.acc
 
 private def tip : CheckpointConviction.Tip :=
   ⟨1, 1, 1, ⟨[[1]], .count 1, [[4]], .count 1, [[10]], 1⟩,
-    history.datum.previous, history.datum.writer⟩
+    history.datum.previous, history.datum.writer, .abandoned⟩
 
 #guard history.authenticated 1
 #guard Checkpoint.KeyReads.symbolic.matches 1 history tip
 #guard tip.previous == some context.prior
+
+/-- The pinned rows are read by the contract's generated tests, and the contract reads no registry's
+rule before #573, so the tip is printed without it. Every tip here is of a registry without a bound. -/
+local instance : Lean.ToJson CheckpointConviction.Tip := ⟨fun t =>
+  Lean.Json.mkObj [("aid", Lean.toJson t.aid), ("epoch", Lean.toJson t.epoch), ("sn", Lean.toJson t.sn),
+    ("keys", Lean.toJson t.keys), ("previous", Lean.toJson t.previous), ("writer", Lean.toJson t.writer)]⟩
+
+local instance : Lean.ToJson CheckpointConviction.Comparison := ⟨fun c =>
+  Lean.Json.mkObj [("tip", Lean.toJson c.tip), ("rival", Lean.toJson c.rival)]⟩
 
 structure Row where
   name : String
@@ -46,7 +55,7 @@ private def spellingPair : Row :=
   let rival := { writer with eventDigest := "ENiwhkiNeSIlsqNAI20c30qnsXJL6khCBtKAY5iL68-z" }
   let previous : Predecessor := ⟨1, 0, false, [1,2], .count 2, []⟩
   let spent : CheckpointConviction.Tip :=
-    ⟨1, 1, 1, ⟨[[1],[2]], rule, [[1],[2]], .count 2, [], 0⟩, some previous, writer⟩
+    ⟨1, 1, 1, ⟨[[1],[2]], rule, [[1],[2]], .count 2, [], 0⟩, some previous, writer, .abandoned⟩
   ⟨"signed-weight-1-versus-1/1", ⟨spent, signed rival [1,2] []⟩, some true, true⟩
 
 def rows : List Row :=

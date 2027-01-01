@@ -1,8 +1,10 @@
 # id	find	replacement	theorem	probes
 chain-check-reads-follows	decide (l.sn < r.sn) &&	decide (l.sn < r.sn) && e.follows l.epoch l.sn r &&	chain_side_admits_the_reused_claim	chainCheck
-upper-bound-dropped	decide (r.sn < c.rotation.sn) &&	true &&	guard_upper_bound	upperBound
-upper-bound-not-strict	r.sn < c.rotation.sn) &&	r.sn ≤ c.rotation.sn) &&	guard_upper_bound	upperBound
-commitment-dropped	r.sn < c.rotation.sn) && e.opensNext l.epoch l.sn r &&	r.sn < c.rotation.sn) &&	guard_commitment	commitment
+claimed-number-only	guard (e.opensNext l.epoch l.sn r &&	guard (r.sn == c.rotation.sn && e.opensNext l.epoch l.sn r &&	forged_claim_ends_live	forgedFork
+lower-or-equal	guard (e.opensNext l.epoch l.sn r &&	guard (decide (r.sn ≤ c.rotation.sn) && e.opensNext l.epoch l.sn r &&	forged_claim_ends_live	forgedFork
+strictly-lower	guard (e.opensNext l.epoch l.sn r &&	guard (decide (r.sn < c.rotation.sn) && e.opensNext l.epoch l.sn r &&	forged_claim_ends_live	forgedSibling,forgedFork
+lift-by-any-confirmed	r == settled && e.names l r	e.opensNext l.epoch l.sn r && e.signed r && e.names l r	old_key_cannot_revive_a_suspended_checkpoint	oldKey,notLifted
+commitment-dropped	guard (e.opensNext l.epoch l.sn r && 	guard (	guard_commitment	commitment
 signature-dropped	e.signed r && e.names l r)	e.names l r)	guard_signature	signature
 digest-dropped	e.signed r && e.names l r)	e.signed r)	guard_digest	digest
 receipt-time-dropped	(e.snapshot t) (.rotate target	e.env (.rotate target	guard_receipt_time	receiptTime
@@ -10,4 +12,7 @@ refuter-not-paid	some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	s
 treasury-not-paid	p.treasuryAmount⟩, .base s)	0⟩, .base s)	guard_payment	payment
 whole-stake-paid	some (payee, c.stake - p.treasuryAmount)	some (payee, c.stake)	guard_payment	payment
 claim-survives	p.treasuryAmount⟩, .base s)	p.treasuryAmount⟩, .checkpointClaimed l c)	guard_payment	payment
-suspended-refutable	  | _, _ => none	  | .refuteEarlier r who, .checkpointSuspended l s => refuteEarlier p e t l ⟨who, s, 0, p.stake⟩ r who\n  | _, _ => none	settled_reused_claim_is_not_lifted_by_r1	suspendedRefused
+suspended-refutable	  | _, _ => none	  | .refute r who, .checkpointSuspended l s => refute p e t l ⟨who, s, 0, p.stake⟩ r who\n  | _, _ => none	settled_reused_claim_is_not_lifted_by_r1	suspendedRefused
+claimed-event-only	guard (e.opensNext l.epoch l.sn r &&	guard (r == c.rotation && e.opensNext l.epoch l.sn r &&	forged_claim_ends_live	forgedSibling,forgedFork,reusedRefuted
+advance-lower-or-equal	checkpointClaimed l c => refutation p e t l c target op who	checkpointClaimed l c => if target ≤ c.rotation.sn then refutation p e t l c target op who else none	forged_claim_ends_live	forgedAdvance
+lift-by-lower-or-equal	r == settled && e.names l r	decide (r.sn ≤ settled.sn) && e.opensNext l.epoch l.sn r && e.signed r && e.names l r	old_key_cannot_revive_a_suspended_checkpoint	oldKey

@@ -1,8 +1,8 @@
 # Case C — KYC-Gated Security Tokens
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../../what-it-does.md) says what exists today.
 
 Transfers only between identified holders: the tokenized-securities case,
 where transfer restriction is a legal requirement of the asset class, not a

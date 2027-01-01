@@ -20,11 +20,12 @@ import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Common qualified as Common
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), readRegistryLine, registrySettingsOf)
 import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..), runRegistryUse)
 import Cardano.KERI.Deployment.Registry.Deploy
-import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Files (FilesError (..), decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand)
 import Cardano.KERI.Deployment.RegistryDeploySpec (
@@ -41,7 +42,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, settleByScript, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram, receiptField, receiptList, scriptedDeployWriter, settleByScript, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releaseMinimumAda, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
@@ -65,7 +66,7 @@ import Data.Either (rights)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromJust, listToMaybe)
+import Data.Maybe (fromJust, fromMaybe, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
@@ -279,6 +280,47 @@ spec = describe "#351 ckeri registry deploy" $ do
                 fileRecord `shouldBe` bothRecord
                 inlineIdentity `shouldBe` bothIdentity
                 listDirectory work `shouldReturn` ["singular.json"]
+        describe "says in words that a destination is refused, before it asks the node anything" $ do
+            let refusedIn scratch options said = do
+                    blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                    chainRef <- newIORef (newChain walletOutputs)
+                    settings <- settingsFromLine blueprintPath options
+                    let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
+                    (outcome, out) <- capturing stdout (try (withCurrentDirectory scratch (runRegistryDeployWith (scriptedDeployWriter opener) settings)))
+                    outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
+                    -- the receipt is JSON: the guard reads what it says under its reason
+                    let reason = fromMaybe "" (receiptField "reason" out)
+                    reason `shouldSatisfy` (said `isInfixOf`)
+                    namesNothingOfTheProgram (map ("reason: " <>) (lines reason))
+                    chain <- readIORef chainRef
+                    chainCalls chain `shouldBe` 0
+            it "one destination given for both files" $
+                withSystemTempDirectory "registry-command" $ \scratch -> do
+                    let both = scratch </> "one.json"
+                    refusedIn scratch ["--release-identity-out", both, "--reference-record-out", both] ("files: " <> both <> " is given both as the release identity file and as the reference record file; give two different paths")
+            -- a file name may hold a line break: the reason stays one line and says so
+            it "one destination given for both files, its name holding a line break" $
+                withSystemTempDirectory "registry-command" $ \scratch -> do
+                    let both = scratch </> "one\nstatus: ok.json"
+                    refusedIn scratch ["--release-identity-out", both, "--reference-record-out", both] ("files: " <> scratch </> "one\\nstatus: ok.json" <> " is given both as the release identity file and as the reference record file; give two different paths")
+            it "a destination that is a folder, its name holding a line break" $
+                withSystemTempDirectory "registry-command" $ \scratch -> do
+                    let folder = scratch </> "fol\nder"
+                    createDirectory folder
+                    refusedIn scratch ["--release-identity-out", folder, "--reference-record-out", scratch </> "record.json"] ("files: " <> scratch </> "fol\\nder" <> " is not a file, so nothing can be written there")
+            it "a destination that is a folder" $
+                withSystemTempDirectory "registry-command" $ \scratch -> do
+                    let folder = scratch </> "folder"
+                    createDirectory folder
+                    refusedIn scratch ["--release-identity-out", folder] ("files: " <> folder <> " is not a file, so nothing can be written there")
+        it "keeps a file name holding a line break on the line of every refusal that names it" $ do
+            let path = "one\nstatus: ok\ESC[2J"
+                failures = [FileExists path, DirectoryNotWritable path, NotAFile path, SameDestination path, FileIo path ("openFile: " <> path)]
+            forM_ [renderFilesError, Common.renderFilesError] $ \worded ->
+                forM_ failures $ \failure -> do
+                    let said = worded failure
+                    said `shouldSatisfy` ("one\\nstatus: ok\\ESC[2J" `isInfixOf`)
+                    filter (`elem` ("\n\ESC\xE000\xE001" :: String)) said `shouldBe` ""
         it "refuses a file that is asked for and already there, naming it, before it asks the node anything" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \scratch -> do
@@ -1504,7 +1546,7 @@ commandsReadingSettings =
     [(line, True) | line <- [["status"], ["checkpoint"]] <> [["registry", verb] | verb <- registryVerbs] <> [["attestation", verb] | verb <- ["publish", "mint", "read", "burn"]]]
         <> [(line, False) | line <- ["wallet"] : [["wallet", verb] | verb <- ["seal", "sign-tx", "bundle", "create", "address", "local-overlay", "sign", "submit", "send", "balance"]]]
   where
-    registryVerbs = ["deploy", "register", "advance", "fold", "return", "overlay", "rules-package", "use"]
+    registryVerbs = ["deploy", "register", "advance", "lift", "fold", "return", "overlay", "rules-package", "use"]
 
 -- | Where a settings file's name comes from: the line, the variable, or a link that leads to it.
 data NamePlace = ByFlag | ByVariable | ByLink | ByLinkFromVariable | ByDefaultLink | ByTwoLinks

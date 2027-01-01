@@ -12,6 +12,7 @@ import Cardano.KERI.Deployment.RegistrationTraitsSpec qualified as RegistrationT
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec qualified as RegistryAdvanceClaimSpec
 import Cardano.KERI.Deployment.RegistryAdvanceEnoughSpec qualified as RegistryAdvanceEnoughSpec
 import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec qualified as RegistryAdvanceEvaluationSpec
+import Cardano.KERI.Deployment.RegistryAdvanceNoticeSpec qualified as RegistryAdvanceNoticeSpec
 import Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec qualified as RegistryAdvanceSelectionSpec
 import Cardano.KERI.Deployment.RegistryAdvanceSpec qualified as RegistryAdvanceSpec
 import Cardano.KERI.Deployment.RegistryApplicationSpec qualified as RegistryApplicationSpec
@@ -45,6 +46,7 @@ import Cardano.KERI.Deployment.RegistryGoldenReceiptSpec qualified as RegistryGo
 import Cardano.KERI.Deployment.RegistryLedgerCommandSpec qualified as RegistryLedgerCommandSpec
 import Cardano.KERI.Deployment.RegistryLedgerRefusalSpec qualified as RegistryLedgerRefusalSpec
 import Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec qualified as RegistryLegacyRecordCommandSpec
+import Cardano.KERI.Deployment.RegistryLiftCommandSpec qualified as RegistryLiftCommandSpec
 import Cardano.KERI.Deployment.RegistryLiftSpec qualified as RegistryLiftSpec
 import Cardano.KERI.Deployment.RegistryOneOutputSpec qualified as RegistryOneOutputSpec
 import Cardano.KERI.Deployment.RegistryOverlayCommandSpec qualified as RegistryOverlayCommandSpec
@@ -116,6 +118,7 @@ suite = hspec $ do
     RegistryAdvanceEvaluationSpec.spec
     RegistrySuspensionEvaluationSpec.spec
     RegistryAdvanceClaimSpec.spec
+    RegistryAdvanceNoticeSpec.spec
     RegistryAdvanceSelectionSpec.spec
     RegistryFoldDiscoverySpec.spec
     RegistryAdvanceEnoughSpec.spec
@@ -123,6 +126,7 @@ suite = hspec $ do
     RegistryLiftSpec.spec
     RegistryClaimSpec.spec
     RegistrySettleSpec.spec
+    RegistryLiftCommandSpec.spec
     RegistryAdvanceSpec.spec
     RegistryAdvanceSpec.boundSpec
     GleifRootSpec.spec

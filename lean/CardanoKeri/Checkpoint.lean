@@ -751,12 +751,14 @@ def Sys.rotationHistory (s : Sys) (env : Env) (aid : AID) (sn : Seq) : Option Ev
   | _, _ => none
 
 /-- The conviction mint reads the carried commitments from the actual live
-input. It never consults the historical writer log to grade the rival. -/
+input, and the registry's own rule. It never consults the historical writer log
+to grade the rival. -/
 def Sys.comparisonMatchesWriter (s : Sys) (env : Env) (aid : AID) : Bool :=
   match s.writerData aid, s.states aid with
   | some datum, .checkpointLive live =>
     ((env.comparison live.epoch live.sn).map (fun comparison =>
-      env.keyReads.matchesDatum aid live.epoch datum comparison.tip)).getD false
+      decide (comparison.tip.profile = s.witnessProfile) &&
+        env.keyReads.matchesDatum aid live.epoch datum comparison.tip)).getD false
   | _, _ => false
 
 def Sys.localWriter (s : Sys) (env : Env) (aid : AID) : Action → Option (Option EventHistory)
@@ -928,7 +930,7 @@ A duplicity conviction submitted while a claim is open is the ordinary
 conviction of the same live checkpoint, and it also returns the claim's stake
 to the suspender and ends the claim. A claim cannot shield duplicity.
 
-A refuted claim, by an explicit refutation or by an advance past its rotation,
+A refuted claim, by an explicit refutation or by an ordinary advance,
 donates `treasuryAmount` of the stake to the registry's treasury and pays the
 refuter the rest, so no value is lost to rounding. The amount is fixed when the
 checkpoint is created and is not decided here. Its only hypotheses are
@@ -959,11 +961,12 @@ The suspender supplies a later rotation, its signatures and the opening stake
 in the claim transaction. The claim is checked as a deployed script can check
 it: the rotation is later than the tip, its keys open the installed next
 commitment and it is signed. Nothing checks that no establishment event lies
-between the tip and the claimed rotation. While the claim is open, a jointly
-confirmed rotation strictly between the tip and the claimed one, opening the
-same next commitment and signed, refutes it too. So when next keys are reused,
-the earlier receipted rotation refutes a claim on the later one until that
-claim settles; after it settles, it does not.
+between the tip and the claimed rotation. While the claim is open, the
+checkpoint accepts every rotation that it would accept with no claim, whatever
+its sequence number, and that rotation refutes the claim. So a claim on a
+forged rotation is answered by the rotation the witnesses did confirm, at a
+lower number, the same one or a higher one. Once a claim has settled, only the
+claimed rotation lifts the suspension.
 A rotation identity includes its event digest, even at equal sn.
 The refuter, advancing party or lifter supplies receipts over those bytes to
 the advance mint in their own spend. Its joint policy checks both rosters
@@ -976,7 +979,7 @@ change the history. Availability of a receipt is distinct from submission.
 No claim about inclusion, network access, economic deterrence, serialization,
 terminal key in a registry, consumer token selection or deployed scripts is made.
 One Freshness advance may correspond to several local rotations. Its first
-rotation must clear the claim. See docs/design/checkpoint-freshness.md.
+rotation clears the claim. See docs/design/checkpoint-freshness.md.
 -/
 namespace CardanoKeri.Checkpoint.Suspension
 open Checkpoint
@@ -1015,7 +1018,6 @@ inductive SAction where
   | refute (rotation : Rotation) (payee : Addr)
   | settle
   | lift (rotation : Rotation) (payee : Addr)
-  | refuteEarlier (rotation : Rotation) (payee : Addr)
   deriving Repr
 
 structure SFlow where
@@ -1112,22 +1114,13 @@ def refutation (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
   let (f, s) ← Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.checkpointLive l)
   return (⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩, .base s)
 
-/-- The first rotation of an advance must itself refute the claim (R12).
-An explicit refutation uses keep, so it needs no deposit intent. -/
-def advance (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
-    (target : Seq) (op : BondOp) (payee : Addr) : Option (SFlow × SState) := do
-  guard (target == c.rotation.sn && e.names l c.rotation)
-  refutation p e t l c target op payee
-
-/-- A rotation strictly earlier than the claimed one, jointly confirmed, signed
-and opening the committed next keys, refutes the claim. That it is later than
-the tip is the guard of the ordinary advance. A rotation at the claimed
-sequence number is a sibling of the claimed event, not an earlier one: two
-siblings are a duplicity question for the conviction path. It uses keep, so it
-needs no deposit intent. -/
-def refuteEarlier (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
+/-- A jointly confirmed rotation that is signed and opens the committed next
+keys refutes the claim, whatever its sequence number. That it is later than the
+tip is the guard of the ordinary advance. It uses keep, so it needs no deposit
+intent. -/
+def refute (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
     (r : Rotation) (payee : Addr) : Option (SFlow × SState) := do
-  guard (decide (r.sn < c.rotation.sn) && e.opensNext l.epoch l.sn r && e.signed r && e.names l r)
+  guard (e.opensNext l.epoch l.sn r && e.signed r && e.names l r)
   refutation p e t l c r.sn .keep payee
 
 /-- Top-up and poison change neither the tip nor the claim. -/
@@ -1146,10 +1139,8 @@ def stepFn (p : SParams) (e : SEnv) (a : SAction) (t : Slot) (s : SState) :
       if !l.frozen && e.committedRotation l r then
         some ({ stakeIn := p.stake }, .checkpointClaimed l ⟨who, r, t, p.stake⟩)
       else none
-  | .base (.rotate target op who), .checkpointClaimed l c => advance p e t l c target op who
-  | .refute r who, .checkpointClaimed l c =>
-      if r = c.rotation then advance p e t l c r.sn .keep who else none
-  | .refuteEarlier r who, .checkpointClaimed l c => refuteEarlier p e t l c r who
+  | .base (.rotate target op who), .checkpointClaimed l c => refutation p e t l c target op who
+  | .refute r who, .checkpointClaimed l c => refute p e t l c r who
   | .settle, .checkpointClaimed l c =>
       if c.openedAt + p.window ≤ t then
         some ({ base := { hunter := some { addr := c.suspender, b := p.base.B } },

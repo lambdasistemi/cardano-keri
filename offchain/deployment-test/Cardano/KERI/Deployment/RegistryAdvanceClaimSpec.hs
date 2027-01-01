@@ -16,11 +16,42 @@ for the claimed one, is seen. The rotations reveal the same keys again, so each 
 commitment. This shows the command's entry point over a recorded session, not the packaged binary and not a run on a
 chain.
 -}
-module Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (spec) where
+module Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (
+    spec,
+    Claimed (..),
+    State (..),
+    Prepared (..),
+    Run (..),
+    Ran (..),
+    Moved (..),
+    Command,
+    claimant,
+    claimedFirst,
+    claimedSecond,
+    first',
+    second',
+    sibling,
+    afterSibling,
+    prepare,
+    prepareFor,
+    plainly,
+    ranWith,
+    evaluationRefusing,
+    confirmationLost,
+    drained,
+    advanceCommand,
+    liftCommand,
+    movedBy,
+    refusedUnbuilt,
+    refusedByTheEvaluation,
+    signerAsked,
+    termsOf,
+) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), blake2b_256)
+import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Suspension (
     RecordedDatum (..),
     RecordedRotation (..),
@@ -32,18 +63,21 @@ import Cardano.KERI.AID.Release (ClaimTerms (..), ReleaseIdentity (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (RotationExport (..), parseInceptionExport)
 import Cardano.KERI.Deployment.KelFixtures
-import Cardano.KERI.Deployment.LedgerEvaluation (Answers, Purpose (..), acceptedAt, accepts, refusedAt)
+import Cardano.KERI.Deployment.LedgerEvaluation (Answers, accepts)
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
-import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), RegistryRuntime (..), loadDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), RegistryRuntime (..), ValidityEnd (..), loadDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter, renderTxIn)
+import Cardano.KERI.Deployment.Registry.Command.Lift (runRegistryLiftWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
     AttestedReferences (..),
     CheckpointMove (..),
+    advanceAttested,
     settleAttested,
     suspendAttested,
  )
@@ -53,28 +87,30 @@ import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), providerOver, scriptedFoldWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolverWith, worldToken)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
+import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
 import Cardano.Ledger.Api.Scripts.Data (Datum (NoDatum))
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
-import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, outputsTxBodyL, treasuryDonationTxBodyL)
+import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL, treasuryDonationTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL)
 import Cardano.Ledger.BaseTypes (Network (Testnet), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (KeyHash (..))
-import Cardano.Ledger.Mary.Value (MultiAsset (..), PolicyID (..))
+import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Cardano.Node.Client.Submitter qualified as Submitter
-import Control.Monad (foldM)
+import Control.Exception (throwIO)
+import Control.Monad (foldM, forM_)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
@@ -82,20 +118,22 @@ import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
-import Lens.Micro ((^.))
+import Lens.Micro ((&), (.~), (^.))
 import Numeric.Natural (Natural)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.Evidence (NoWitness)
-import Singular.Registry.LedgerProvider (LedgerProvider (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), LedgerProvider (..), ReadFailure (..))
 import Singular.State.Assemble (inlineDatumOf)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
+import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -127,7 +165,7 @@ claimedFirst, claimedSecond :: Claimed
 claimedFirst = Claimed [] first'
 claimedSecond = Claimed [first'] second'
 
-data State = UnderClaim | Suspended
+data State = Unclaimed | UnderClaim | Suspended
 
 data Prepared = Prepared
     { preparedWorld :: World
@@ -137,7 +175,11 @@ data Prepared = Prepared
     , preparedLiveCoin :: Integer
     -- ^ what that checkpoint held
     , preparedSpent :: (TxIn, Integer)
-    -- ^ the claimed or suspended checkpoint the command finds, and what it holds
+    -- ^ the checkpoint the command finds, and what it holds
+    , preparedNamed :: CheckpointDatumV2
+    -- ^ the facts an advance from the fold's checkpoint to the claimed rotation writes
+    , preparedReferences :: AttestedReferences
+    -- ^ the reference scripts and records a move of the checkpoint reads
     }
 
 claimant :: Addr
@@ -152,7 +194,11 @@ instantOf :: Integer -> Integer
 instantOf slot = (1_700_000_000 + slot - 1_000) * 1_000
 
 prepare :: State -> Claimed -> IO Prepared
-prepare state (Claimed between named) = do
+prepare = prepareFor claimant
+
+-- | The same registry, the claim naming the address given.
+prepareFor :: Addr -> State -> Claimed -> IO Prepared
+prepareFor suspender state (Claimed between named) = do
     world <- newJointWorld 1 1_000
     let runtime = runtimeOf noFaults world
         deployed = worldDeployed world
@@ -188,7 +234,7 @@ prepare state (Claimed between named) = do
         terms = registryCheckpointTerms (deploymentTerms deployment)
         claim =
             SuspensionClaim
-                { scSuspender = serialiseAddr claimant
+                { scSuspender = serialiseAddr suspender
                 , scSn = lvSn successor
                 , scDigest = blake2b_256 (aeEventBytes (rotationEvidence export))
                 , scOpenedAt = instantOf claimTo
@@ -199,23 +245,22 @@ prepare state (Claimed between named) = do
                 { moveSpent = (liveRef, liveOut)
                 , moveSuccessor = recordedDatumToData (CheckpointClaimedDatum live claim)
                 }
-    payer <- walletPayer world
-    (suspendTx, _) <-
-        built $
-            suspendAttested
-                params
-                deployment
-                references
-                payer
-                suspendMove
-                (recordedDatumToData (NoRecordDatum (oneEpochAfter live successor)))
-                (SlotNo (fromInteger claimFrom), SlotNo (fromInteger claimTo))
-                Map.empty
-    land world suspendTx
-    let claimedRef = TxIn (txIdTx suspendTx) (TxIx 0)
-    spentRef' <- case state of
-        UnderClaim -> pure claimedRef
-        Suspended -> do
+    let claimIt = do
+            payer <- walletPayer world
+            (suspendTx, _) <-
+                built $
+                    suspendAttested
+                        params
+                        deployment
+                        references
+                        payer
+                        suspendMove
+                        (recordedDatumToData (NoRecordDatum (oneEpochAfter live successor)))
+                        (SlotNo (fromInteger claimFrom), SlotNo (fromInteger claimTo))
+                        Map.empty
+            land world suspendTx
+            pure (TxIn (txIdTx suspendTx) (TxIx 0))
+        settleIt claimedRef = do
             claimedOut <- outputAt world claimedRef
             settler <- walletPayer world
             let settleFrom = claimTo + claimWindowMilliseconds (termsClaim terms) `div` 1_000
@@ -227,10 +272,14 @@ prepare state (Claimed between named) = do
             (settleTx, _) <- built (settleAttested params deployment references settler settleMove (SlotNo (fromInteger settleFrom)) Nothing Map.empty)
             land world settleTx
             pure (TxIn (txIdTx settleTx) (TxIx 0))
+    spentRef' <- case state of
+        Unclaimed -> pure liveRef
+        UnderClaim -> claimIt
+        Suspended -> claimIt >>= settleIt
     spentOut <- outputAt world spentRef'
     let Coin liveCoin = liveOut ^. coinTxOutL
         Coin spentCoin = spentOut ^. coinTxOutL
-    pure (Prepared world deployment live liveCoin (spentRef', spentCoin))
+    pure (Prepared world deployment live liveCoin (spentRef', spentCoin) (oneEpochAfter live successor) references)
 
 -- | The second facts, at the epoch one advance of the first would write.
 oneEpochAfter :: CheckpointDatumV2 -> CheckpointDatumV2 -> CheckpointDatumV2
@@ -247,6 +296,70 @@ outputAt :: World -> TxIn -> IO (TxOut ConwayEra)
 outputAt world ref = do
     chain <- readIORef (worldChain world)
     maybe (fail ("the chain holds no " <> show ref)) pure (Map.lookup ref (chainOutputs chain))
+
+{- | Whether the checkpoint's spend, the fact policy and the change policy refuse the advance the builder makes of the
+next rotation of the export over the checkpoint found: what the scripts say of a move the command does not build.
+-}
+refusingScripts :: Prepared -> [Made] -> IO (Bool, Bool, Bool)
+refusingScripts prepared log' = do
+    let world = preparedWorld prepared
+        deployment = preparedDeployment prepared
+        bound = riMaxEquivocators (deployedIdentity (worldDeployed world))
+        ref = fst (preparedSpent prepared)
+    out <- outputAt world ref
+    (move, _) <- either (fail . show) pure (planAdvanceFor bound (stream (base : log')) [madeEvent base] walletAddress (ref, out))
+    params <- Evaluation.parameters
+    payer <- walletPayer world
+    (tx, _) <- built (advanceAttested params deployment (preparedReferences prepared) payer move Keep Map.empty)
+    utxo <- chainOutputs <$> readIORef (worldChain world)
+    let answers = Evaluation.evaluated params utxo tx
+        verdict purpose
+            | Evaluation.refusedAt tx answers purpose = pure True
+            | Evaluation.acceptedAt tx answers purpose = pure False
+            | otherwise = fail "a script was not run"
+    policies <- maybe (fail "the deployment has no attestation policies") pure (deploymentPolicies deployment)
+    let policy = Evaluation.Minting . PolicyID . artifactScriptHash
+    Map.size answers `shouldBe` 3
+    (,,)
+        <$> verdict (Evaluation.SpendingOf ref)
+        <*> verdict (policy (attestationFact policies))
+        <*> verdict (policy (attestationChange policies))
+
+-- | A history that holds none of the transactions the chain accepted.
+silent :: World -> LedgerProvider NoWitness IO
+silent world =
+    LedgerProvider
+        { acquire = \binding use -> do
+            chain <- readIORef (worldChain world)
+            session <- sessionOf (runtimeOf noFaults world) chain []
+            acquire (providerOver session) binding use
+        , submitTx = \_ _ -> fail "a transaction was submitted through the provider"
+        }
+
+-- | A history whose provider cannot be read.
+unreadable :: World -> LedgerProvider NoWitness IO
+unreadable _ =
+    LedgerProvider
+        { acquire = \_ _ -> pure (Left (AcquisitionReadFailure (BackendReadFailure "connection refused")))
+        , submitTx = \_ _ -> fail "a transaction was submitted through the provider"
+        }
+
+{- | The command stops over a claimed checkpoint: it says the words given, made of the checkpoint's output, that the
+output is where it was, and calls nothing live. What a history reader refused with is quoted as it was given, so the
+words of this history's reader are set aside before that is judged.
+-}
+heldUnderClaim :: (Prepared -> Run) -> [Made] -> (String -> [String]) -> IO ()
+heldUnderClaim run log' said = do
+    prepared <- prepare UnderClaim claimedFirst
+    let world = preparedWorld prepared
+    sentBefore <- submissionsMade world
+    ran <- ranWith advanceCommand (run prepared) prepared log'
+    ranCode ran `shouldNotBe` ExitSuccess
+    submissionsMade world `shouldReturn` sentBefore
+    mapM_ (ranSaid ran `shouldContain`) (said (renderTxIn (fst (preparedSpent prepared))) <> ["the checkpoint output is where it was"])
+    filter ("live" `isInfixOf`) (lines (own (ranSaid ran))) `shouldBe` []
+  where
+    own = T.unpack . T.replace "no live output holds the token" "" . T.pack
 
 walletPayer :: World -> IO Payer
 walletPayer world = do
@@ -271,6 +384,10 @@ land world tx = do
 -- | A transaction the command asked the node to evaluate, and what the ledger answered.
 data Judged = Judged ConwayTx Answers
 
+-- | The line the signer's hook prints when a transaction is handed to it.
+signerAsked :: String
+signerAsked = "the signer is asked"
+
 -- | A runtime whose node evaluates with the ledger's script evaluation, recording each answer.
 judging :: IORef [Judged] -> World -> RegistryRuntime
 judging asked world =
@@ -278,6 +395,7 @@ judging asked world =
         { rtTransactions =
             transactions
                 { trQueryProtocolParams = Evaluation.parameters
+                , trSign = \tx -> hPutStrLn stderr signerAsked >> trSign transactions tx
                 , trEvaluate = evaluate
                 , trForesee = const evaluate
                 }
@@ -306,12 +424,67 @@ recorded world =
 
 data Ran = Ran
     { ranCode :: ExitCode
+    , ranOut :: String
     , ranSaid :: String
     , ranJudged :: [Judged]
     }
 
-advance :: Prepared -> [Made] -> IO Ran
-advance prepared log' = withSystemTempDirectory "advance-claim" $ \scratch -> do
+-- | A registry command that moves a checkpoint by a rotation.
+type Command = RegistryResolver -> RegistryWriter -> RegistryAdvanceSettings -> IO ()
+
+advanceCommand, liftCommand :: Command
+advanceCommand = runRegistryAdvanceWith
+liftCommand = runRegistryLiftWith
+
+{- | How a command is run over a prepared checkpoint: who signs, what it reads the history from, and what is made of
+the chain the command is given.
+-}
+data Run = Run
+    { runSigner :: Signer
+    , runHistory :: World -> LedgerProvider NoWitness IO
+    , runOver :: RegistryRuntime -> RegistryRuntime
+    }
+
+plainly :: Run
+plainly = Run (SignerKeyFile testKeyFile) recorded id
+
+-- | A runtime whose evaluation refuses every script, for want of the checkpoint the command spends.
+evaluationRefusing :: Prepared -> RegistryRuntime -> RegistryRuntime
+evaluationRefusing prepared runtime =
+    runtime
+        { rtTransactions =
+            transactions
+                { trEvaluate = fmap refusing . trEvaluate transactions
+                , trForesee = \known -> fmap refusing . trForesee transactions known
+                }
+        }
+  where
+    transactions = rtTransactions runtime
+    refusing = Map.map (const (Left (UnknownTxIn (fst (preparedSpent prepared)))))
+
+-- | A runtime whose node takes the transaction and whose wait for its confirmation then fails.
+confirmationLost :: RegistryRuntime -> RegistryRuntime
+confirmationLost runtime =
+    runtime{rtTransactions = (rtTransactions runtime){trObserve = \_ -> throwIO (userError "the connection was reset")}}
+
+{- | The same checkpoint with a pool below the premium: the output found holds the floor, the stake and one ada over,
+where the registry's premium is two.
+-}
+drained :: Prepared -> IO Prepared
+drained prepared = do
+    let world = preparedWorld prepared
+        (ref, held) = preparedSpent prepared
+        (checkpoint, pool) = termsOf prepared
+        left = 1_000_000
+        coin = held - pool + left
+    left `shouldSatisfy` (< termsPremium checkpoint)
+    out <- outputAt world ref
+    modifyIORef' (worldChain world) $ \chain ->
+        chain{chainOutputs = Map.insert ref (out & coinTxOutL .~ Coin coin) (chainOutputs chain)}
+    pure prepared{preparedSpent = (ref, coin), preparedLiveCoin = preparedLiveCoin prepared - pool + left}
+
+ranWith :: Command -> Run -> Prepared -> [Made] -> IO Ran
+ranWith command run prepared log' = withSystemTempDirectory "advance-claim" $ \scratch -> do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let world = preparedWorld prepared
         work = scratch </> "work"
@@ -319,74 +492,66 @@ advance prepared log' = withSystemTempDirectory "advance-claim" $ \scratch -> do
     createDirectory work
     BS.writeFile exportFile (stream (base : log'))
     asked <- newIORef []
-    let script _ use = use (Provided (judging asked world) (recorded world)) walletAddress
+    let script _ use = use (Provided (runOver run (judging asked world)) (runHistory run world)) walletAddress
         settings =
             RegistryAdvanceSettings
                 { raProvider = testProvider 42
                 , raBlueprint = blueprint
-                , raSigner = SignerKeyFile testKeyFile
+                , raSigner = runSigner run
                 , raConfirmTimeout = Nothing
                 , raTrace = noTraceRequest
                 , raRegistry = worldToken world
                 , raAid = aid
                 , raRotationExport = exportFile
                 }
-    (code, out, err) <- withCurrentDirectory work (runCaptured (runRegistryAdvanceWith (worldResolverWith id world) (scriptedFoldWriter script) settings))
-    Ran code (out <> err) <$> readIORef asked
+    (code, out, err) <- withCurrentDirectory work (runCaptured (command (worldResolverWith id world) (scriptedFoldWriter script) settings))
+    Ran code out (out <> err) <$> readIORef asked
 
 -- ---------------------------------------------------------------------------
 -- What is asked of it
 -- ---------------------------------------------------------------------------
 
-{- | The command is refused by the node's evaluation and nothing is submitted. Gives the one transaction it asked about
-and what each of its three scripts answered: the checkpoint's spend, the fact policy and the change policy.
--}
-refused :: State -> Claimed -> [Made] -> IO (Prepared, ConwayTx, Answers)
-refused state claim log' = do
-    prepared <- prepare state claim
+-- | The command refuses in the words given: nothing is built, the signer is not asked and nothing is sent.
+refusedUnbuilt :: Command -> Prepared -> [Made] -> String -> IO ()
+refusedUnbuilt command = refusedUnbuiltBy (ranWith command plainly)
+
+refusedUnbuiltBy :: (Prepared -> [Made] -> IO Ran) -> Prepared -> [Made] -> String -> IO ()
+refusedUnbuiltBy run prepared log' said = do
     let world = preparedWorld prepared
     sentBefore <- submissionsMade world
-    ran <- advance prepared log'
-    (ranCode ran, "the node's evaluation refused the advance" `isInfixOf` ranSaid ran) `shouldBe` (exitCodeOf ClientRefusal, True)
+    ran <- run prepared log'
+    ranCode ran `shouldBe` exitCodeOf ClientRefusal
+    ranSaid ran `shouldContain` said
+    (length (ranJudged ran), signerAsked `isInfixOf` ranSaid ran) `shouldBe` (0, False)
     submissionsMade world `shouldReturn` sentBefore
-    case ranJudged ran of
-        [Judged tx answers] -> do
-            let MultiAsset minted = tx ^. bodyTxL . mintTxBodyL
-            (Map.size minted, Map.size answers) `shouldBe` (2, 3)
-            pure (prepared, tx, answers)
-        other -> fail ("the command evaluated " <> show (length other) <> " transactions, not one")
 
--- | Which of the three scripts refused: the spend, the fact policy, the change policy.
-refusals :: Prepared -> ConwayTx -> Answers -> IO (Bool, Bool, Bool)
-refusals prepared tx answers = do
-    policies <- maybe (fail "the deployment has no attestation policies") pure (deploymentPolicies (preparedDeployment prepared))
-    let spend = SpendingOf (fst (preparedSpent prepared))
-        policy = Minting . PolicyID . artifactScriptHash
-        verdict purpose
-            | refusedAt tx answers purpose = pure True
-            | acceptedAt tx answers purpose = pure False
-            | otherwise = fail "a script was not run"
-    (,,) <$> verdict spend <*> verdict (policy (attestationFact policies)) <*> verdict (policy (attestationChange policies))
-
--- | The checkpoint's spend refuses, and it alone.
-refusedByTheSpend :: State -> Claimed -> [Made] -> IO ()
-refusedByTheSpend state claim log' = do
-    (prepared, tx, answers) <- refused state claim log'
-    refusals prepared tx answers `shouldReturn` (True, False, False)
-
-{- | A sibling carries the claimed number, so the checkpoint's spend accepts it: which event sits at that number is the
-change policy's to check, and it alone refuses. The same export is accepted when the claim names the sibling, so what
-the policy refuses is the event, not the export.
+{- | The command's transaction is refused by the evaluation: the refusal is said as the other commands say it, the marks
+that keep the provider's words from being reworded reach neither the receipt nor either output, and nothing is sent.
 -}
-refusedByTheChange :: State -> Claimed -> [Made] -> IO ()
-refusedByTheChange state claim log' = do
-    (prepared, tx, answers) <- refused state claim log'
-    refusals prepared tx answers `shouldReturn` (False, False, True)
-    named <- prepare state (Claimed [] sibling)
-    sentBefore <- submissionsMade (preparedWorld named)
-    ran <- advance named log'
-    ranCode ran `shouldBe` ExitSuccess
-    submissionsMade (preparedWorld named) `shouldReturn` (sentBefore + 1)
+refusedByTheEvaluation :: Command -> String -> Prepared -> IO ()
+refusedByTheEvaluation command verb prepared = do
+    let world = preparedWorld prepared
+        refusing = plainly{runOver = evaluationRefusing prepared}
+    sentBefore <- submissionsMade world
+    ran <- ranWith command refusing prepared [first']
+    (ranCode ran, ("the local evaluation refused the " <> verb) `isInfixOf` ranSaid ran) `shouldBe` (exitCodeOf ClientRefusal, True)
+    filter (`elem` ("\xE000\xE001" :: String)) (ranSaid ran) `shouldBe` ""
+    submissionsMade world `shouldReturn` sentBefore
+
+-- | The advance over a suspended checkpoint is refused with the command that lifts it.
+suspendedRefused :: Run -> Claimed -> [Made] -> Integer -> IO ()
+suspendedRefused run claim log' suspendedOn = do
+    prepared <- prepare Suspended claim
+    refusedUnbuiltBy
+        (ranWith advanceCommand run)
+        prepared
+        log'
+        ( "checkpoint-suspended: checkpoint "
+            <> renderTxIn (fst (preparedSpent prepared))
+            <> " is suspended on the rotation to sequence number "
+            <> show suspendedOn
+            <> "; to bring it back use ckeri registry lift"
+        )
 
 -- | What the settled transaction of an accepted advance moves.
 data Moved = Moved
@@ -402,10 +567,16 @@ data Moved = Moved
 accepted' :: State -> Claimed -> [Made] -> IO (Prepared, Moved)
 accepted' state claim log' = do
     prepared <- prepare state claim
+    (_, moved) <- movedBy advanceCommand prepared log'
+    pure (prepared, moved)
+
+-- | Run a command that is accepted, and what its one transaction moves.
+movedBy :: Command -> Prepared -> [Made] -> IO (Ran, Moved)
+movedBy command prepared log' = do
     let world = preparedWorld prepared
     sentBefore <- submissionsMade world
     utxo <- chainOutputs <$> readIORef (worldChain world)
-    ran <- advance prepared log'
+    ran <- ranWith command plainly prepared log'
     ranCode ran `shouldBe` ExitSuccess
     submissionsMade world `shouldReturn` (sentBefore + 1)
     txs <- accepted world
@@ -423,7 +594,7 @@ accepted' state claim log' = do
         (successor : payee : change) -> do
             payee ^. datumTxOutL `shouldSatisfy` (/= NoDatum)
             pure
-                ( prepared
+                ( ran
                 , Moved
                     { movedPayee = (payee ^. addrTxOutL, coinsOf payee)
                     , movedDonation = donation
@@ -431,7 +602,7 @@ accepted' state claim log' = do
                     , movedSuccessor = (inlineDatumOf successor >>= recordedDatumFromData, coinsOf successor)
                     }
                 )
-        other -> fail ("the advance made " <> show (length other) <> " outputs")
+        other -> fail ("the command made " <> show (length other) <> " outputs")
 
 -- | The terms the registry was deployed under, and the premium the fold's checkpoint can pay.
 termsOf :: Prepared -> (CheckpointTerms, Integer)
@@ -469,27 +640,83 @@ spec = describe "the registry advance command over a claimed and a suspended che
                     , movedByPayer = 0
                     , movedSuccessor = (Just (NoRecordDatum rotated), preparedLiveCoin prepared - premium)
                     }
-        it "is refused by the checkpoint's spend when another valid rotation comes before the claimed one" $
-            refusedByTheSpend UnderClaim claimedSecond [first', second']
-        it "is refused by the change policy when a sibling at the claimed number comes, then a later one" $
-            refusedByTheChange UnderClaim claimedFirst [sibling, afterSibling]
-    describe "a suspended checkpoint" $ do
-        it "is advanced by the settled rotation, the next of the export: the suspension is lifted" $ do
-            (prepared, moved) <- accepted' Suspended claimedFirst [first', second']
+        it "refutes it also by another valid rotation that comes before the claimed one" $ do
+            (prepared, moved) <- accepted' UnderClaim claimedSecond [first', second']
             rotated <- rotatedOnce prepared
             let (terms, pool) = termsOf prepared
                 premium = termsPremium terms
-                bond = termsFreezeBond terms
+                stake = claimStake (termsClaim terms)
+                treasury = claimRefutedTreasuryAmount (termsClaim terms)
             pool `shouldSatisfy` (>= premium)
-            snd (preparedSpent prepared) `shouldBe` (preparedLiveCoin prepared - bond)
             moved
                 `shouldBe` Moved
-                    { movedPayee = (walletAddress, premium)
-                    , movedDonation = 0
-                    , movedByPayer = bond
+                    { movedPayee = (walletAddress, premium + stake - treasury)
+                    , movedDonation = treasury
+                    , movedByPayer = 0
                     , movedSuccessor = (Just (NoRecordDatum rotated), preparedLiveCoin prepared - premium)
                     }
-        it "is refused by the checkpoint's spend when another valid rotation comes before the settled one" $
-            refusedByTheSpend Suspended claimedSecond [first', second']
-        it "is refused by the change policy when a sibling at the settled number comes, then a later one" $
-            refusedByTheChange Suspended claimedFirst [sibling, afterSibling]
+        it "refuses by name a sibling at the claimed number, and builds nothing" $ do
+            prepared <- prepare UnderClaim claimedFirst
+            refusedUnbuilt
+                advanceCommand
+                prepared
+                [sibling, afterSibling]
+                "rotation-is-another: a claim is open for another rotation to sequence number 1, and this registry accepts only that one, or one with a lower number"
+            -- the same export is accepted when the claim names the sibling, so what was refused is the event, not the export
+            named <- prepare UnderClaim (Claimed [] sibling)
+            sentBefore <- submissionsMade (preparedWorld named)
+            ran <- ranWith advanceCommand plainly named [sibling, afterSibling]
+            ranCode ran `shouldBe` ExitSuccess
+            submissionsMade (preparedWorld named) `shouldReturn` (sentBefore + 1)
+        it "says an evaluation's refusal in the provider's words, with no mark, and sends nothing" $
+            prepare UnderClaim claimedFirst >>= refusedByTheEvaluation advanceCommand "advance"
+    describe "a claimed checkpoint the advance stops over is not called live" $ do
+        it "when the history shows nothing that wrote it" $
+            heldUnderClaim (const plainly{runHistory = silent}) [first'] $ \ref ->
+                ["writer-evidence-missing: the claimed checkpoint " <> ref <> ": "]
+        it "when the history cannot be read" $
+            heldUnderClaim (const plainly{runHistory = unreadable}) [first'] $
+                const ["ckeri: registry advance of the claimed checkpoint stopped, the provider could not be read: "]
+        it "when the export holds no rotation to advance by" $
+            heldUnderClaim (const plainly) [] $
+                \ref -> ["the claimed checkpoint " <> ref <> ": "]
+        it "when the interval from the tip is too short" $
+            heldUnderClaim (const plainly{runOver = \runtime -> runtime{rtValidityEnd = pure NoUsableWindow}}) [first'] $ \ref ->
+                ["no-validity-window: the interval from the tip is too short to build an advance of the claimed checkpoint " <> ref]
+        it "when the evaluation refuses the transaction" $
+            heldUnderClaim (\prepared -> plainly{runOver = evaluationRefusing prepared}) [first'] $
+                const ["ckeri: registry advance of the claimed checkpoint stopped, "]
+        it "when the export's rotation is another than the claimed one" $
+            heldUnderClaim (const plainly) [sibling, afterSibling] $
+                const ["ckeri: registry advance of the claimed checkpoint refused by the command, ", "rotation-is-another: "]
+        it "and a live checkpoint is called live in the words it was" $ do
+            prepared <- prepare Unclaimed claimedFirst
+            ran <- ranWith advanceCommand plainly{runOver = evaluationRefusing prepared} prepared [first']
+            ranCode ran `shouldNotBe` ExitSuccess
+            mapM_ (ranSaid ran `shouldContain`) ["ckeri: registry advance stopped, ", "the live checkpoint output is where it was"]
+            filter ("claimed" `isInfixOf`) (lines (ranSaid ran)) `shouldBe` []
+    describe "what the scripts say of the advances the command does not build, or builds another way" $ do
+        -- (the case, how the checkpoint is found, the export, what refuses: the spend, the fact policy, the change policy)
+        let cases =
+                [ ("a claim of the second rotation, advanced by the first as an ordinary advance", UnderClaim, claimedSecond, [first', second'], (True, False, False))
+                , ("a claim of the first rotation, advanced by a sibling at its number", UnderClaim, claimedFirst, [sibling, afterSibling], (False, False, True))
+                , ("a suspension on the second rotation, advanced by the first", Suspended, claimedSecond, [first', second'], (True, False, False))
+                , ("a suspension on the first rotation, advanced by a sibling at its number", Suspended, claimedFirst, [sibling, afterSibling], (False, False, True))
+                , ("control: a claim of the first rotation, advanced by it", UnderClaim, claimedFirst, [first'], (False, False, False))
+                , ("control: a claim of the sibling, advanced by it", UnderClaim, Claimed [] sibling, [sibling], (False, False, False))
+                , ("control: a suspension on the first rotation, advanced by it", Suspended, claimedFirst, [first'], (False, False, False))
+                , ("control: a suspension on the sibling, advanced by it", Suspended, Claimed [] sibling, [sibling], (False, False, False))
+                ]
+        forM_ cases $ \(name, state, claim, log', refusing) ->
+            it name $ do
+                prepared <- prepare state claim
+                refusingScripts prepared log' `shouldReturn` refusing
+    describe "a suspended checkpoint" $ do
+        it "is not advanced by the settled rotation: the command names lift" $
+            suspendedRefused plainly claimedFirst [first', second'] 1
+        it "is not advanced when another valid rotation comes before the settled one" $
+            suspendedRefused plainly claimedSecond [first', second'] 2
+        it "is not advanced when a sibling at the settled number comes, then a later one" $
+            suspendedRefused plainly claimedFirst [sibling, afterSibling] 1
+        it "is refused before its history is read" $
+            suspendedRefused plainly{runHistory = const noSessionProvider} claimedFirst [first', second'] 1

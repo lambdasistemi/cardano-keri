@@ -24,8 +24,6 @@ def checks : List (String × Bool) := [
   ("suspended_suspendRealized", (Suspension.SAction.suspend rotationAt 2).realizedBySpend),
   ("suspended_settleRealized", Suspension.SAction.settle.realizedBySpend),
   ("suspended_refuteRealized", (Suspension.SAction.refute rotationAt 2).realizedBySpend),
-  ("suspended_refuteEarlierRealized",
-    (Suspension.SAction.refuteEarlier rotationAt 2).realizedBySpend),
   ("suspended_liftRealized", (Suspension.SAction.lift rotationAt 2).realizedBySpend),
   ("suspended_registrationNotRealized",
     !(Suspension.SAction.base (.register 2 2)).realizedBySpend),

@@ -2,7 +2,7 @@
 
 Sources: `docs/user/registry-journey.md` "Deploy"; `ckeri registry deploy --help`.
 
-**Signs and spends.** Publishes the registry's scripts and creates the registry: ten transactions (nine publications, then the registry) signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"), fewer when a key file is used and the wallet already published some of the scripts ("Running it again", below). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
+**Signs and spends.** Publishes the registry's scripts and creates the registry: ten transactions (nine publications, then the registry) signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). A later build sends fewer when a key file is used and the wallet already published some of the scripts ("Running it again", below). *(from the next release)* Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
 
 ## Before
 
@@ -28,9 +28,11 @@ Meaning of the pieces: `--signing-key-vault FILE` with `--passphrase-fd N` signs
 
 ## Prints
 
-A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). Beside the settings file (below), the command writes no file unless asked (`--release-identity-out FILE`, `--reference-record-out FILE`); without those the receipt holds the release identity under `releaseIdentity` and the reference record under `referenceOutputs`, and nothing later reads either, so a second deploy in the same folder is not refused. A deploy staged for external signing (`--wallet-address` with `--bundle`) writes no file and its receipt holds neither key: it names the registry under `expected` (`expected.stateToken`, `expected.registry`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. The deploy writes it into `singular.json` as `state-token` once the registry is on the chain (into the file `--config` or `SINGULAR_CONFIG` names, when one does), keeps the file's other keys, and says `state token recorded in …`. A file that names another registry, or that does not hold one JSON object, is left as it is: the deploy says so, prints the `ckeri registry use` line that records the token, and the receipt carries the line as `recordCommand`; the deploy itself ends as it would have. A deploy staged for external signing has put nothing on the chain yet: once `ckeri status` shows the registry, run the line in `recordCommand`.
+A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). The command writes no file unless asked (`--release-identity-out FILE`, `--reference-record-out FILE`); without those the receipt holds the release identity under `releaseIdentity` and the reference record under `referenceOutputs`, and nothing later reads either, so a second deploy in the same folder is not refused. A later build also writes the state token into the settings file (below). *(from the next release)* A deploy staged for external signing (`--wallet-address` with `--bundle`) writes no file and its receipt holds neither key: it names the registry under `expected` (`expected.stateToken`, `expected.registry`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. The deploy writes it into `singular.json` as `state-token` once the registry is on the chain (into the file `--config` or `SINGULAR_CONFIG` names, when one does), keeps the file's other keys, and says `state token recorded in …`. *(from the next release)* A file that names another registry, or that does not hold one JSON object, is left as it is: the deploy says so, prints the `ckeri registry use` line that records the token, and the receipt carries the line as `recordCommand`; the deploy itself ends as it would have. *(from the next release)* A deploy staged for external signing has put nothing on the chain yet: once `ckeri status` shows the registry, run the line in `recordCommand`. *(from the next release)*
 
 ## When the deploy stops
+
+*(from the next release)*
 
 The receipt says in `registryCreation` whether the registry exists. At a terminal the same is said in words before the summary.
 
@@ -45,6 +47,12 @@ A run from a vault that stops after building can carry an `expected` object in i
 A refusal before the run starts (of the line, the blueprint or a file the deploy was asked to write) has no `registryCreation` field: nothing was sent.
 
 ## Running it again
+
+In release 0.15.0 a second `deploy` publishes everything again, however it signs, a key file included, so the wallet needs the whole amount again.
+
+### In a later build
+
+*(from the next release)*
 
 With a key file (`--signing-key FILE`), `deploy` run again, after a stop or for a second registry, publishes only the scripts the paying wallet does not already carry. Before the first transaction is sent, the screen names each script it uses, then one sentence:
 

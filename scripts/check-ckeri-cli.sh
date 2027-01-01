@@ -118,7 +118,7 @@ silent 10 registry return "${read_line[@]:2}" --state-token "$some_token" --blue
 
 # An address is no settings file's name: every command that reads a settings file refuses it, named by the variable or
 # reached through a link, and a request for help or for the version is answered all the same.
-settings_readers=(status checkpoint 'registry deploy' 'registry register' 'registry advance' 'registry fold'
+settings_readers=(status checkpoint 'registry deploy' 'registry register' 'registry advance' 'registry lift' 'registry fold'
   'registry return' 'registry overlay' 'registry rules-package' 'registry use' 'attestation publish' 'attestation mint'
   'attestation read' 'attestation burn' wallet 'wallet seal' 'wallet sign-tx' 'wallet bundle' 'wallet create'
   'wallet address' 'wallet local-overlay' 'wallet sign' 'wallet submit' 'wallet send')
@@ -333,7 +333,7 @@ done
 
 # #351, read by Singular's reader since #621: the registry group. A line that lacks something is refused for what it lacks and prints its usage, so the
 # usage of a verb is read from such a line: the flags it prints are the flags the reader takes. `registry deploy` names every option of the terms and of the
-# provider; the four commands that act on a registry name it by its state token or its address, and offer nothing that means a store, a manifest, a node
+# provider; the five commands that act on a registry name it by its state token or its address, and offer nothing that means a store, a manifest, a node
 # socket, a record file or cardano-cli.
 "$ckeri" --help | grep -q "registry"
 registry_usage() { "$ckeri" registry "$1" 2>&1 </dev/null || true; }
@@ -367,9 +367,9 @@ if grep -q 'CKERI_CARDANO_CLI\|CKERI_STORE\|CKERI_MANIFEST' <<<"$registry_deploy
   echo 'registry deploy usage offers a retired variable (#351)' >&2; exit 1
 fi
 
-# the four commands that act on a registry
+# the five commands that act on a registry
 registry_flags=(registry state-token)
-for verb in register fold return advance; do
+for verb in register fold return advance lift; do
   verb_usage="$(registry_usage "$verb")"
   require_flags "$verb" "$verb_usage" "${provider_and_signer_flags[@]}" "${registry_flags[@]}"
   refuse_flags "$verb" "$verb_usage" "#621: a registry is its state token; nothing of a deployment is read from a file" "${retired_flags[@]}"
@@ -377,7 +377,7 @@ for verb in register fold return advance; do
 done
 # register takes the controller's export; the fold takes none (the booking attested the inception) and is told the requests it folds
 require_flags register "$(registry_usage register)" kli-export yes
-for verb in deploy fold return advance; do
+for verb in deploy fold return advance lift; do
   refuse_flags "$verb" "$(registry_usage "$verb")" "#713: only a booking asks" yes
 done
 refuse_flags fold "$(registry_usage fold)" "the booking attested the inception: the fold takes no export" kli-export
@@ -386,11 +386,12 @@ require_flags fold "$(registry_usage fold)" pending
 require_flags return "$(registry_usage return)" request
 refuse_flags return "$(registry_usage return)" "#351: the request holds the refund address and the amounts" kli-export refund tip deposit
 require_flags advance "$(registry_usage advance)" aid rotation-export
+require_flags lift "$(registry_usage lift)" aid rotation-export
 
 # #546, #553: the registry commands run on Koios (a URL and an optional token file, whose bytes are read by the transport) and sign with a wallet
 # vault, the recommended way, beside the key file and the address with a bundle that stay accepted; the descriptor is a command-line option alone, no
 # variable of ours carries it, and none offers a token by value
-for verb in deploy register fold return advance; do
+for verb in deploy register fold return advance lift; do
   usage="$(registry_usage "$verb")"
   has_flag koios-url "$usage"; has_flag koios-token-file "$usage"; has_flag network-time "$usage"
   has_flag signing-key-vault "$usage"; has_flag vault-identity "$usage"; has_flag passphrase-fd "$usage"
@@ -410,11 +411,21 @@ mkdir "$unreadable"
 for name in blueprint export rotation vault key; do
   mkfifo "$unreadable/$name"
 done
-exec 7<>"$unreadable/blueprint" 8<>"$unreadable/export" 9<>"$unreadable/rotation" 10<>"$unreadable/vault" 11<>"$unreadable/key"
-if timeout 2 cat "$unreadable/vault" >/dev/null 2>&1; then
-  echo 'a named pipe that is held open ended a read here: the refusal checks below would prove nothing (#553)' >&2
-  exit 1
-fi
+# one `exec` for each: when the caller already holds one of these numbers, bash keeps the old descriptor on 10 or above until that `exec`
+# ends and then closes that number, so a single `exec` for all five closed the vault and key pipes it had just put there
+exec 7<>"$unreadable/blueprint"
+exec 8<>"$unreadable/export"
+exec 9<>"$unreadable/rotation"
+exec 10<>"$unreadable/vault"
+exec 11<>"$unreadable/key"
+held=7
+for name in blueprint export rotation vault key; do
+  if ! [[ -p "$unreadable/$name" && /dev/fd/$held -ef "$unreadable/$name" ]]; then
+    printf 'descriptor %s does not hold the named pipe %s open: the refusal checks below would prove nothing (#553)\n' "$held" "$name" >&2
+    exit 1
+  fi
+  held=$((held + 1))
+done
 state_token="$(printf 'aa%.0s' {1..28}).$(printf 'bb%.0s' {1..32})"
 provider_wait=20
 provider_expect_hang=
@@ -427,7 +438,7 @@ registry_refusal() {
     fold) verb_arguments=(--pending "$(printf 'a%.0s' {1..64})#0") ;;
     register) verb_arguments=(--kli-export "$unreadable/export") ;;
     return) verb_arguments=(--request "$(printf 'a%.0s' {1..64})#0") ;;
-    advance) verb_arguments=(--aid "$(printf 'E%.0s' {1..44})" --rotation-export "$unreadable/rotation") ;;
+    advance | lift) verb_arguments=(--aid "$(printf 'E%.0s' {1..44})" --rotation-export "$unreadable/rotation") ;;
   esac
   refused="$(cd "$outside" && timeout "$provider_wait" "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" \
     --state-token "$state_token" "${verb_arguments[@]}" "$@" 2>&1 </dev/null)" || status=$?
@@ -439,7 +450,7 @@ registry_refusal() {
     exit 1
   fi
   if ! grep -qF -- "$wanted" <<<"$refused"; then
-    printf 'registry %s was not refused as "%s": %s\n' "$verb" "$wanted" "$(head -c 300 <<<"$refused")" >&2
+    printf 'registry %s was not refused as "%s": %s\n' "$verb" "$wanted" "$refused" >&2
     exit 1
   fi
   if grep -qE "unreadable" <<<"$(grep -v "^ckeri: Unrecognised args:" <<<"$refused")"; then
@@ -447,7 +458,7 @@ registry_refusal() {
     exit 1
   fi
 }
-for verb in register fold return advance; do
+for verb in register fold return advance lift; do
   # no signer, two signers, no provider (a token file does not stand for one), a node socket, a token by value, a record file
   registry_refusal "$verb" "no signer" --koios-url http://koios.invalid/api/v1
   registry_refusal "$verb" "--signing-key-vault FILE (recommended)" --koios-url http://koios.invalid/api/v1
@@ -468,7 +479,7 @@ for verb in register fold return advance; do
 done
 # a line with no registry is refused for it, naming the flag, before any file is read (a line with no blueprint is not refused by the packaged command: the variable CKERI_BLUEPRINT
 # it exports names one; the refusal that names the option and the variable is the unwrapped command's, checked by the deployment tests)
-for verb in register fold return advance; do
+for verb in register fold return advance lift; do
   refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --signing-key "$unreadable/key" \
     --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
   grep -qF -- "missing --state-token" <<<"$refused"
@@ -478,6 +489,8 @@ done
 provider_wait=3 provider_expect_hang=1 registry_refusal register unused --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1
 if [[ "$provider_status" != 124 ]]; then
   printf 'the refusal check cannot tell a command that reads a file from one that refuses: status %s, not 124 (#546)\n' "$provider_status" >&2
+  printf 'the command said: %s\n' "$provider_output" >&2
+  printf 'load of the machine: %s\n' "$(cat /proc/loadavg 2>/dev/null || echo unknown)" >&2
   exit 1
 fi
 provider_wait=20 provider_expect_hang=
@@ -492,7 +505,7 @@ registry_verdict() {
     echo recognised
   fi
 }
-for verb in deploy register fold return advance; do
+for verb in deploy register fold return advance lift; do
   [[ "$(registry_verdict registry "$verb")" == recognised ]]
 done
 [[ "$(registry_verdict registry book)" == unrecognised ]]
@@ -545,7 +558,7 @@ attestation_refusal() { # attestation_refusal VERB WANTED ARGUMENT...
     exit 1
   fi
   grep -qF -- "$wanted" <<<"$refused" || { printf 'attestation %s was not refused as "%s": %s
-' "$verb" "$wanted" "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+' "$verb" "$wanted" "$refused" >&2; exit 1; }
   if grep -qE "unreadable" <<<"$(grep -v "^ckeri: Unrecognised args:" <<<"$refused")"; then printf 'attestation %s read a file before it refused the line
 ' "$verb" >&2; exit 1; fi
 }
@@ -561,11 +574,11 @@ attestation_refusal read "Missing option: --koios-url"
 for verb in publish mint read burn; do
   refused="$(cd "$outside" && timeout 20 "$ckeri" attestation "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --koios-url http://koios.invalid/api/v1     --signing-key "$unreadable/key" 2>&1 </dev/null || true)"
   grep -qF -- "missing --state-token" <<<"$refused" || [[ "$verb" == read ]] || { printf 'attestation %s with no registry was not refused for it: %s
-' "$verb" "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+' "$verb" "$refused" >&2; exit 1; }
 done
 refused="$(cd "$outside" && timeout 20 "$ckeri" attestation read --network-magic 42 --blueprint "$unreadable/blueprint" --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
 grep -qF -- "missing --state-token" <<<"$refused" || { printf 'attestation read with no registry was not refused for it: %s
-' "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+' "$refused" >&2; exit 1; }
 # the command of a verb that does not exist is no command of the group
 [[ "$(registry_verdict attestation publish)" == recognised ]]
 [[ "$(registry_verdict attestation mint)" == recognised ]]

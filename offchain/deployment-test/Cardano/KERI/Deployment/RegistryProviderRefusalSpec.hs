@@ -21,25 +21,34 @@ of the run was sent is never node-unavailable.
 module Cardano.KERI.Deployment.RegistryProviderRefusalSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.KERI.Deployment.KelFixtures (Made (..))
 import Cardano.KERI.Deployment.RecordedHistory (recordedSession)
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
+import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationReadSettings (..), runAttestationReadWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter, resolverOverAccess)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployWith)
-import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener)
+import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), renderRegisterFailure, runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), providerDerivationAccess)
-import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), providerOutage)
+import Cardano.KERI.Deployment.Registry.FoldNamed (NamedFoldStop (..))
+import Cardano.KERI.Deployment.Registry.Register (RegisterFailure (..))
+import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), failureWords, providerOutage)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
+import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), readerOver)
+import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec qualified as Attested
 import Cardano.KERI.Deployment.RegistryBookingChain hiding (Call)
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands, commandsRunning, ranSaid)
+import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (stub)
+import Cardano.KERI.Deployment.RegistryReadbackSpec (providerOf)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider, withheldSentence)
-import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), librarySaid, namesNothingOfTheProgram, noSessionProvider, providerOver, quoted, receiptField, saysOnce, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, testProvider, unreadableProvider, withheldSentence)
+import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
@@ -53,12 +62,14 @@ import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Maybe (fromJust, fromMaybe)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
-import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), ChainPoint (..), HistoryFailure (..), LedgerProvider, Network (..), ReadFailure (..), Session (..), WithheldText (..))
+import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -91,6 +102,14 @@ unsupportedPoint = PointNotSupported Genesis
 
 anOutput :: TxIn
 anOutput = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x2a))))) (TxIx 0)
+
+-- | An output whose identifier is all the digit 2, which the words of its refusal spell.
+secondOutput :: TxIn
+secondOutput = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x22))))) (TxIx 0)
+
+-- | The names of this program that a failure of a read is made of.
+programNames :: [String]
+programNames = ["ProviderReadFailed", "ProviderNotAcquired", "AcquisitionReadFailure", "BackendReadFailure", "ProviderUnavailable", "MissingOutput", "NetworkTimeRefusal", "NetworkTimeRefused", "UnknownTimeNetwork", "TipTimeDisagrees"]
 
 -- | What a command that ends as node-unavailable shows, at its receipt.
 endsNodeUnavailable :: Ran -> Expectation
@@ -243,9 +262,23 @@ atWrite operation tweak = case operation of
                                 , rnRequest = T.replicate 32 "ab" <> "#0"
                                 }
 
--- | An advance whose writer history is asked for over an acquisition that fails: the registry is registered and folded first, so that the advance reaches the writer.
+-- | A backend's text that would write a line of its own and clear a terminal.
+breaking :: ReadFailure
+breaking = BackendReadFailure "down\nstatus: ok\ESC[2J"
+
+-- | No line shown holds a terminal control character, and no line starts with words that came after the text's line break.
+staysOnItsLine :: Ran -> Expectation
+staysOnItsLine ran = lines (ranSaid ran <> "\n" <> ranErr ran) `shouldSatisfy` (not . any (\l -> '\ESC' `elem` l || "status: ok" `isPrefixOf` l))
+
+-- | An advance whose writer history is asked for over an acquisition that fails.
 advanceAcquiring :: AcquireFailure -> IO Ran
-advanceAcquiring failure = do
+advanceAcquiring failure = advanceOver (const (unreadableProvider failure))
+
+{- | An advance that reads the history of its writer from the provider given, which is told the session an honest one would give: the registry is
+registered and folded first, so that the advance reaches the writer.
+-}
+advanceOver :: (Session NoWitness IO -> LedgerProvider NoWitness IO) -> IO Ran
+advanceOver writerProvider = do
     attested <- getEnv "KERI_ATTESTED_BLUEPRINT"
     world <- newAttestedWorld 1_000
     withSetup world $ \setup -> do
@@ -267,7 +300,7 @@ advanceAcquiring failure = do
                     runRegistryFoldWith (worldResolver world) (scriptedFoldWriter (\_ use -> use (Provided foldRuntime (providerOver foldSession)) folderAddress)) fold{rfPending = [T.pack booking]}
         folded `shouldBe` ExitSuccess
         let runtime = runtimeOf noFaults world
-            script _ use = use (Provided runtime (unreadableProvider failure)) walletAddress
+            script _ use = use (Provided runtime (writerProvider foldSession)) walletAddress
         (code, out, err) <-
             withCurrentDirectory (setupDirectory setup) $
                 runCaptured $
@@ -351,7 +384,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
             $ \(name, failure) ->
                 it name $ providerOutage failure `shouldBe` Just withheldSentence
         it "a backend failure keeps what it said, and an output the chain does not hold is still no outage" $ do
-            providerOutage (toException (ProviderReadFailed unreachable)) `shouldBe` Just (show (ProviderReadFailed unreachable))
+            providerOutage (toException (ProviderReadFailed unreachable)) `shouldBe` Just (librarySaid "connection refused")
             providerOutage (toException (ProviderReadFailed (MissingOutput anOutput))) `shouldBe` Nothing
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
         forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) -> do
@@ -392,7 +425,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
             ran <- advanceAcquiring (AcquisitionReadFailure unreachable)
             endsNodeUnavailable ran
             let said = ranSaid ran <> ranOut ran <> ranErr ran
-            said `shouldSatisfy` ("the provider could not be read: connection refused" `isInfixOf`)
+            said `shouldSatisfy` (("the provider could not be read: " <> librarySaid "connection refused") `isInfixOf`)
             said `shouldSatisfy` (not . ("could not be read: the provider could not be read" `isInfixOf`))
             filter (`isInfixOf` said) names `shouldBe` []
         it "a provider that refuses the session refused it" $ do
@@ -413,6 +446,128 @@ spec = describe "a provider that refuses a read before anything is submitted end
             ran <- atWrite "register" (\runtime -> runtime{rtUtxosAt = \address -> if address == walletAddress then rtUtxosAt runtime address else writeIORef fired True >> throwIO (ProviderReadFailed unreachable)})
             readIORef fired `shouldReturn` True
             endsNodeUnavailable ran
+    describe "a failure that keeps its own class is said in words, with no name of the program" $ do
+        let outputSaid = "the provider shows no output " <> replicate 64 '2' <> "#0"
+            timeRefused = AcquisitionReadFailure (NetworkTimeRefusal (UnknownTimeNetwork 42))
+            saidIn words' ran = do
+                let printed = ranSaid ran <> "\n" <> ranOut ran <> ranErr ran
+                printed `shouldSatisfy` (words' `isInfixOf`)
+                filter (`isInfixOf` printed) programNames `shouldBe` []
+                -- the lines that give the cause: the receipt, which is JSON, only through what it says under its reason
+                let causes = map ("reason: " <>) (lines (ranSaid ran)) <> lines (ranErr ran)
+                causes `shouldSatisfy` any (words' `isInfixOf`)
+                namesNothingOfTheProgram causes
+        it "fold: a session the chain does not give for a reason of its own" $ do
+            world <- newWorld 1_000
+            ran <- flip ranWith world $ \setup -> do
+                let script _ use = use (Provided (runtimeOf noFaults world) (unreadableProvider timeRefused)) walletAddress
+                withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) (setupFold setup)))
+            endsClientRefusal ran
+            saidIn "the chain could not be read as one session: the network time was refused: no time data is held for network magic 42" ran
+        forM_ writeOperations $ \operation -> do
+            it (operation <> " at the write: an output the chain does not hold") $ do
+                fired <- newIORef False
+                ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed (MissingOutput secondOutput))))
+                readIORef fired `shouldReturn` True
+                endsClientRefusal ran
+                saidIn outputSaid ran
+            it (operation <> " at the write: the backend fails, and what it said is kept") $ do
+                fired <- newIORef False
+                ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed unreachable)))
+                readIORef fired `shouldReturn` True
+                endsNodeUnavailable ran
+                saidIn (librarySaid "connection refused") ran
+        it "a service's withheld text stays out of the words of a failed read and of a failed acquisition" $
+            forM_ [toException (ProviderReadFailed unavailable), toException (ProviderNotAcquired (AcquisitionReadFailure unavailable))] $ \failure -> do
+                failureWords failure `shouldSatisfy` (withheldSentence `isInfixOf`)
+                failureWords failure `shouldSatisfy` (not . (serviceWords `isInfixOf`))
+        it "register at the write: a backend's text with a line break and a terminal control character stays inside its line" $ do
+            fired <- newIORef False
+            ran <- atWrite "register" (refusingAny fired (toException (ProviderReadFailed (BackendReadFailure "down\nstatus: ok\ESC[2J"))))
+            readIORef fired `shouldReturn` True
+            endsNodeUnavailable ran
+            saidIn (librarySaid "down\\nstatus: ok\\ESC[2J") ran
+            staysOnItsLine ran
+        it "advance, the writer's session: a backend's text with a line break and a terminal control character stays inside its line" $ do
+            ran <- advanceAcquiring (AcquisitionReadFailure breaking)
+            endsNodeUnavailable ran
+            saidIn (librarySaid "down\\nstatus: ok\\ESC[2J") ran
+            staysOnItsLine ran
+        it "advance, the writer's history: a backend's text with a line break and a terminal control character stays inside its line" $ do
+            ran <- advanceOver (\session -> providerOver session{tokenPath = \_ _ -> pure (Left (HistoryReadFailure breaking))})
+            endsNodeUnavailable ran
+            saidIn ("the history could not be read; " <> quoted "down\\nstatus: ok\\ESC[2J") ran
+            staysOnItsLine ran
+        it "a session not given, a read that failed and time data refused each quote the provider's library as such" $ do
+            failureWords (toException (ProviderNotAcquired (AcquisitionReadFailure unreachable)))
+                `shouldBe` ("no session of the chain was given: " <> librarySaid "connection refused")
+            failureWords (toException (ProviderReadFailed unreachable)) `shouldBe` librarySaid "connection refused"
+            failureWords (toException (ProviderReadFailed (NetworkTimeRefusal (TimeSourceMismatch "down\nstatus: ok"))))
+                `shouldBe` ("the network time was refused: the time data cannot be used: " <> librarySaid "down\\nstatus: ok")
+        -- the words of another party that say what a report of ours would reword
+        let sentinel = "the node refused the request, refused by the ledger"
+            backend = BackendReadFailure (T.pack sentinel)
+            unusable = NetworkTimeRefusal (InvalidEraHistory (T.pack sentinel))
+            asWritten ran = do
+                saidIn (librarySaid sentinel) ran
+                filter (`elem` ("\xE000\xE001" :: String)) (ranSaid ran <> ranOut ran <> ranErr ran) `shouldBe` ""
+            foldOver failure = do
+                world <- newWorld 1_000
+                flip ranWith world $ \setup -> do
+                    let script _ use = use (Provided (runtimeOf noFaults world) (unreadableProvider failure)) walletAddress
+                    withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) (setupFold setup)))
+        forM_ writeOperations $ \operation ->
+            it (operation <> " at the write: a backend's text naming a node and a ledger comes out as it was written") $ do
+                fired <- newIORef False
+                ran <- atWrite operation (refusingAny fired (toException (ProviderReadFailed backend)))
+                readIORef fired `shouldReturn` True
+                asWritten ran
+        it "fold, a session not given by the backend: its text comes out as it was written" $
+            foldOver (AcquisitionReadFailure backend) >>= asWritten
+        it "fold, a session not given for time data: the library's text comes out as it was written" $
+            foldOver (AcquisitionReadFailure unusable) >>= asWritten
+        it "fold at the write, a read refused for time data: the library's text comes out as it was written" $ do
+            fired <- newIORef False
+            ran <- atWrite "fold" (refusingAny fired (toException (ProviderReadFailed unusable)))
+            readIORef fired `shouldReturn` True
+            asWritten ran
+        it "fold, a line of ours around a quotation: our words are reworded and the quoted ones are not" $ do
+            let line words' = renderNamedStop (NamedReadFailed words')
+            line ("the node's evaluation, the node: " <> librarySaid sentinel)
+                `shouldBe` ["ckeri: registry fold stopped, the provider could not be read: the local evaluation, the provider: " <> librarySaid sentinel, "nothing was submitted; nothing was spent"]
+            line ("the history could not be read at the node; " <> quoted sentinel)
+                `shouldBe` ["ckeri: registry fold stopped, the provider could not be read: the history could not be read at the provider; " <> quoted sentinel, "nothing was submitted; nothing was spent"]
+        it "register, the advice about the wallet does not reword what the refusal before it quotes" $ do
+            let said = renderRegisterFailure (RegisterWalletAdvice (RegisterTransaction (EvaluationFailed sentinel)) (Left (NodeFailed sentinel)))
+            said `shouldSatisfy` any (("the local evaluation refused the booking: " <> sentinel) `isInfixOf`)
+            said `shouldSatisfy` any (("what would be enough could not be read: " <> sentinel) `isInfixOf`)
+            concatMap (filter (`elem` ("\xE000\xE001" :: String))) said `shouldBe` ""
+        it "fold at the write: a tip time that disagrees with the network time held" $ do
+            fired <- newIORef False
+            ran <- atWrite "fold" (refusingAny fired (toException (TipTimeDisagrees 5_000 7_000)))
+            readIORef fired `shouldReturn` True
+            endsClientRefusal ran
+            saidIn "the tip's block time (5000) and the start of its slot in the network time held (7000) disagree, in milliseconds" ran
+        it "attestation read: the tip is not read for a reason of its own" $ do
+            r <- Attested.registered
+            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            let settings =
+                    AttestationReadSettings
+                        { arBlueprint = blueprint
+                        , arProvider = testProvider 42
+                        , arTrace = noTraceRequest
+                        , arRegistry = worldToken (rgWorld r)
+                        , arAid = TE.decodeUtf8 (madeAid (rgMade r))
+                        }
+                chain =
+                    (providerOf [] (const (Right [])))
+                        { outputs = fmap (fmap (`Evidenced` Nothing)) . readerOver (rgWorld r)
+                        , tipObservation = pure (Left (NetworkTimeRefusal (UnknownTimeNetwork 42)))
+                        }
+            (code, out, err) <- runCaptured (runAttestationReadWith (worldResolver (rgWorld r)) (stub chain :: ProviderReadOpener) settings)
+            let ran = Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 0}
+            (code, out) `shouldBe` (ExitFailure 1, "")
+            saidIn "tip-not-read: the network time was refused: no time data is held for network magic 42" ran
     describe "other failures keep their class" $ do
         forM_ operations $ \operation -> do
             it (operation <> ": an output the chain does not hold is a client refusal that never speaks of the provider being unavailable") $ do

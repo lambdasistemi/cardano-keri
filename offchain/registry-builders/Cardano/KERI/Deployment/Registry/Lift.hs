@@ -23,6 +23,7 @@ module Cardano.KERI.Deployment.Registry.Lift (
 
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..))
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), recordedDatumFromData)
+import Cardano.KERI.AID.Reader qualified as Reader
 import Cardano.KERI.AID.Release (riMaxEquivocators)
 import Cardano.KERI.Deployment.KEL (RotationExport, RotationRefusal (..), RotationSought (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
@@ -35,25 +36,20 @@ import Cardano.KERI.Deployment.Registry.Advance (
     RotationSpent (..),
     SpendFailure (..),
     planRotationOver,
-    renderAdvanceRefusal,
+    renderMoveRefusal,
     spendByRotation,
  )
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime, SubmitError)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime, SubmitError, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (CheckpointMove)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.Ledger.Address (Addr)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL)
-import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Api.Tx.Out (TxOut)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxId, TxIn)
-import Data.Bifunctor (first)
+import Data.Bifunctor (bimap)
 import Data.ByteString (ByteString)
-import Data.Foldable (toList)
 import Data.Text (Text)
 import Data.Text qualified as T
-import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import Singular.State.Assemble (inlineDatumOf)
 
@@ -105,28 +101,34 @@ planLift ::
     Either LiftRefusal (CheckpointMove, RotationExport)
 planLift bound aid export writer payee spent = do
     planned <- liftPlan bound aid export spent
-    planned writer payee
+    (move, rotation, _) <- planned writer payee
+    pure (move, rotation)
 
 -- | What the checkpoint's datum says of a lift, before its history is read, and then the plan of the move.
 liftPlan :: Maybe Natural -> Text -> ByteString -> RotationPlan LiftRefusal
 liftPlan bound aid export spent@(spentIn, spentOut) =
     case inlineDatumOf spentOut >>= recordedDatumFromData of
         Just (CheckpointSuspendedDatum _ (RecordedRotation sn digest)) -> Right $ \writer payee ->
-            first (ofAdvance sn) (planRotationOver (TheEvent sn digest) bound export writer payee spent)
+            bimap (ofAdvance sn) refutingNothing (planRotationOver (TheEvent sn digest) bound export writer payee spent)
         Just (CheckpointClaimedDatum _ _) -> Left (ClaimOpen spentIn)
-        Just (NoRecordDatum CheckpointLive{}) -> Left (NotSuspended aid "checkpoint-live")
-        Just (NoRecordDatum CheckpointConvicted{}) -> Left (NotSuspended aid "checkpoint-convicted")
+        Just (NoRecordDatum CheckpointLive{}) -> Left (NotSuspended aid (statusOf Reader.CheckpointLive))
+        Just (NoRecordDatum CheckpointConvicted{}) -> Left (NotSuspended aid (statusOf Reader.CheckpointConvicted))
         Nothing -> Left (LiftRefused (CheckpointNotLive spentIn))
   where
+    refutingNothing (move, rotation) = (move, rotation, Nothing)
     ofAdvance sn = \case
         RotationRefused _ (SoughtRotationAbsent _) -> SettledRotationAbsent sn
         refusal -> LiftRefused refusal
+
+-- | The status command's word for a status.
+statusOf :: Reader.Status -> Text
+statusOf = T.pack . Reader.statusWord
 
 -- | Lift the suspension of the request's identifier.
 liftSuspension :: RegistryRuntime -> (LiftEvent -> IO ()) -> LiftRequest -> IO (Either LiftFailure Lifted)
 liftSuspension rt report request = do
     let plan = liftPlan (riMaxEquivocators (advanceIdentity request)) (advanceAid request) (advanceExport request)
-    spent <- spendByRotation LiftRefused plan rt report request
+    spent <- spendByRotation (\_ -> pure ()) LiftRefused plan rt report request
     pure $ case spent of
         Left (SpendRefused refusal) -> Left (LiftNotBuilt refusal)
         Left (SpendTransaction failure) -> Left (LiftTransaction failure)
@@ -140,19 +142,15 @@ liftSuspension rt report request = do
                 , liftedTransaction = advancedTransaction advanced
                 , liftedSuccessor = advancedSuccessor advanced
                 , liftedFreezeBond = bond
-                , liftedPremium = lovelaceOf (rotationSpentFrom settled) + bond - successorLovelace settled
+                , liftedPremium = advancedReleased advanced + bond
                 }
-    successorLovelace settled = case toList (rotationSpentBy settled ^. bodyTxL . outputsTxBodyL) of
-        successor : _ -> lovelaceOf successor
-        [] -> error "Registry.Lift: a lift without its successor output"
-    lovelaceOf out = let Coin lovelace = out ^. coinTxOutL in lovelace
 
 renderLiftRefusal :: LiftRefusal -> String
 renderLiftRefusal = \case
     NotSuspended aid status -> "not-suspended: there is nothing to lift: the status of " <> T.unpack aid <> " is " <> T.unpack status
-    ClaimOpen ref -> "claim-open: a claim is open on checkpoint " <> show ref <> " and has not settled; ckeri registry advance refutes it"
+    ClaimOpen ref -> "claim-open: a claim is open on checkpoint " <> renderTxIn ref <> " and has not settled; ckeri registry advance can refute it"
     SettledRotationAbsent sn ->
         "rotation-is-another: the export does not hold the settled rotation, to sequence number "
             <> show sn
             <> "; no other rotation lifts the suspension"
-    LiftRefused refusal -> renderAdvanceRefusal refusal
+    LiftRefused refusal -> renderMoveRefusal "suspended checkpoint" "a lift" refusal

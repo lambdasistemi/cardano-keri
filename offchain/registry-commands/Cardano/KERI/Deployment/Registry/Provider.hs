@@ -14,6 +14,7 @@ module Cardano.KERI.Deployment.Registry.Provider (
     networkTimeNeedsValue,
     inProviderWords,
     evidence,
+    quotationKept,
     reasonText,
     withRegistryProvider,
     withTracedRegistryProvider,
@@ -21,9 +22,10 @@ module Cardano.KERI.Deployment.Registry.Provider (
     shownHost,
 ) where
 
+import Cardano.KERI.Deployment.Registry.SessionReads (quotationOpenings)
 import Control.Tracer (Tracer, nullTracer, traceWith)
 import Data.ByteString (ByteString)
-import Data.List (stripPrefix)
+import Data.List (isPrefixOf, stripPrefix)
 import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -87,6 +89,15 @@ inProviderWords = outside
     inside ('\xE000' : '\xE000' : rest) = '\xE000' : inside rest
     inside ('\xE001' : rest) = outside rest
     inside (c : rest) = c : inside rest
+
+{- | A failure's words as they enter a line that is worded for the provider: from where they quote the provider's library they are kept as
+'evidence', and the words of ours before the quotation are reworded with the rest of the line. A quotation ends the words that hold it.
+-}
+quotationKept :: String -> String
+quotationKept [] = []
+quotationKept said@(c : rest)
+    | any (`isPrefixOf` said) quotationOpenings = evidence said
+    | otherwise = c : quotationKept rest
 
 {- | Text the provider or the chain supplied, which a report quotes: it is not changed when the
 report is worded for the other end.

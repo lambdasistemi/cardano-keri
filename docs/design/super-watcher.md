@@ -1,8 +1,8 @@
 # The hunter: relayer, evidence submitter, and paid maintainer
 
 !!! info "Plan"
-    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
-    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+    This page is a plan, not a description of the released system.
+    [What the release does](../what-it-does.md) says what exists today.
 
 A **hunter** is an off-chain service that watches KERI and Cardano and lands
 the transactions that keep an identity's checkpoint current. It is a role any
@@ -69,7 +69,7 @@ The owner keeps three separate sums in the checkpoint, and only two of them go t
 Cardano:
 
 - if the pool covers the premium, it lands the rotation and names the payee of `P`;
-- if the pool is short and the checkpoint is neither frozen nor poisoned, it can **freeze** the checkpoint on its old keys with a later witnessed rotation and a freeze attestation for the spent checkpoint. The freeze sets only the frozen bit in the datum and pays `B` to the payee it names. The checkpoint stays frozen until a depositing rotation restores the bond. A rotation with a short pool still lands, unpaid.
+- if the pool is short and the checkpoint is neither frozen nor poisoned, with no claim open or settled on it, it can **freeze** the checkpoint on its old keys with a later witnessed rotation and a freeze attestation for the spent checkpoint. The freeze sets only the frozen bit in the datum and pays `B` to the payee it names. The checkpoint stays frozen until a depositing rotation restores the bond. A rotation with a short pool still lands, unpaid.
 
 The freeze is therefore not a punishment for lag. It is what makes a
 non-paying owner come back, and it is bounded by two things the owner
@@ -141,10 +141,10 @@ purpose is to be fast.
 
 ### Convict — accepted design
 
-The conviction proof is narrower than any lag evidence. It requires a rival rotation at the native sequence of the accepted one, valid against the same previous commitments: it satisfies the previous next-key commitment and its own signing threshold, carries receipts from its own derived witnesses, and differs in complete content from the accepted one. The comparison runs against the authenticated context the checkpoint selects, never one the rival chooses.
+The conviction proof is narrower than any lag evidence. It requires a rival rotation at the native sequence of the accepted one, valid against the same previous commitments: it satisfies the previous next-key commitment and its own signing threshold, carries receipts from its own derived witnesses and, in a registry with a witness fault bound, receipts from the outgoing minimum of the earlier witnesses, and differs in complete content from the accepted one. The comparison runs against the authenticated context the checkpoint selects, never one the rival chooses.
 
 A stranger cannot manufacture this. Only a holder of the pre-committed keys
-could have signed the second rotation, and each rotation needs the receipts of its own derived witnesses at its own threshold; the comparison does not itself require the two receipt sets to overlap. The conviction reveals a commitment opened beforehand, within its window and naming this identifier, deployment and key state; its payee takes `D_reg` in full, and the freeze bond still held and the pool go to the refund address. The checkpoint is then convicted; the booking that moves the convicted output into the termination request and the fold that consumes that request then make the identity's key terminal.
+could have signed the second rotation, and each rotation needs the receipts of its own derived witnesses at its own threshold; in the model, a registry with a witness fault bound also requires the outgoing minimum of the earlier witnesses on each, so the two receipt sets overlap in more than F of them. The conviction reveals a commitment opened beforehand, within its window and naming this identifier, deployment and key state; its payee takes `D_reg` in full, and the freeze bond still held and the pool go to the refund address. The checkpoint is then convicted; the booking that moves the convicted output into the termination request and the fold that consumes that request then make the identity's key terminal.
 
 ## Operational loop
 

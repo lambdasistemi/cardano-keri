@@ -1,8 +1,8 @@
 # No owner exit
 
-!!! note "In 0.7.0"
+!!! note "In the release"
     There is no owner exit: no close, no parking and no revival, and no
-    withdraw. Conviction is the only way a checkpoint ends. `ckeri` 0.7.0 has
+    withdraw. Conviction is the only way a checkpoint ends. `ckeri` has
     no `close`; the close of the version 1 release, made by the **current**
     keys, is recorded on [Version 1 close on preprod](close.md). Play
     [the checkpoint simulator](../simulator/index.html) and
@@ -25,10 +25,11 @@ Registering the same AID again is refused forever: the token is minted once.
 
 What happens to the bonds and pool of an owner who simply stops maintaining a
 checkpoint is an open economic question. Today they leave a live checkpoint
-only through rotation premiums, a freeze (the freeze bond, to a hunter) and
-conviction. Parking was removed because it left unsettled who holds the
+only through rotation premiums, a freeze (the freeze bond, to a hunter), a
+[settled claim](../what-it-does.md#suspend-a-checkpoint) (the freeze bond, to
+the claimant) and conviction. Parking was removed because it left unsettled who holds the
 deposit while parked and how a sponsor is tracked; it may return only with an
 economic model that settles both.
 
 The [close page](close.md) records the version 1 command on preprod. It is
-history, not what 0.7.0 does.
+history, not what the release does.

@@ -1,14 +1,14 @@
 # id	find	replacement	theorems	probes
-credential-dropped	out.credential = old.credential ∧ out.stakingCredential = none	out.stakingCredential = none	checkpoint_token_leaves_the_script_refused,earlier_refutation_off_the_script_refused	offScript
-stake-credential-dropped	out.credential = old.credential ∧ out.stakingCredential = none	out.credential = old.credential	successor_with_a_stake_credential_refused,earlier_refutation_off_the_script_refused	staked
-lovelace-dropped	out.lovelace = state.heldValue p rp ∧ exactAssets out [(token, 1)] = true	exactAssets out [(token, 1)] = true	checkpoint_value_leaves_the_successor_refused,earlier_refutation_value_refused	hollow
-other-assets-allowed	out.lovelace = state.heldValue p rp ∧ exactAssets out [(token, 1)] = true	out.lovelace = state.heldValue p rp ∧ quantity out token = 1	successor_with_another_asset_refused,earlier_refutation_value_refused	padded
+credential-dropped	out.credential = old.credential ∧ out.stakingCredential = none	out.stakingCredential = none	checkpoint_token_leaves_the_script_refused,advance_off_the_script_refused	offScript
+stake-credential-dropped	out.credential = old.credential ∧ out.stakingCredential = none	out.credential = old.credential	successor_with_a_stake_credential_refused,advance_off_the_script_refused	staked
+lovelace-dropped	out.lovelace = state.heldValue p rp ∧ exactAssets out [(token, 1)] = true	exactAssets out [(token, 1)] = true	checkpoint_value_leaves_the_successor_refused,advance_value_refused	hollow
+other-assets-allowed	out.lovelace = state.heldValue p rp ∧ exactAssets out [(token, 1)] = true	out.lovelace = state.heldValue p rp ∧ quantity out token = 1	successor_with_another_asset_refused,advance_value_refused	padded
 value-off-by-one	out.lovelace = state.heldValue p rp ∧	out.lovelace = state.heldValue p rp + 1 ∧	honest_successor_meets_both_guards	honest
 script-credential-shifted	out.credential = old.credential ∧	out.credential = old.credential + 1 ∧	honest_successor_meets_both_guards	honest
 spent-value-dropped	:=\n  old.lovelace = rp.Mc + before.held p	:=\n  True	advance_spent_output_holds_its_state	spentOverfunded
-suspension-script-dropped	((∀ amount, action ≠ .base (.topUp amount)) → SuccessorAtScript old out)	True	earlier_refutation_off_the_script_refused	-
-suspension-value-dropped	SuccessorValue p rp token before after old action out ∧	True ∧	earlier_refutation_value_refused	-
-suspension-premise-vacuous	successor : action.realizedBySpend = true →	successor : False →	earlier_refutation_off_the_script_refused,earlier_refutation_value_refused	-
+suspension-script-dropped	((∀ amount, action ≠ .base (.topUp amount)) → SuccessorAtScript old out)	True	advance_off_the_script_refused	-
+suspension-value-dropped	SuccessorValue p rp token before after old action out ∧	True ∧	advance_value_refused	-
+suspension-premise-vacuous	successor : action.realizedBySpend = true →	successor : False →	advance_off_the_script_refused,advance_value_refused	-
 token-binding-dropped	token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ (action.advances = true → quantity old token = 1)	True	advance_token_is_the_identifiers	-
 token-identity-dropped	token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ (action.advances = true → quantity old token = 1)	True ∧ (action.advances = true → quantity old token = 1)	advance_token_is_the_identifiers	-
 token-quantity-dropped	token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ (action.advances = true → quantity old token = 1)	token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ True	advance_token_is_the_identifiers	-
@@ -17,10 +17,10 @@ deployment-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩	True
 deployment-registry-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩	(∃ d, i.deployedAt old.credential = some d ∧ d.rp = rp ∧ d.p = p)	advance_runs_under_its_deployment	-
 deployment-terms-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩	(∃ d, i.deployedAt old.credential = some d ∧ d.registry = registry ∧ d.p = p)	advance_runs_under_its_deployment	-
 deployment-parameters-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩	(∃ d, i.deployedAt old.credential = some d ∧ d.registry = registry ∧ d.rp = rp)	advance_runs_under_its_deployment	-
-advance-lift-dropped	| .refute .. | .lift .. | .refuteEarlier ..	| .refute .. | .refuteEarlier ..	advancing_actions_are_exactly_the_validators	-
-advance-suspend-added	| .lift .. | .refuteEarlier .. => true	| .lift .. | .refuteEarlier .. | .suspend .. => true	advancing_actions_are_exactly_the_validators	-
-advance-topUp-added	| .lift .. | .refuteEarlier .. => true	| .lift .. | .refuteEarlier .. | .base (.topUp ..) => true	advancing_actions_are_exactly_the_validators	-
-advance-freeze-added	| .lift .. | .refuteEarlier .. => true	| .lift .. | .refuteEarlier .. | .base (.freeze ..) => true	advancing_actions_are_exactly_the_validators	-
-advance-convict-added	| .lift .. | .refuteEarlier .. => true	| .lift .. | .refuteEarlier .. | .base (.convict ..) => true	advancing_actions_are_exactly_the_validators	-
-advance-register-added	| .lift .. | .refuteEarlier .. => true	| .lift .. | .refuteEarlier .. | .base (.register ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-lift-dropped	| .refute .. | .lift ..	| .refute ..	advancing_actions_are_exactly_the_validators	-
+advance-suspend-added	| .refute .. | .lift .. => true	| .refute .. | .lift .. | .suspend .. => true	advancing_actions_are_exactly_the_validators	-
+advance-topUp-added	| .refute .. | .lift .. => true	| .refute .. | .lift .. | .base (.topUp ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-freeze-added	| .refute .. | .lift .. => true	| .refute .. | .lift .. | .base (.freeze ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-convict-added	| .refute .. | .lift .. => true	| .refute .. | .lift .. | .base (.convict ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-register-added	| .refute .. | .lift .. => true	| .refute .. | .lift .. | .base (.register ..) => true	advancing_actions_are_exactly_the_validators	-
 spent-holds-vacuous	spentHolds : action.advances = true →	spentHolds : False →	advance_spent_output_holds_its_state	-

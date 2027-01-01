@@ -55,7 +55,7 @@ than paid here.
 | **checkpoint convicted** | Said of a checkpoint only: a duplicity proof was accepted against it. The token stays with the convicted checkpoint until the termination is booked, then with the request until the fold; the conviction pays the conviction bond to the payee of its commitment and the freeze bond still held and the pool to the refund address. The fold burns the token and makes the key terminal; the alias stays. Nothing reopens a terminal key. | None; the objection was to its undefined use. | *tombstoned*, *burned*. | Keep and define. |
 | **key unknown** | The state of a key the registry has no record of. Two refusals name it. The registry simulator's `key-unknown` refuses the termination of a key with no record (a key it records as absent is refused as `not-booked`). The checkpoint simulator's `key-unknown-needs-register` refuses any local step but a registration in this state. | | | Keep and define. |
 | **checkpoint live** | A checkpoint that is not convicted, not claimed and not suspended. A consumer may still refuse it, for example while it is poisoned, frozen or younger than `W`. | None. | | Keep and define. |
-| **checkpoint claimed** | A bonded claim is open against the checkpoint: that the rotation following its establishment event, signed by its committed next keys, lacks the outgoing quorum. Its keys are refused while the claim is open; whoever refutes it removes the claim and takes its bond, less a treasury amount. | None. | | Keep and define. |
+| **checkpoint claimed** | A bonded claim is open against the checkpoint: that a later rotation, signed by the keys the checkpoint committed as next, lacks the outgoing quorum. The rotation and its signatures are checked; that its receipts are missing is the claimant's assertion and is not checked. Its keys are refused while the claim is open; whoever refutes it removes the claim and takes its bond, less a treasury amount. | None. | | Keep and define. |
 | **checkpoint suspended** | A claim settled unrefuted: the claimant took back its bond and was paid the freeze bond. Consumers refuse the checkpoint until the claimed rotation arrives with its quorum receipts and the freeze bond is posted again. A suspension is not a conviction. | None. | | Keep and define. |
 | **key active** | The state of a registered key that is not terminal: its checkpoint is live, claimed, suspended or convicted, or its termination is booked and not yet folded. | | | Keep and define. |
 | **key terminal** | The state after a duplicity proof and its associated consuming Registry fold. Nothing reopens it. | | | Keep and define. |
@@ -71,7 +71,7 @@ the first milestone's code followed by the word *return*: the return, inside the
 first milestone, from an abandoned enforcement economy to a checkpoint that only
 projects key state. That name tells a newcomer nothing, so reader-facing pages
 say **the accepted design**, or **the model** where they mean the Lean model,
-and [What 0.7.0 does](../what-it-does.md) says which part of it the release
+and [What the release does](../what-it-does.md) says which part of it the release
 implements.
 
 ## Where else the words are fixed

@@ -8,6 +8,11 @@ all proved. This library builds as `CardanoKeriFreshness`, outside the default
 target; CI builds it and audits every declaration's axioms
 (`scripts/check-lean-traceability.sh`).
 
+One limit: this machine has a single log, so `refute` names the claimed
+rotation and a move past it is `advance`, which ends the claim too; the
+refutation by any confirmed rotation, which matters when a thief holds the next
+keys, is stated by the suspension section of `CardanoKeri/Checkpoint.lean`.
+
 The operator's rulings R1 to R19 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.

@@ -4,15 +4,15 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistrySingularSignerSpec
-Description : The five registry commands take Singular's signer and provider flags and hand Singular's typed Signer to the Koios opener
+Description : The six registry commands take Singular's signer and provider flags and hand Singular's typed Signer to the Koios opener
 
-The supplied-state fold is retired: no `--request`, `--snapshot` or `--snapshot-out` on fold, only `--pending`. The five commands take Singular's own spellings
+The supplied-state fold is retired: no `--request`, `--snapshot` or `--snapshot-out` on fold, only `--pending`. The six commands take Singular's own spellings
 (@--signing-key@, @--wallet-address@ with @--bundle@, @--signing-key-vault@ with @--passphrase-fd@, @--koios-url@,
 @--network-magic@) directly, on the Koios provider only, and no alias of the old spellings.
 
 Every example goes through production parsing: the arguments are parsed by the production
 'Instructions' parser and the parsed command is run at its own @Over@ entry over scripted Koios
-scripted writes, for each of the five call sites (deploy, register, advance, fold from public history, return). The writes record what they are handed. The load-bearing observation is
+scripted writes, for each of the six call sites (deploy, register, advance, lift, fold from public history, return). The writes record what they are handed. The load-bearing observation is
 typed: the type of the signer the opener receives is checked by its type constructor's module and
 name ('Singular.CLI.FlagGroup.Signer', so a local type that merely renders alike is refused) and
 its value by the exact rendering of the expected 'Signer'. The one production field read for it is
@@ -39,6 +39,7 @@ import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter)
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
+import Cardano.KERI.Deployment.Registry.Command.Lift (runRegistryLiftWith)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
@@ -176,7 +177,7 @@ registryArgs fx = ["--state-token", T.unpack (fxToken fx)]
 providerArgs :: [String]
 providerArgs = ["--koios-url", "http://koios.invalid", "--network-magic", "42"]
 
--- | One of the six call sites of the five commands.
+-- | One of the call sites of the registry commands.
 data Entry = Entry
     { entryName :: String
     , entryArgs :: Fixture -> [String]
@@ -196,13 +197,17 @@ entries =
         ["registry", "advance", "--blueprint", fxBlueprint fx]
             <> registryArgs fx
             <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
+    , Entry "registry lift" $ \fx ->
+        ["registry", "lift", "--blueprint", fxBlueprint fx]
+            <> registryArgs fx
+            <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
     , Entry "registry fold (public history only)" $ \fx ->
         ["registry", "fold", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--pending", T.unpack requestText]
     , Entry "registry return" $ \fx ->
         ["registry", "return", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--request", T.unpack requestText]
     ]
 
--- | The production entry point: the five registry commands through the shared reader, every other line through opt-env-conf.
+-- | The production entry point: the six registry commands through the shared reader, every other line through opt-env-conf.
 parseInstructions :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
 parseInstructions = parseInstructionsFor
 
@@ -228,6 +233,7 @@ signerParsed = \case
     RegistryDeploy settings -> Just (rdSigner settings)
     RegistryRegister settings -> Just (rgSigner settings)
     RegistryAdvance settings -> Just (raSigner settings)
+    RegistryLift settings -> Just (raSigner settings)
     RegistryFold settings -> Just (rfSigner settings)
     RegistryReturn settings -> Just (rnSigner settings)
     _ -> Nothing
@@ -272,6 +278,7 @@ dispatch writers = \case
     RegistryDeploy settings -> runRegistryDeployWith (writersDeploy writers) settings
     RegistryRegister settings -> runRegistryRegisterWith fixtureResolver (writersRegistry writers) settings
     RegistryAdvance settings -> runRegistryAdvanceWith fixtureResolver (writersRegistry writers) settings
+    RegistryLift settings -> runRegistryLiftWith fixtureResolver (writersRegistry writers) settings
     RegistryFold settings -> runRegistryFoldWith fixtureResolver (writersRegistry writers) settings
     RegistryReturn settings -> runRegistryReturnWith fixtureResolver (writersRegistry writers) settings
     _ -> fail "the arguments were taken for another command"
@@ -344,7 +351,7 @@ refusalIsExact args parsed = case parsed of
 -- ---------------------------------------------------------------------
 
 spec :: Spec
-spec = describe "the five commands take Singular's flags and hand Singular's Signer to the write" $ do
+spec = describe "the six commands take Singular's flags and hand Singular's Signer to the write" $ do
     describe "the observation discriminates (green: it runs on constructed values, before any command is run)" $ do
         it "the controls' payment-key addresses are valid under Singular's own rule and differ" $ do
             signerAddress 42 testnetPayer `shouldSatisfy` either (const False) (const True)

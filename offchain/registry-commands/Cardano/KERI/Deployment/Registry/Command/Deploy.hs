@@ -25,6 +25,7 @@ module Cardano.KERI.Deployment.Registry.Command.Deploy (
     runRegistryDeployWith,
     renderStep,
     renderFailure,
+    renderFilesError,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -32,7 +33,7 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), CreationState (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, renderTxIn, sayingClosedWindow, sayingWhatLanded)
+import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), CreationState (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, renderTxIn, sameDestinationWords, sayingClosedWindow, sayingWhatLanded)
 import Cardano.KERI.Deployment.Registry.Command.Use (recordCommand, recordStateToken, recordingSaid, shellWord)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
@@ -51,6 +52,7 @@ import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkRequestedFi
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildsField)
+import Cardano.KERI.Deployment.Registry.SessionReads (printable)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, errorsAreATerminal, finishCommand, preflight, productionDeployWriter, registryToken, say, stopClass, zeroSpend)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
@@ -443,8 +445,10 @@ renderRefusal = \case
 
 renderFilesError :: FilesError -> String
 renderFilesError = \case
-    FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
+    FileExists path -> "file-exists: " <> printable path <> " is already there; it is not overwritten"
     DirectoryMissing _ -> "directory-missing: the folder it is in is not there"
-    DirectoryNotWritable path -> "directory-not-writable: " <> path
-    FileIo path message -> "file-error: " <> path <> ": " <> message
+    DirectoryNotWritable path -> "directory-not-writable: " <> printable path
+    FileIo path message -> "file-error: " <> printable path <> ": " <> printable message
+    SameDestination path -> sameDestinationWords path
+    NotAFile path -> "files: " <> printable path <> " is not a file, so nothing can be written there"
     other -> "files: " <> show other

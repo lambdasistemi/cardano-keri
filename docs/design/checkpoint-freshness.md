@@ -893,9 +893,9 @@ The checkpoint machine carries the suspension: a checkpoint's live datum has an
 ordinary form, a claimed form and a suspended form. The checkpoint validator, the
 change policy and the transaction builders implement the claim under the rule of
 [the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it).
-The devnet journeys (a refutation by the claimed rotation, an earlier refutation, a settlement, a
-lift, and a conviction during a claim) were written for the rule of the contracts of releases 0.10.0 to
-0.15.0.
+The devnet journeys run both rules: over the contracts of these sources, refutations by a rotation numbered
+below, at and above the claimed one, a settlement, a lift and a conviction during a claim; over those of
+release 0.15.0, the earlier refutation and what that rule refuses.
 That conviction is the validators' conviction: in a registry with a witness fault bound they do not yet ask
 the rival for the outgoing minimum of the earlier witnesses, which the model asks
 ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)).

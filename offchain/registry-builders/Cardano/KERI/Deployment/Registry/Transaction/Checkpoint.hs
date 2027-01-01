@@ -12,11 +12,13 @@ module Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
     advanceAttested,
     advanceAttestedUntil,
     refuteEarlierAttested,
+    refuteEarlierAttestedUntil,
     freezeAttested,
     suspendAttested,
     settleAttested,
     topUpCheckpoint,
     premiumOutputMinimum,
+    refutedSplit,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -192,8 +194,21 @@ refuteEarlierAttested ::
     BondOption ->
     Budgets ->
     Either RegistryTransactionError BuiltTransaction
-refuteEarlierAttested parameters deployment references payer move bond =
-    checkpointMove Nothing parameters deployment references payer move (MoveRefuteEarlier bond)
+refuteEarlierAttested = refuteEarlierAttestedUntil Nothing
+
+-- | The same, with the upper slot the transaction carries, as 'advanceAttestedUntil'.
+refuteEarlierAttestedUntil ::
+    Maybe SlotNo ->
+    PParams ConwayEra ->
+    RegistryDeployment ->
+    AttestedReferences ->
+    Payer ->
+    CheckpointMove ->
+    BondOption ->
+    Budgets ->
+    Either RegistryTransactionError BuiltTransaction
+refuteEarlierAttestedUntil end parameters deployment references payer move bond =
+    checkpointMove end parameters deployment references payer move (MoveRefuteEarlier bond)
 
 {- | A freeze of a checkpoint of the attested generation: the same, with the bond to the hunter at the second
 output and the frozen successor at the first.
@@ -258,8 +273,9 @@ checkpointMove end parameters deployment references payer move kind budgets = do
             (CheckpointClaimedDatum _ claim, MoveAdvance _) -> Just claim
             (CheckpointClaimedDatum _ claim, MoveRefuteEarlier _) -> Just claim
             _ -> Nothing
-        share = maybe 0 (\claim -> scStake claim - claimRefutedTreasuryAmount claimTerms) refuted
-        donation = claimRefutedTreasuryAmount claimTerms <$ refuted
+        split = refutedSplit claimTerms <$> refuted
+        share = maybe 0 snd split
+        donation = fst <$> split
         (payeeAmount, successorLovelace) = case kind of
             MoveFreeze -> (Just freezeBond, floorOf frozenAfter freezeBond + pool)
             _
@@ -322,6 +338,12 @@ checkpointMove end parameters deployment references payer move kind budgets = do
     terms = deploymentTerms deployment
     checkpointTerms = registryCheckpointTerms terms
     spentReference = let OutputReference txid index = outputReferenceOf spentIn in (txid, index)
+
+-- | How a refuted stake is split, in lovelace: what is donated to the treasury, and what the refuter receives.
+refutedSplit :: ClaimTerms -> SuspensionClaim -> (Integer, Integer)
+refutedSplit terms claim = (donated, scStake claim - donated)
+  where
+    donated = claimRefutedTreasuryAmount terms
 
 {- | Open a claim that a rotation lacks its outgoing quorum: the checkpoint with nothing recorded spent, the claimed successor at
 the first output holding the stake beyond what the spent output held, the claim attested under the claim policy and

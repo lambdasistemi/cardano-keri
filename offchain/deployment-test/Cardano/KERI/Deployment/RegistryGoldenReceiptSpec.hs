@@ -6,7 +6,7 @@
 Module      : Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
 Description : the receipt and exit status of each registry command, for a success and for a refusal, from fixed inputs
 
-The five commands of @ckeri registry@ (deploy, register, fold, return, advance), each run whole through its entry point over the in-memory
+The six commands of @ckeri registry@ (deploy, register, fold, return, advance, lift), each run whole through its entry point over the in-memory
 chain of the command dump, with fixed terms, keys, parameters, tip and clock. For each, the receipt it prints on standard output and its exit
 status are compared with a file under @deployment-test/fixtures/golden-receipts@: a changed field, a changed value or a changed exit status
 fails the command's example. The success of each is the command's own receipt as the scenario produces it. The refusal of each is one that is made
@@ -29,6 +29,7 @@ import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (
 import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..))
 import Cardano.KERI.Deployment.Registry.Return (ReturnEvent (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), textFields)
+import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec qualified as Claim
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, liveProvider, openerOver, runCaptured, withSetup, writerReading)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
@@ -293,6 +294,19 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                     }
                 golden "advance-refused" (actualOf [] outcome)
                 readIORef touched `shouldReturn` 0
+    describe "advance over a claim or a suspension, and lift" $ do
+        let receipted command state log' name = do
+                prepared <- Claim.prepare state Claim.claimedFirst
+                ran <- Claim.ranWith command Claim.plainly prepared log'
+                golden name (actualOf [] (Claim.ranCode ran, Claim.ranOut ran))
+        it "advance over a claim: its receipt and exit 0" $
+            receipted Claim.advanceCommand Claim.UnderClaim [Claim.first', Claim.second'] "advance-claim-success"
+        it "advance over a suspended checkpoint: the receipt of a client refusal, exit 10" $
+            receipted Claim.advanceCommand Claim.Suspended [Claim.first', Claim.second'] "advance-suspended-refused"
+        it "lift: its receipt and exit 0" $
+            receipted Claim.liftCommand Claim.Suspended [Claim.first', Claim.second'] "lift-success"
+        it "lift over a live checkpoint: the receipt of a client refusal, exit 10" $
+            receipted Claim.liftCommand Claim.Unclaimed [Claim.first'] "lift-refused"
     describe "a provider that cannot be reached inside the write is node-unavailable, exit 12, with a receipt" $ do
         let down = BackendReadFailure "connection refused"
             unreachable runtime = runtime{rtUtxosAt = \_ -> throwIO down, rtOutputs = \_ -> throwIO down, rtObserve = throwIO down}

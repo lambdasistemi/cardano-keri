@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# the five registry commands take Singular's signer and provider spellings and end as
+# the six registry commands take Singular's signer and provider spellings and end as
 # Singular's command line ends.
 #   scripts/check-ckeri-signer-flags.sh <ckeri>      the gate, on the packaged command
 #   scripts/check-ckeri-signer-flags.sh --self-test   the gate's own admission control: it must pass a conforming command and fail each
@@ -35,7 +35,7 @@ retired_variables=(
 RETIRED_TEXT=$(printf "%s\n" "${retired_variables[@]}")
 export RETIRED_TEXT
 
-# the command group of a verb: the five registry commands, and the three attestation commands that spend
+# the command group of a verb: the six registry commands, and the three attestation commands that spend
 group_of() { case $1 in publish|mint|burn) echo attestation ;; *) echo registry ;; esac; }
 
 gate() {
@@ -63,6 +63,7 @@ gate() {
                         --max-equivocators 1 ;;
             register) printf '%s\0' registry register "${common[@]}" --kli-export "$work/export.cesr" ;;
             advance) printf '%s\0' registry advance "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
+            lift) printf '%s\0' registry lift "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
             fold) printf '%s\0' registry fold "${common[@]}" --pending "$ref" ;;
             return) printf '%s\0' registry return "${common[@]}" --request "$ref" ;;
             publish) printf '%s\0' attestation publish "${common[@]}" --attestation-reference-out "$work/reference.json" ;;
@@ -174,7 +175,7 @@ gate() {
         return 0
     }
     local verb spelling option
-    for verb in deploy register advance fold return publish mint burn; do
+    for verb in deploy register advance lift fold return publish mint burn; do
         control "$verb" || continue
         [[ $verb == fold ]] && fold_ok=1
         refused "$verb" "a key file and a vault" "Unrecognised args: --signing-key-vault w.vault" \
@@ -202,7 +203,7 @@ gate() {
     done
 
     # --confirm-timeout is refused by name until the submit core carries it; the refusal is the reader class, standard output empty
-    for verb in deploy register advance fold return publish mint burn; do
+    for verb in deploy register advance lift fold return publish mint burn; do
         refused "$verb" "--confirm-timeout is refused by name" "--confirm-timeout is not accepted by $(group_of "$verb") $verb" \
             --signing-key payment.skey "${provider[@]}" --confirm-timeout 5
     done
@@ -321,7 +322,7 @@ self_test() {
     local dir bad=0 mode
     dir=$(mktemp -d)
     mkdir "$dir/golden"
-    for mode in deploy register advance fold return publish mint burn; do
+    for mode in deploy register advance lift fold return publish mint burn; do
         printf "Usage: ckeri %s %s [OPTIONS]\nTry 'ckeri %s %s --help'.\n" "$(group_of "$mode")" "$mode" "$(group_of "$mode")" "$mode" >"$dir/golden/refusal-tail-$mode.txt"
     done
     export CKERI_GATE_GOLDEN=$dir/golden

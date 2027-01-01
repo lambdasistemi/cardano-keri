@@ -28,7 +28,8 @@ module Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec (
     buildTopUp,
 ) where
 
-import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), blake2b_256)
+import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), blake2b_256, datumKeyState)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Suspension (
     RecordedDatum (..),
@@ -40,22 +41,28 @@ import Cardano.KERI.AID.Checkpoint.Suspension (
 import Cardano.KERI.AID.Checkpoint.TopUp (markedLive)
 import Cardano.KERI.AID.Release (ClaimTerms (..))
 import Cardano.KERI.Deployment.AdvanceVectors (Vector (..))
+import Cardano.KERI.Deployment.KEL (RotationExport (..))
+import Cardano.KERI.Deployment.KelFixtures (stream)
 import Cardano.KERI.Deployment.LedgerEvaluation (
     Purpose (..),
     accepts,
     negative,
     refusedAt,
  )
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
+import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.ClaimRule (RefutationBy (..), refutationToday)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
+import Cardano.KERI.Deployment.Registry.Lift (LiftRefusal (..), planLift)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
     AttestedReferences (..),
     CheckpointMove (..),
     advanceAttested,
     advanceAttestedUntil,
     refuteEarlierAttested,
+    refuteEarlierAttestedUntil,
     settleAttested,
     suspendAttested,
     topUpCheckpoint,
@@ -76,8 +83,11 @@ import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
     withNextKeys,
     world,
  )
+import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid, attestedWorld, judgedMove, liveOfStream, outputWith, rotates, spentRef, writtenBy)
+import Cardano.KERI.Deployment.RegistryAdvanceSpec qualified as Advance
 import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
-import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..))
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), walletAddress)
+import Cardano.KERI.Deployment.RegistryLiftSpec (lower, settled, suspendedOn)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..))
 import Cardano.Ledger.Address (serialiseAddr)
@@ -93,14 +103,14 @@ import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
-import Control.Monad (forM_)
+import Control.Monad (forM_, void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.IORef (readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Maybe.Strict (StrictMaybe (..))
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
@@ -109,6 +119,11 @@ import PlutusCore.Data qualified as PLC
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
+
+strictMaybe :: StrictMaybe a -> Maybe a
+strictMaybe = \case
+    SJust a -> Just a
+    SNothing -> Nothing
 
 -- | The instant a slot stands for, in POSIX milliseconds: slot 1,000 is the second 1,700,000,000.
 slotMs :: Integer -> Integer
@@ -356,6 +371,83 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
             refutedAt (newSn - 1) oldSn >>= (`shouldBe` (True, False, False))
             -- at the checkpoint's own number the successor moves nothing: the change policy refuses
             refutedAt (newSn + 1) newSn >>= (`shouldBe` (False, True, False))
+    describe "the rule of today against the real scripts" $ do
+        it "accepts, for each claim over the rotation, the one redeemer the rule names and no other" $ do
+            w <- world
+            let new = live (vectorNew (worldVector w))
+                sn = lvSn new
+                view = fromMaybe (error "the successor holds no key state") (datumKeyState (V2 new))
+                export = RotationExport "" view (AdvanceEvidence (eventOf w) [] [] [] []) [] []
+                other = BS.replicate 32 0x5a
+                claim = claimOf w
+                cases =
+                    [ ("claimed", claim, [ByTheClaimed])
+                    , ("lower than claimed", claim{scSn = sn + 3, scDigest = other}, [ByALower])
+                    , ("another of the claimed number", claim{scDigest = other}, [])
+                    , ("past the claimed one", claim{scSn = sn - 1}, [])
+                    ]
+            forM_ cases $ \(name, held, expected) -> do
+                let move = (claimedMove w (txIn 0xc4) held){movePayee = payeeAddress}
+                    taken by build = do
+                        tx <- build
+                        pure [by | accepts (answers w move tx)]
+                ordinary <- taken ByTheClaimed (buildAdvanceOn w move Keep)
+                earlier <- taken ByALower (buildRefuteEarlier w move)
+                (name :: String, ordinary <> earlier) `shouldBe` (name, expected)
+                (name, either (const []) pure (refutationToday held export)) `shouldBe` (name, expected)
+        it "writes the earlier refutation with a last slot, and the ledger accepts it" $ do
+            w <- world
+            let move = claimedMove w (txIn 0xc5) (claimOf w){scSn = scSn (claimOf w) + 3}
+            (tx, _) <- built (refuteEarlierAttestedUntil (Just (SlotNo 1_050)) (worldParameters w) (worldDeployment w) (worldReferences w) (worldPayer w) move Keep Map.empty)
+            fmap (\(SlotNo s) -> s) (strictMaybe (invalidHereafter (tx ^. bodyTxL . vldtTxBodyL))) `shouldBe` Just 1_050
+            accepts (answers w move tx) `shouldBe` True
+    describe "the lift planned from an export, against the real scripts" $ do
+        let suspendedOutput chain = do
+                facts <- liveOfStream (stream [Advance.base])
+                pure (outputWith chain facts & datumTxOutL .~ mkInlineDatum (recordedDatumToData (suspendedOn facts)))
+            plannedOver events out = planLift Nothing aid (stream events) (writtenBy [Advance.base]) walletAddress (spentRef, out)
+            accepted = do
+                chain <- attestedWorld
+                out <- suspendedOutput chain
+                (move, _) <- either (fail . show) pure (plannedOver [Advance.base, lower, settled] out)
+                pure (chain, out, move)
+            lovelaceOf out = let Coin c = out ^. coinTxOutL in c
+            paidAt tx index = lovelaceOf <$> listToMaybe (drop index (toList (tx ^. bodyTxL . outputsTxBodyL)))
+        it "is accepted, and puts the freeze bond back less the premium, which the payee gets" $ do
+            (chain, out, move) <- accepted
+            (tx, verdict, _, _) <- judgedMove chain move
+            accepts verdict `shouldBe` True
+            let deployed = Chain.worldDeployed chain
+            deployment <- either (fail . show) pure (deriveRecordedDeployment (Chain.worldBlueprint chain) (deployedIdentity deployed) (deployedRecord deployed))
+            let amounts = registryCheckpointTerms (deploymentTerms deployment)
+            (paidAt tx 0, paidAt tx 1)
+                `shouldBe` (Just (lovelaceOf out + termsFreezeBond amounts - termsPremium amounts), Just (termsPremium amounts))
+        it "is not to be had with another confirmed rotation, one of a lower number or of the settled number: the plan refuses, and the scripts refuse its advance" $ do
+            chain <- attestedWorld
+            out <- suspendedOutput chain
+            let rival = rotates Advance.base 2 [0x22, 0x23] [0x22, 0x23] [0x40 .. 0x44]
+            forM_ [lower, rival] $ \other -> do
+                void (plannedOver [Advance.base, other] out) `shouldBe` Left (SettledRotationAbsent 2)
+                (move, _) <- either (fail . show) pure (planAdvanceFor Nothing (stream [Advance.base, other]) (writtenBy [Advance.base]) walletAddress (spentRef, out))
+                (_, verdict, _, _) <- judgedMove chain move
+                accepts verdict `shouldBe` False
+        it "is refused with one field changed: the settled number, the settled digest, the successor's birth slot" $ do
+            (chain, out, move) <- accepted
+            facts <- liveOfStream (stream [Advance.base])
+            let spentAs recorded = move{moveSpent = (spentRef, out & datumTxOutL .~ mkInlineDatum (recordedDatumToData recorded))}
+                rotation = case suspendedOn facts of
+                    CheckpointSuspendedDatum _ held -> held
+                    other -> error ("not a suspended form: " <> show other)
+                born = case recordedDatumFromData (moveSuccessor move) of
+                    Just (NoRecordDatum new@CheckpointLive{}) -> move{moveSuccessor = recordedDatumToData (NoRecordDatum new{lvBornAt = lvBornAt new + 1})}
+                    other -> error ("the successor is no live datum: " <> show other)
+                refused changed purpose = do
+                    (tx, verdict, _, changes) <- judgedMove chain changed
+                    refusedAt tx verdict (purpose changes) `shouldBe` True
+                atSpend = const (SpendingOf spentRef)
+            refused (spentAs (CheckpointSuspendedDatum facts rotation{rrSn = 3})) atSpend
+            refused (spentAs (CheckpointSuspendedDatum facts rotation{rrDigest = BS.replicate 32 0x5a})) Minting
+            refused born atSpend
     describe "the top-up of a checkpoint that records a claim or a settled rotation" $ do
         it "keeps the claim byte for byte, setting only the top-up mark" $ do
             w <- world

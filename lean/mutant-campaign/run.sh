@@ -9,9 +9,13 @@
 # A guard of the module is named by the expected value it compares with. A `lost` column of `-` says no public theorem
 # may lose its proof. A probe of a premise reads it off the declared type at a concrete instance, so it answers although
 # the proof no longer stands. The unmutated module must elaborate without an error, with every probe true and no theorem
-# on `sorryAx`. A row with an empty or missing column is refused, and so is an edit that does not match exactly once.
-# Every row of the table is run, a last one without a newline too, and the count is checked. Every public theorem the
-# module's text declares must be answered by a `#print axioms` line of Probes.lean.
+# on `sorryAx`, private ones included. A row with an empty or missing column is refused, and so is an edit that does not
+# match exactly once. Every row of the table is run, a last one without a newline too, and the count is checked.
+#
+# Lean itself says which theorems there are and what they rest on: a command added at the end of the joined file lists
+# every public theorem of the file outside `Probes` with its axioms, names every declaration that rests on `sorryAx`,
+# and closes with the number of theorems. A run without that closing line, or with no theorem, is refused, and so is a
+# mutant under which a theorem of the unmutated module is no longer there.
 #
 # Each elaboration is limited to 600 seconds and 16 GB: a systemd scope where the host gives one, an address-space limit
 # elsewhere.
@@ -31,28 +35,6 @@ wanted=$(awk -F'\t' '
   bad {print "table row " NR ": a column is empty or missing" >"/dev/stderr"; exit 1}
   END {print n + 0}' "$table")
 
-# The public theorems, read from the module's text with its comments left out: the probe file has no say in them.
-awk '
-  {rest = $0; code = ""
-   while (length(rest)) {
-     two = substr(rest, 1, 2)
-     if (two == "/-") {depth++; rest = substr(rest, 3)}
-     else if (depth && two == "-/") {depth--; rest = substr(rest, 3)}
-     else if (!depth && two == "--") break
-     else {if (!depth) code = code substr(rest, 1, 1); rest = substr(rest, 2)}}
-   $0 = code; sub(/^[[:space:]]+/, ""); sub(/^(@\[[^]]*\][[:space:]]*)+/, "")}
-  /^(noncomputable[[:space:]]+)?(namespace|section|mutual)([[:space:]]|$)/ {
-    n++; space[n] = ($1 == "namespace") ? $2 : ""; next}
-  /^end([[:space:]]|$)/ {if (n) n--; next}
-  /^((protected|nonrec)[[:space:]]+)*theorem[[:space:]]/ {
-    for (i = 1; $i != "theorem"; i++) {}
-    theorem = $(i + 1); sub(/[({:[].*/, "", theorem); sub(/\.$/, "", theorem)
-    full = ""
-    for (i = 1; i <= n; i++) if (space[i] != "") full = full space[i] "."
-    if (sub(/^_root_\./, "", theorem)) full = ""
-    print full theorem}' "$module" | sort >"$work/public"
-[[ -s $work/public ]] || { echo "no public theorem read from $module" >&2; exit 1; }
-
 scope=(systemd-run --user --scope --quiet --collect -p MemoryMax=16G -p MemorySwapMax=0)
 if "${scope[@]}" true 2>/dev/null; then
   limited() { "${scope[@]}" timeout 600 "$@"; }
@@ -62,8 +44,25 @@ else
   echo "LIMIT address space 16 GB, 600 s"
 fi
 
+cat >"$work/census" <<'LEAN'
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  let names := (env.constants.map₂.toList.map Prod.fst).mergeSort (fun a b => a.toString < b.toString)
+  let mut count := 0
+  for name in names do
+    let axioms ← collectAxioms name
+    if axioms.contains ``sorryAx then IO.println s!"RUNNER-SORRY {name}"
+    let some (.thmInfo _) := env.find? name | continue
+    if isPrivateName name || name.isInternalDetail || name.components.contains `Probes then continue
+    unless (← findDeclarationRanges? name).isSome do continue
+    IO.println s!"RUNNER-THEOREM {name} {axioms.toList}"
+    count := count + 1
+  IO.println s!"RUNNER-END {count}"
+LEAN
+
 probe() {
-  { cat "$1"; sed '/^import /d' "$dir/Probes.lean"; } >"$work/Test.lean"
+  { echo 'import Lean'; cat "$1"; sed '/^import /d' "$dir/Probes.lean"; cat "$work/census"; } >"$work/Test.lean"
   status=0
   limited lean "$work/Test.lean" >"$work/out" 2>&1 || status=$?
   # A run ended by the limits says nothing about the mutant.
@@ -79,27 +78,21 @@ probe() {
         /^#guard / {name = $NF}
         END {print name}' "$work/Test.lean"
     done | sort -u >"$work/failed"
-  # The public theorems whose proof no longer stands.
-  # Lean wraps a long list of axioms over several lines: each answer is read to its closing bracket.
-  awk 'index($0, "\047") == 1 && (/ depends on axioms: / || / does not depend on any axioms/) {
-    answer = $0
-    while (answer ~ /axioms: \[/ && answer !~ /\]$/ && (getline more) > 0) answer = answer more
-    print answer}' "$work/out" >"$work/axioms"
-  sed -E "s/^'(.*)' (depends|does) .*/\1/" "$work/axioms" | sort -u >"$work/answered"
-  missing=$(comm -23 "$work/public" "$work/answered")
-  [[ -z $missing ]] ||
-    { cat "$work/out" >&2; echo "no #print axioms answer for: $(paste -sd, <<<"$missing")" >&2; exit 1; }
-  [[ $(wc -l <"$work/axioms") == $(grep -c '^#print axioms' "$dir/Probes.lean") ]] || { cat "$work/out" >&2; exit 1; }
-  grep sorryAx "$work/axioms" | sed -E "s/^'(.*)' depends .*/\1/" | sort >"$work/broken" || true
-  comm -12 "$work/public" "$work/broken" | sed "s/^CardanoKeri\.$name\.//" >"$work/lost"
+  # What Lean answered: the public theorems, and of them those whose proof no longer stands.
+  sed -n 's/^RUNNER-THEOREM \([^ ]*\) .*/\1/p' "$work/out" | sort >"$work/theorems"
+  count=$(sed -n 's/^RUNNER-END //p' "$work/out")
+  [[ $count == "$(wc -l <"$work/theorems")" && $count != 0 ]] ||
+    { cat "$work/out" >&2; echo "Lean listed no theorem, or did not finish its list" >&2; exit 1; }
+  sed -n 's/^RUNNER-THEOREM \([^ ]*\) .*sorryAx.*/\1/p' "$work/out" | sed "s/^CardanoKeri\.$name\.//" | sort >"$work/lost"
 }
 
 probe "$module"
 [[ $status == 0 ]] || { cat "$work/out" >&2; exit 1; }
 ! grep -q ' false$' "$work/rows" || { cat "$work/rows" >&2; exit 1; }
-[[ ! -s $work/lost ]] || { cat "$work/axioms" >&2; exit 1; }
+! grep '^RUNNER-SORRY ' "$work/out" >&2 || { echo "the unmutated module rests on sorryAx" >&2; exit 1; }
+cp "$work/theorems" "$work/all"
 cut -d' ' -f1 "$work/rows" >"$work/baseline"
-echo "MODEL probes=$(wc -l <"$work/rows") false=0 errors=0 lost=0"
+echo "MODEL probes=$(wc -l <"$work/rows") theorems=$(wc -l <"$work/all") false=0 errors=0 lost=0"
 
 rows=0
 while IFS=$'\t' read -r -u 3 id find replacement fails lost expect || [[ -n $id ]]; do
@@ -112,6 +105,8 @@ while IFS=$'\t' read -r -u 3 id find replacement fails lost expect || [[ -n $id 
   ' "$module" >"$work/Mutation.lean"
   probe "$work/Mutation.lean"
   cmp "$work/baseline" <(cut -d' ' -f1 "$work/rows") || { echo "$id: the probes differ from the baseline's"; exit 1; }
+  gone=$(comm -23 "$work/all" "$work/theorems")
+  [[ -z $gone ]] || { echo "$id: theorems gone: $(paste -sd, <<<"$gone")"; exit 1; }
   for theorem in ${fails//,/ }; do
     grep -Fxq "$theorem" "$work/failed" ||
       { echo "$id SURVIVED fails=$theorem failed=$(paste -sd, "$work/failed")"; exit 1; }

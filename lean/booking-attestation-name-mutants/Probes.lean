@@ -103,22 +103,3 @@ def markedMint : TxView := ⟨[], [], [(⟨1, marked vectorClaim.preimage⟩, 1)
   !((contractPolicy 2 pack).minted ownMint vectorClaim.claim)}"
 
 end CardanoKeri.BookingAttestationName.Probes
-
-#print axioms CardanoKeri.BookingAttestationName.preimage_eq_claimBytes
-#print axioms CardanoKeri.BookingAttestationName.toData_injective
-#print axioms CardanoKeri.BookingAttestationName.preimage_injective
-#print axioms CardanoKeri.BookingAttestationName.faithful_names
-#print axioms CardanoKeri.BookingAttestationName.another_booking_does_not_serve
-#print axioms CardanoKeri.BookingAttestationName.another_index_does_not_serve
-#print axioms CardanoKeri.BookingAttestationName.another_datum_does_not_serve
-#print axioms CardanoKeri.BookingAttestationName.another_deposit_does_not_serve
-#print axioms CardanoKeri.BookingAttestationName.another_application_does_not_serve
-#print axioms CardanoKeri.BookingAttestationName.contractPolicy_names
-#print axioms CardanoKeri.BookingAttestationName.contractPolicy_asks_for_this_asset
-#print axioms CardanoKeri.BookingAttestationName.a_mint_under_another_policy_does_not_serve
-#print axioms CardanoKeri.BookingAttestationName.the_vector_booking_passes
-#print axioms CardanoKeri.BookingAttestationName.the_vector_booking_with_another_index_is_refused
-#print axioms CardanoKeri.BookingAttestationName.two_numbers_read_as_one_datum
-#print axioms CardanoKeri.BookingAttestationName.two_claims_of_bare_numbers_have_one_preimage
-#print axioms CardanoKeri.BookingAttestationName.two_data_outside_the_byte_range_share_a_number
-#print axioms CardanoKeri.BookingAttestationName.without_the_byte_range_no_policy_could_name_bookings

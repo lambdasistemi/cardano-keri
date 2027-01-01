@@ -42,11 +42,3 @@ instance (tx : SingularApplicationHeld.Assets.TxView) : Decidable (policy.accept
 #eval IO.println s!"PROBE an-unchecked-mint-is-not-accepted {!(decide (policy.accepts (fun _ => false) minting.assets))}"
 
 end CardanoKeri.MintedFacts.Probes
-
-#print axioms CardanoKeri.MintedFacts.held_fact_was_minted
-#print axioms CardanoKeri.MintedFacts.burned_fact_was_minted_earlier
-#print axioms CardanoKeri.MintedFacts.presented_fact_was_checked
-#print axioms CardanoKeri.MintedFacts.unmoved_fact_is_not_presented
-#print axioms CardanoKeri.MintedFacts.Examples.the_history_holds_the_fact
-#print axioms CardanoKeri.MintedFacts.Examples.the_burned_fact_was_minted
-#print axioms CardanoKeri.MintedFacts.Examples.only_movement_presents

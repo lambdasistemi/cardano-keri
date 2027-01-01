@@ -499,7 +499,7 @@ repaymentSteps setting =
     firstRequest = TxIn (txIdTx (twoRequestsProducer setting)) (TxIx 0)
     secondRequest = TxIn (txIdTx (twoRequestsProducer setting)) (TxIx 1)
 
-{- | The payment rule's satisfying examples for a claim and its settlement. A claim spends the live checkpoint of 'producerAt' and places the claimed one: the stake
+{- | The payment rule's satisfying examples for a claim and its settlement. A claim spends the live checkpoint of 'refundingProducer' and places the claimed one: the stake
 goes into it and only the change comes back. A settlement spends a claimed checkpoint and pays the claimant the freeze bond and the stake by an output with the
 repayment datum naming it. The rule reads that datum as a payment for a return and a conviction only, so the claimant's own settlement passes as an output at the
 payer's address.

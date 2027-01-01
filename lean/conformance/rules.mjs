@@ -125,6 +125,12 @@ const baseRules = [
     [at(model('Checkpoint'), 'def refute '), dup('rotationValid')], 'a claim is refuted by its own rotation, which at the claimed number must carry the recorded digest, or by one with a lower number; a different rotation at the claimed number or above it is refused',
     [at('onchain/validators/checkpoint_register.ak', 'new_sn < claim.sn'), at('onchain/validators/checkpoint_register.ak', 'new_sn == claim.sn'), at(ck('attest'), 'new_sn != at_sn ||')], [997]),
     january: {coverage: 'missing', status: 'the January source has no claim and no refutation of one', sites: []}},
+  // The model has had this since #993; no consumer contract reads a signature.
+  {...row('missing', 'Release a payment only on signatures of the checkpoint’s current keys, at its current threshold, over the text of that payment.',
+    [at(model('PaymentAuthorization'), 'def released '), at(model('ConsumerIdentity'), 'def consumableHoldingB ')],
+    'not enforced: the consumer check reads the checkpoint and verifies no signature',
+    [at('onchain/lib/cardano_keri/consumer.ak', 'pub fn consumable_for_release(')], [993]),
+    january: {coverage: 'missing', status: 'the January source releases on the checkpoint alone', sites: []}},
 ];
 
 // Main's assessment where the December validators changed what a row says; January keeps the reviewed binding.

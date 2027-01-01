@@ -66,6 +66,7 @@
     "lean/CardanoKeri/JointWitnessInstallation.lean": "50dfb09f54af3fce804f4dbc9c89d244b60bad4381f232f6c228982e03ab43a1",
     "lean/CardanoKeri/JointWitnessRotation.lean": "3304a919b0f5b0bee97c16e8af244c6ad25470074b574f3f495d394893458903",
     "lean/CardanoKeri/JointWitnessSystemStories.lean": "2502ada299b65889decfda7a95e1cf5ea7256c05647980bcdf8da02655edddd9",
+    "lean/CardanoKeri/PaymentAuthorization.lean": "0ab06f62e6e2aa8a9fa9e028a3c1cf053de386de2628f01910132aa3a612ee93",
     "lean/CardanoKeri/ReaderStatus.lean": "5f533f87d74f169e5573f2296d586c0abd280174bbd847cd8c2933ed3e6d96fe",
     "lean/CardanoKeri/ReaderStatusGoals.lean": "f877bc9785da3ab6687a3234a291fcfdfc87ea265915bc79851f618c284daeff",
     "lean/CardanoKeri/ReaderStatusVectors.lean": "1a7ef7b659aa92caf3d81243c12487a4bdc20ae9a900c4f6904c3fe3e7033817",
@@ -12218,6 +12219,692 @@
         "then": "let h := EventHistory.rotation (.rotation (.inception icp pool) handover) second\n    ∃ edges s, SystemHistory Examples.p ledger reg.deployment edges s ∧ edges.length = 3 ∧\n      SysReach Examples.p ledger s ∧ s.witnessProfile = .joint reg.policy ∧ s.writers 11 = some h"
       },
       "storySha256": "561726f1bc1c61b89e510ca9417e2d05e2ce6571501e0bb2d70ca7f2f81b533c"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.add_below",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 92,
+      "statement": "private theorem add_below {x x' y y' : Duplicity.Fraction} (hx : below x x') (hy : below y y') :\n    below (x.add y) (x'.add y')",
+      "statementSha256": "8874531a1f3a499eea50c7bbffc5dbe32a1c99b3c37cade44e13245c7a2c920c",
+      "sourceStory": "",
+      "story": {
+        "given": "{x x' y y' : Duplicity.Fraction} (hx : below x x') (hy : below y y')",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "below (x.add y) (x'.add y')"
+      },
+      "storySha256": "2adef9f4a54488968496b915f37acd991ac1ce97710f0dfe4283f6267b2ec9b7"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.atLeastOne_below",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 110,
+      "statement": "private theorem atLeastOne_below {a b : Duplicity.Fraction} (h : below a b) (db : 0 < b.denominator)\n    (one : a.atLeastOne = true) : b.atLeastOne = true",
+      "statementSha256": "b1775453b7351b0fac5e817c99f1abffbf43fc6a1435d1622860688b472530cf",
+      "sourceStory": "",
+      "story": {
+        "given": "{a b : Duplicity.Fraction} (h : below a b) (db : 0 < b.denominator)\n    (one : a.atLeastOne = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "b.atLeastOne = true"
+      },
+      "storySha256": "9395d47b78b3c86bcbfa984f78596a2fd143adc5373c90f07d201fd2db00a524"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.clauseSum_cons",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 123,
+      "statement": "private theorem clauseSum_cons (f : Duplicity.Fraction) (rest : List Duplicity.Weight)\n    (signed : List Bool) : Duplicity.clauseSum (.key f :: rest) signed =\n      (if signed.headD false then f else ⟨0, 1⟩).add (Duplicity.clauseSum rest (signed.drop 1))",
+      "statementSha256": "03b832a70b062c1b753310c79376de1781138b953b43cdd954bab1d32da14407",
+      "sourceStory": "",
+      "story": {
+        "given": "(f : Duplicity.Fraction) (rest : List Duplicity.Weight)\n    (signed : List Bool)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "Duplicity.clauseSum (.key f :: rest) signed =\n      (if signed.headD false then f else ⟨0, 1⟩).add (Duplicity.clauseSum rest (signed.drop 1))"
+      },
+      "storySha256": "e094c5eebed8425e975bc760c6d5f6413dab0cec2b387a6458bf5b3f10ac16ca"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.clauseSum_positive",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 127,
+      "statement": "private theorem clauseSum_positive : ∀ (clause : List Duplicity.Weight), Plain clause →\n    ∀ signed, 0 < (Duplicity.clauseSum clause signed).denominator\n  | [], _, _ => by simp [Duplicity.clauseSum]\n  | w :: rest, plain, signed => by\n    obtain ⟨f, rfl, positive⟩",
+      "statementSha256": "f47a454594c5cda75adaaadb0b6103bd253ec29b84c520639150c0b1feeb7b2a",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ (clause : List Duplicity.Weight), Plain clause →\n    ∀ signed, 0 < (Duplicity.clauseSum clause signed).denominator\n  | [], _, _ => by simp [Duplicity.clauseSum]\n  | w :: rest, plain, signed => by\n    obtain ⟨f, rfl, positive⟩"
+      },
+      "storySha256": "f8783418cc96d02a111cec25b72c2a7b9040b09dceef2a8f6f94d83dd5e0808c"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.clauseSum_below",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 139,
+      "statement": "private theorem clauseSum_below (p q : Nat → Bool) (more : ∀ x, p x = true → q x = true) :\n    ∀ (clause : List Duplicity.Weight), Plain clause → ∀ keys : List Nat,\n      below (Duplicity.clauseSum clause (keys.map p)) (Duplicity.clauseSum clause (keys.map q))\n  | [], _, _ => by simp [Duplicity.clauseSum, below]\n  | w :: rest, plain, keys => by\n    obtain ⟨f, rfl, _⟩",
+      "statementSha256": "d9eca9651af15769e0d2bba1c250b4aaf94b6b9788c8b5abde802a1d73930b19",
+      "sourceStory": "",
+      "story": {
+        "given": "(p q : Nat → Bool) (more : ∀ x, p x = true → q x = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ (clause : List Duplicity.Weight), Plain clause → ∀ keys : List Nat,\n      below (Duplicity.clauseSum clause (keys.map p)) (Duplicity.clauseSum clause (keys.map q))\n  | [], _, _ => by simp [Duplicity.clauseSum, below]\n  | w :: rest, plain, keys => by\n    obtain ⟨f, rfl, _⟩"
+      },
+      "storySha256": "197c7b340b22cb48fd4937eaaa29b6feb27422494b5a30a419876c4bc7dc6ed1"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.authorized_more",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 157,
+      "statement": "private theorem authorized_more (p q : Nat → Bool) (more : ∀ x, p x = true → q x = true) :\n    ∀ (clauses : List (List Duplicity.Weight)), (∀ c ∈ clauses, Plain c) → ∀ keys : List Nat,\n      Duplicity.clausesAuthorized clauses (keys.map p) = true →\n      Duplicity.clausesAuthorized clauses (keys.map q) = true\n  | [], _, keys, ok => by\n    simp only [Duplicity.clausesAuthorized, List.isEmpty_map] at ok ⊢; exact ok\n  | c :: cs, plain, keys, ok => by\n    simp only [Duplicity.clausesAuthorized, Bool.and_eq_true, ← List.map_take, ← List.map_drop] at ok ⊢\n    have here := plain c (List.mem_cons_self ..)\n    exact ⟨atLeastOne_below (clauseSum_below p q more c here _) (clauseSum_positive c here _) ok.1,\n      authorized_more p q more cs (fun x m => plain x (List.mem_cons_of_mem _ m)) _ ok.2⟩\n\n/-- The rules the datum can spell are a number, or weights of keys without groups. -/\nprivate theorem spelled {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) :\n    (∃ n, t = .count n) ∨\n    (∃ cs, t = .weighted cs ∧ (∀ c ∈ cs, ∀ w ∈ c, ∃ f, w = Duplicity.Weight.key f))",
+      "statementSha256": "ac2b709d6da8ec8b5de011dda612b1b1ac74114fb477f96eebce16948e37ad69",
+      "sourceStory": "",
+      "story": {
+        "given": "(p q : Nat → Bool) (more : ∀ x, p x = true → q x = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ (clauses : List (List Duplicity.Weight)), (∀ c ∈ clauses, Plain c) → ∀ keys : List Nat,\n      Duplicity.clausesAuthorized clauses (keys.map p) = true →\n      Duplicity.clausesAuthorized clauses (keys.map q) = true\n  | [], _, keys, ok => by\n    simp only [Duplicity.clausesAuthorized, List.isEmpty_map] at ok ⊢; exact ok\n  | c :: cs, plain, keys, ok => by\n    simp only [Duplicity.clausesAuthorized, Bool.and_eq_true, ← List.map_take, ← List.map_drop] at ok ⊢\n    have here := plain c (List.mem_cons_self ..)\n    exact ⟨atLeastOne_below (clauseSum_below p q more c here _) (clauseSum_positive c here _) ok.1,\n      authorized_more p q more cs (fun x m => plain x (List.mem_cons_of_mem _ m)) _ ok.2⟩\n\n/-- The rules the datum can spell are a number, or weights of keys without groups. -/\nprivate theorem spelled {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) :\n    (∃ n, t = .count n) ∨\n    (∃ cs, t = .weighted cs ∧ (∀ c ∈ cs, ∀ w ∈ c, ∃ f, w = Duplicity.Weight.key f))"
+      },
+      "storySha256": "81f544eafbad01ad9bc2a2cf6a7cd79e6f6abf188a001980da6cb828edab740a"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.spelled",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 170,
+      "statement": "private theorem spelled {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) :\n    (∃ n, t = .count n) ∨\n    (∃ cs, t = .weighted cs ∧ (∀ c ∈ cs, ∀ w ∈ c, ∃ f, w = Duplicity.Weight.key f))",
+      "statementSha256": "ccc350dd59e7843d27280fe90986aa0e4613a411b13d590d854482af9a5b8812",
+      "sourceStory": "The rules the datum can spell are a number, or weights of keys without groups.",
+      "story": {
+        "given": "{r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "(∃ n, t = .count n) ∨\n    (∃ cs, t = .weighted cs ∧ (∀ c ∈ cs, ∀ w ∈ c, ∃ f, w = Duplicity.Weight.key f))"
+      },
+      "storySha256": "d1bc1438fff61a02eb6a41aa785689928d13d14c93642ee70341f8576813e04f"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.satisfied_more",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 191,
+      "statement": "private theorem satisfied_more {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) (keys : List Nat) {a b : List Nat} (more : ∀ i ∈ a, i ∈ b)\n    (ok : t.satisfied keys a = true) : t.satisfied keys b = true",
+      "statementSha256": "31199ecc73c38ac5524db75bafbb95690f98547c3be32a48d6a638e024f374e5",
+      "sourceStory": "More signers never unsay a rule the datum spells.",
+      "story": {
+        "given": "{r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) (keys : List Nat) {a b : List Nat} (more : ∀ i ∈ a, i ∈ b)\n    (ok : t.satisfied keys a = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "t.satisfied keys b = true"
+      },
+      "storySha256": "e1349be6bae45012577ad3c7470744f2ddfed52d027b58a29bf7a3ba40504d43"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.unsigned_clause",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 216,
+      "statement": "private theorem unsigned_clause : ∀ (clause : List Duplicity.Weight),\n    (∀ w ∈ clause, ∃ f, w = Duplicity.Weight.key f) → ∀ signed : List Bool, (∀ b ∈ signed, b = false) →\n    (Duplicity.clauseSum clause signed).numerator = 0\n  | [], _, _, _ => rfl\n  | w :: rest, keyed, signed, all => by\n    obtain ⟨f, rfl⟩",
+      "statementSha256": "00391b7234969aa6aba8aa471a04ebcc3105bcc98a1ef91141106f67eb41bda1",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ (clause : List Duplicity.Weight),\n    (∀ w ∈ clause, ∃ f, w = Duplicity.Weight.key f) → ∀ signed : List Bool, (∀ b ∈ signed, b = false) →\n    (Duplicity.clauseSum clause signed).numerator = 0\n  | [], _, _, _ => rfl\n  | w :: rest, keyed, signed, all => by\n    obtain ⟨f, rfl⟩"
+      },
+      "storySha256": "a9a8a0cedb3e785e5abf0bd2ea661f0272af93f9b587d8d6bf2ac277b4f0e9c8"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.nobody",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 232,
+      "statement": "private theorem nobody {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) (keys : List Nat) : t.satisfied keys [] = false",
+      "statementSha256": "cc099cab8e717f0129be406633c00e9b2809efcaee8e82c7edbf33f854ae267f",
+      "sourceStory": "No rule the datum spells is met by nobody.",
+      "story": {
+        "given": "{r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) (keys : List Nat)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "t.satisfied keys [] = false"
+      },
+      "storySha256": "dceb02069dcd0d12ea95e48b68969668c935df652e4b611daf3198cad626111c"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.written_again",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 256,
+      "statement": "private theorem written_again {d : Data} (h : d.Bytewise) : ofBytes? (unpack (raw d)) = some d",
+      "statementSha256": "9777137020145eb8c11b1dcdb709867af3f5c8b7ea81ccdb68893d6b9d2a2c3d",
+      "sourceStory": "",
+      "story": {
+        "given": "{d : Data} (h : d.Bytewise)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "ofBytes? (unpack (raw d)) = some d"
+      },
+      "storySha256": "007be359a7b1752be40fef9771ab1bfad57f326db5fc849b746da8f936eb7758"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.mem_verified",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 259,
+      "statement": "private theorem mem_verified {verify : Verify} {keys : List (List Nat)} {message : List Nat}\n    {signatures : List (Nat × List Nat)} {i : Nat} :\n    i ∈ verifiedPositions verify keys message signatures ↔\n      ∃ signature, (i, signature) ∈ signatures ∧ ∃ key, keys[i]? = some key ∧\n        verify key message signature = true",
+      "statementSha256": "cef6266a12f8d21b5f25ff33ce27e027f1cf542f0badbefc9c7ac6ae764edf4c",
+      "sourceStory": "",
+      "story": {
+        "given": "{verify : Verify} {keys : List (List Nat)} {message : List Nat}\n    {signatures : List (Nat × List Nat)} {i : Nat}",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "i ∈ verifiedPositions verify keys message signatures ↔\n      ∃ signature, (i, signature) ∈ signatures ∧ ∃ key, keys[i]? = some key ∧\n        verify key message signature = true"
+      },
+      "storySha256": "9ac066260ee63d3bb6cd06378a697131d4d6332f459c8bad5f746e62507de4a3"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.released_of_keys",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 279,
+      "statement": "private theorem released_of_keys {α : Type} {economics : CardanoKeri.ReleaseEconomicsOf} {verify : Verify}\n    {text : α → List Nat} {c : Context} {e : Environment} {now : Slot} {o : AH.ObservedOutput}\n    {payment : α} {signatures : List (Nat × List Nat)} {k : KeyMaterial} {t : Duplicity.Threshold}\n    (keys : keysIn o = some k) (rule : countingRule k.curThreshold = some t) :\n    released economics verify text c e now o payment signatures =\n      (consumableForReleaseB (reader economics) c e now o &&\n        t.satisfied (List.range k.curKeys.length)\n          (verifiedPositions verify k.curKeys (text payment) signatures))",
+      "statementSha256": "b3ea84f480ea24e69679ed40cd4080b1bd08408d9f039ea196c3e4c65bb945bf",
+      "sourceStory": "",
+      "story": {
+        "given": "{α : Type} {economics : CardanoKeri.ReleaseEconomicsOf} {verify : Verify}\n    {text : α → List Nat} {c : Context} {e : Environment} {now : Slot} {o : AH.ObservedOutput}\n    {payment : α} {signatures : List (Nat × List Nat)} {k : KeyMaterial} {t : Duplicity.Threshold}\n    (keys : keysIn o = some k) (rule : countingRule k.curThreshold = some t)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures =\n      (consumableForReleaseB (reader economics) c e now o &&\n        t.satisfied (List.range k.curKeys.length)\n          (verifiedPositions verify k.curKeys (text payment) signatures))"
+      },
+      "storySha256": "a66ad5a3b2f8f1183bf1fdea8dda9f7725a70c4ce3ae237c5d12c5f2c357ff84"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.stands_at",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 289,
+      "statement": "private theorem stands_at : ∀ {keys : List (List Nat)} {read : List Nat → Option Nat} {listed : List Nat}\n    {i : Nat} {key : List Nat}, keys.mapM read = some listed → keys[i]? = some key →\n      ∃ identity, read key = some identity ∧ listed[i]? = some identity\n  | [], _, _, _, _, _, found => by simp at found\n  | k :: ks, read, listed, i, key, all, found => by\n    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at all\n    obtain ⟨first, hfirst, rest, hrest, rfl⟩",
+      "statementSha256": "823f1bb767f8620bc09e3e1adb889ccb522cc508ed6854eab82f5f87240979ce",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ {keys : List (List Nat)} {read : List Nat → Option Nat} {listed : List Nat}\n    {i : Nat} {key : List Nat}, keys.mapM read = some listed → keys[i]? = some key →\n      ∃ identity, read key = some identity ∧ listed[i]? = some identity\n  | [], _, _, _, _, _, found => by simp at found\n  | k :: ks, read, listed, i, key, all, found => by\n    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at all\n    obtain ⟨first, hfirst, rest, hrest, rfl⟩"
+      },
+      "storySha256": "a8eb8a91685eaeaea63ad1303a92693a7136d6354051f2b418d73d04c384f583"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.dedup_no_longer",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 304,
+      "statement": "private theorem dedup_no_longer : ∀ l : List Nat, l.eraseDups.length ≤ l.length\n  | [] => by simp\n  | a :: as => by\n    have ih := dedup_no_longer (as.filter fun b => !b == a)\n    have shorter := List.length_filter_le (fun b => !b == a) as\n    rw [List.eraseDups_cons]\n    simp only [List.length_cons]\n    omega\ntermination_by l => l.length\ndecreasing_by\n  have := List.length_filter_le (fun b => !b == a) as\n  simp only [List.length_cons]\n  omega\n\nprivate theorem listed_once : ∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup\n  | [], _ => List.nodup_nil\n  | a :: as, once => by\n    simp only [Duplicity.distinct, beq_iff_eq, List.eraseDups_cons, List.length_cons,\n      Nat.add_right_cancel_iff] at once\n    have first := dedup_no_longer (as.filter fun b => !b == a)\n    have second := List.length_filter_le (fun b => !b == a) as\n    have kept : (as.filter fun b => !b == a).length = as.length := by omega\n    have all := List.length_filter_eq_length_iff.1 kept\n    have same : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 all\n    rw [same] at once\n    refine List.nodup_cons.2 ⟨fun inside => ?_, listed_once (l := as) (by simpa [Duplicity.distinct] using once)⟩\n    simpa using all a inside\ntermination_by l => l.length\n\nprivate theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true",
+      "statementSha256": "dd54bd0c334ab0526deb7f277db4bad5b97906694980e8ed2ce97cca59e4bcbd",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ l : List Nat, l.eraseDups.length ≤ l.length\n  | [] => by simp\n  | a :: as => by\n    have ih := dedup_no_longer (as.filter fun b => !b == a)\n    have shorter := List.length_filter_le (fun b => !b == a) as\n    rw [List.eraseDups_cons]\n    simp only [List.length_cons]\n    omega\ntermination_by l => l.length\ndecreasing_by\n  have := List.length_filter_le (fun b => !b == a) as\n  simp only [List.length_cons]\n  omega\n\nprivate theorem listed_once : ∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup\n  | [], _ => List.nodup_nil\n  | a :: as, once => by\n    simp only [Duplicity.distinct, beq_iff_eq, List.eraseDups_cons, List.length_cons,\n      Nat.add_right_cancel_iff] at once\n    have first := dedup_no_longer (as.filter fun b => !b == a)\n    have second := List.length_filter_le (fun b => !b == a) as\n    have kept : (as.filter fun b => !b == a).length = as.length := by omega\n    have all := List.length_filter_eq_length_iff.1 kept\n    have same : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 all\n    rw [same] at once\n    refine List.nodup_cons.2 ⟨fun inside => ?_, listed_once (l := as) (by simpa [Duplicity.distinct] using once)⟩\n    simpa using all a inside\ntermination_by l => l.length\n\nprivate theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true"
+      },
+      "storySha256": "51cd1a8e5fa0f7d07964fbeec9d900836d34ad536a0a973faf16a6ca37d081fa"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.listed_once",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 318,
+      "statement": "private theorem listed_once : ∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup\n  | [], _ => List.nodup_nil\n  | a :: as, once => by\n    simp only [Duplicity.distinct, beq_iff_eq, List.eraseDups_cons, List.length_cons,\n      Nat.add_right_cancel_iff] at once\n    have first := dedup_no_longer (as.filter fun b => !b == a)\n    have second := List.length_filter_le (fun b => !b == a) as\n    have kept : (as.filter fun b => !b == a).length = as.length := by omega\n    have all := List.length_filter_eq_length_iff.1 kept\n    have same : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 all\n    rw [same] at once\n    refine List.nodup_cons.2 ⟨fun inside => ?_, listed_once (l := as) (by simpa [Duplicity.distinct] using once)⟩\n    simpa using all a inside\ntermination_by l => l.length\n\nprivate theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true",
+      "statementSha256": "e5467397366d92858713017767011b4e3192e35d16e5ec95d8462c68897d5996",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup\n  | [], _ => List.nodup_nil\n  | a :: as, once => by\n    simp only [Duplicity.distinct, beq_iff_eq, List.eraseDups_cons, List.length_cons,\n      Nat.add_right_cancel_iff] at once\n    have first := dedup_no_longer (as.filter fun b => !b == a)\n    have second := List.length_filter_le (fun b => !b == a) as\n    have kept : (as.filter fun b => !b == a).length = as.length := by omega\n    have all := List.length_filter_eq_length_iff.1 kept\n    have same : (as.filter fun b => !b == a) = as := List.filter_eq_self.2 all\n    rw [same] at once\n    refine List.nodup_cons.2 ⟨fun inside => ?_, listed_once (l := as) (by simpa [Duplicity.distinct] using once)⟩\n    simpa using all a inside\ntermination_by l => l.length\n\nprivate theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true"
+      },
+      "storySha256": "060b8137300cf197c341e7961ee9f3fc1215f83362c0b212c559dabbfea5e271"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.admitted_keys",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 333,
+      "statement": "private theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true",
+      "statementSha256": "cfcfcc64bc256bd86257d2700639e8a7407c97753a8ca3de44b05012b348fe8b",
+      "sourceStory": "",
+      "story": {
+        "given": "{aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "Duplicity.distinct history.writer.event.keys = true"
+      },
+      "storySha256": "50778b59b252c1fea85e05133b9de696319d9bf9ed0decd96a031cd61203d59b"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.released_iff",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 355,
+      "statement": "theorem released_iff (payment : α) (signatures : List (Nat × List Nat)) :\n    released economics verify text c e now o payment signatures = true ↔\n      consumableForReleaseB (reader economics) c e now o = true ∧\n      ∃ k t, keysIn o = some k ∧ countingRule k.curThreshold = some t ∧\n        t.satisfied (List.range k.curKeys.length)\n          (verifiedPositions verify k.curKeys (text payment) signatures) = true",
+      "statementSha256": "e2e1d065f53d97057efbca86ba67bf22eb695561dd0059e24411f3698c66059f",
+      "sourceStory": "The payment is released exactly when the output is this identifier's usable checkpoint and the\nkeys in its datum, at the threshold in it, signed the text of this payment.",
+      "story": {
+        "given": "(payment : α) (signatures : List (Nat × List Nat))",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = true ↔\n      consumableForReleaseB (reader economics) c e now o = true ∧\n      ∃ k t, keysIn o = some k ∧ countingRule k.curThreshold = some t ∧\n        t.satisfied (List.range k.curKeys.length)\n          (verifiedPositions verify k.curKeys (text payment) signatures) = true"
+      },
+      "storySha256": "b745186d53109cfe6a428d4933cbd7059db3642d6306e6c5774d273b87a06334"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.below_threshold_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 369,
+      "statement": "theorem below_threshold_releases_nothing (payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t)\n    (below : t.satisfied (List.range k.curKeys.length)\n      (verifiedPositions verify k.curKeys (text payment) signatures) = false) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "c78e8f2afa59616142c45c19ca6c3176f3d19374cbbdceca312aacf1bf2f7156",
+      "sourceStory": "Signatures that do not reach the current threshold release nothing.",
+      "story": {
+        "given": "(payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t)\n    (below : t.satisfied (List.range k.curKeys.length)\n      (verifiedPositions verify k.curKeys (text payment) signatures) = false)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "754936231a36dc70c96d9d8ed0eac65bba9e7334d9b0a6c497282eb5c63fc199"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.counted_by_position",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 379,
+      "statement": "theorem counted_by_position (payment : α) (signatures others : List (Nat × List Nat))\n    (same : ∀ k, keysIn o = some k → ∀ i,\n      i ∈ verifiedPositions verify k.curKeys (text payment) signatures ↔\n        i ∈ verifiedPositions verify k.curKeys (text payment) others) :\n    released economics verify text c e now o payment signatures =\n      released economics verify text c e now o payment others",
+      "statementSha256": "19c17a3883e183d64715ac295610879f79e7b1b41b137128898286600f50aeba",
+      "sourceStory": "A position that signs twice counts once: two signature lists that verify at the same positions\nrelease alike.",
+      "story": {
+        "given": "(payment : α) (signatures others : List (Nat × List Nat))\n    (same : ∀ k, keysIn o = some k → ∀ i,\n      i ∈ verifiedPositions verify k.curKeys (text payment) signatures ↔\n        i ∈ verifiedPositions verify k.curKeys (text payment) others)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures =\n      released economics verify text c e now o payment others"
+      },
+      "storySha256": "ca3c0b385135f244e26a0f354373fc4557343f39f8fd1dc304888ec9950fdcb7"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.one_key_counts_once",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 412,
+      "statement": "theorem one_key_counts_once (payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t) (reads : KeyReads) (listed : List Nat)\n    (stand : k.curKeys.mapM reads.verificationKey = some listed)\n    (listedOnce : Duplicity.distinct listed = true) (signer : Nat)\n    (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →\n      verify key (text payment) s = true → reads.verificationKey key = some signer)\n    (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "5ff37f62db4d69614212ffd27a80d62761adef2255774ae3c8c9a64adfe3248b",
+      "sourceStory": "With the keys that the listed texts stand for all distinct, one key signing twice counts once:\nwhen every signature that verifies does so under a text that stands for one key, and no one position\nreaches the threshold, nothing is released, however often that key signs and at whatever\npositions.",
+      "story": {
+        "given": "(payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t) (reads : KeyReads) (listed : List Nat)\n    (stand : k.curKeys.mapM reads.verificationKey = some listed)\n    (listedOnce : Duplicity.distinct listed = true) (signer : Nat)\n    (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →\n      verify key (text payment) s = true → reads.verificationKey key = some signer)\n    (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "fcb768b3471c803d1dcc50de980ec21d89c67d6c428d1e17a066345c0c6bd5b4"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.one_key_counts_once_for_admitted_keys",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 449,
+      "statement": "theorem one_key_counts_once_for_admitted_keys (payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t) (reads : KeyReads)\n    (aid : Nat) (history : EventHistory) (admitted : history.authenticated aid = true)\n    (written : k.curKeys.mapM reads.verificationKey = some history.writer.event.keys)\n    (signer : Nat)\n    (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →\n      verify key (text payment) s = true → reads.verificationKey key = some signer)\n    (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "61683e58f51e16c63b7b94fb623c5f4535edea2254fa935867ee9aa2c054b735",
+      "sourceStory": "The same for a checkpoint whose listed texts stand for the keys of an admitted booking or\nrotation: those keys are distinct, so nothing has to be assumed about the list. That this output's\ndatum carries the keys of that event (`written`) is assumed, not proved.",
+      "story": {
+        "given": "(payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t) (reads : KeyReads)\n    (aid : Nat) (history : EventHistory) (admitted : history.authenticated aid = true)\n    (written : k.curKeys.mapM reads.verificationKey = some history.writer.event.keys)\n    (signer : Nat)\n    (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →\n      verify key (text payment) s = true → reads.verificationKey key = some signer)\n    (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "bfe8a4f16f7e99f51e3431ff7fa9f2dff2778ce2f40a3a6f2e78d6aba7ee4883"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.unusable_checkpoint_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 464,
+      "statement": "theorem unusable_checkpoint_releases_nothing (aid : AID) (k : KeyMaterial) (s : SState) (d : Data)\n    (written : suspensionDatum aid k s = some d) (bytes : k.Bytewise)\n    (held : o.datum = .application (raw d))\n    (unusable : ∀ l, s = .base (.checkpointLive l) →\n      l.frozen = true ∨ l.poisoned = true ∨\n        now < l.bornAt + (c.economics (reader economics)).checkpoint.W)\n    (payment : α) (signatures : List (Nat × List Nat)) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "e0828079c1d48d09f1b3e458394e5bb920e1368b4c23dcde3a91e48b21528b1d",
+      "sourceStory": "A claimed, suspended, convicted, frozen, poisoned or young checkpoint releases nothing, whatever\nthe signatures.",
+      "story": {
+        "given": "(aid : AID) (k : KeyMaterial) (s : SState) (d : Data)\n    (written : suspensionDatum aid k s = some d) (bytes : k.Bytewise)\n    (held : o.datum = .application (raw d))\n    (unusable : ∀ l, s = .base (.checkpointLive l) →\n      l.frozen = true ∨ l.poisoned = true ∨\n        now < l.bornAt + (c.economics (reader economics)).checkpoint.W)\n    (payment : α) (signatures : List (Nat × List Nat))",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "352c1846a4a13e827945bb6453413ef3e159e64dec988f7c8ff4e7c008ef8309"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.keys_no_longer_current_release_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 516,
+      "statement": "theorem keys_no_longer_current_release_nothing (payment : α)\n    (signatures : List (Nat × List Nat)) (k : KeyMaterial) (t : Duplicity.Threshold)\n    (keys : keysIn o = some k) (rule : countingRule k.curThreshold = some t)\n    (tooFew : t.satisfied (List.range k.curKeys.length)\n      (stillSigned verify k signatures (text payment)) = false) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "ad69d989782023206dd4c4f0d32f10707aef0bee22b8b38eb33f1171cc2b5bf5",
+      "sourceStory": "After a rotation, signatures of which too few belong to keys still current release nothing,\nwhatever positions they are offered at.",
+      "story": {
+        "given": "(payment : α)\n    (signatures : List (Nat × List Nat)) (k : KeyMaterial) (t : Duplicity.Threshold)\n    (keys : keysIn o = some k) (rule : countingRule k.curThreshold = some t)\n    (tooFew : t.satisfied (List.range k.curKeys.length)\n      (stillSigned verify k signatures (text payment)) = false)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "9d3f6853396be4f1936ad4dc7034e1501881a6da0101a337ffa7e5d27ac0084d"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.signature_releases_no_other_payment",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 536,
+      "statement": "theorem signature_releases_no_other_payment (binds : SignatureBinding verify)\n    (one : OneTextPerPayment text) (payment other : α) (signatures : List (Nat × List Nat))\n    (over : ∀ k, keysIn o = some k → ∀ i s, (i, s) ∈ signatures → ∀ key,\n      k.curKeys[i]? = some key → verify key (text payment) s = true)\n    (different : other ≠ payment) :\n    released economics verify text c e now o other signatures = false",
+      "statementSha256": "3fd9abe54d4ea18a8c5d80460cf8cee19cf12b4cf5527f685deed8aa468b2d63",
+      "sourceStory": "A signature over one payment releases no other.",
+      "story": {
+        "given": "(binds : SignatureBinding verify)\n    (one : OneTextPerPayment text) (payment other : α) (signatures : List (Nat × List Nat))\n    (over : ∀ k, keysIn o = some k → ∀ i s, (i, s) ∈ signatures → ∀ key,\n      k.curKeys[i]? = some key → verify key (text payment) s = true)\n    (different : other ≠ payment)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o other signatures = false"
+      },
+      "storySha256": "4bc94e87ddbef7645c5e0f9f0b2d09985fbe360c0f6385cd19da0a1a405bd904"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.one_key_is_the_freshness_spend",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 568,
+      "statement": "theorem one_key_is_the_freshness_spend (s : Freshness.State) (ks : Freshness.KeyState)\n    (atCheckpoint : s.checkpointState = some ks)\n    (k : KeyMaterial) (keyed : k.curKeys = [unpack ks.key]) (one : k.curThreshold = .unweighted 1)\n    (bytes : k.Bytewise) (l : Live) (claim : Claim) (rotation : Rotation) (d : Data)\n    (written : suspensionDatum c.aid k (formOf s l claim rotation) = some d)\n    (held : o.datum = .application (raw d))\n    (authentic : authenticatedContext c e) (credential : o.credential = c.checkpointCredential)\n    (token : AH.quantity o (representativeAsset (reader economics) c) = 1)\n    (usable : l.frozen = false ∧ l.poisoned = false ∧\n      l.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now)\n    (signer : Freshness.Key) (party : Freshness.Party)\n    (can : Freshness.canSign s party signer = true) (payment : α) (signature : List Nat)\n    (made : ∀ key, verify key (text payment) signature = true ↔ key = unpack signer)\n    (consumer : Freshness.Consumer) (noFreshness : consumer.requirement = none)\n    (upper : Freshness.Time) (current : s.now + 1 ≤ upper) (a : Option Freshness.Attestation) :\n    released economics verify text c e now o payment [(0, signature)] = true ↔\n      ∃ s', Freshness.step s (.spend consumer party signer upper a) = .ok s'",
+      "statementSha256": "ced4bd98c54eabad794a0b38112cd2d6b77e7dc62a2aca98eee66fbd0fc02a0a",
+      "sourceStory": "Take an existing checkpoint with one key and a threshold of one, and an output that is otherwise\nusable: authentic, under the checkpoint's script with its one token, carrying the datum written from\nthe model's state, with key bytes that are bytes, and neither frozen, poisoned nor young. Take a\nsigner who can sign, a transaction that has not expired and a consumer that asks no freshness, and let\nthe signature offered at position zero be the signer's own over this payment: it verifies for this\npayment under the signer's key and under no other. Then this rule is the rule of the freshness model's\nspend: the same key, and both refuse a claim, a suspension and another key.",
+      "story": {
+        "given": "(s : Freshness.State) (ks : Freshness.KeyState)\n    (atCheckpoint : s.checkpointState = some ks)\n    (k : KeyMaterial) (keyed : k.curKeys = [unpack ks.key]) (one : k.curThreshold = .unweighted 1)\n    (bytes : k.Bytewise) (l : Live) (claim : Claim) (rotation : Rotation) (d : Data)\n    (written : suspensionDatum c.aid k (formOf s l claim rotation) = some d)\n    (held : o.datum = .application (raw d))\n    (authentic : authenticatedContext c e) (credential : o.credential = c.checkpointCredential)\n    (token : AH.quantity o (representativeAsset (reader economics) c) = 1)\n    (usable : l.frozen = false ∧ l.poisoned = false ∧\n      l.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now)\n    (signer : Freshness.Key) (party : Freshness.Party)\n    (can : Freshness.canSign s party signer = true) (payment : α) (signature : List Nat)\n    (made : ∀ key, verify key (text payment) signature = true ↔ key = unpack signer)\n    (consumer : Freshness.Consumer) (noFreshness : consumer.requirement = none)\n    (upper : Freshness.Time) (current : s.now + 1 ≤ upper) (a : Option Freshness.Attestation)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment [(0, signature)] = true ↔\n      ∃ s', Freshness.step s (.spend consumer party signer upper a) = .ok s'"
+      },
+      "storySha256": "b336f321a5b0eaac560b437b30b83c67c37a4f0ef2007782780bb4d520b0f6ef"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.holding_keys",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 745,
+      "statement": "private theorem holding_keys (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (bytes : k.Bytewise) : keysIn (holding economics c k l) = some k",
+      "statementSha256": "dfae9c0d0b2308280474cd3761e7644391fc47796c76e1cce9d45b4d8ec2146c",
+      "sourceStory": "The consumer reads the keys the example output was built with.",
+      "story": {
+        "given": "(economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (bytes : k.Bytewise)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "keysIn (holding economics c k l) = some k"
+      },
+      "storySha256": "11ae73afe9f92070970eaf9b439828f932389861761adbfc9c1ab9ac392ba5e1"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.holding_usable",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 755,
+      "statement": "private theorem holding_usable (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (now : Slot) (bytes : k.Bytewise) (frozen : l.frozen = false) (poisoned : l.poisoned = false)\n    (old : l.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now) :\n    consumableForReleaseB (reader economics) c (environment c) now (holding economics c k l) = true",
+      "statementSha256": "6573f7b8c7018006272b9af5aaa2e801c4d94ec99a7bb954be433b05d0677d12",
+      "sourceStory": "A live, unfrozen, unpoisoned example output past its waiting time is usable.",
+      "story": {
+        "given": "(economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (now : Slot) (bytes : k.Bytewise) (frozen : l.frozen = false) (poisoned : l.poisoned = false)\n    (old : l.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "consumableForReleaseB (reader economics) c (environment c) now (holding economics c k l) = true"
+      },
+      "storySha256": "8a3a70f135ab6e46c604f5238eca46b9d79c130852079c3de1be0ca2649b674e"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.holding_decoded",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 777,
+      "statement": "private theorem holding_decoded (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (bytes : k.Bytewise) :\n    decoded (reader economics).toIdentityInterpretation c (holding economics c k l) =\n      some ⟨c.aid, (State.checkpointLive l).datumFacts⟩",
+      "statementSha256": "56ae388ed7d3afb227c784e04aec4355566edb9973db769e5c795ed29f950041",
+      "sourceStory": "The consumer reads the state the example output was built with.",
+      "story": {
+        "given": "(economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (bytes : k.Bytewise)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "decoded (reader economics).toIdentityInterpretation c (holding economics c k l) =\n      some ⟨c.aid, (State.checkpointLive l).datumFacts⟩"
+      },
+      "storySha256": "8eb2db983a67dc0217cb6465103092949b1cd104d4bc345439fcf1955a48c41e"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.holding_frozen",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 789,
+      "statement": "private theorem holding_frozen (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (now : Slot) (bytes : k.Bytewise) (frozen : l.frozen = true) :\n    consumableForReleaseB (reader economics) c (environment c) now (holding economics c k l) = false",
+      "statementSha256": "3d88d9224bf78c5abf02aef0853d90ce868199882f8978ac25a9c1569f7c16b6",
+      "sourceStory": "A frozen example output is not usable.",
+      "story": {
+        "given": "(economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (now : Slot) (bytes : k.Bytewise) (frozen : l.frozen = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "consumableForReleaseB (reader economics) c (environment c) now (holding economics c k l) = false"
+      },
+      "storySha256": "37b140fa1925ec3d16242f2d2fd512211098bf99bac51b21344f9e0d83ea85f4"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.alone_bytes",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 795,
+      "statement": "private theorem alone_bytes : alone.Bytewise",
+      "statementSha256": "43f4dc1f2e914171984d25ecc62fdddf0cedbc7687cd9a8e8e579038991849d0",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "alone.Bytewise"
+      },
+      "storySha256": "49d1c4f11956815f06a9fe85a593d9195c863132b89d979f556567ee33b4f5b7"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.flat_bytes",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 798,
+      "statement": "private theorem flat_bytes (ns : List Nat) (small : ∀ x ∈ ns, x < 256) :\n    Bytes (ns.map List.singleton).flatten",
+      "statementSha256": "33d50c5bb62416682e11b8e682308a961de012d6a4de4c2684f996bebf2a6783",
+      "sourceStory": "",
+      "story": {
+        "given": "(ns : List Nat) (small : ∀ x ∈ ns, x < 256)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "Bytes (ns.map List.singleton).flatten"
+      },
+      "storySha256": "307906feae9b723ba55e0129a1cf2b938f64a5a6ff0a221e186c569f1e35dd3a"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.booked_bytes",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 806,
+      "statement": "private theorem booked_bytes (aid : Nat) : (written (booked aid)).Bytewise",
+      "statementSha256": "8fd1a06c9d5f13700237a70224840bfb2520178187e2d733aaec210eafd9c431",
+      "sourceStory": "",
+      "story": {
+        "given": "(aid : Nat)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "(written (booked aid)).Bytewise"
+      },
+      "storySha256": "b50e0e8c2a7e938b20c34b3a57bb70a4943e0501c96aa778c5decf1756b5b601"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.rotated_bytes",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 809,
+      "statement": "private theorem rotated_bytes (aid : Nat) (keys : List Nat) (small : ∀ x ∈ keys, x < 256) :\n    (written (rotatedTo aid keys)).Bytewise",
+      "statementSha256": "64973e809dc8cecbb73b0b2c20b4998f97d47497fb03f3ae0dc0dcc5fab6313f",
+      "sourceStory": "",
+      "story": {
+        "given": "(aid : Nat) (keys : List Nat) (small : ∀ x ∈ keys, x < 256)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "(written (rotatedTo aid keys)).Bytewise"
+      },
+      "storySha256": "e9ba5f807f640149f10a8c46f48972ec31991d6e03a8133ade3825316cdf6fbb"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.verify_binds",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 813,
+      "statement": "theorem verify_binds : SignatureBinding verify",
+      "statementSha256": "7e9624f656b573bb247cca10911a3964c206c969722072a1a52d7369345c3574",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "SignatureBinding verify"
+      },
+      "storySha256": "d568b843312d2c00e680a24b074bf62c552df9ef9927e53095ed555c3e87294d"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.text_names_the_payment",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 818,
+      "statement": "theorem text_names_the_payment : OneTextPerPayment text",
+      "statementSha256": "4a3c534b0f0e632d61a6c33f49f84df2fc979d9ab071d308fefb2f789b4d171a",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "OneTextPerPayment text"
+      },
+      "storySha256": "c38c2bb321e0e9b94c974e7fc26255be82665c6168101cb64546b31064b250c3"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.all_sign",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 823,
+      "statement": "private theorem all_sign (event : Content) (keys : List Nat) :\n    CardanoKeri.Duplicity.verifiedSigners event (CardanoKeri.Duplicity.sign event keys) = keys.eraseDups",
+      "statementSha256": "c851ef7e274cd7ba70bebad9cf6b39e60704e1440690b011e9194168002fc307",
+      "sourceStory": "A fixture signature of an event verifies for that event: the signers are the signing keys.",
+      "story": {
+        "given": "(event : Content) (keys : List Nat)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "CardanoKeri.Duplicity.verifiedSigners event (CardanoKeri.Duplicity.sign event keys) = keys.eraseDups"
+      },
+      "storySha256": "e51f0d679f9a0afac51fdddbd580ac8d4b300615e9550488b6ec20c748979721"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.rotations_are_admitted",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 837,
+      "statement": "theorem rotations_are_admitted (aid : Nat) :\n    (booked aid).authenticated aid = true ∧\n    ∀ history ∈ [danForCarol aid, onlyAliceStays aid],\n      history.authenticated aid = true ∧\n      (bookedSystem aid).rotationHistory (reading history) aid 1 = some history ∧\n      (Checkpoint.stepFn CardanoKeri.Checkpoint.Examples.p (reading history)\n        (.rotate 1 .keep 7) 3 (.checkpointLive CardanoKeri.Checkpoint.Examples.live)).map Prod.snd =\n        some (.checkpointLive CardanoKeri.Checkpoint.Examples.rotatedLive)",
+      "statementSha256": "dfc5eaa2ba89304337fc411781e8dd776569ff796eb3ae0eb46df452309da2d7",
+      "sourceStory": "The booking is admitted. Each of the two rotations is admitted, the checkpoint machine reading its\nevent makes the booked history into that rotation's history, and its step gives the state both\nsuccessors carry: the next epoch and the next sequence number.",
+      "story": {
+        "given": "(aid : Nat)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "(booked aid).authenticated aid = true ∧\n    ∀ history ∈ [danForCarol aid, onlyAliceStays aid],\n      history.authenticated aid = true ∧\n      (bookedSystem aid).rotationHistory (reading history) aid 1 = some history ∧\n      (Checkpoint.stepFn CardanoKeri.Checkpoint.Examples.p (reading history)\n        (.rotate 1 .keep 7) 3 (.checkpointLive CardanoKeri.Checkpoint.Examples.live)).map Prod.snd =\n        some (.checkpointLive CardanoKeri.Checkpoint.Examples.rotatedLive)"
+      },
+      "storySha256": "41592c7cf56cb0919b4f0f6640610400e34c5365c94eed84bea35bf902ed1c2d"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.one_key_releases",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 918,
+      "statement": "theorem one_key_releases :\n    released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = true",
+      "statementSha256": "d209ee29b90136c5b3abdeb21a0b3f4aadd57d85c641a75182de784e59d393df",
+      "sourceStory": "One key.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = true"
+      },
+      "storySha256": "f57e741951b8ed1c2372914a96f629e815aae3057af220dbec8f941e5e531428"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.two_of_three_releases",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 931,
+      "statement": "theorem two_of_three_releases :\n    released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true",
+      "statementSha256": "514fd509fd86cbd21ce2ceef321c45f72f79c8d7ae6c023fb831c8d46e6d8eac",
+      "sourceStory": "Two of three.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true"
+      },
+      "storySha256": "16c55087666cfde09a9d6c0e6523f3de319ce5dfc41ce384d875db9ccc60a311"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.weights_release",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 943,
+      "statement": "theorem weights_release :\n    released economics verify text c (environment c) now\n      (holding economics c halves CardanoKeri.Checkpoint.Examples.live) 7\n      [(0, sign [1] 7), (2, sign [3] 7)] = true",
+      "statementSha256": "bdec5878407ce118877de6b6c0696677406672bb5ebe0c226d6b3adf04a3be9d",
+      "sourceStory": "Weights: two halves, of Alice and Carol.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c halves CardanoKeri.Checkpoint.Examples.live) 7\n      [(0, sign [1] 7), (2, sign [3] 7)] = true"
+      },
+      "storySha256": "3343a0af1f4407d80ec601b04e6f81b865f030f03a311b8777f109ab42eb23ad"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.prepared_signature_still_releases",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 961,
+      "statement": "theorem prepared_signature_still_releases :\n    released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true ∧\n    released economics verify text c (environment c) now (outputAfter (danForCarol c.aid)) 7\n      aliceAndBob = true",
+      "statementSha256": "0af0a809953e388b9d6f0de964ffae626af8e973ffb37753c9c47c02b4f58818",
+      "sourceStory": "A signature made before a rotation still releases when enough of its keys stayed. Alice and Bob\nsigned while Carol held the third key; Dan holds it after the rotation. The signatures are the same;\nonly the position a signature is offered at may have to be given anew, because positions are those of\nthe current list.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true ∧\n    released economics verify text c (environment c) now (outputAfter (danForCarol c.aid)) 7\n      aliceAndBob = true"
+      },
+      "storySha256": "456cdb5c90fcb9918b0b3dc4bc830cf523e7908d8b2f4e506e7d7fc643772c24"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.prepared_signature_releases_nothing_when_one_key_stays",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 977,
+      "statement": "theorem prepared_signature_releases_nothing_when_one_key_stays :\n    released economics verify text c (environment c) now (outputAfter (onlyAliceStays c.aid)) 7\n      aliceAndBob = false",
+      "statementSha256": "78a92be630ae8a5b5635d8f797cf1edaf5c97d9d931a1bc9d94a0801966ba007",
+      "sourceStory": "The same signatures release nothing after the rotation that leaves only Alice.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now (outputAfter (onlyAliceStays c.aid)) 7\n      aliceAndBob = false"
+      },
+      "storySha256": "41811e4799ab1bcc2455e1faee337ab787d124cdd365866e021cba08d47df858"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.a_key_listed_twice_counts_twice",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 993,
+      "statement": "theorem a_key_listed_twice_counts_twice :\n    released economics verify text c (environment c) now\n      (holding economics c (material [[1], [1]] (.unweighted 2)) CardanoKeri.Checkpoint.Examples.live) 7\n      [(0, sign [1] 7), (1, sign [1] 7)] = true",
+      "statementSha256": "ee98a70992b54e649d2e0275be863993edca72540ae5b4e2a0f4f833aca7b5d8",
+      "sourceStory": "Why the keys have to be distinct: with Alice's key listed twice and a threshold of two, her one\nsignature at both positions releases. No validator writes such a checkpoint: a repeated key is\nrefused when the datum is written.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c (material [[1], [1]] (.unweighted 2)) CardanoKeri.Checkpoint.Examples.live) 7\n      [(0, sign [1] 7), (1, sign [1] 7)] = true"
+      },
+      "storySha256": "5e93841b27ff875dcd8a5b8e0e684c0a476e7a8a8aa5ce5ef86cd8442e005ff5"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.no_signature_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1009,
+      "statement": "theorem no_signature_releases_nothing :\n    released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [] = false",
+      "statementSha256": "801f9dd9f7e5d93061a070f367df6e4182f80b944fc3455a8c75a2af7a14fa1f",
+      "sourceStory": "One key, and no signature: nothing is released.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [] = false"
+      },
+      "storySha256": "12a470468428b38f9b0e5f91a9fead7200860c2f9560267b145a2a1b8e568729"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.the_promised_rule_releases_nothing_now",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1022,
+      "statement": "theorem the_promised_rule_releases_nothing_now :\n    released economics verify text c (environment c) now\n      (holding economics c\n        { material [[1], [2], [3]] (.unweighted 2) with nextKeys := [[4]], nextThreshold := .unweighted 1 }\n        CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = false",
+      "statementSha256": "8e03d7d640528573ea59c21edf681eb99d7e5e54e3e7e23f49c976b73d94ab83",
+      "sourceStory": "The current rule decides, not the promised one: two of three now, one promised, and Alice alone.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c\n        { material [[1], [2], [3]] (.unweighted 2) with nextKeys := [[4]], nextThreshold := .unweighted 1 }\n        CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = false"
+      },
+      "storySha256": "1d54ab1f5921dea153d1a258aaff4ca21ace48df75c9b5f1bab60ac92ab5b8c5"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.one_position_twice_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1037,
+      "statement": "theorem one_position_twice_releases_nothing :\n    released economics verify text c (environment c) now bookedOutput 7\n      [(0, sign [1] 7), (0, sign [1] 7)] = false",
+      "statementSha256": "b4ecb916697e0230f2f38155d958f0f6a53cb52eb93e753e83f9e70303062da3",
+      "sourceStory": "One position that signs twice counts once: Alice twice is not two of the booking's three.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now bookedOutput 7\n      [(0, sign [1] 7), (0, sign [1] 7)] = false"
+      },
+      "storySha256": "099c2553e6564008543f33bd8449dd9ae29b903f6861d053bffd91100b7b37f3"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.a_frozen_checkpoint_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1050,
+      "statement": "theorem a_frozen_checkpoint_releases_nothing :\n    released economics verify text c (environment c) now\n      (holding economics c alone { CardanoKeri.Checkpoint.Examples.live with frozen := true }) 7\n      [(0, sign [1] 7)] = false",
+      "statementSha256": "fa4850d0a9c756a67cfa53174ad06b38add330dafbb24dbb39d82b042871bb7a",
+      "sourceStory": "A frozen checkpoint releases nothing, whoever signed.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c alone { CardanoKeri.Checkpoint.Examples.live with frozen := true }) 7\n      [(0, sign [1] 7)] = false"
+      },
+      "storySha256": "8ebfe147d5d708272aad97f9ae1fa947d135d97f1e1272acbac88457016ad5af"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.a_signature_over_seven_releases_no_eight",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1060,
+      "statement": "theorem a_signature_over_seven_releases_no_eight :\n    released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 8 [(0, sign [1] 7)] = false",
+      "statementSha256": "ac8e5e4d2a5f9b650cb3efdd4173ee28bd1df988ae22c2543b17a39c00f53356",
+      "sourceStory": "Payment 7 signed does not release payment 8.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 8 [(0, sign [1] 7)] = false"
+      },
+      "storySha256": "3e3b59930c9b78ce52bfb177c01b5f158f2e3cf293f0fcf862234d49f368790b"
     },
     {
       "declaration": "CardanoKeri.ReaderStatus.applyChange_exact",

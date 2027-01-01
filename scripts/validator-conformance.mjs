@@ -95,6 +95,7 @@ assessed.push({
 for (const required of [
   'In a registry with a witness fault bound, a rival convicts',
   'Any rotation the checkpoint would accept without the claim refutes it',
+  'Release a payment only on signatures',
 ]) {
   if (!assessed.some(row => row.rule.startsWith(required))) throw Error('The conformance report must state this rule: ' + required);
 }

@@ -30,8 +30,9 @@ import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Return
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (redeemerMap, scriptExUnits)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (repaymentDatumOf)
+import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (Prepared (..), State (..), advanceCommand, claimedFirst, first', liftCommand, movedBy, prepare)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
+import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedThroughSingular)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.RulesPackageSpec (packageLine, runLine)
@@ -126,7 +127,11 @@ writeRegistryPackage world blueprint rulesFolder package = do
 
 -- | The key that pays a return or a fold of the world.
 payerKey :: IO (KeyHash Payment)
-payerKey = case folderAddress of
+payerKey = keyPaying folderAddress
+
+-- | The key of a wallet's address.
+keyPaying :: Addr -> IO (KeyHash Payment)
+keyPaying = \case
     Addr _ (KeyHashObj key) _ -> pure key
     _ -> fail "the payer is a key"
 
@@ -196,20 +201,25 @@ costOf = Coin . registrationCost . registryParameters . worldTerms
 writeTx :: FilePath -> String -> ConwayTx -> IO ()
 writeTx dir name = BS.writeFile (dir </> name <> ".cbor") . serialize' (eraProtVerHigh @ConwayEra)
 
--- | The files of a fold, when KERI_SIGNER_BODIES_DIR names a directory: the body as built and altered, the producers of what it spends and reads, the package the command writes for the registry and the overlays.
+-- | The files of a fold, when KERI_SIGNER_BODIES_DIR names a directory.
 writeFold :: String -> Folded -> IO ()
 writeFold name folded = do
+    payer <- payerKey
+    writeBody payer (foldedWorld folded) name (foldedBody folded) (foldedSpent folded) (foldedRead folded)
+
+-- | The files of a body, when KERI_SIGNER_BODIES_DIR names a directory: the body as built and altered, the producers of what it spends and reads, the package the command writes for the registry and the overlays.
+writeBody :: KeyHash Payment -> World -> String -> ConwayTx -> [ConwayTx] -> [ConwayTx] -> IO ()
+writeBody payer world name body spent readBy = do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     rulesFolder <- getEnv "KERI_SIGNER_RULES"
-    payer <- payerKey
     lookupEnv "KERI_SIGNER_BODIES_DIR"
         >>= mapM_
             ( \dir -> do
-                writeTx dir (name <> ".unaltered") (foldedBody folded)
-                writeTx dir (name <> ".altered") (altered (foldedBody folded))
-                forM_ (zip [1 :: Int ..] (foldedSpent folded)) $ \(index, producer) -> writeTx dir (name <> ".producer" <> show index) producer
-                forM_ (zip [1 :: Int ..] (foldedRead folded)) $ \(index, reference) -> writeTx dir (name <> ".reference" <> show index) reference
-                writeRegistryPackage (foldedWorld folded) blueprint rulesFolder (dir </> name <> ".package")
+                writeTx dir (name <> ".unaltered") body
+                writeTx dir (name <> ".altered") (altered body)
+                forM_ (zip [1 :: Int ..] spent) $ \(index, producer) -> writeTx dir (name <> ".producer" <> show index) producer
+                forM_ (zip [1 :: Int ..] readBy) $ \(index, reference) -> writeTx dir (name <> ".reference" <> show index) reference
+                writeRegistryPackage world blueprint rulesFolder (dir </> name <> ".package")
                 BS.writeFile (dir </> name <> ".overlay.ttl") =<< BS.readFile (dir </> name <> ".package" </> "overlay" </> "ckeri.overlay.ttl")
                 BS.writeFile (dir </> name <> ".local-overlay.ttl") (TE.encodeUtf8 (renderLocalOverlay Testnet payer))
             )
@@ -316,6 +326,29 @@ spec = describe "#762 and #899: the returns and the fold of a registration, as t
                         BS.writeFile (dir </> name <> ".local-overlay.ttl") (TE.encodeUtf8 (renderLocalOverlay Testnet payer))
                     )
             BC.unpack overlay `shouldContain` "ckeri.application"
+
+    it "builds a refutation of a claim and a lift of a suspension as the commands send them, and writes them when asked"
+        $ forM_
+            [ ("claim-refutation", UnderClaim, advanceCommand, Coin 13_200_000)
+            , ("suspension-lift", Suspended, liftCommand, Coin 0)
+            ]
+        $ \(name, state, command, donation) -> do
+            prepared <- prepare state claimedFirst
+            void (movedBy command prepared [first'])
+            let world = preparedWorld prepared
+            transactions <- accepted world
+            let body = last transactions
+                producerOf (TxIn made _) = [tx | tx <- transactions, txIdTx tx == made]
+                taken = Set.toList (body ^. bodyTxL . inputsTxBodyL) <> Set.toList (body ^. bodyTxL . collateralInputsTxBodyL)
+            references <- forM (Set.toList (body ^. bodyTxL . referenceInputsTxBodyL)) $ \reference ->
+                case producerOf reference of
+                    [tx] -> pure tx
+                    found -> fail ("the producer of a reference input is not one accepted transaction: " <> show (length found))
+            donationOf body `shouldBe` donation
+            -- the checkpoint it spends is one a transaction of the world made
+            length (producerOf (fst (preparedSpent prepared))) `shouldBe` 1
+            payer <- keyPaying walletAddress
+            writeBody payer world name body (nubBy (\a b -> txIdTx a == txIdTx b) (concatMap producerOf taken)) references
 
     it "builds the registration-fold that gives the treasury the registration cost of the folded request, and writes it when asked" $ do
         folded <- foldRegistrationBody ["kli-export-single.cesr"]

@@ -21,6 +21,7 @@ module E2E.Registry.InstalledBookFold (
     bookingSettlementsJourney,
     bookingRefusedWithoutAttestationJourney,
     spellingExportJourney,
+    sealFolderVault,
 ) where
 
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)

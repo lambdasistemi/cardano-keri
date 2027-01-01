@@ -3,7 +3,7 @@ Module      : SuspensionE2ESpec
 Description : A checkpoint is claimed, refuted, settled, topped up and lifted on a devnet
 
 One protocol-11 devnet and one registry with a claim window of forty seconds; each example registers identifiers of its own and moves their
-checkpoints through the library's builders.
+checkpoints through the library's builders; the examples of the commands then move them by @ckeri registry advance@ and @ckeri registry lift@.
 -}
 module SuspensionE2ESpec (spec) where
 
@@ -19,6 +19,7 @@ import E2E.Registry.Suspension (
     suspensionDevnet,
     unfollowableSettlesJourney,
  )
+import E2E.Registry.SuspensionCommands (advanceFromAKeyJourney, advanceFromAVaultJourney, liftSignedOutsideJourney)
 
 spec :: Spec
 spec = do
@@ -39,6 +40,15 @@ spec = do
             it
                 "refuses an earlier refutation by the claimed rotation itself and by a rotation above it, at the checkpoint's script alone"
                 earlierAtClaimJourney
+            it
+                "refutes a claim with ckeri registry advance from a key file, and advances by the next rotation after it"
+                advanceFromAKeyJourney
+            it
+                "refutes a claim of the second rotation by the first with ckeri registry advance from a signing-key vault"
+                advanceFromAVaultJourney
+            it
+                "lifts a suspension with ckeri registry lift as a bundle that ckeri wallet signs and submits"
+                liftSignedOutsideJourney
     -- the conviction story's registry, with a claim open on the checkpoint it convicts
     describe "#734 the suspension of a checkpoint on a bonded claim, and a conviction" $
         around convictionDevnet $

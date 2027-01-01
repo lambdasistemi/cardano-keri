@@ -104,7 +104,7 @@ import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
 
 -- | The commands this reader reads: those of the registry, and those of the freshness attestation.
-data Verb = Deploy | Register | Advance | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay | RulesPackage
+data Verb = Deploy | Register | Advance | Lift | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay | RulesPackage
     deriving stock (Eq, Show, Enum, Bounded)
 
 verbName :: Verb -> String
@@ -112,6 +112,7 @@ verbName = \case
     Deploy -> "deploy"
     Register -> "register"
     Advance -> "advance"
+    Lift -> "lift"
     Fold -> "fold"
     Return -> "return"
     Publish -> "publish"
@@ -176,6 +177,7 @@ ownFlags = \case
         ]
     Register -> ["--kli-export"]
     Advance -> ["--aid", "--rotation-export"]
+    Lift -> ["--aid", "--rotation-export"]
     Fold -> ["--pending"]
     Return -> []
     Publish -> ["--attestation-reference-out"]
@@ -206,6 +208,7 @@ commonTaken verb =
             Register -> ["--deposit"] <> registrySelectors
             Return -> ["--request"] <> registrySelectors
             Advance -> registrySelectors
+            Lift -> registrySelectors
             Fold -> registrySelectors
             Publish -> registrySelectors
             Mint -> registrySelectors
@@ -250,6 +253,7 @@ readRegistryLineFrom sources args = do
             ["registry", "deploy"] -> Right Deploy
             ["registry", "register"] -> Right Register
             ["registry", "advance"] -> Right Advance
+            ["registry", "lift"] -> Right Lift
             ["registry", "fold"] -> Right Fold
             ["registry", "return"] -> Right Return
             ["attestation", "publish"] -> Right Publish
@@ -498,11 +502,11 @@ ckeriProgram =
             Leaf
                 { leafName = verbName verb
                 , leafSummary = summary verb
-                , leafDescription = []
-                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [Takes (switch' "--yes" "Book although a booking is already pending for the identifier, without being asked") | verb == Register] <> [tracingShape])
+                , leafDescription = described verb
+                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map (own verb) (ownShapes verb) <> [Takes (switch' "--yes" "Book although a booking is already pending for the identifier, without being asked") | verb == Register] <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
-                , leafExamples = []
+                , leafExamples = ["ckeri registry lift --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault" | verb == Lift]
                 , leafNotes = notes verb
                 }
     useLeaf =
@@ -529,10 +533,20 @@ ckeriProgram =
         ["With --signing-key-vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts." | spends verb]
             <> ["--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."]
             <> ["Once the registry is on the chain its state token is written to the settings file (--config, else SINGULAR_CONFIG, else singular.json here), where the next commands read it; a file that names another registry is not changed." | verb == Deploy]
+    described = \case
+        Advance -> ["If a claim is open on the checkpoint, an accepted advance refutes it, and the wallet that sends it is", "paid part of the claim's stake. On a suspended checkpoint use ckeri registry lift."]
+        Lift ->
+            [ "Lift a suspension with the rotation it was settled on, once that rotation has its receipts."
+            , "No other rotation can. The checkpoint moves to it and can be relied on again. The wallet that"
+            , "sends it puts the freeze bond (5 ADA on a release registry) back into the checkpoint, and is"
+            , "paid the premium when the checkpoint's pool holds it. Anyone can do it, at any time."
+            ]
+        _ -> []
     summary = \case
         Deploy -> "Create a fresh registry"
         Register -> "Book a registration"
         Advance -> "Advance a live checkpoint"
+        Lift -> "Lift a suspension of a checkpoint"
         Fold -> "Fold booked registrations, from public history"
         Return -> "Return a booked request after its deadline"
         Publish -> "Publish the attestation policy as a reference script"
@@ -541,12 +555,20 @@ ckeriProgram =
         Burn -> "Burn an attestation the wallet holds"
         Overlay -> "Write the rule checker's overlay of a registry"
         RulesPackage -> "Write the rule set package of a registry, the same for every signer, for the wallet"
-    own = \case
+    own verb = \case
+        (True, name) | verb == Lift, Just (metavar, said) <- lookup name liftOptions -> Needs (valued name metavar said)
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) | Just (metavar, said) <- lookup name optionalFiles -> Takes (valued name metavar said)
         (False, name) -> Takes (valued name "VALUE" "")
     -- Singular's own declaration of the three trace controls, with the one default these commands differ in: what a terminal says when no flag is given ('withCommandTracing')
     tracingShape = Each [Takes traceLevel{flagDefault = Just traceDefaultStated}, Takes traceTo, Takes traceFormat]
+
+-- | What the help of @registry lift@ says of its two options.
+liftOptions :: [(String, (String, String))]
+liftOptions =
+    [ ("--aid", ("AID", "the identifier whose checkpoint is suspended"))
+    , ("--rotation-export", ("FILE", "a KERI export that holds the rotation and its witnesses' receipts"))
+    ]
 
 -- | What the help of every registry command states as the default of @--trace@.
 traceDefaultStated :: String
@@ -567,6 +589,7 @@ ownShapes = \case
             <> [(False, "--release-identity-out"), (False, "--reference-record-out"), (False, "--reference-lovelace")]
     Register -> [(True, "--kli-export"), (False, "--deposit")]
     Advance -> [(True, "--aid"), (True, "--rotation-export")]
+    Lift -> [(True, "--aid"), (True, "--rotation-export")]
     Fold -> [(False, "--pending")]
     Return -> [(True, "--request")]
     Publish -> [(True, "--attestation-reference-out")]
@@ -615,6 +638,7 @@ data RegistrySettings
     = DeploySettingsOf !RegistryDeploySettings
     | RegisterSettingsOf !RegistryRegisterSettings
     | AdvanceSettingsOf !RegistryAdvanceSettings
+    | LiftSettingsOf !RegistryAdvanceSettings
     | FoldSettingsOf !RegistryFoldSettings
     | ReturnSettingsOf !RegistryReturnSettings
     | PublishSettingsOf !AttestationPublishSettings
@@ -659,17 +683,8 @@ registrySettingsOf line = case lineVerb line of
                 <*> required "--kli-export"
                 <*> optionalInteger "--deposit"
                 <*> pure (isJust (lookup "--yes" (lineFlags line)))
-    Advance ->
-        fmap AdvanceSettingsOf $
-            RegistryAdvanceSettings
-                <$> required "--blueprint"
-                <*> pure (lineProvider line)
-                <*> signerOf line
-                <*> pure (lineConfirmTimeout line)
-                <*> pure (lineTrace line)
-                <*> lineRegistry line
-                <*> fmap T.pack (required "--aid")
-                <*> required "--rotation-export"
+    Advance -> AdvanceSettingsOf <$> rotating
+    Lift -> LiftSettingsOf <$> rotating
     Fold ->
         fmap FoldSettingsOf $
             RegistryFoldSettings
@@ -752,6 +767,16 @@ registrySettingsOf line = case lineVerb line of
                 <*> required "--rules"
                 <*> required "--package-out"
   where
+    rotating =
+        RegistryAdvanceSettings
+            <$> required "--blueprint"
+            <*> pure (lineProvider line)
+            <*> signerOf line
+            <*> pure (lineConfirmTimeout line)
+            <*> pure (lineTrace line)
+            <*> lineRegistry line
+            <*> fmap T.pack (required "--aid")
+            <*> required "--rotation-export"
     value name = join (lookup name (lineFlags line))
     payerAddress = case value "--payer" of
         Nothing -> Right Nothing

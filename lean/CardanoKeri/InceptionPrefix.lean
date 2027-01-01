@@ -114,31 +114,16 @@ theorem transferable_basic_booking_refused {i env rp cp release reads emptyName 
     (opened : i.decodeCheckpoint data.initialDatum = some d)
     (kind : kindOf reads.prefixCode d.aid = some (.basic true)) :
     admittedWithEvidence i env rp cp release reads emptyName o = false := by
-  sorry
-
-/-- Given two admitted bookings of one self-addressing identifier, read with the
-same public decoders, when the identifier is derived from the bytes of each,
-then both derivations give it. That two bodies with one digest are one body is
-the premise the registry rests on (EXTERNAL-PREMISES.md); it is not claimed
-here. -/
-theorem self_addressing_bookings_derive_one_digest {reads aid
-    i env rp cp release emptyName o index output data d
-    i' env' rp' cp' release' emptyName' o' index' output' data' d'}
-    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
-    (booked : Application.Action.bookRegistration index ∈ o.actions)
-    (found : o.outputs[index]? = some output)
-    (registered : decoded i.decode output = some (.registration data))
-    (opened : i.decodeCheckpoint data.initialDatum = some d)
-    (ok' : admittedWithEvidence i' env' rp' cp' release' reads emptyName' o' = true)
-    (booked' : Application.Action.bookRegistration index' ∈ o'.actions)
-    (found' : o'.outputs[index']? = some output')
-    (registered' : decoded i'.decode output' = some (.registration data'))
-    (opened' : i'.decodeCheckpoint data'.initialDatum = some d')
-    (same : d.aid = aid) (same' : d'.aid = aid)
-    (kind : kindOf reads.prefixCode aid = some .selfAddressing) :
-    ∃ bytes bytes', reads.bytesAt o index = some bytes ∧ reads.bytesAt o' index' = some bytes' ∧
-      reads.deriveIdentifier bytes = some aid ∧ reads.deriveIdentifier bytes' = some aid := by
-  sorry
+  cases ok : admittedWithEvidence i env rp cp release reads emptyName o with
+  | false => rfl
+  | true =>
+    have verified := (admitted_evidence ok booked found registered).2
+    cases hb : reads.bytesAt o index <;> simp [verify, opened, kind, hb] at verified
+    rename_i bytes
+    cases he : reads.decodeEvidence bytes <;> simp [he] at verified
+    rename_i e
+    cases ht : reads.openTip data.initialDatum bytes <;>
+      simp [ht, OpeningReads.accepts, OpeningReads.binding] at verified
 
 /-- Given an admitted booking whose public datum reads as a key that cannot
 rotate, when the controller's signed inception is opened, then its only
@@ -225,6 +210,34 @@ theorem admitted_self_addressing_digest {i env rp cp release reads emptyName o i
   rename_i e
   have fields := admitted_opening_fields ok booked found registered opened kind hb he
   exact ⟨bytes, rfl, by simpa [binding, OpeningReads.binding] using fields.1⟩
+
+/-- Given two admitted bookings of one self-addressing identifier, read with the
+same public decoders, when the identifier is derived from the bytes of each,
+then both derivations give it. That two bodies with one digest are one body is
+the premise the registry rests on (EXTERNAL-PREMISES.md); it is not claimed
+here. -/
+theorem self_addressing_bookings_derive_one_digest {reads aid
+    i env rp cp release emptyName o index output data d
+    i' env' rp' cp' release' emptyName' o' index' output' data' d'}
+    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
+    (booked : Application.Action.bookRegistration index ∈ o.actions)
+    (found : o.outputs[index]? = some output)
+    (registered : decoded i.decode output = some (.registration data))
+    (opened : i.decodeCheckpoint data.initialDatum = some d)
+    (ok' : admittedWithEvidence i' env' rp' cp' release' reads emptyName' o' = true)
+    (booked' : Application.Action.bookRegistration index' ∈ o'.actions)
+    (found' : o'.outputs[index']? = some output')
+    (registered' : decoded i'.decode output' = some (.registration data'))
+    (opened' : i'.decodeCheckpoint data'.initialDatum = some d')
+    (same : d.aid = aid) (same' : d'.aid = aid)
+    (kind : kindOf reads.prefixCode aid = some .selfAddressing) :
+    ∃ bytes bytes', reads.bytesAt o index = some bytes ∧ reads.bytesAt o' index' = some bytes' ∧
+      reads.deriveIdentifier bytes = some aid ∧ reads.deriveIdentifier bytes' = some aid := by
+  obtain ⟨bytes, source, derived⟩ :=
+    admitted_self_addressing_digest ok booked found registered opened (same ▸ kind)
+  obtain ⟨bytes', source', derived'⟩ :=
+    admitted_self_addressing_digest ok' booked' found' registered' opened' (same' ▸ kind)
+  exact ⟨bytes, bytes', source, source', same ▸ derived, same' ▸ derived'⟩
 
 /-- Given the signed body and the public identifier at the indexed request,
 booking refuses an oversized next threshold, zero numeric signing threshold,

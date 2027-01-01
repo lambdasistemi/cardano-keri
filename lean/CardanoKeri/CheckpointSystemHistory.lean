@@ -1097,7 +1097,62 @@ bound or without. -/
 theorem transferable_basic_never_opens {s : Sys} {env : Env} {aid datum}
     (kind : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some (.basic true)) :
     s.initialHistory env aid datum = none := by
-  sorry
+  cases found : s.initialHistory env aid datum with
+  | none => rfl
+  | some history =>
+    obtain ⟨_, _, _, k, _, _, _, read, _, bound, _⟩ :=
+      Env.initialHistory_opening (Sys.initialHistory_opened found)
+    rw [kind] at read
+    cases read
+    simp [Application.InceptionPrefix.OpeningReads.binding] at bound
+
+private theorem rotating_key_untouched {p env s aid} (reach : SysReach p env s)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic true)) :
+    s.origins aid = none ∧ s.writers aid = none ∧ s.states aid = .keyUnknown ∧ s.pending aid = none := by
+  induction reach with
+  | init => exact ⟨rfl, rfl, rfl, rfl⟩
+  | step _ step prior =>
+    cases step with
+    | register registration =>
+      obtain ⟨subject, _, _, _, _, st, _, _, _, _, b, origin, _, _, _, _, facts, rfl⟩ := registration
+      have other : aid ≠ subject := by
+        intro same
+        cases same
+        have refused := facts.2
+        rw [transferable_basic_never_opens kind] at refused
+        cases refused
+      simpa [Sys.installOrigin, Sys.set, other] using prior
+    | «local» transition =>
+      obtain ⟨subject, action, _, _, st, notRegister, edge, _, rfl⟩ := transition
+      have other : aid ≠ subject := by
+        intro same
+        cases same
+        rw [prior.2.2.1] at edge
+        cases edge
+        exact notRegister _ _ rfl
+      unfold Sys.retireRevealed
+      cases action.revealed <;> simpa [Sys.set, Sys.retire, other] using prior
+    | book booking =>
+      obtain ⟨subject, _, _, _, _, _, _, _, _, _, convicted, _, _, _, _, _, _, _, _, rfl⟩ := booking
+      have other : aid ≠ subject := by
+        intro same
+        cases same
+        rw [prior.2.2.1] at convicted
+        cases convicted
+      simpa [Sys.associate, other] using prior
+    | complete completion =>
+      obtain ⟨subject, _, _, receipted, rfl⟩ := completion
+      have other : aid ≠ subject := by
+        intro same
+        cases same
+        have pending := receipted.1
+        rw [prior.2.2.2] at pending
+        cases pending
+      simpa [Sys.finish, Sys.set, other] using prior
+    | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior
+    | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior
+    | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior
 
 /-- Given any reachable system, then a key that can rotate has no origin there, its identifier is still
 unknown, so it has no live checkpoint and is not convicted, and no conviction edge leaves the system for it. -/
@@ -1105,7 +1160,42 @@ theorem transferable_basic_is_never_registered {p env s aid} (reach : SysReach p
     (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
       some (.basic true)) :
     s.origins aid = none ∧ s.states aid = .keyUnknown ∧ ∀ after key, ¬ ConvictionEdge p env aid key s after := by
-  sorry
+  have absent := rotating_key_untouched reach kind
+  refine ⟨absent.1, absent.2.2.1, fun after key edge => ?_⟩
+  obtain ⟨_, _, stored, _⟩ := conviction_compares_authenticated_writer reach edge
+  rw [absent.2.1] at stored
+  cases stored
+
+/-- A stored origin's inception is the history its registration opened, under the profile the system keeps. -/
+private theorem stored_origin_opened {p env s} (reach : SysReach p env s) {aid origin}
+    (stored : s.origins aid = some origin) :
+    ∃ datum, s.initialHistory (env aid) aid datum = some origin.inception := by
+  induction reach generalizing origin with
+  | init => cases stored
+  | step _ step prior =>
+    have profile := (SysStep.registry_preserved step).2
+    simp only [Sys.initialHistory, profile]
+    cases step with
+    | register registration =>
+      obtain ⟨subject, _, _, _, _, st, _, _, _, _, b, installed, _, _, _, _, facts, rfl⟩ := registration
+      by_cases same : aid = subject
+      · cases same
+        simp [Sys.installOrigin] at stored
+        cases stored
+        exact ⟨b.request.datum, facts.2⟩
+      · simp [Sys.installOrigin, Sys.set, same] at stored
+        exact prior stored
+    | «local» transition =>
+      obtain ⟨_, action, _, _, _, _, _, _, rfl⟩ := transition
+      unfold Sys.retireRevealed at stored
+      cases revealed : action.revealed <;> simp [revealed, Sys.set, Sys.retire] at stored <;> exact prior stored
+    | book booking =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, rfl⟩ := booking
+      exact prior stored
+    | complete completion => obtain ⟨_, _, _, _, rfl⟩ := completion; exact prior stored
+    | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior stored
+    | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior stored
+    | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior stored
 
 /-- Given a reachable system whose registry has a bound, then every registered identifier is
 self-addressing: its first history was opened from bytes whose digest is the identifier. -/
@@ -1116,6 +1206,19 @@ theorem bounded_registry_identifiers_are_self_addressing {p env s aid policy ori
       ∃ raw bytes, (env aid).initialHistory aid (some raw) = some origin.inception ∧
         (env aid).inceptionBytes aid raw = some bytes ∧
         (env aid).inceptionOpening.deriveIdentifier bytes = some aid := by
-  sorry
+  obtain ⟨datum, opened⟩ := stored_origin_opened reach registered
+  have history := Sys.initialHistory_opened opened
+  obtain ⟨raw, bytes, e, k, rfl, source, _, read, _, bound, _⟩ := Env.initialHistory_opening history
+  cases k with
+  | basic transferable =>
+    cases transferable with
+    | true => simp [Application.InceptionPrefix.OpeningReads.binding] at bound
+    | false =>
+      have refused := nontransferable_never_opens_under_a_bound (datum := some raw) bounded read
+      rw [refused] at opened
+      cases opened
+  | selfAddressing =>
+    exact ⟨read, raw, bytes, history, source,
+      by simpa [Application.InceptionPrefix.OpeningReads.binding] using bound⟩
 
 end CardanoKeri.Checkpoint

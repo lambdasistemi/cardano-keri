@@ -565,6 +565,7 @@ ckeriProgram =
             [ "Settle a claim that nobody refuted in time. The checkpoint is suspended. Anyone can send"
             , "it and pays only the fee; the stake and the freeze bond go to the claimant, not to you."
             , "Before the time has come it says how long is left and sends nothing."
+            , "Under the rules package of ckeri registry rules-package it passes only when the claimant signs it."
             ]
         _ -> []
     summary = \case

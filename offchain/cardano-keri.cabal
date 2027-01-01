@@ -556,6 +556,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AdvanceVectors
     Cardano.KERI.Deployment.AttestationBoundarySpec
     Cardano.KERI.Deployment.AttestationReplies
+    Cardano.KERI.Deployment.BlueprintAlteration
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec
     Cardano.KERI.Deployment.GleifRootSpec

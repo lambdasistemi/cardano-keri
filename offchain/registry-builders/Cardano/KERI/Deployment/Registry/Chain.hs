@@ -96,7 +96,7 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), scriptOfProgram)
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested, refutationRule)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
@@ -362,7 +362,7 @@ deriveDeployment blueprint identity = do
                     <> [c | "checkpoint-validator" `elem` disagreements, c <- "; the identity may be of the other generation: select the blueprint of its generation with --blueprint"]
                 )
             )
-    pure (RegistryDeployment (if riNetwork identity == 0 then Testnet else Mainnet) terms scripts policies)
+    either (Left . DeploymentDisagrees) (Right . RegistryDeployment (if riNetwork identity == 0 then Testnet else Mainnet) terms scripts policies) (refutationRule blueprint)
   where
     terms = termsOfIdentity identity
 

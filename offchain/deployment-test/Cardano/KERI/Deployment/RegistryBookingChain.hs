@@ -118,7 +118,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletOutputs,
  )
 import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf, seedName, settleByScript)
-import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
+import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint, refutationRule)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr (..))
@@ -855,7 +855,7 @@ worldDeployment world = do
     scripts <-
         either fail pure $
             registryScriptsOf (worldTerms world) (riSeed (deployedIdentity (worldDeployed world))) (worldBlueprint world)
-    pure (Tx.RegistryDeployment Testnet (worldTerms world) scripts Nothing)
+    pure (Tx.RegistryDeployment Testnet (worldTerms world) scripts Nothing (either error id (refutationRule (worldBlueprint world))))
 
 -- | The outputs the registry's transactions read by reference, as the chain holds them now.
 worldReferences :: World -> IO Tx.RegistryReferences

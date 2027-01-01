@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
     spec,
     World (..),
     world,
+    releasedWorld,
     checkpointTerms,
     checkpointOutput,
     floorOf,
@@ -87,7 +88,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested, freezeAttested, premiumOutputMinimum)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), activeTokenName, checkpointAddress, outputReferenceOf, scriptOfProgram, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, terms, txIn, walletAddress, walletOf)
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), blueprintIsAttested, loadBlueprint)
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), blueprintIsAttested, loadBlueprint, refutationRule)
 import Cardano.Ledger.Address (Addr (..), Withdrawals (..))
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -141,14 +142,22 @@ seedReference = OutputReference (BS.replicate 32 0x77) 3
 world :: IO World
 world = worldFor terms
 
+-- | The same world over the programs of release 0.15.0.
+releasedWorld :: IO World
+releasedWorld = loadVectorNamed "two_key" >>= \vector -> worldOver "KERI_RELEASED_BLUEPRINT" vector terms
+
 -- | The world of a registry derived from other terms (the same programs but for what the terms apply).
 worldFor :: RegistryTerms -> IO World
 worldFor registryTerms = loadVectorNamed "two_key" >>= \vector -> worldWith vector registryTerms
 
 -- | The world of a registry derived from other terms, for a vector.
 worldWith :: Vector -> RegistryTerms -> IO World
-worldWith vector registryTerms = do
-    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+worldWith = worldOver "KERI_ATTESTED_BLUEPRINT"
+
+-- | The same, over the blueprint the environment variable names.
+worldOver :: String -> Vector -> RegistryTerms -> IO World
+worldOver variable vector registryTerms = do
+    blueprint <- getEnv variable >>= loadBlueprint >>= either fail pure
     blueprintIsAttested blueprint `shouldBe` True
     registry <-
         either fail pure (deriveAttestedRegistryScripts registryTerms seedReference blueprint)
@@ -164,7 +173,7 @@ worldWith vector registryTerms = do
     params <- parameters
     pure
         World
-            { worldDeployment = RegistryDeployment Mainnet registryTerms scripts (Just policies)
+            { worldDeployment = RegistryDeployment Mainnet registryTerms scripts (Just policies) (either error id (refutationRule blueprint))
             , worldPolicies = policies
             , worldReferences =
                 AttestedReferences

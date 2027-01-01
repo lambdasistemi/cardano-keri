@@ -27,6 +27,7 @@ killed=0
 mutant() {
   local name=$1 find=$2 replacement=$3 matches theorem
   shift 3
+  (( $# > 0 )) || { echo "$name names no theorem"; exit 1; }
   cp "$module" "$work/$module"
   matches=$(F="$find" perl -0777 -ne '$n = () = /\Q$ENV{F}\E/g; print $n' "$work/$module")
   [[ $matches == 1 ]] || { echo "$name: the text is found $matches times"; exit 1; }

@@ -29,6 +29,19 @@ witness = signing.Signer(transferable=False)
 next_digest = coring.Diger(ser=transferable.verfer.qb64b).qb64
 
 
+# The rows where keripy admits the inception and the registry refuses it: the identifier is a key that can rotate.
+keripy_only = []
+
+
+def verdict(label, keripy_admits, registry_admits, expected, registry_expected):
+    assert (keripy_admits, registry_admits) == (expected, registry_expected), (
+        label, keripy_admits, registry_admits, expected, registry_expected)
+    if keripy_admits and not registry_admits:
+        keripy_only.append(label)
+        return 'keripy admits, the registry refuses'
+    return 'same verdict'
+
+
 def check(label, signer, expect, **fields):
     try:
         event = eventing.incept(keys=[signer.verfer.qb64], **fields)
@@ -39,8 +52,8 @@ def check(label, signer, expect, **fields):
     else:
         actual = True
     lean = model.pop(label)
-    assert actual == lean == expect, (label, actual, lean, expect)
-    print(label, 'admitted' if actual else 'refused')
+    column = verdict(label, actual, lean, expect, expect and not label.startswith('D '))
+    print(f"{label}: keripy={actual} registry={lean} ({column})")
 
 
 check('B empty', nontransferable, True)
@@ -58,6 +71,14 @@ check('D oversized next', transferable, False, ndigs=[next_digest], nsith=2)
 check('B missing next', nontransferable, False, nsith=1)
 check('E zero signing', transferable, False, code=coring.MtrDex.Blake3_256, isith=0)
 check('D zero next with digest', transferable, True, ndigs=[next_digest], nsith=0)
+digest_code = coring.MtrDex.Blake3_256
+check('E empty', transferable, True, code=digest_code)
+check('E next', transferable, True, code=digest_code, ndigs=[next_digest])
+check('E witness', transferable, True, code=digest_code, wits=[witness.verfer.qb64], toad=1)
+check('E seal', transferable, True, code=digest_code, data=[{'d': next_digest}])
+check('E missing next', transferable, False, code=digest_code, nsith=1)
+check('E oversized next', transferable, False, code=digest_code, ndigs=[next_digest], nsith=2)
+check('E zero next with digest', transferable, True, code=digest_code, ndigs=[next_digest], nsith=0)
 # Each digest names a different next key; only the current key signs the inception.
 next_digests = [
     coring.Diger(ser=signing.Signer().verfer.qb64b).qb64 for _ in range(3)
@@ -73,11 +94,15 @@ future_cases = [
     ('D next nested exact one', 3, ['1/2', {'1/2': ['1/2', '1/2']}], True),
     ('D next no clauses', 0, [], False),
 ]
-mismatches = []
+# Each weight rule is asked of a key identifier and of a digest identifier: the registry refuses the first for its
+# code, so the second is where the weights decide.
+future_cases += [('E' + label[1:], count, declaration, expected)
+                 for label, count, declaration, expected in future_cases]
 for label, count, declaration, expected in future_cases:
+    code = {'code': digest_code} if label.startswith('E ') else {}
     try:
         written = eventing.incept(keys=[transferable.verfer.qb64],
-                                  ndigs=next_digests[:count], nsith=declaration)
+                                  ndigs=next_digests[:count], nsith=declaration, **code)
     except ValueError as err:
         actual, detail = False, str(err)
     else:
@@ -87,11 +112,12 @@ for label, count, declaration, expected in future_cases:
             state = eventing.Kever(serder=parsed, sigers=[signature], db=db)
             assert state.serder.said == written.said
         actual, detail = True, f"signed nt={parsed.sad['nt']!r}"
-        if label == 'D next unreduced':
+        if label.endswith(' next unreduced'):
             assert parsed.sad['nt'] == ['1/2', '1/2']
             # The writer normalizes its input. Also verify an inception whose
             # original signed JSON actually contains the unreduced spelling.
-            source = serdering.SerderKERI(sad=dict(parsed.sad, nt=declaration), makify=True)
+            source = serdering.SerderKERI(sad=dict(parsed.sad, nt=declaration), makify=True,
+                                          saids={'i': digest_code, 'd': digest_code} if code else None)
             wire = serdering.SerderKERI(raw=source.raw)
             with basing.openDB() as db:
                 signed = transferable.sign(ser=wire.raw, index=0)
@@ -100,8 +126,8 @@ for label, count, declaration, expected in future_cases:
                 assert received.ntholder.sith == ['1/2', '1/2']
             detail += f", signed literal {wire.sad['nt']!r} also admitted"
     lean = model.pop(label)
-    print(f"{label}: keripy={actual} Lean={lean} ({detail})")
-    if (actual, lean) != (expected, expected):
-        mismatches.append((label, actual, lean, expected))
+    column = verdict(label, actual, lean, expected, expected and not label.startswith('D '))
+    print(f"{label}: keripy={actual} registry={lean} ({column}; {detail})")
 assert not model, model
-assert not mismatches, mismatches
+assert keripy_only, 'no row shows the refusal of a key that can rotate'
+print(f"keripy admits, the registry refuses: {len(keripy_only)} rows: {', '.join(keripy_only)}")

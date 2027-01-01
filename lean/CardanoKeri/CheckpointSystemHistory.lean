@@ -1087,4 +1087,35 @@ theorem nontransferable_is_never_convicted {p env before after aid key}
   obtain ⟨_, _, rfl, _⟩ := reachable_only_its_inception reach kind writer stored
   exact inception_conviction_refused reach stored edge
 
+/-! ## A key that can rotate
+
+Codes `D`, `1AAB`, `1AAD` and `1AAJ` name a key that can rotate. The identifier fixes that key alone, so whoever
+holds it can sign another inception under the same identifier: no registry takes one (issue 1006). -/
+
+/-- Given a key that can rotate, when its opening is offered, then no history opens, in a registry with a
+bound or without. -/
+theorem transferable_basic_never_opens {s : Sys} {env : Env} {aid datum}
+    (kind : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some (.basic true)) :
+    s.initialHistory env aid datum = none := by
+  sorry
+
+/-- Given any reachable system, then a key that can rotate has no origin there, its identifier is still
+unknown, so it has no live checkpoint and is not convicted, and no conviction edge leaves the system for it. -/
+theorem transferable_basic_is_never_registered {p env s aid} (reach : SysReach p env s)
+    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+      some (.basic true)) :
+    s.origins aid = none ∧ s.states aid = .keyUnknown ∧ ∀ after key, ¬ ConvictionEdge p env aid key s after := by
+  sorry
+
+/-- Given a reachable system whose registry has a bound, then every registered identifier is
+self-addressing: its first history was opened from bytes whose digest is the identifier. -/
+theorem bounded_registry_identifiers_are_self_addressing {p env s aid policy origin}
+    (reach : SysReach p env s) (bounded : s.witnessProfile = .joint policy)
+    (registered : s.origins aid = some origin) :
+    Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid = some .selfAddressing ∧
+      ∃ raw bytes, (env aid).initialHistory aid (some raw) = some origin.inception ∧
+        (env aid).inceptionBytes aid raw = some bytes ∧
+        (env aid).inceptionOpening.deriveIdentifier bytes = some aid := by
+  sorry
+
 end CardanoKeri.Checkpoint

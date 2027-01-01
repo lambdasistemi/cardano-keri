@@ -105,21 +105,58 @@ theorem delivered_kind {i env rp cp release reads emptyName o index output data 
     | none => simp [verify, hd, hk] at verified
     | some k => exact ⟨k, by simp [datumKind, hd, hk], by simp [holdingKind, raw, datumKind, hd, hk]⟩
 
-/-- Given an admitted booking whose public datum reads as a basic prefix, when
-the controller's signed inception is opened, then its only inception key is
-the datum's qualified identifier and its numeric signing threshold is one. -/
-theorem admitted_basic_sole_key {i env rp cp release reads emptyName o index output data d transferable}
+/-- Given a request whose identifier is a key that can rotate, when it is booked,
+then the booking is refused, whatever inception is presented with it. -/
+theorem transferable_basic_booking_refused {i env rp cp release reads emptyName o index output data d}
+    (booked : Application.Action.bookRegistration index ∈ o.actions)
+    (found : o.outputs[index]? = some output)
+    (registered : decoded i.decode output = some (.registration data))
+    (opened : i.decodeCheckpoint data.initialDatum = some d)
+    (kind : kindOf reads.prefixCode d.aid = some (.basic true)) :
+    admittedWithEvidence i env rp cp release reads emptyName o = false := by
+  sorry
+
+/-- Given two admitted bookings of one self-addressing identifier, read with the
+same public decoders, when the identifier is derived from the bytes of each,
+then both derivations give it. That two bodies with one digest are one body is
+the premise the registry rests on (EXTERNAL-PREMISES.md); it is not claimed
+here. -/
+theorem self_addressing_bookings_derive_one_digest {reads aid
+    i env rp cp release emptyName o index output data d
+    i' env' rp' cp' release' emptyName' o' index' output' data' d'}
     (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
     (booked : Application.Action.bookRegistration index ∈ o.actions)
     (found : o.outputs[index]? = some output)
     (registered : decoded i.decode output = some (.registration data))
     (opened : i.decodeCheckpoint data.initialDatum = some d)
-    (basic : datumKind i reads.prefixCode data.initialDatum = some (.basic transferable)) :
+    (ok' : admittedWithEvidence i' env' rp' cp' release' reads emptyName' o' = true)
+    (booked' : Application.Action.bookRegistration index' ∈ o'.actions)
+    (found' : o'.outputs[index']? = some output')
+    (registered' : decoded i'.decode output' = some (.registration data'))
+    (opened' : i'.decodeCheckpoint data'.initialDatum = some d')
+    (same : d.aid = aid) (same' : d'.aid = aid)
+    (kind : kindOf reads.prefixCode aid = some .selfAddressing) :
+    ∃ bytes bytes', reads.bytesAt o index = some bytes ∧ reads.bytesAt o' index' = some bytes' ∧
+      reads.deriveIdentifier bytes = some aid ∧ reads.deriveIdentifier bytes' = some aid := by
+  sorry
+
+/-- Given an admitted booking whose public datum reads as a key that cannot
+rotate, when the controller's signed inception is opened, then its only
+inception key is the datum's qualified identifier and its numeric signing
+threshold is one. A key that can rotate is not admitted
+(`transferable_basic_booking_refused`). -/
+theorem admitted_basic_sole_key {i env rp cp release reads emptyName o index output data d}
+    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)
+    (booked : Application.Action.bookRegistration index ∈ o.actions)
+    (found : o.outputs[index]? = some output)
+    (registered : decoded i.decode output = some (.registration data))
+    (opened : i.decodeCheckpoint data.initialDatum = some d)
+    (basic : datumKind i reads.prefixCode data.initialDatum = some (.basic false)) :
     ∃ bytes e, reads.bytesAt o index = some bytes ∧ reads.decodeEvidence bytes = some e ∧
       inceptionWrites d.aid e.signed e.witnesses = true ∧
       e.signed.event.keys = [d.aid] ∧ e.signed.event.threshold = .count 1 := by
   have verified := (admitted_evidence ok booked found registered).2
-  have kind : kindOf reads.prefixCode d.aid = some (.basic transferable) := by
+  have kind : kindOf reads.prefixCode d.aid = some (.basic false) := by
     simpa [datumKind, opened] using basic
   cases hb : reads.bytesAt o index <;> simp [verify, opened, kind, hb] at verified
   rename_i bytes
@@ -191,8 +228,9 @@ theorem admitted_self_addressing_digest {i env rp cp release reads emptyName o i
 
 /-- Given the signed body and the public identifier at the indexed request,
 booking refuses an oversized next threshold, zero numeric signing threshold,
-incorrect basic key list or threshold, non-transferable commitments, witnesses
-or signed anchors, and a self-addressing digest mismatch. -/
+every key that can rotate, incorrect basic key list or threshold,
+non-transferable commitments, witnesses or signed anchors, and a
+self-addressing digest mismatch. -/
 theorem inconsistent_booking_refused {i env rp cp release reads emptyName o index output data d bytes e k}
     (booked : Application.Action.bookRegistration index ∈ o.actions)
     (found : o.outputs[index]? = some output)
@@ -203,7 +241,8 @@ theorem inconsistent_booking_refused {i env rp cp release reads emptyName o inde
     (invalid : e.signed.event.nextKeys.length < e.signed.event.nextThreshold.width ∨
       e.signed.event.threshold = .count 0 ∨
       (match k with
-      | .basic transferable => e.signed.event.keys ≠ [d.aid] ∨ e.signed.event.threshold ≠ .count 1 ∨
+      | .basic transferable => transferable = true ∨
+        e.signed.event.keys ≠ [d.aid] ∨ e.signed.event.threshold ≠ .count 1 ∨
         (transferable = false ∧ (e.signed.event.nextKeys ≠ [] ∨ e.witnesses ≠ [] ∨ e.signed.event.extension ≠ []))
       | .selfAddressing => reads.deriveIdentifier bytes ≠ some d.aid)) :
     admittedWithEvidence i env rp cp release reads emptyName o = false := by

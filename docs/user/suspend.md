@@ -44,17 +44,15 @@ The claim takes the first rotation after the checkpoint in the export.
 
 ## 2. Open the claim
 
+!!! warning "When it asks, and when it does not"
+    Without `--yes`, the command asks `Open the claim? [y/N]` only when its standard input and its standard error are both terminals, also inside a script. Only `y`, `Y` and `yes` open the claim. With `--yes`, or with one of the two sent elsewhere (`2>claim.log`, or an input from a file), it writes the same warnings and **goes on without asking**. A `tee` on the standard output, as below, changes neither, so at a terminal it asks.
+
 ```bash
 "$ckeri" registry claim "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
   --aid "$AID" --rotation-export rotation.cesr 3<"$ALICE_PASSPHRASE_FILE" | tee claim.json
 ```
 
-Before it signs, the command says what it locks, from about when the claim can be settled, what you are then paid, and who can refute it. Then it asks `Open the claim? [y/N]`, and anything but yes opens nothing.
-
-!!! warning "It asks only when it can"
-    The question comes only when the command's input and its error output are both a terminal. With `--yes`, in a script, or with the error output sent to a file (`2>claim.log`), it says the same and **goes on without asking**. The command above sends only its receipt to `tee`, so it asks.
-
-Its last line before the question is about the receipts in your file:
+Before it signs, the command says what it locks, from about when the claim can be settled, what you are then paid, and who can refute it. When it cannot write that, it opens no claim. The last of these lines is about the receipts in your file:
 
 - `this rotation has its receipts, so anyone can refute the claim`: answer no, and advance instead.
 - `the file lacks receipts that ckeri registry advance asks for`, and which: this is about the file, and does not prove that the witnesses are gone. Sometimes only a new witness has not answered yet.
@@ -69,7 +67,7 @@ When the wallet cannot pay, or somebody else moved the checkpoint first, no clai
 "$ckeri" status "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" --aid "$AID"
 ```
 
-The status is `checkpoint-claimed`, and the `keys:` line after it tells readers not to rely on the keys ([what each reader does](status-backends.md#a-checkpoint-with-a-claim)). The command ends with 0 all the same. That page also tells a controller to answer a claim at once: this is for a claim **somebody else** opened. An advance over your own claim costs you 13.2 ADA, and it does not ask first.
+The status is `checkpoint-claimed`, and the `keys:` line after it tells readers not to rely on the keys ([what each reader does](status-backends.md#a-checkpoint-with-a-claim)). The command ends with 0 all the same. That page also tells a controller to answer a claim at once: this is for a claim **somebody else** opened. An advance over your own claim costs you the treasury's 13.2 ADA (at the release's terms), and it does not ask first.
 
 **If the missing receipts arrive now,** you have two ways:
 

@@ -135,7 +135,7 @@ A reader needs the provider, identifier, blueprint and the registry's state toke
 
 ## Rotate and read again
 
-Alice rotates her KLI identity with the thresholds and next-key configuration for her identity. Once its required receipts are available, export the full inception and rotation together. The provider must serve the transaction that produced the live checkpoint. The signed KERI rotation authorizes the change. The funded Cardano wallet pays for submission. On a claimed checkpoint the advance can refute the claim. A suspended one is brought back by `ckeri registry lift` instead *(from the next release)*; in release 0.15.0 the advance itself lifts it, and does not say so: see [a checkpoint with a claim](status-backends.md#a-checkpoint-with-a-claim).
+Alice rotates her KLI identity with the thresholds and next-key configuration for her identity. Once its required receipts are available, export the full inception and rotation together. The provider must serve the transaction that produced the live checkpoint. The signed KERI rotation authorizes the change. The funded Cardano wallet pays for submission. On a claimed checkpoint the advance can refute the claim. A suspended one is brought back by `ckeri registry lift` instead *(from the next release)*; in release 0.15.0 the advance itself lifts it, when the settled rotation is the first one after the checkpoint in the export, and does not say so: see [a checkpoint with a claim](status-backends.md#a-checkpoint-with-a-claim).
 
 ```bash
 kli rotate --name alice --alias alice

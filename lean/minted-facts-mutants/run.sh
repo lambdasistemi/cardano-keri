@@ -5,8 +5,8 @@
 # A mutant is one literal edit of CardanoKeri/MintedFacts.lean, elaborated with Probes.lean as one disposable
 # module. It is killed only if all three hold: each declaration its `fails` column names has an error in its own
 # text; each public theorem its `lost` column names depends on `sorryAx`, that is, its proof no longer stands,
-# in its own text or in what it rests on; and each probe its row names turns false. A row whose probe column is
-# `-` names no probe: no computation reads what it edits, which is a weaker kill. The unmutated module must
+# in its own text or in what it rests on; and each probe its row names turns false. A probe of a premise reads it
+# off the declared type at a concrete instance, so it answers although the proof no longer stands. The unmutated module must
 # elaborate without an error, with every probe true and no theorem on `sorryAx`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -66,11 +66,9 @@ while IFS=$'\t' read -r id find replacement fails lost expect; do
   for theorem in ${lost//,/ }; do
     grep -Fxq "$theorem" "$work/lost" || { echo "$id SURVIVED lost=$theorem"; exit 1; }
   done
-  if [[ $expect != - ]]; then
-    for name in ${expect//,/ }; do
-      grep -Fxq "$name false" "$work/rows" || { echo "$id SURVIVED probe=$name"; exit 1; }
-    done
-  fi
+  for name in ${expect//,/ }; do
+    grep -Fxq "$name false" "$work/rows" || { echo "$id SURVIVED probe=$name"; exit 1; }
+  done
   rows=$((rows + 1))
   echo "$id KILLED failed=$(paste -sd, "$work/failed") lost=$(paste -sd, "$work/lost") false=$(awk '$2=="false"{print $1}' "$work/rows" | paste -sd,)"
 done <"$dir/mutants.tsv"

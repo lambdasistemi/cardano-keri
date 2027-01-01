@@ -68,6 +68,7 @@ import System.Directory (listDirectory, withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
+import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -315,7 +316,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
         let claimedReceipt state name = do
                 prepared <- Claim.prepare state Claim.claimedFirst
                 let command resolver writer settings =
-                        runRegistryClaimAsking (Asking (pure False) (const (pure Nothing)) 0) resolver writer (RegistryClaimSettings settings True)
+                        runRegistryClaimAsking (Asking (pure False) (const (pure Nothing)) 0) (hPutStrLn stderr) resolver writer (RegistryClaimSettings settings True)
                     timed = Claim.plainly{Claim.runOver = evaluatorTime (Claim.preparedWorld prepared)}
                 ran <- Claim.ranWith command timed prepared [claimable []]
                 golden name (actualOf [] (Claim.ranCode ran, Claim.ranOut ran))

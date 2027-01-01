@@ -36,6 +36,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     productionWriter,
     renderAda,
     renderAddress,
+    sayNotForMainnet,
  )
 import Cardano.KERI.Deployment.Registry.Command.Rotation (
     RegistryAdvanceSettings (..),
@@ -79,7 +80,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
             case outcome of
                 Right advanced -> pure (fields <> textFields (foldMap (refutedFields (advancedReleased advanced)) claimed))
                 Left failure -> refusedWithPlanned (advanceStopClass failure) [] (unlines (renderAdvanceFailure failure)) fields
-    runByRotation resolver writer "advance" settings tracer move
+    runByRotation resolver writer "advance" sayNotForMainnet settings tracer move
 
 {- | The claim an advance is about to refute, said before anything is signed. Anyone may claim the owner's own rotation
 before it is advanced, so a claim alone says nothing of a key; a claim of a rotation that is not the owner's does.

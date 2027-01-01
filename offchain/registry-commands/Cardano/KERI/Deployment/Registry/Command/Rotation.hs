@@ -86,15 +86,17 @@ runByRotation ::
     RegistryResolver ->
     RegistryWriter ->
     String ->
+    -- | what says, before anything is opened, that the software is not for the main network
+    IO () ->
     RegistryAdvanceSettings ->
     Tracer IO Trace ->
     (RegistryRuntime -> AdvanceRequest -> IO [(Text, Value)]) ->
     IO Value
-runByRotation resolver writer verb settings tracer move = do
+runByRotation resolver writer verb announce settings tracer move = do
     let named = T.pack verb
         command = "registry " <> named
     (opened, blueprint, identity, record, export, deployment) <- preflight $ do
-        (opened, primary, identity, record) <- openedRegistry tracer resolver verb (raBlueprint settings) (raProvider settings) (raSigner settings) (raRegistry settings)
+        (opened, primary, identity, record) <- openedRegistry announce tracer resolver verb (raBlueprint settings) (raProvider settings) (raSigner settings) (raRegistry settings)
         export <-
             try @IOException (BS.readFile (raRotationExport settings)) >>= \case
                 Left failure -> refuse ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)

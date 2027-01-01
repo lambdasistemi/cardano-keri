@@ -35,6 +35,7 @@ import Cardano.KERI.Deployment.Registry.ClaimRule (refutedByToday)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
+    notForMainnet,
     productionResolver,
     productionWriter,
     renderAda,
@@ -52,15 +53,17 @@ import Cardano.KERI.Deployment.Registry.Command.Rotation (
     transactionStopClass,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryTransactionError (..))
-import Cardano.KERI.Deployment.Registry.Write (finishCommand, refusedWithPlanned, say, textFields)
+import Cardano.KERI.Deployment.Registry.Write (finishCommand, refuse, refusedWithPlanned, say, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Control.Exception (IOException, try)
+import Control.Monad (unless)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.State.Assemble (usualSpan)
-import System.IO (stderr)
+import System.IO (hFlush, hPutStrLn, stderr)
 
 -- | What the command line gives the command.
 data RegistryClaimSettings = RegistryClaimSettings
@@ -73,16 +76,21 @@ data RegistryClaimSettings = RegistryClaimSettings
 
 -- | Open a claim through Singular's write path. The one output is Singular's receipt.
 runRegistryClaim :: RegistryClaimSettings -> IO ()
-runRegistryClaim = runRegistryClaimAsking asker productionResolver productionWriter
+runRegistryClaim = runRegistryClaimAsking asker onErrorOutput productionResolver productionWriter
 
--- | The command with the person it may ask, and the resolver and the write it is given.
-runRegistryClaimAsking :: Asking -> RegistryResolver -> RegistryWriter -> RegistryClaimSettings -> IO ()
-runRegistryClaimAsking person resolver writer (RegistryClaimSettings settings yes) =
+-- | One line on the error output. It throws when the line could not be written.
+onErrorOutput :: String -> IO ()
+onErrorOutput line = hPutStrLn stderr line >> hFlush stderr
+
+-- | The command with the person it may ask, how it says a line before it signs, and the resolver and the write.
+runRegistryClaimAsking :: Asking -> (String -> IO ()) -> RegistryResolver -> RegistryWriter -> RegistryClaimSettings -> IO ()
+runRegistryClaimAsking person tell resolver writer (RegistryClaimSettings settings yes) =
     finishCommand (raTrace settings) "registry claim" $ \tracer ->
-        runByRotation resolver writer "claim" settings tracer $ \runtime AdvanceRequest{..} -> do
+        runByRotation resolver writer "claim" announce settings tracer $ \runtime AdvanceRequest{..} -> do
             reported <- newIORef []
             unwindowed <- newIORef Nothing
             planned <- newIORef Nothing
+            unshown <- newIORef False
             let ask plan@ClaimPlan{planTerms = terms} = do
                     writeIORef planned (Just plan)
                     rtWindowWithin runtime (min usualSpan (claimWindowMilliseconds terms)) >>= \case
@@ -90,8 +98,8 @@ runRegistryClaimAsking person resolver writer (RegistryClaimSettings settings ye
                         Nothing -> False <$ writeIORef unwindowed (Just (fst (planSpent plan)))
                         Just window -> do
                             let from = windowEndMs window + claimWindowMilliseconds terms
-                            mapM_ (say stderr) (questionLines advanceAid (riFreezeBond advanceIdentity) from plan)
-                            confirmed person yes
+                            shown <- told (questionLines advanceAid (riFreezeBond advanceIdentity) from plan)
+                            if shown then confirmed person yes else False <$ writeIORef unshown True
             outcome <-
                 openClaim
                     runtime
@@ -115,8 +123,19 @@ runRegistryClaimAsking person resolver writer (RegistryClaimSettings settings ye
                     pure fields
                 Left failure -> do
                     missing <- readIORef unwindowed
+                    broken <- readIORef unshown
                     let stop = maybe failure (ClaimNotBuilt . ClaimNoWindow) missing
-                    refusedWithPlanned (claimStopClass stop) [] (unlines (renderClaimFailure stop <> foldMap (shortOf stop) seen)) fields
+                        why = if broken then unshownAfterReading else renderClaimFailure stop <> foldMap (shortOf stop) seen
+                    refusedWithPlanned (claimStopClass stop) [] (unlines why) fields
+  where
+    -- whether every line was written: the first that cannot be ends the saying
+    told :: [String] -> IO Bool
+    told = fmap (either (\(_ :: IOException) -> False) (const True)) . try . mapM_ tell
+    -- a claim's cost is not shown on an error output that takes no line at all, so it ends here, in the same words
+    announce = told [notForMainnet] >>= \heard -> unless heard (refuse (unlines ["ckeri: registry claim refused by the command: " <> unshownRefusal, costUnshown]))
+    unshownAfterReading = renderRefused "claim" "" "the live checkpoint output is where it was" unshownRefusal Nothing <> [costUnshown]
+    unshownRefusal = "not-claimed: nothing was locked"
+    costUnshown = "ckeri: what the claim costs could not be shown on the error output, so no claim was opened"
 
 {- | What a wallet that cannot fund the claim is told beside the builder's words, which name neither the amount asked
 nor the amount held.
@@ -150,7 +169,7 @@ questionLines aid freezeBond from ClaimPlan{planFacts, planRotation, planReceipt
         , refutedByToday <> "; you then lose the " <> stake <> " ADA: " <> renderAda claimRefutedTreasuryAmount <> " to the treasury, " <> renderAda (claimStake - claimRefutedTreasuryAmount) <> " to whoever refutes it"
         , case planReceipts of
             ReceiptsSuffice -> "this rotation has its receipts, so anyone can refute the claim; to move the checkpoint use ckeri registry advance"
-            ReceiptsMissing _ -> "the file has too few receipts of the checkpoint's witnesses; if they still run, ask them first: with their receipts the rotation can be advanced, and also refutes this claim"
+            ReceiptsMissing why -> "the file lacks receipts that ckeri registry advance asks for (" <> T.unpack why <> "); ask the witnesses that still run first, those the checkpoint knows and those the rotation names: with enough receipts the rotation can be advanced, and also refutes this claim"
         ]
   where
     live = maybe 0 cdNativeSn (datumKeyState (V2 planFacts))

@@ -71,6 +71,7 @@ import System.Directory (createDirectoryIfMissing)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
+import System.IO (hPutStrLn, stderr)
 
 -- ---------------------------------------------------------------------
 -- The two commands
@@ -78,7 +79,7 @@ import System.FilePath ((</>))
 
 -- | @ckeri registry claim --yes@.
 claimCommand :: Command
-claimCommand resolver writer settings = runRegistryClaimAsking nobody resolver writer (RegistryClaimSettings settings True)
+claimCommand resolver writer settings = runRegistryClaimAsking nobody (hPutStrLn stderr) resolver writer (RegistryClaimSettings settings True)
   where
     nobody = Asking (pure False) (\_ -> pure Nothing) 0
 

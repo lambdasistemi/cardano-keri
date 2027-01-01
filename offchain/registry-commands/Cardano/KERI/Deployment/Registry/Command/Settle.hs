@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     renderTxIn,
     renderWait,
     reportingRebuilds,
+    sayNotForMainnet,
  )
 import Cardano.KERI.Deployment.Registry.Command.Rotation (
     refusalStopClass,
@@ -77,7 +78,7 @@ runRegistrySettle = runRegistrySettleWith productionResolver productionWriter
 runRegistrySettleWith :: RegistryResolver -> RegistryWriter -> RegistrySettleSettings -> IO ()
 runRegistrySettleWith resolver writer RegistrySettleSettings{..} =
     finishCommand rsTrace "registry settle" $ \tracer -> do
-        (opened, blueprint, identity, record) <- preflight $ openedRegistry tracer resolver "settle" rsBlueprint rsProvider rsSigner rsRegistry
+        (opened, blueprint, identity, record) <- preflight $ openedRegistry sayNotForMainnet tracer resolver "settle" rsBlueprint rsProvider rsSigner rsRegistry
         reportingRebuilds writer tracer "registry settle" opened rsProvider rsConfirmTimeout rsRegistry $ \_ _ runtime payer -> do
             reported <- newIORef []
             claimant <- newIORef []

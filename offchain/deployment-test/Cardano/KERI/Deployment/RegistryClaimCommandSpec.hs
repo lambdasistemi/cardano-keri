@@ -30,14 +30,13 @@ import Cardano.KERI.AID.Release (ClaimTerms (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.KelFixtures
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Chain (BodyWindow (..), RegistryRuntime (..))
-import Cardano.KERI.Deployment.Registry.ClaimRule (refutedByToday)
 import Cardano.KERI.Deployment.Registry.Command.Claim (RegistryClaimSettings (..), runRegistryClaimAsking)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress, renderInstantUtc, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Register (Asking (..))
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec hiding (spec)
 import Cardano.KERI.Deployment.RegistryAdvanceSpec (aid)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryClaimSpec (claimable, evaluatorTime)
+import Cardano.KERI.Deployment.RegistryClaimSpec (claimable, claimableRotation, evaluatorTime)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, testTerms, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), loadBlueprint)
@@ -48,10 +47,10 @@ import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (KeyHash (..))
 import Control.Exception (throwIO)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.ByteString qualified as BS
-import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (elemIndex, find, findIndex, isInfixOf)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
+import Data.List (elemIndex, find, findIndex, isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust, isJust, listToMaybe, mapMaybe)
 import Data.Text qualified as T
@@ -61,9 +60,13 @@ import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Registry.LedgerProvider (ReadFailure (..))
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf, usualSpan)
+import System.Directory (doesFileExist)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
-import System.IO (hPutStrLn, stderr)
+import System.FilePath ((</>))
+import System.IO (Handle, IOMode (WriteMode), hClose, hFlush, hGetContents', hPutStrLn, stderr, withFile)
+import System.IO.Temp (withSystemTempDirectory)
+import System.Process (CreateProcess (..), StdStream (..), createPipe, createProcess, proc, readCreateProcessWithExitCode, waitForProcess)
 import Test.Hspec
 
 -- | The rotation with the receipts the registry asks for, and the same rotation with none.
@@ -73,8 +76,30 @@ unreceipted = claimable []
 
 -- | The command asking the person given, with or without @--yes@.
 claimBy :: Asking -> Bool -> Command
-claimBy person yes resolver writer settings =
-    runRegistryClaimAsking person resolver writer RegistryClaimSettings{rcRotation = settings, rcYes = yes}
+claimBy = claimTelling onErrorOutput
+
+-- | The same, saying what it says before it signs through the writer given.
+claimTelling :: (String -> IO ()) -> Asking -> Bool -> Command
+claimTelling tell person yes resolver writer settings =
+    runRegistryClaimAsking person tell resolver writer RegistryClaimSettings{rcRotation = settings, rcYes = yes}
+
+-- | A line on the error output.
+onErrorOutput :: String -> IO ()
+onErrorOutput line = hPutStrLn stderr line >> hFlush stderr
+
+-- | An error output that stops taking lines at the first one that holds the words given, and takes none after it.
+failingAt :: String -> IO (String -> IO ())
+failingAt words' = do
+    broken <- newIORef False
+    pure $ \line -> do
+        when (words' `isInfixOf` line) (writeIORef broken True)
+        readIORef broken >>= \case
+            True -> ioError (userError "no space left on device")
+            False -> onErrorOutput line
+
+-- | What a claim says when what it costs could not be said.
+costNotShown :: String
+costNotShown = "ckeri: what the claim costs could not be shown on the error output, so no claim was opened"
 
 -- | Nobody at a terminal: a question would fail the example.
 nobody :: Asking
@@ -160,13 +185,42 @@ questionLines (Amounts stake paid treasury refuter) time lastLine =
     [ "ckeri: a claim on " <> T.unpack aid <> " at sequence number 0, for the rotation to 1"
     , "ckeri: it locks " <> stake <> " ADA of your wallet"
     , "ckeri: if nobody refutes it, it can be settled from about " <> time <> ", and you are paid " <> paid <> " ADA"
-    , "ckeri: " <> refutedByToday <> "; you then lose the " <> stake <> " ADA: " <> treasury <> " to the treasury, " <> refuter <> " to whoever refutes it"
+    , "ckeri: " <> whatRefutes <> "; you then lose the " <> stake <> " ADA: " <> treasury <> " to the treasury, " <> refuter <> " to whoever refutes it"
     , lastLine
     ]
 
+whatRefutes :: String
+whatRefutes = "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
+
 withReceipts, withoutReceipts :: String
 withReceipts = "ckeri: this rotation has its receipts, so anyone can refute the claim; to move the checkpoint use ckeri registry advance"
-withoutReceipts = "ckeri: the file has too few receipts of the checkpoint's witnesses; if they still run, ask them first: with their receipts the rotation can be advanced, and also refutes this claim"
+withoutReceipts = lacking ownThreshold
+
+-- | What is said of a rotation an advance would refuse for its receipts, in the words of that refusal.
+lacking :: String -> String
+lacking refusal =
+    "ckeri: the file lacks receipts that ckeri registry advance asks for ("
+        <> refusal
+        <> "); ask the witnesses that still run first, those the checkpoint knows and those the rotation names: with enough receipts the rotation can be advanced, and also refutes this claim"
+
+-- | The two refusals of receipts: of the rotation's own threshold, and of the predecessor's witnesses.
+ownThreshold, predecessorShort :: String
+ownThreshold = "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
+predecessorShort = "joint-witness: rotation 1 requires 3 distinct predecessor receipts; verified 2"
+
+-- | The prepared registry that asks the predecessor's receipts: a fault bound of one, and the release's claim terms.
+prepareProtected :: State -> IO Prepared
+prepareProtected state = prepareOver protectedWorld claimant state claimedFirst
+  where
+    protectedWorld = do
+        blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+        newWorldWith testTerms{registryMaxEquivocators = Just 1} blueprint 1_000
+
+{- | The case of the finding: the three retained witnesses have receipted and the added fourth has not, and the
+rotation asks four receipts of its own witnesses.
+-}
+fourthUnreceipted :: Made
+fourthUnreceipted = rotation (claimableRotation [0x70, 0x71, 0x72]){rotAdds = [0x73], rotToad = 4}
 
 theQuestion :: String
 theQuestion = "Open the claim? [y/N]"
@@ -231,6 +285,51 @@ spec = describe "the registry claim command" $ do
             ran <- claimed person False prepared unreceipted
             saysBeforeSigning ran (questionLines otherAmounts time withoutReceipts)
             receiptField "claim-stake" (ranOut ran) `shouldBe` Just "30000000"
+    describe "the receipts it says are missing, on a registry that asks the predecessor's" $ do
+        forM_ [("the rotation's own threshold, when the added witness has not receipted", fourthUnreceipted, ownThreshold), ("the predecessor's, when too few of them have receipted", claimable [0x70, 0x71], predecessorShort)] $ \(what, made, refusal) ->
+            it ("names " <> what) $ do
+                prepared <- prepareProtected Unclaimed
+                ran <- claimed nobody True prepared made
+                ranCode ran `shouldBe` ExitSuccess
+                filter ("ckeri: the file" `isPrefixOf`) (lines (ranSaid ran)) `shouldBe` [lacking refusal]
+                receiptField "rotation-receipts" (ranOut ran) `shouldBe` Just "missing"
+    describe "what the claim costs could not be shown" $ do
+        forM_ [("the first line of all", "not for mainnet"), ("the first cost line", "a claim on "), ("a later cost line", "if nobody refutes it")] $ \(which, from) ->
+            forM_ [("with nobody at a terminal", False, False), ("with --yes", True, False), ("at a terminal", False, True)] $ \(how, yes, terminal) ->
+                it ("opens no claim when " <> which <> " cannot be written, " <> how) $ do
+                    prepared <- prepare Unclaimed claimedFirst
+                    (present, asked) <- answering (Just "yes")
+                    tell <- failingAt from
+                    refusedUnbuiltBy
+                        (\checkpoint log' -> ranWith (claimTelling tell (if terminal then present else nobody) yes) (timed checkpoint) checkpoint log')
+                        prepared
+                        [unreceipted]
+                        costNotShown
+                    asked `shouldReturn` []
+                    claimsHeld prepared `shouldReturn` []
+        it "says it as a claim that was not made" $ do
+            prepared <- prepare Unclaimed claimedFirst
+            tell <- failingAt "a claim on "
+            ran <- ranWith (claimTelling tell nobody True) (timed prepared) prepared [unreceipted]
+            receiptField "outcome" (ranOut ran) `shouldBe` Just "client-refusal"
+            receiptField "reason" (ranOut ran) `shouldSatisfy` maybe False (\reason -> "not-claimed: " `isInfixOf` reason && costNotShown `isInfixOf` reason)
+        -- the write that puts a body in a bundle is not this harness's: what shows here is whether a body was built
+        forM_ [("builds a body for the bundle when the lines can be written", Nothing, True), ("builds none when a cost line cannot be", Just "a claim on ", False)] $ \(what, from, built) ->
+            it ("with a bundle to sign outside " <> what) $ do
+                prepared <- prepare Unclaimed claimedFirst
+                tell <- maybe (pure onErrorOutput) failingAt from
+                let outside = (timed prepared){runSigner = SignerExternal (T.pack (renderAddress walletAddress)) "claim.bundle"}
+                ran <- ranWith (claimTelling tell nobody False) outside prepared [unreceipted]
+                ranCode ran `shouldBe` if built then ExitSuccess else exitCodeOf ClientRefusal
+                null (ranJudged ran) `shouldBe` not built
+    describe "the built command with an error output that takes nothing" $ do
+        it "says why no claim was opened, in its receipt, when the disk is full" $
+            withFile "/dev/full" WriteMode $
+                \full -> noClaimSaidOver full
+        it "says why no claim was opened, in its receipt, when the reader of the pipe is gone" $ do
+            (readEnd, writeEnd) <- createPipe
+            hClose readEnd
+            noClaimSaidOver writeEnd
     describe "an accepted claim" $ do
         it "reports what it spent and made, the number claimed, the stake and the time it can be settled from" $ do
             prepared <- prepare Unclaimed claimedFirst
@@ -347,6 +446,30 @@ spec = describe "the registry claim command" $ do
         it "says an evaluation's refusal in the provider's words, and sends nothing" $ do
             prepared <- prepare Unclaimed claimedFirst
             refusedByTheEvaluation (claimBy nobody True) "claim" prepared
+
+{- | The built @ckeri@ asked for a claim with the error output given: it ends as a claim that was not made, says why in
+the receipt it prints, and writes no bundle. It ends before it reads the chain, so no provider stands behind the
+address. With an error output that works the same line ends for another reason.
+-}
+noClaimSaidOver :: Handle -> Expectation
+noClaimSaidOver broken = withSystemTempDirectory "claim-built" $ \folder -> do
+    exe <- getEnv "KERI_CKERI_EXE"
+    let line =
+            ["registry", "claim", "--koios-url", "http://127.0.0.1:1", "--network-time", folder, "--network-magic", "42"]
+                <> ["--blueprint", folder </> "none.json", "--state-token", replicate 56 'a' <> "." <> replicate 64 'b']
+                <> ["--wallet-address", renderAddress walletAddress, "--bundle", folder </> "claim.bundle"]
+                <> ["--aid", T.unpack aid, "--rotation-export", folder </> "none.cesr"]
+        command = (proc exe line){cwd = Just folder, env = Just [("HOME", folder)]}
+    (_, answered, said) <- readCreateProcessWithExitCode command ""
+    said `shouldSatisfy` ("ckeri: not for mainnet" `isInfixOf`)
+    filter (costNotShown `isInfixOf`) (lines answered <> lines said) `shouldBe` []
+    (_, Just out, _, running) <- createProcess command{std_out = CreatePipe, std_err = UseHandle broken}
+    printed <- hGetContents' out
+    ended <- waitForProcess running
+    ended `shouldBe` exitCodeOf ClientRefusal
+    receiptField "outcome" printed `shouldBe` Just "client-refusal"
+    receiptField "reason" printed `shouldSatisfy` maybe False (\reason -> "not-claimed: " `isInfixOf` reason && costNotShown `isInfixOf` reason)
+    doesFileExist (folder </> "claim.bundle") `shouldReturn` False
 
 -- | The wallet left with one output of this much, beside the outputs that hold a reference script.
 walletHolding :: Integer -> Prepared -> IO ()

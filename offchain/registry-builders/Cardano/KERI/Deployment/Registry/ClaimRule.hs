@@ -55,7 +55,7 @@ refutationToday claim rotation
 
 -- | What refutes a claim, as the question of a claim says it.
 refutedByToday :: String
-refutedByToday = "the claimed rotation, or one with a lower sequence number, confirmed by the checkpoint's witnesses refutes it"
+refutedByToday = "the claimed rotation, or one with a lower sequence number, refutes it once it has the receipts an advance asks for"
 
 renderClaimRefusal :: ClaimRefusal -> String
 renderClaimRefusal = \case

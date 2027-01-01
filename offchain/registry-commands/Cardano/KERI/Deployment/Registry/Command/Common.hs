@@ -48,6 +48,8 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     renderAddress,
     openSignerFor,
     openedRegistry,
+    notForMainnet,
+    sayNotForMainnet,
     renderTransition,
     loadPrimaryBlueprint,
     renderRegistryRefusal,
@@ -499,13 +501,21 @@ renderTransition (Transition txId kind basis) =
         OtherMove constructor -> "checkpoint-move-transaction (spend constructor " <> show constructor <> ")"
         UnclassifiedMove why -> "unclassified-transaction (" <> why <> ")"
 
+-- | What a command that spends says first.
+notForMainnet :: String
+notForMainnet = "ckeri: not for mainnet"
+
+sayNotForMainnet :: IO ()
+sayNotForMainnet = hPutStrLn stderr notForMainnet
+
 {- | The signer, the blueprint and the registry of a command that spends a checkpoint, read in this order before
-anything of the chain is asked. It runs inside the command's 'preflight'.
+anything of the chain is asked. It runs inside the command's 'preflight'. The first argument says that the software is
+not for the main network, before anything is opened; what it throws stops the command.
 -}
-openedRegistry :: Tracer IO Trace -> RegistryResolver -> String -> FilePath -> ProviderSettings -> Signer -> Asset -> IO (OpenedSigner, Blueprint, ReleaseIdentity, ReferenceRecord)
-openedRegistry tracer resolver verb blueprintPath provider signer registry = do
+openedRegistry :: IO () -> Tracer IO Trace -> RegistryResolver -> String -> FilePath -> ProviderSettings -> Signer -> Asset -> IO (OpenedSigner, Blueprint, ReleaseIdentity, ReferenceRecord)
+openedRegistry announce tracer resolver verb blueprintPath provider signer registry = do
     refuseTakenBundleOf signer
-    hPutStrLn stderr "ckeri: not for mainnet"
+    announce
     opened <- openSignerFor verb provider signer
     blueprint <- loadPrimaryBlueprint blueprintPath >>= orRefuse
     (identity, record) <- resolveRegistryFor tracer resolver verb blueprintPath provider blueprint registry >>= orRefuse

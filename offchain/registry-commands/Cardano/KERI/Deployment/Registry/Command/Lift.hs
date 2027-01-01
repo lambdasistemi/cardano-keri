@@ -22,6 +22,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     productionResolver,
     productionWriter,
     renderAddress,
+    sayNotForMainnet,
  )
 import Cardano.KERI.Deployment.Registry.Command.Rotation (
     RegistryAdvanceSettings (..),
@@ -53,7 +54,7 @@ runRegistryLift = runRegistryLiftWith productionResolver productionWriter
 -- | The lift command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryLiftWith :: RegistryResolver -> RegistryWriter -> RegistryAdvanceSettings -> IO ()
 runRegistryLiftWith resolver writer settings = finishCommand (raTrace settings) "registry lift" $ \tracer ->
-    runByRotation resolver writer "lift" settings tracer $ \runtime request -> do
+    runByRotation resolver writer "lift" sayNotForMainnet settings tracer $ \runtime request -> do
         reported <- newIORef []
         outcome <- liftSuspension runtime (\event -> modifyIORef' reported (<> rotationEventFields "lift" event)) request
         fields <- textFields <$> readIORef reported

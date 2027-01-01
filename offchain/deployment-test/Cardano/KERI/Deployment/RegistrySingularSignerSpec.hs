@@ -84,6 +84,7 @@ import System.Directory (createDirectory, doesDirectoryExist, doesPathExist, lis
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
+import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Timeout (timeout)
 import Test.Hspec
@@ -289,7 +290,7 @@ dispatch writers = \case
     RegistryRegister settings -> runRegistryRegisterWith fixtureResolver (writersRegistry writers) settings
     RegistryAdvance settings -> runRegistryAdvanceWith fixtureResolver (writersRegistry writers) settings
     RegistryLift settings -> runRegistryLiftWith fixtureResolver (writersRegistry writers) settings
-    RegistryClaim settings -> runRegistryClaimAsking (Asking (pure False) (const (pure Nothing)) 0) fixtureResolver (writersRegistry writers) settings
+    RegistryClaim settings -> runRegistryClaimAsking (Asking (pure False) (const (pure Nothing)) 0) (hPutStrLn stderr) fixtureResolver (writersRegistry writers) settings
     RegistrySettle settings -> runRegistrySettleWith fixtureResolver (writersRegistry writers) settings
     RegistryFold settings -> runRegistryFoldWith fixtureResolver (writersRegistry writers) settings
     RegistryReturn settings -> runRegistryReturnWith fixtureResolver (writersRegistry writers) settings

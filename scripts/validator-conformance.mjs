@@ -91,7 +91,7 @@ assessed.push({
   rule: 'Project every consumer identity case into the Aiken suite.', tickets: [576, 569],
   main: projection('main'), january: projection('january'),
 });
-// Rules the model has and the validators do not: the report may never be silent about them.
+// The report may never be silent about these rules of the model.
 for (const required of [
   'In a registry with a witness fault bound, a rival convicts',
   'Any rotation the checkpoint would accept without the claim refutes it',

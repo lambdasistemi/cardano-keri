@@ -69,7 +69,7 @@ jobs:
           # The first row of --version names the commit the artifact was built from: the commit this run checked out.
           version="$(scripts/release/version)"
           nix shell --extra-experimental-features 'nix-command flakes' \
-            nixpkgs#dpkg nixpkgs#rpm nixpkgs#cpio nixpkgs#jq nixpkgs#diffutils nixpkgs#gawk --command \
+            nixpkgs#dpkg nixpkgs#rpm nixpkgs#cpio nixpkgs#jq nixpkgs#diffutils nixpkgs#gawk nixpkgs#git --command \
             scripts/release/smoke-linux.sh dist "$version" "$(git rev-parse HEAD)"
 
       - name: Install the DEB and the RPM and check what they leave
@@ -92,7 +92,7 @@ jobs:
           version="$(scripts/release/version)"
           nix shell --extra-experimental-features 'nix-command flakes' \
             nixpkgs#docker-client nixpkgs#coreutils nixpkgs#curl nixpkgs#gnutar nixpkgs#gzip nixpkgs#gnugrep nixpkgs#gnused nixpkgs#gawk \
-            nixpkgs#diffutils nixpkgs#jq --command \
+            nixpkgs#diffutils nixpkgs#jq nixpkgs#git --command \
             bash -ec 'bash scripts/release/check-kli-file.sh --self-test dist/ckeri-kli-*.py "$1" "$2" && bash scripts/release/check-kli-run.sh dist/ckeri-kli-*.py "$1" "$2"' \
             bash "$version" "$(git rev-parse HEAD)"
 

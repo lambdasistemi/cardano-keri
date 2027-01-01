@@ -867,9 +867,11 @@
           kliReleaseFile = let
             lock = builtins.fromTOML
               (builtins.readFile "${inputs.keriFixtures}/uv.lock");
-            needs = map (package: "${package.name}==${package.version}")
-              (builtins.filter (package: package.source ? registry)
-                lock.package);
+            # in byte order, the order scripts/release/check-kli-file.sh expects the header's lines in
+            needs = builtins.sort builtins.lessThan
+              (map (package: "${package.name}==${package.version}")
+                (builtins.filter (package: package.source ? registry)
+                  lock.package));
             date = self.lastModifiedDate;
             digits = builtins.substring;
             header = ''

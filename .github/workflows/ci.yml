@@ -912,10 +912,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: The page is accepted by the release it names, and its wrong copies are not
-        run: |
-          P=github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46
-          nix shell "$P#bash" "$P#coreutils" "$P#diffutils" "$P#curl" "$P#git" "$P#gnugrep" "$P#gnused" "$P#gawk" "$P#docker-client" \
-            --command bash scripts/check-preprod-journey.sh
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#curl github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#docker-client --command bash scripts/check-preprod-journey.sh
 
   ckeri-skill:
     name: ckeri agent skill and demo shell

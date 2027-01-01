@@ -178,16 +178,18 @@ function inceptionWriter(writers, aid, datum, maxEquivocators) {
   const {signed, witnesses} = row;
   const e = signed.event;
   const receipts = C.verifiedSigners(e, signed.receipts);
-  // Existing traces without a decoder table use transferable basic identifiers.
-  const code = writers.prefixes ? writers.prefixes.codes.find(([id]) => E.equal(id, aid))?.[1] : 'D';
+  // Existing traces without a decoder table use digest identifiers, each row's bytes deriving the row's own.
+  const code = writers.prefixes ? writers.prefixes.codes.find(([id]) => E.equal(id, aid))?.[1] : 'E';
   const basic = E.equal(e.keys, [aid]) && e.threshold.count?.required === 1;
   let bound = false;
-  if (['D', '1AAB', '1AAD', '1AAJ'].includes(code)) bound = basic;
+  // A key that can rotate (D, 1AAB, 1AAD, 1AAJ) is refused (issue 1006): nothing binds it.
   if (['B', '1AAA', '1AAC', '1AAI'].includes(code))
     bound = basic && !e.nextKeys.length && !witnesses.length && !e.extension.length;
   if (['E', 'F', 'G', 'H', 'I', '0D', '0E', '0F', '0G'].includes(code)) {
-    const digest = writers.prefixes.digests.find(([body]) => body.eventDigest === e.eventDigest && E.equal(body, e));
-    bound = digest !== undefined && E.equal(digest[1], aid);
+    const derived = writers.prefixes
+      ? writers.prefixes.digests.find(([body]) => body.eventDigest === e.eventDigest && E.equal(body, e))?.[1]
+      : row.aid;
+    bound = derived !== undefined && E.equal(derived, aid);
   }
   require((maxEquivocators === undefined || (e.witnessThreshold > 0 && e.witnessThreshold <= witnesses.length)) &&
     bound && nextRuleFits(e.nextThreshold, e.nextKeys.length) &&

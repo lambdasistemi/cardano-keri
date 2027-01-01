@@ -1,6 +1,8 @@
 import CardanoKeri.CheckpointSuspensionDatumProofs
 import CardanoKeri.CheckpointDeposit
 import CardanoKeri.CheckpointEventHistory
+import CardanoKeri.CheckpointLifecycleExamples
+import CardanoKeri.DuplicityExamples
 import CardanoKeri.Freshness.Goals
 
 /-! A payment needs the current keys (#993).
@@ -118,30 +120,32 @@ theorem counted_by_position (payment : α) (signatures others : List (Nat × Lis
       released economics verify text c e now o payment others := by
   sorry
 
-/-- With the current keys listed distinct, one key signing twice counts once: when every signature
-that verifies does so under one key, and no one position reaches the threshold, nothing is released,
-however often that key signs and at whatever positions. -/
+/-- With the keys that the listed texts stand for all distinct, one key signing twice counts once:
+when every signature that verifies does so under a text that stands for one key, and no one position
+reaches the threshold, nothing is released, however often that key signs and at whatever
+positions. -/
 theorem one_key_counts_once (payment : α) (signatures : List (Nat × List Nat))
     (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)
-    (rule : countingRule k.curThreshold = some t)
-    (listedOnce : Duplicity.distinct (k.curKeys.map pack) = true) (signer : List Nat)
+    (rule : countingRule k.curThreshold = some t) (reads : KeyReads) (listed : List Nat)
+    (stand : k.curKeys.mapM reads.verificationKey = some listed)
+    (listedOnce : Duplicity.distinct listed = true) (signer : Nat)
     (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →
-      verify key (text payment) s = true → key = signer)
+      verify key (text payment) s = true → reads.verificationKey key = some signer)
     (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false) :
     released economics verify text c e now o payment signatures = false := by
   sorry
 
-/-- The same for a checkpoint whose current keys are the keys of an admitted booking or rotation:
-those are distinct, so nothing has to be assumed about the list. `written` is the reading that ties
-the bytes in the datum to the keys of the event. -/
+/-- The same for a checkpoint whose listed texts stand for the keys of an admitted booking or
+rotation: those keys are distinct, so nothing has to be assumed about the list. That this output's
+datum carries the keys of that event (`written`) is assumed, not proved. -/
 theorem one_key_counts_once_for_admitted_keys (payment : α) (signatures : List (Nat × List Nat))
     (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)
     (rule : countingRule k.curThreshold = some t) (reads : KeyReads)
     (aid : Nat) (history : EventHistory) (admitted : history.authenticated aid = true)
     (written : k.curKeys.mapM reads.verificationKey = some history.writer.event.keys)
-    (signer : List Nat)
+    (signer : Nat)
     (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →
-      verify key (text payment) s = true → key = signer)
+      verify key (text payment) s = true → reads.verificationKey key = some signer)
     (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false) :
     released economics verify text c e now o payment signatures = false := by
   sorry
@@ -183,8 +187,10 @@ def formOf (s : Freshness.State) (l : Live) (claim : Claim) (rotation : Rotation
   else if s.claim.isSome then .checkpointClaimed l claim
   else .base (.checkpointLive l)
 
-/-- For one key with a threshold of one this is the rule of the freshness model's spend: the same
-key, refused in the same cases. -/
+/-- For an existing checkpoint with one key and a threshold of one, a signer who can sign, a
+transaction that has not expired, a consumer that asks no freshness and an output that is otherwise
+usable, this is the rule of the freshness model's spend: the same key, and both refuse a claim, a
+suspension and another key. -/
 theorem one_key_is_the_freshness_spend (s : Freshness.State) (ks : Freshness.KeyState)
     (atCheckpoint : s.checkpointState = some ks)
     (k : KeyMaterial) (keyed : k.curKeys = [unpack ks.key]) (one : k.curThreshold = .unweighted 1)
@@ -209,10 +215,12 @@ end
 /-! ## Examples that meet every premise
 
 A signature here is the key followed by the message: it verifies under that key over that message and
-no other. A payment is a number and its text is that one number. Alice, Bob, Carol and Dan hold the
-keys `[1]`, `[2]`, `[3]` and `[4]`. -/
+no other. A payment is a number and its text is that one number. Alice, Bob, Carol, Dan and Erin hold
+the keys 1 to 5, each written in the datum as its one byte. -/
 
 namespace Example
+
+open CardanoKeri.Duplicity (Content signed)
 
 def verify : Verify := fun key message signature => decide (signature = key ++ message)
 
@@ -224,12 +232,11 @@ def material (keys : List (List Nat)) (t : CardanoKeri.CheckpointDatum.Threshold
   { curKeys := keys, curThreshold := t, nextKeys := [], nextThreshold := .unweighted 0,
     witnesses := [], toad := 0 }
 
-def live : Live := ⟨0, 0, false, false, 0, 0, 0, false⟩
-
-def holding (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial) :
+/-- A checkpoint's output: its datum carries the keys and the live state. -/
+def holding (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial) (l : Live) :
     AH.ObservedOutput :=
   { reference := ⟨0, 0⟩, credential := c.checkpointCredential, lovelace := 2000000,
-    datum := .application (raw (.constr 1 [liveData c.aid k live])),
+    datum := .application (raw (.constr 1 [liveData c.aid k l])),
     assets := [(representativeAsset (reader economics) c, 1)] }
 
 def environment (c : Context) : Environment :=
@@ -239,13 +246,32 @@ def environment (c : Context) : Environment :=
 def alone : KeyMaterial := material [[1]] (.unweighted 1)
 def twoOfThree : KeyMaterial := material [[1], [2], [3]] (.unweighted 2)
 def halves : KeyMaterial := material [[1], [2], [3]] (.weighted [[(1, 2), (1, 2), (1, 2)]])
-/-- Dan takes Carol's place. -/
-def carolReplaced : KeyMaterial := material [[1], [2], [4]] (.unweighted 2)
-/-- Dan takes Carol's place and a new key takes Bob's. -/
-def bobAndCarolReplaced : KeyMaterial := material [[1], [5], [4]] (.unweighted 2)
 
 /-- Alice and Bob sign payment 7. -/
 def aliceAndBob : List (Nat × List Nat) := [(0, sign [1] 7), (1, sign [2] 7)]
+
+/-! ### A booking and the two rotations it allows
+
+The booking installs Alice, Bob and Carol, two of three, and promises Alice, Bob, Dan and Erin, two of
+them. Both rotations below keep that promise; the model admits each. -/
+
+def booked (aid : Nat) : EventHistory :=
+  .inception (signed ⟨aid, 0, .inception, 0, [1, 2, 3], .count 2, [1, 2, 4, 5], .count 2, [], [], 0,
+    [], "booked"⟩ [1, 2, 3] []) []
+
+/-- A rotation after the booking that installs `keys`, two of them, signed by `keys`. -/
+def rotatedTo (aid : Nat) (keys : List Nat) : EventHistory :=
+  .rotation (booked aid) (signed ⟨aid, 1, .rotation, 0, keys, .count 2, [1, 2, 3], .count 2, [], [], 0,
+    [], "rotated"⟩ keys [])
+
+/-- Dan takes Carol's place. -/
+def danForCarol (aid : Nat) : EventHistory := rotatedTo aid [1, 2, 4]
+/-- Dan and Erin take the places of Bob and Carol: only Alice stays. -/
+def onlyAliceStays (aid : Nat) : EventHistory := rotatedTo aid [1, 4, 5]
+
+/-- The key material the datum carries after an event: its keys, each as its one byte. -/
+def after (history : EventHistory) : KeyMaterial :=
+  material (history.writer.event.keys.map KeyEncoding.symbolic.key) (.unweighted 2)
 
 theorem verify_binds : SignatureBinding verify := by
   sorry
@@ -253,49 +279,68 @@ theorem verify_binds : SignatureBinding verify := by
 theorem text_names_the_payment : OneTextPerPayment text := by
   sorry
 
+/-- The booking and both rotations are admitted, and the checkpoint machine's own rotation gives the
+state both successors carry: the next epoch and the next sequence number. -/
+theorem rotations_are_admitted (aid : Nat) :
+    (booked aid).authenticated aid = true ∧
+    (danForCarol aid).authenticated aid = true ∧
+    (onlyAliceStays aid).authenticated aid = true ∧
+    (Checkpoint.stepFn CardanoKeri.Checkpoint.Examples.p (CardanoKeri.Checkpoint.Examples.env 11)
+      (.rotate 1 .keep 7) 3 (.checkpointLive CardanoKeri.Checkpoint.Examples.live)).map Prod.snd =
+      some (.checkpointLive CardanoKeri.Checkpoint.Examples.rotatedLive) := by
+  sorry
+
 section
 variable (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (now : Slot)
-  (old : (c.economics (reader economics)).checkpoint.W ≤ now)
+  (old : CardanoKeri.Checkpoint.Examples.live.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now)
 include old
+
+local notation "bookedOutput" => holding economics c twoOfThree CardanoKeri.Checkpoint.Examples.live
+
+local notation "outputAfter" history =>
+  holding economics c (after history) CardanoKeri.Checkpoint.Examples.rotatedLive
 
 /-- One key. -/
 theorem one_key_releases :
-    released economics verify text c (environment c) now (holding economics c alone) 7
-      [(0, sign [1] 7)] = true := by
+    released economics verify text c (environment c) now
+      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = true := by
   sorry
 
 /-- Two of three. -/
 theorem two_of_three_releases :
-    released economics verify text c (environment c) now (holding economics c twoOfThree) 7
-      aliceAndBob = true := by
+    released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true := by
   sorry
 
 /-- Weights: two halves, of Alice and Carol. -/
 theorem weights_release :
-    released economics verify text c (environment c) now (holding economics c halves) 7
+    released economics verify text c (environment c) now
+      (holding economics c halves CardanoKeri.Checkpoint.Examples.live) 7
       [(0, sign [1] 7), (2, sign [3] 7)] = true := by
   sorry
 
-/-- A signature made before a rotation still releases when its keys stayed: Alice and Bob signed
-while Carol held the third key, and Dan holds it now. -/
+/-- A signature made before a rotation still releases when enough of its keys stayed. Alice and Bob
+signed while Carol held the third key; Dan holds it after the rotation. The signatures are the same;
+only the position a signature is offered at may have to be given anew, because positions are those of
+the current list. -/
 theorem prepared_signature_still_releases :
-    released economics verify text c (environment c) now (holding economics c carolReplaced) 7
+    released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true ∧
+    released economics verify text c (environment c) now (outputAfter (danForCarol c.aid)) 7
       aliceAndBob = true := by
   sorry
 
-/-- Why the keys have to be distinct: with Alice listed twice and a threshold of two, her one
+/-- The same signatures release nothing after the rotation that leaves only Alice. -/
+theorem prepared_signature_releases_nothing_when_one_key_stays :
+    released economics verify text c (environment c) now (outputAfter (onlyAliceStays c.aid)) 7
+      aliceAndBob = false := by
+  sorry
+
+/-- Why the keys have to be distinct: with Alice's key listed twice and a threshold of two, her one
 signature at both positions releases. No validator writes such a checkpoint: a repeated key is
 refused when the datum is written. -/
 theorem a_key_listed_twice_counts_twice :
     released economics verify text c (environment c) now
-      (holding economics c (material [[1], [1]] (.unweighted 2))) 7
+      (holding economics c (material [[1], [1]] (.unweighted 2)) CardanoKeri.Checkpoint.Examples.live) 7
       [(0, sign [1] 7), (1, sign [1] 7)] = true := by
-  sorry
-
-/-- And no longer releases when too few of its keys stayed. -/
-theorem prepared_signature_releases_nothing_after_two_changes :
-    released economics verify text c (environment c) now
-      (holding economics c bobAndCarolReplaced) 7 aliceAndBob = false := by
   sorry
 
 end

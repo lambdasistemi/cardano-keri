@@ -211,8 +211,9 @@ offline() {
   grep -q 'Loading 3 OOBIs' pool.log || die "kli init did not load the three introductions of the witness pool: $(cat pool.log)"
   ok "kli init loads the three introductions of the witness pool the file holds"
 
-  # Ctrl-C at the hidden prompt
-  at_a_terminal interrupt.log "bash -c 'trap : INT; kli status --name k --alias k; echo ended \$?; stty -a </dev/tty'" '\003'
+  # Ctrl-C at the hidden prompt. What a script starts with `&` has Ctrl-C ignored, and the `script` of some systems hands that on: it is set back to its
+  # default, as it is at a person's terminal.
+  at_a_terminal interrupt.log "env --default-signal=INT bash -c 'trap : INT; kli status --name k --alias k; echo ended \$?; stty -a </dev/tty'" '\003'
   grep -qE '^ended [1-9][0-9]*' interrupt.log || die "Ctrl-C at the prompt did not end the command with a failure: $(cat interrupt.log)"
   echo_state=$(grep -oE '(^| )-?echo( |$)' interrupt.log | head -n 1 | tr -d ' ')
   [ "$echo_state" = echo ] || die "after Ctrl-C the terminal's echo is '$echo_state': $(cat interrupt.log)"

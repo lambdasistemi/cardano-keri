@@ -21,7 +21,7 @@ The release's ckeri-kli-VERSION.py is this file behind a header that names what 
 
 5. A rotation after a stopped one. `kli rotate` stopped while the witnesses do not answer leaves an event the identifier holds and they have no receipt for; a
    second rotation on top of it may be one they cannot receipt, which leaves the identifier stuck. `kli rotate` refuses while the identifier's last event has fewer receipts
-   than its threshold, and names the `kli witness submit` line that sends that event again. With the threshold met and a receipt still missing, a witness may have missed the event and the next rotation may hang: one line says so, names the same command, and the rotation goes on. That command sends the last event only
+   than its threshold, and names the `kli witness submit` line that sends that event again, written the way the program was started (typed_name). With the threshold met and a receipt still missing, a witness may have missed the event and the next rotation may hang: one line says so, names the same command, and the rotation goes on. That command sends the last event only
    (keripy 1.3.5: app/cli/commands/witness/submit.py names no sequence number and app/agenting.py takes the last), so the line also says that after this rotation it
    no longer sends this event. The receipts are read where `kli status` reads them. An identifier with no
    witnesses needs none. One whose receipts cannot be read (a delegated identifier not yet approved has no accepted event) is not rotated either.
@@ -59,18 +59,24 @@ READABLE = re.compile(r"[A-Za-z0-9_+/-]{21}")
 
 
 def typed_name():
-    """How the person types this program, for a line they are told to type."""
+    """How the person types this program, for a line they are told to type: the way they started it. In the demo shell that is `kli`.
+
+    The release file is started through uv or by a Python, and uv sets UV for what it runs. Without UV, a Python was given the file, and the line is
+    that same command up to the file, whether or not the file may be executed. With UV, the line is the file's name when that word, on the person's
+    PATH, is this file and uv is there for its first line to find, and `uv run --script FILE` otherwise."""
     if RELEASE is None:
         return "kli"
+    if "UV" not in os.environ:
+        return shlex.join(sys.orig_argv[: len(sys.orig_argv) - len(sys.argv) + 1])
     path = sys.argv[0]
-    if os.access(path, os.X_OK):
-        name = os.path.basename(path)
-        found = shutil.which(name)
-        if found and os.path.samefile(found, path):
-            return shlex.quote(name)
-        return shlex.quote(path if os.sep in path else os.path.join(".", path))
-    # uv sets UV for what it runs
-    return shlex.join([*(["uv", "run", "--script"] if "UV" in os.environ else [sys.executable]), path])
+    name = os.path.basename(path)
+    # uv puts the script's environment, which has keripy's own `kli`, ahead of the person's PATH
+    added = os.path.realpath(os.path.join(sys.prefix, "bin"))
+    found = shutil.which(name, path=os.pathsep.join(entry for entry in os.get_exec_path() if os.path.realpath(entry) != added))
+    uv = "uv" if shutil.which("uv") else os.environ["UV"]
+    if uv == "uv" and found and os.path.samefile(found, path):
+        return shlex.quote(name)
+    return shlex.join([uv, "run", "--script", path])
 
 
 def require_keripy():

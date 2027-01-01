@@ -541,9 +541,8 @@ end FiveWitnesses
 
 open Application.InceptionPrefix (kindOf)
 
--- The identifier of the journey above is a key that can rotate, code D. A conviction is judged from
--- the tip and the rival alone, so this journey, tight at F + 1, is the example for code D.
-#guard kindOf (env rival 11).inceptionOpening.prefixCode 11 == some (.basic true)
+-- The identifier of the journey above is a digest, code E.
+#guard kindOf (env rival 11).inceptionOpening.prefixCode 11 == some .selfAddressing
 
 /-- The checkpoint's reads for an identifier of the given code, opening the given inception. -/
 def readsOf (code : String) (opened : SignedEvent) (witnesses : List Nat) : Env :=
@@ -564,9 +563,13 @@ def fixedKeyPromising : SignedEvent :=
 #guard ((Sys.init deployment (.joint policy)).initialHistory
   (readsOf "B" fixedKeyWitnessed roster) 11 (some 777)).isNone
 #guard ((Sys.init deployment).initialHistory (readsOf "B" fixedKeyPromising []) 11 (some 777)).isNone
--- The same witnessed inception opens under the bound with code D: only the code refuses it.
+-- The same witnessed inception opens under the bound with code E: only the code refuses it with B.
 #guard ((Sys.init deployment (.joint policy)).initialHistory
-  (readsOf "D" fixedKeyWitnessed roster) 11 (some 777)).isSome
+  (readsOf "E" fixedKeyWitnessed roster) 11 (some 777)).isSome
+-- A key that can rotate is refused, with a bound or without (issue 1006).
+#guard ((Sys.init deployment (.joint policy)).initialHistory
+  (readsOf "D" fixedKeyWitnessed roster) 11 (some 777)).isNone
+#guard ((Sys.init deployment).initialHistory (readsOf "D" fixedKey []) 11 (some 777)).isNone
 
 def fixedKeyOrigin : Origin := { origin with inception := .inception fixedKey [] }
 def fixedKeyRegistered : Sys :=

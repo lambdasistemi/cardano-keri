@@ -131,6 +131,12 @@ const baseRules = [
     'not enforced: the consumer check reads the checkpoint and verifies no signature',
     [at('onchain/lib/cardano_keri/consumer.ak', 'pub fn consumable_for_release(')], [993]),
     january: {coverage: 'missing', status: 'the January source releases on the checkpoint alone', sites: []}},
+  // The model has had this since #1006; main's validator does not.
+  {...row('missing', 'Refuse a transferable basic identifier, whatever its inception promises.',
+    prefix('def OpeningReads.binding '), 'not enforced: the registration admits a D identifier whose sole current key is the identifier',
+    [reg('} else if code == code_d {')], [1006]),
+    january: {coverage: 'enforced', status: 'Enforced: the booking issuer requires a digest identifier',
+      sites: [issue('expect Some(digest) = aid_digest(aid)'), reg('RegistrationInvalid(E2AidMismatch)')]}},
 ];
 
 // Main's assessment where the December validators changed what a row says; January keeps the reviewed binding.
@@ -141,7 +147,7 @@ const onMain = {
     sites: [reg('pub fn event_binding('), reg('|> bytearray.concat("_\\",\\"t\\":\\"icp\\"'), reg('|> bytearray.concat("\\",\\"s\\":")')]},
   'An ordinary inception has no prior digest': {coverage: 'enforced', status: 'Enforced by the rebuilt event, which has none of these fields',
     sites: [reg('pub fn event_binding('), reg('|> bytearray.concat(",\\"c\\":")')]},
-  'Derive a basic prefix from the sole signing key': {coverage: 'enforced', status: 'Enforced at registration for B and D identifiers: the sole current key is the identifier under numeric threshold one',
+  'Derive a basic prefix from the sole signing key': {coverage: 'enforced', status: 'Enforced at registration for B identifiers: the sole current key is the identifier under numeric threshold one; a D identifier is held to the same, and the row on transferable basic identifiers says that the model refuses it',
     sites: [reg('} else if code == code_d {'), at(ck('qualified'), 'pub fn identifier_parts(')]},
   'A non-transferable basic inception has no next keys': {coverage: 'enforced', status: 'Enforced at registration for B identifiers: empty next keys, witnesses and anchor',
     sites: [reg('} else if code == code_b {')]},

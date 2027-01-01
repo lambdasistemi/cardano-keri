@@ -675,21 +675,23 @@ theorem registration_installs_booked_facts {p : Params} {env : SystemEnv} {s s' 
     by simp [Sys.installOrigin], by simp [Sys.installOrigin, Sys.set], facts.1⟩
 
 /-- Given a system registration, when the delivered origin is installed and
-its public identifier is basic, its recorded inception has that sole signing
-key and numeric signing threshold one. -/
+its public identifier is a key that cannot rotate, its recorded inception has
+that sole signing key and numeric signing threshold one. A key that can rotate
+is never registered (`transferable_basic_is_never_registered`). -/
 theorem registration_basic_sole_key {p env s s'} (event : RegistrationEvent p env s s') :
     ∃ aid origin, s.origins aid = none ∧ s'.origins aid = some origin ∧
-      ∀ transferable, Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
-        some (.basic transferable) → origin.inception.writer.event.keys = [aid] ∧
-          origin.inception.writer.event.threshold = .count 1 := by
+      (Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =
+        some (.basic false) → origin.inception.writer.event.keys = [aid] ∧
+          origin.inception.writer.event.threshold = .count 1) := by
   obtain ⟨aid, _, _, _, _, st, _, _, _, _, _, origin, _, fresh, _, _, facts, rfl⟩ := event
   obtain ⟨_, _, e, k, _, _, _, kind, _, bound, history⟩ := Env.initialHistory_opening (Sys.initialHistory_opened facts.2)
   refine ⟨aid, origin, fresh, by simp [Sys.installOrigin], ?_⟩
-  intro transferable basic
+  intro basic
   rw [basic] at kind
   cases kind
   simp [Application.InceptionPrefix.OpeningReads.binding] at bound
-  simpa [history, EventHistory.writer] using bound.1
+  exact ⟨by simpa [history, EventHistory.writer] using bound.1.1,
+    by simpa [history, EventHistory.writer] using bound.1.2⟩
 
 /-- The commitment an action reveals: a conviction reveals the one it carries. -/
 def Action.revealed : Action → Option Commitment

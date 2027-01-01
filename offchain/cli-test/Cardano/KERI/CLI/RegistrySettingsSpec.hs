@@ -151,6 +151,29 @@ spec = describe "#621 the settings of each registry command, from the line the s
                 , "a KERI export that holds the rotation and its witnesses' receipts"
                 , "ckeri registry lift --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault"
                 ]
+    describe "registry claim" $ do
+        let line verb extra = ["registry", verb] <> signedBy <> files <> ["--aid", "Dexample", "--rotation-export", "rotation.cesr"] <> extra
+        it "takes the identifier and the rotation export, and refuses either missing" $ do
+            refused (line "claim" []) `shouldReturn` Nothing
+            refused (["registry", "claim"] <> signedBy <> files <> ["--rotation-export", "rotation.cesr"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
+            refused (["registry", "claim"] <> signedBy <> files <> ["--aid", "Dexample"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --rotation-export")
+        it "takes --yes, which no command that has no question takes" $ do
+            refused (line "claim" ["--yes"]) `shouldReturn` Nothing
+            forM_ ["advance", "lift"] $ \verb ->
+                refused (line verb ["--yes"]) >>= (`shouldSatisfy` any (isInfixOf "--yes"))
+        it "has a help page that says what it locks, who is paid, what refutes it, and an example" $
+            helpSays
+                "claim"
+                [ "Open a claim on a checkpoint: a later rotation exists that the registry cannot follow."
+                , "It locks the registry's stake (22 ADA on a release registry). If nobody refutes the claim in the registry's window (7 days), anyone can settle it: the checkpoint is suspended, and you are paid the stake and the checkpoint's freeze bond (5 ADA)."
+                , "If somebody refutes it you lose the stake. From this moment nobody should rely on the checkpoint's keys. While your claim is open, ckeri registry advance can refute it."
+                , "the identifier whose checkpoint is claimed"
+                , "your KERI export, with the rotation; its receipts are not needed"
+                , "open the claim without the question"
+                , "ckeri registry claim --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault"
+                ]
+        it "leaves the help of --yes of register as it is" $
+            helpSays "register" ["Book although a booking is already pending for the identifier, without being asked"]
     describe "what the help of registry advance says of a claim" $
         it "says that an open claim is refuted, who is paid, and what to use on a suspended checkpoint" $
             helpSays

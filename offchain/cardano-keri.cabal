@@ -438,6 +438,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Addresses
     Cardano.KERI.Deployment.Registry.Command.Advance
     Cardano.KERI.Deployment.Registry.Command.Attestation
+    Cardano.KERI.Deployment.Registry.Command.Claim
     Cardano.KERI.Deployment.Registry.Command.Common
     Cardano.KERI.Deployment.Registry.Command.Deploy
     Cardano.KERI.Deployment.Registry.Command.Fold
@@ -595,6 +596,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
     Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryChunkCertificateSpec
+    Cardano.KERI.Deployment.RegistryClaimCommandSpec
     Cardano.KERI.Deployment.RegistryClaimRuleSpec
     Cardano.KERI.Deployment.RegistryClaimSpec
     Cardano.KERI.Deployment.RegistryClaimValueTraceSpec

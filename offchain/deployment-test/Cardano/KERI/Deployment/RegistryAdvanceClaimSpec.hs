@@ -34,6 +34,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (
     afterSibling,
     prepare,
     prepareFor,
+    prepareOver,
     plainly,
     ranWith,
     evaluationRefusing,
@@ -43,6 +44,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (
     liftCommand,
     movedBy,
     refusedUnbuilt,
+    refusedUnbuiltBy,
     refusedByTheEvaluation,
     signerAsked,
     termsOf,
@@ -198,8 +200,12 @@ prepare = prepareFor claimant
 
 -- | The same registry, the claim naming the address given.
 prepareFor :: Addr -> State -> Claimed -> IO Prepared
-prepareFor suspender state (Claimed between named) = do
-    world <- newJointWorld 1 1_000
+prepareFor = prepareOver (newJointWorld 1 1_000)
+
+-- | The same over a registry of the caller's.
+prepareOver :: IO World -> Addr -> State -> Claimed -> IO Prepared
+prepareOver newRegistry suspender state (Claimed between named) = do
+    world <- newRegistry
     let runtime = runtimeOf noFaults world
         deployed = worldDeployed world
         bound = riMaxEquivocators (deployedIdentity deployed)

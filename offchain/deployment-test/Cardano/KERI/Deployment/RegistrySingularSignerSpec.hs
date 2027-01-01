@@ -12,7 +12,7 @@ The supplied-state fold is retired: no `--request`, `--snapshot` or `--snapshot-
 
 Every example goes through production parsing: the arguments are parsed by the production
 'Instructions' parser and the parsed command is run at its own @Over@ entry over scripted Koios
-scripted writes, for each of the six call sites (deploy, register, advance, lift, fold from public history, return). The writes record what they are handed. The load-bearing observation is
+scripted writes, for each call site (deploy, register, advance, lift, claim, fold from public history, return). The writes record what they are handed. The load-bearing observation is
 typed: the type of the signer the opener receives is checked by its type constructor's module and
 name ('Singular.CLI.FlagGroup.Signer', so a local type that merely renders alike is refused) and
 its value by the exact rendering of the expected 'Signer'. The one production field read for it is
@@ -201,13 +201,17 @@ entries =
         ["registry", "lift", "--blueprint", fxBlueprint fx]
             <> registryArgs fx
             <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
+    , Entry "registry claim" $ \fx ->
+        ["registry", "claim", "--blueprint", fxBlueprint fx]
+            <> registryArgs fx
+            <> ["--aid", "Dexample", "--rotation-export", fxRotation fx]
     , Entry "registry fold (public history only)" $ \fx ->
         ["registry", "fold", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--pending", T.unpack requestText]
     , Entry "registry return" $ \fx ->
         ["registry", "return", "--blueprint", fxBlueprint fx] <> registryArgs fx <> ["--request", T.unpack requestText]
     ]
 
--- | The production entry point: the six registry commands through the shared reader, every other line through opt-env-conf.
+-- | The production entry point: the registry commands through the shared reader, every other line through opt-env-conf.
 parseInstructions :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
 parseInstructions = parseInstructionsFor
 
@@ -351,7 +355,7 @@ refusalIsExact args parsed = case parsed of
 -- ---------------------------------------------------------------------
 
 spec :: Spec
-spec = describe "the six commands take Singular's flags and hand Singular's Signer to the write" $ do
+spec = describe "the registry commands take Singular's flags and hand Singular's Signer to the write" $ do
     describe "the observation discriminates (green: it runs on constructed values, before any command is run)" $ do
         it "the controls' payment-key addresses are valid under Singular's own rule and differ" $ do
             signerAddress 42 testnetPayer `shouldSatisfy` either (const False) (const True)

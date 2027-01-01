@@ -26,6 +26,7 @@ import Cardano.KERI.Deployment.RegistryBookingEvaluationSpec qualified as Regist
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec qualified as RegistryBookingShapeSpec
 import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpec
 import Cardano.KERI.Deployment.RegistryChunkCertificateSpec qualified as RegistryChunkCertificateSpec
+import Cardano.KERI.Deployment.RegistryClaimCommandSpec qualified as RegistryClaimCommandSpec
 import Cardano.KERI.Deployment.RegistryClaimRuleSpec qualified as RegistryClaimRuleSpec
 import Cardano.KERI.Deployment.RegistryClaimSpec qualified as RegistryClaimSpec
 import Cardano.KERI.Deployment.RegistryClaimValueTraceSpec qualified as RegistryClaimValueTraceSpec
@@ -123,6 +124,7 @@ suite = hspec $ do
     RegistryFoldDiscoverySpec.spec
     RegistryAdvanceEnoughSpec.spec
     RegistryClaimRuleSpec.spec
+    RegistryClaimCommandSpec.spec
     RegistryLiftSpec.spec
     RegistryClaimSpec.spec
     RegistrySettleSpec.spec

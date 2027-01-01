@@ -8,7 +8,7 @@ Description : a claim records a rotation that lacks receipts, locks the stake an
 The plan of a claim, and its run over a deployed registry on a chain that keeps its unspent outputs. The bodies the
 run submits are judged by the ledger with the real scripts.
 -}
-module Cardano.KERI.Deployment.RegistryClaimSpec (spec, claimOpened, evaluatorMs, evaluatorTime, recording, editOutputs, answersOf) where
+module Cardano.KERI.Deployment.RegistryClaimSpec (spec, claimable, claimOpened, evaluatorMs, evaluatorTime, recording, editOutputs, answersOf) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))

@@ -5,7 +5,7 @@
 #   check-kli-file.sh --self-test FILE VERSION COMMIT
 #
 # Refused, each by name: no file; another first line; a header that names another release or commit; a program that is not this tree's
-# offchain/demo/kli.py; a release line that was not filled in; a witness pool that differs from deploy/preprod/witnesses.json; needs that are not
+# offchain/demo/kli.py; a release line that was not filled in; witness pool files that are not, whole, the two made from deploy/preprod/witnesses.json; needs that are not
 # the packages of offchain/test/keri-fixtures/uv.lock, which the demo shell's kli is built from; another Python than that lock's.
 # The self-test alters the file in one way at a time and requires the check to refuse it for that reason.
 set -euo pipefail
@@ -47,6 +47,9 @@ if [[ ${1:-} == --self-test ]]; then
   refused "witness pool" 's/^\(BUILT_IN = .*\)BCZT7to0flgH8Kb98kiOkexEJYNQcyhuldaS__c5QaLI/\1BCZT7to0flgH8Kb98kiOkexEJYNQcyhuldaS__c5QaLJ/'
   refused "witness pool" 's/witness-2\.preprod\.plutimus\.com/witness-2.example.org/g'
   refused "witness pool" 's/^BUILT_IN = .*/BUILT_IN = None/'
+  refused "witness pool" 's/\\"toad\\":2/\\"toad\\":3/'
+  refused "witness pool" 's/\\"transferable\\":true/\\"transferable\\":true,\\"estOnly\\":true/'
+  refused "witness pool" 's/^BUILT_IN = {/BUILT_IN = {"other.json":"{}",/'
   refused "packages of" 's/"hio==[^"]*"/"hio==0.0.1"/'
   refused "packages of" '/^#     "lmdb==/d'
   refused "another Python" 's/^# requires-python = .*/# requires-python = ">=3.9"/'
@@ -75,10 +78,13 @@ sed '1,/^# \/\/\/$/d' "$file" | sed 's/^RELEASE = .*/RELEASE = None/; s/^BUILT_I
   die "the program in the file is not this tree's offchain/demo/kli.py"
 
 built=$(sed -n 's/^BUILT_IN = //p' "$file")
+# the two files whole, as offchain/flake.nix makes them: the manifest's introductions and witnesses, a threshold of 2, one key now and next
 jq -e --slurpfile manifest "$manifest" '
-  (."preprod-witnesses.json" | fromjson | .iurls) == ($manifest[0] | map(.oobi)) and
-  (."preprod-witness-pool.json" | fromjson | .wits) == ($manifest[0] | map(.aid))' <<<"$built" >/dev/null 2>&1 ||
-  die "the witness pool in the file differs from deploy/preprod/witnesses.json"
+  keys == ["preprod-witness-pool.json", "preprod-witnesses.json"] and
+  (."preprod-witnesses.json" | fromjson) == {dt: "2026-12-07T00:00:00.000000+00:00", iurls: ($manifest[0] | map(.oobi))} and
+  (."preprod-witness-pool.json" | fromjson) ==
+    {transferable: true, wits: ($manifest[0] | map(.aid)), toad: 2, icount: 1, isith: 1, ncount: 1, nsith: 1}' <<<"$built" >/dev/null 2>&1 ||
+  die "the witness pool files in the file are not the two made from deploy/preprod/witnesses.json with a threshold of 2 and one key now and next"
 
 needs=$(sed -n '/^# dependencies = \[$/,/^# \]$/s/^#     "\(.*\)",$/\1/p' "$file" | sort)
 locked=$(awk '

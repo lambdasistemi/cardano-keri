@@ -143,6 +143,12 @@ node simulator/checkpoint-simulator-trace-gate.mjs --selftest
 node simulator/registry-simulator-trace-gate.mjs
 node simulator/registry-simulator-trace-gate.mjs --selftest
 node simulator/page-text-gate.mjs --selftest                   # what the built pages show, at every step of every story
+node simulator/freshness/trace-gate.mjs                        # the freshness machine against the Lean: the committed corpus, cell by cell
+node simulator/freshness/trace-gate.mjs --selftest             # corrupted corpora refused, and a cold copy of the Lean tree
+node simulator/freshness/scenario-gate.mjs --selftest          # its stories and theorem rows, and every mutant of its core
+node simulator/freshness/repair-controls-10.mjs                # what an audit of it found stays refused
+node simulator/freshness/repair-controls-11.mjs                # the same for the audit after it
+node lean/retained-parking/run-system-implementation-mutants.mjs <new directory>   # mutants of the certificate adapter
 ```
 
 The step "Exact consumer model and simulator" of the job `lean-proofs` runs

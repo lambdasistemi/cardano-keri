@@ -21,6 +21,10 @@ Run everything, from the repository root:
 
     nix shell --no-write-lock-file ./lean#lean --command node simulator/freshness/gate.mjs --selftest
 
+The hosted Simulator gates job runs `trace-gate.mjs` (plain and `--selftest`), `scenario-gate.mjs --selftest`,
+`repair-controls-10.mjs` and `repair-controls-11.mjs`, not the rest of `gate.mjs`: `build.mjs --check`, `page-gate.mjs` and the
+other three repair controls read the published page, which is no longer in the tree.
+
 `pin-stories.mjs` rewrites each step's pinned verdict and exhibits from the core; review the diff before committing.
 After a change of the Lean: `node simulator/freshness/trace-gate.mjs --write` (inside the same shell), then `pin-stories.mjs`,
 then `build.mjs`.

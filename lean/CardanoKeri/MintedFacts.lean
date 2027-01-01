@@ -8,7 +8,7 @@ A policy checks a fact and mints a token named for it. The token can be held, an
 fact is used. A fact presented in a transaction, by a mint or a burn of its token, was checked: by the
 policy's run in that transaction, or by its run in an earlier transaction of the ledger's history, one
 whose mint fields each hold one net quantity per asset. A token only held presents nothing:
-holding shows that the fact was checked once, it does not present it in this transaction.
+holding shows that the fact was checked at some time before, it does not present it in this transaction.
 
 `checked` is what the policy verifies and `digest` the name it gives a fact; both are parameters. That
 no other checked fact has the name of the fact at hand is asked of each use, as a premise. -/

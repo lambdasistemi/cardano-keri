@@ -41,12 +41,14 @@ SingularDependencyProbe.lean	check		Run by check-singular-dependency.sh too.
 ThresholdGroupChecks.lean	run		Run by scripts/check-lean-traceability.sh too.
 audit-evidence/	kept	5	Evidence of a past audit, bound by its manifest; it imports modules retired since.
 checkpoint-suspension-mutants/Driver.lean	run	--examples	The examples of the suspension traces, as CHECKPOINT-SUSPENSION-MUTANTS.md runs them.
+booking-attestation-name-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 checkpoint-suspension-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 earlier-refutation-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 freshness-mutants/Probes.lean	check		The unchanged baseline of the freshness campaign, which is run by hand.
 mutants/	kept	24	Witnesses and sensors of a retired campaign (mutants/run.sh); they import modules retired since.
 retained-parking/PreservedContracts.lean	check		Run by scripts/check-lean-traceability.sh too.
 retained-parking/ReviewedContracts.lean	check		Run by scripts/check-lean-traceability.sh too.
+minted-facts-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 rotation-successor-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 spend-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 whole-address-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.

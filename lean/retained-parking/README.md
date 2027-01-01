@@ -79,6 +79,7 @@ certificate adapter. They cover the consumed request, stored context, booked
 time, refund and pool, and the subject of rotation, deposit and poison evidence.
 They are implementation mutants. The separate foreign-context receipt controls
 are type-interface checks. Neither category is counted as a Lean model mutant.
+The hosted Simulator gates job runs the implementation mutants.
 
 `ReviewedContracts.lean` checks all 151 revised exact contracts and
 `PreservedContracts.lean` checks 49 preserved contracts. `theorem-stories.json`

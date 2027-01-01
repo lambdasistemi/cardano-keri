@@ -178,8 +178,11 @@ expect_receipts "1 0" "the refused rotation moved nothing"
 rc=0
 timeout 45 "$kli" rotate --name check --base=-blue --alias=-alice --passcode "$passcode" > refused-dash.log 2>&1 || rc=$?
 [ "$rc" != 0 ] && [ "$rc" != 124 ] || die "a second rotation of -alice after a stopped one was not refused (exit $rc): $(tail -5 refused-dash.log)"
-named=$(grep -o 'kli witness submit[^`]*' refused-dash.log) || die "the refusal of -alice names no kli witness submit line: $(cat refused-dash.log)"
-eval "run ${named#kli } --passcode \"\$passcode\""
+named=$(grep -o '`[^`]*witness submit[^`]*`' refused-dash.log | tr -d '`') || die "the refusal of -alice names no kli witness submit line: $(cat refused-dash.log)"
+# as it stands, with the passcode given for the prompt: the word `kli` is the program under test, and a line that names another program runs that one
+export kli passcode
+# shellcheck disable=SC2016
+timeout 120 bash -c 'kli() { "$kli" "$@"; }; eval "$1 --passcode \"\$passcode\""' _ "$named" > last.log 2>&1 || die "the named line did not run: $named: $(tail -5 last.log)"
 run status --name check --base=-blue --alias=-alice --passcode "$passcode"
 grep -q '^Receipts:[[:space:]]*3' last.log || die "the named line, typed as it stands, did not complete the rotation of -alice: $(cat last.log)"
 echo "the named line, typed as it stands, completes the rotation of an identifier and a keystore that start with a dash: $named"

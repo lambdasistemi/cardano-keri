@@ -14,7 +14,7 @@ CheckpointRivalValidityControls.lean	check		Run by scripts/check-lean-traceabili
 CheckpointRivalValidityVectors.lean	run		Its rows are compared by scripts/check-conviction-model-pin.sh.
 CheckpointSuspensionDatumDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
 CheckpointSuspensionDriver.lean	check		Its rows are compared by scripts/check-checkpoint-suspension-rows.sh.
-CheckpointSystemDriver.lean	run		Traces of the associated system, for simulator/checkpoint-system-trace-gate.mjs.
+CheckpointSystemDriver.lean	run		Traces of the associated system, for simulator/checkpoint-system-trace-gate.mjs, which simulator/check-gates.sh runs in the Simulator gates job.
 CheckpointTraceDriver.lean	check		Traces of the checkpoint, for simulator/checkpoint-simulator-trace-gate.mjs; it prints while it elaborates.
 CheckpointValueDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.
 ConsumerBytesDriver.lean	check		Run with its outputs by scripts/check-consumer-design.sh.

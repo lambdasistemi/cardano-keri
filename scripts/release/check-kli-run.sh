@@ -14,10 +14,11 @@
 # Then the container is taken off the network:
 #   the file runs a second time; keripy's own demo witnesses run in the container and are reached over loopback; init, incept, status, export and
 #   rotate are typed at a terminal, the passcode at the hidden prompt: it is in no process's arguments and not on the screen (controls: a passcode given
-#   on a command line is found in the arguments, and text typed with the echo on is on the screen); what `export` writes is the same as with the
-#   passcode given; after a rotation stopped by silent witnesses, the line the refusal names is typed as it stands and completes it, with the file started
+#   on a command line is found in the arguments, and text typed with the echo on is on the screen); what `export` writes is key events with their
+#   attachments up to the last byte, the same at the prompt, with the passcode given, through uv and in the file `--files` writes; after a rotation stopped by silent witnesses, the line the refusal names is typed as it stands and completes it, with the file started
 #   in each documented way (python FILE with no uv, installed as `kli`, `uv run --script FILE`); `init` without a configuration of its own loads the
-#   three introductions of the witness pool; Ctrl-C at the shown prompt ends the command with 130 (control: a command that is not there is refused) and
+#   three introductions of the witness pool, and `incept` without a file makes its identifier on the three witnesses of deploy/preprod/witnesses.json
+#   with a threshold of 2 (read from the event: they cannot be reached from there); Ctrl-C at the shown prompt ends the command with 130 (control: a command that is not there is refused) and
 #   leaves the echo on; a failing command gives keripy's own status and line, through uv and without it.
 set -Eeuo pipefail
 
@@ -137,6 +138,34 @@ at_a_terminal() {
   seen=$(wc -l </tmp/arguments)
 }
 
+# events FILE: the whole of FILE read as key events, each with its attachments, nothing before, between or after them; one line for each: its kind, its
+# number, its witness threshold and its witnesses. Read with keripy's readers of one event and of one attachment group, in the file's python: keripy's
+# parser of a stream neither fails nor leaves bytes on a stray line, it waits for more.
+events() {
+  "$python" - "$1" <<'EVENTS'
+import sys
+from keri import kering
+from keri.core import counting, serdering
+
+rest = open(sys.argv[1], "rb").read()
+read = []  # printed only once the whole has been read, so that a part of it never reads as all of it
+while rest:
+    if not rest.startswith(b'{"v":"KERI10JSON'):
+        sys.exit(f"after {len(read)} key events, {len(rest)} bytes are no key event: {rest[:80]!r}")
+    event = serdering.SerderKERI(raw=rest)  # refuses an event that is not the one its digest names
+    rest = rest[event.size:]
+    group = counting.Counter(qb64b=rest, gvrsn=kering.Vrsn_1_0)
+    size = group.fullSize + group.count * 4
+    if group.code != counting.CtrDex_1_0.AttachmentGroup or size > len(rest):
+        sys.exit(f"after {len(read)} key events, no whole group of attachments: {rest[:80]!r}")
+    rest = rest[size:]
+    read.append(" ".join([event.ked["t"], event.ked["s"], event.ked.get("bt", ""), *event.ked.get("b", [])]))
+if not read:
+    sys.exit("no key event at all")
+print("\n".join(read))
+EVENTS
+}
+
 # same A B: the two files hold the same bytes (a clean Fedora has no cmp)
 same() { [ "$(sha256sum <"$1")" = "$(sha256sum <"$2")" ]; }
 
@@ -191,7 +220,7 @@ interrupted() {
 }
 
 offline() {
-  local name port wan wil wes python rc_uv=0 rc_python=0
+  local name port wan wil wes python aid expected made rc_uv=0 rc_python=0
   # not local: the trap reads it when the script ends
   witnesses=
   ! reaches_out || die "the container is still on the network"
@@ -251,11 +280,18 @@ offline() {
   { grep -q "^Witnesses:" status.log && grep -q "^Receipts:[[:space:]]*3" status.log; } || die "the inception has not three receipts: $(cat status.log)"
   typed export.log "kli export into a file" "kli export --name k --alias k >/work/run/typed.cesr" "$passcode\n"
   kli export --name k --alias k --passcode "$passcode" >given.cesr 2>/dev/null || die "kli export with --passcode failed"
-  [[ $(head -c 16 typed.cesr) == '{"v":"KERI10JSON' ]] || die "what export wrote does not start with the key event log: $(head -c 200 typed.cesr)"
+  { made=$(events given.cesr 2>events.err) && [ "$made" = "icp 0 2 $wan $wil $wes" ]; } ||
+    die "what export wrote is not the key event log of this identifier and nothing else: $(events given.cesr 2>&1 | tail -n 3)"
   same typed.cesr given.cesr || die "what export wrote at the prompt differs from what it writes with the passcode given"
-  ok "what export writes into a file is the key event log alone"
+  ok "what export writes into a file is the key event log of the identifier and nothing else"
   uv run --script "$file" export --name k --alias k --passcode "$passcode" >uv.cesr 2>/dev/null || die "export through uv failed"
   same uv.cesr given.cesr || die "what export writes through uv differs"
+  # the form of the preprod guide, which writes the file itself, named for the identifier
+  typed files.log "kli export --files" "kli export --name k --alias k --files" "$passcode\n"
+  aid=$(sed -n 's/^Identifier:[[:space:]]*\([A-Za-z0-9_-]*\).*/\1/p' status.log)
+  { [ -n "$aid" ] && [ -f "$aid-kel.cesr" ] && same "$aid-kel.cesr" given.cesr; } ||
+    die "kli export --files did not write $aid-kel.cesr with the bytes of the output: $(ls ./*.cesr)"
+  ok "what export --files writes, into <identifier>-kel.cesr, is the same"
   typed rotate.log "kli rotate" "kli rotate --name k --alias k" "$passcode\n"
   grep -q '^New Sequence No\.[[:space:]]*1' rotate.log || die "the rotation was not made: $(cat rotate.log)"
   uv run --script "$file" status --name k --alias k --passcode "$passcode" >after.log 2>&1 || die "status after the rotation failed: $(cat after.log)"
@@ -270,9 +306,19 @@ offline() {
   named_line "uv run --script FILE" "" "uv run -q --script $file" "uv run --script "
 
   # the pool the file holds: init with no configuration of its own says it loads three introductions; with no network it then cannot reach them
-  PYTHONUNBUFFERED=1 timeout 60 kli init --name pool --nopasscode >pool.log 2>&1 || true
+  PYTHONUNBUFFERED=1 timeout 60 kli init --name pool --passcode "$passcode" >pool.log 2>&1 || true
   grep -q 'Loading 3 OOBIs' pool.log || die "kli init did not load the three introductions of the witness pool: $(cat pool.log)"
   ok "kli init loads the three introductions of the witness pool the file holds"
+
+  # the guide's `kli incept`, which names no file: the pool the file holds. No witness of it can be reached from here, so keripy fails once the event is
+  # made; what was made is read, not what is said. The witnesses expected are those of deploy/preprod/witnesses.json
+  at_a_terminal pool-incept.log "kli incept --name pool --alias pool" "$passcode\n"
+  expected=$("$python" -I -c 'import json, sys; print("icp 0 2", *[witness["aid"] for witness in json.load(open(sys.argv[1]))])' /work/witnesses.json)
+  kli export --name pool --alias pool --passcode "$passcode" >pool.cesr 2>pool-export.log ||
+    die "the bare kli incept made no identifier: $(tail -n 3 pool-incept.log pool-export.log)"
+  made=$(events pool.cesr) || die "the export of the bare kli incept is not a key event log"
+  [ "$made" = "$expected" ] || die "the bare kli incept did not name the three witnesses of the manifest with a threshold of 2: '$made', not '$expected'"
+  ok "kli incept with no file made an identifier on the manifest's three witnesses with a threshold of 2, and ended with $rc with no network"
 
   interrupted interrupt.log "kli status --name k --alias k"
   ok "Ctrl-C at the prompt: $(grep -oE '^ended [0-9]+' interrupt.log), and the echo is on"
@@ -318,6 +364,7 @@ released=$(realpath "${1:?usage: check-kli-run.sh FILE VERSION COMMIT}")
 version=${2:?}
 commit=${3:?}
 self=$(realpath "${BASH_SOURCE[0]}")
+tree=$(cd "$(dirname "$self")/../.." && pwd)
 
 work=$(mktemp -d)
 container=
@@ -338,6 +385,7 @@ for distro in ubuntu debian fedora; do
   inside() { docker exec "$container" bash /work/check.sh --inside "$1" "$distro" "${@:2}"; }
   docker exec "$container" mkdir -p /work
   docker cp "$released" "$container:/work/kli.py"
+  docker cp "$tree/deploy/preprod/witnesses.json" "$container:/work/witnesses.json"
   docker cp "$self" "$container:/work/check.sh"
   docker cp "$work/uv" "$container:/usr/local/bin/uv"
   inside prepare

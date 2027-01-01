@@ -54,7 +54,7 @@ function changeBody(signed, changes) {
     signature.event = structuredClone(signed.event);
   }
 }
-function register(changes, structureVerified = true, code = "D") {
+function register(changes, structureVerified = true, code = "E") {
   const env = structuredClone(first.env);
   const signed = env[0][1].writers.inceptions[0].signed;
   changeBody(signed, changes);
@@ -63,7 +63,7 @@ function register(changes, structureVerified = true, code = "D") {
   env[0][1].writers.prefixes = {codes: [[aid, code]], digests: [[structuredClone(signed.event), aid]]};
   return attemptSystem(newSystem(first.params, env, trace.deployment), first.command).record.result;
 }
-function checkRegistration(changes, allowed, label, verified = true, code = "D") {
+function checkRegistration(changes, allowed, label, verified = true, code = "E") {
   const result = register(changes, verified, code);
   if (allowed) assert.ok(result.ok, label);
   else assert.equal(result.error, 'checkpoint-inception-writer-mismatch', label);
@@ -74,7 +74,7 @@ for (const changes of each('inception fields a registration refuses', [{priorDig
 checkRegistration({}, false, 'decoded invalid structure', false);
 checkRegistration({nextKeys: [], nextThreshold: {count: {required: 1}}}, false, 'missing next digest');
 checkRegistration({nextThreshold: {count: {required: 2}}}, false, 'next threshold exceeds commitments');
-checkRegistration({threshold: {count: {required: 0}}}, false, 'zero signing threshold', true, "E");
+checkRegistration({threshold: {count: {required: 0}}}, false, 'zero signing threshold');
 checkRegistration({nextKeys: [], nextThreshold: {count: {required: 0}}, extension: [7]}, false, 'signed anchors', true, "B");
 const ratio = (numerator, denominator) => ({numerator, denominator});
 const one = ratio(1, 1);
@@ -83,11 +83,20 @@ const positions = {
   outer: weight => ({group: {weight, members: [one]}}),
   member: weight => ({group: {weight: one, members: [weight]}}),
 };
-// The signed D inceptions in the keripy reference differ only in the declared next rule.
+// A key that cannot rotate signs with the number one: a weight of one on its only key is not that, though the same
+// signature satisfies it.
+const sole = {nextKeys: [], nextThreshold: {count: {required: 0}}, extension: []};
+checkRegistration(sole, true, 'key that cannot rotate, the number one', true, "B");
+checkRegistration({...sole, threshold: {weighted: {clauses: [[positions.flat(one)]]}}}, false,
+  'key that cannot rotate, a weight of one', true, "B");
+// The signed inceptions in the keripy reference differ only in the declared next rule.
+// A key that can rotate is refused, whatever its inception promises (issue 1006).
+checkRegistration({}, true, 'digest identifier');
+checkRegistration({}, false, 'key that can rotate', true, "D");
 const commitments = [21, 22];
 for (const [label, weight, allowed] of each('next-threshold weights', [
-  ['D next below one', ratio(1, 3), false],
-  ['D next unreduced', ratio(2, 4), true],
+  ['E next below one', ratio(1, 3), false],
+  ['E next unreduced', ratio(2, 4), true],
 ])) {
   const term = positions.flat(weight);
   checkRegistration({nextKeys: commitments, nextThreshold: {weighted: {clauses: [[term, term]]}}}, allowed, label);
@@ -100,8 +109,8 @@ for (const [position, term] of each('weight positions', Object.entries(positions
     const rule = {weighted: {clauses: [[term(fraction)]]}};
     for (const field of each('threshold fields', ['threshold', 'nextThreshold'])) {
       const changes = {[field]: rule}, label = [position, name, field].join('/');
-      checkRegistration(changes, allowed, label, true, "E");
-      checkRegistration(changes, field === "nextThreshold" && allowed, "basic " + label);
+      checkRegistration(changes, allowed, label);
+      checkRegistration(changes, false, "key that can rotate " + label, true, "D");
       const {comparison} = convictionFixture(11, 1, 1);
       changeBody(comparison.rival, changes);
       assert.equal(rotationValid(comparison.tip.previous, comparison.rival), allowed, 'advance ' + label);

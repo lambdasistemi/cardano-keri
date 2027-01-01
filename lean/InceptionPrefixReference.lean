@@ -9,7 +9,8 @@ private def registered (codes : List (Nat × String)) (digests : List (Duplicity
   ((table.toEnv 11).initialHistory 11 (some 711)).isSome
 
 private def body := (Duplicity.writerFixture 11 0 .inception).event
-#guard registered [(11, "D")] []
+-- A key that can rotate is refused (issue 1006).
+#guard !registered [(11, "D")] []
 #guard !registered [] []
 #guard registered [(11, "E")] [(body, 11)]
 #guard !registered [(11, "E")] [(body, 12)]

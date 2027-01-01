@@ -36,9 +36,12 @@ def kindOf (prefixCode : Nat → Option String) (aid : Nat) : Option Kind :=
   (prefixCode aid).bind classify
 
 def OpeningReads.binding (reads : OpeningReads) (bytes : List UInt8) (aid : Nat) (e : Evidence) : Kind → Bool
-  | .basic transferable =>
+  /- A key that can rotate fixes only itself: whoever holds it can sign another inception under the same
+  identifier, with other next keys and witnesses. Refused, whatever the inception promises (issue 1006). -/
+  | .basic true => false
+  | .basic false =>
     e.signed.event.keys == [aid] && decide (e.signed.event.threshold = .count 1) &&
-      (transferable || (e.signed.event.nextKeys.isEmpty && e.witnesses.isEmpty && e.seals.isEmpty))
+      (e.signed.event.nextKeys.isEmpty && e.witnesses.isEmpty && e.seals.isEmpty)
   | .selfAddressing => reads.deriveIdentifier bytes == some aid
 
 /-- Both registration paths check these fields on the decoded signed body. -/

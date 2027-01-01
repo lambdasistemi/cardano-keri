@@ -1459,6 +1459,22 @@ claimed-without-claim advance an advance of a claimed record that holds no claim
 claimed-by-tag earlier-refutation an earlier refutation of a record that has only the constructors of a claimed one
 SPENDS
 
+# A refutation of a claim and a lift of a suspension, as the commands send them: each spends a checkpoint that records a claim or a suspension. The rules pass both, and say nothing of the
+# refutation's donation to the treasury, whose amount is compiled into the validator. The signer's statements of the model accept no spend of such a checkpoint, and no rule of a package refuses
+# one (issue 766): a pass here is not the statements' answer.
+recorded=$rules/fixtures/signer-recorded-checkpoint
+recorded_names=$(matched "$recorded")
+for name in $recorded_names; do
+    for rule in nothing-but-payments no-foreign-script-carried; do
+        expect "$name, $rule, as built: the spend of a recorded checkpoint is not refused" passes "$work/$rule" "$(joined "$name" "$recorded")" "$recorded/$name.unaltered.ttl"
+        expect "$name, $rule, altered (control)" reports "$work/$rule" "$(joined "$name" "$recorded")" "$recorded/$name.altered.ttl"
+    done
+done
+derive "$recorded/claim-refutation.unaltered.ttl" "$work/refutation-raised.ttl" "s/cardano:hasDonation 13200000 /cardano:hasDonation 13200001 /"
+expect "claim-refutation, one lovelace more to the treasury: not judged" passes "$work/nothing-but-payments" "$(joined claim-refutation "$recorded")" "$work/refutation-raised.ttl"
+donated "$recorded/suspension-lift.unaltered.ttl" "$work/lift-donates.ttl"
+expect_pairs "suspension-lift, with a donation (control)" "$work/lift-donates.ttl" "$(joined suspension-lift "$recorded")" "tx=donation"
+
 # The control of the conversion: an overlay that is not Turtle ends the check for that reason, and is not counted as a passing case.
 printf 'this is not turtle {\n' >"$work/malformed.overlay.ttl"
 status=0

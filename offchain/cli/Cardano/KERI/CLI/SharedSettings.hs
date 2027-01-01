@@ -4,10 +4,10 @@
 Module      : Cardano.KERI.CLI.SharedSettings
 Description : checkpoint and status read the settings the registry commands read (#661)
 
-The five registry commands read their standing settings through Singular's reader: the flag on the line, then the @SINGULAR_*@ variable, then the flat
+The six registry commands read their standing settings through Singular's reader: the flag on the line, then the @SINGULAR_*@ variable, then the flat
 JSON file (@--config@, @SINGULAR_CONFIG@, or @singular.json@ in the working directory). @ckeri checkpoint@ and @ckeri status@ read theirs with
 opt-env-conf, which knows none of that. This module gives them the same reading without a reader of its own: the line is read by "Singular.CLI.Command"
-over the registry commands' program with the two read commands declared beside them, so the same keys of the file are good for all seven; the settings
+over the registry commands' program with the two read commands declared beside them, so the same keys of the file are good for all eight; the settings
 the variables and the file give are added to the line as flags, and the line that results is read by opt-env-conf exactly as it was, so that its help,
 its refusals, its YAML file and its @CKERI_@ variables are untouched. A line that names a registry has the blueprint fall back to @CKERI_BLUEPRINT@, as for the registry commands; the packaged command always sets that variable, so a line that names none is refused by the command.
 

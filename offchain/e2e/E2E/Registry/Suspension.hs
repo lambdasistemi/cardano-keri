@@ -14,6 +14,25 @@ checkpoint and the lift of a suspension by late receipts.
 -}
 module E2E.Registry.Suspension (
     Scene (..),
+    Commands (..),
+    sceneProvider,
+    sceneDeployment,
+    journeyTerms,
+    journeyClaimTerms,
+    Registered (..),
+    register,
+    Claimed (..),
+    claimRotation,
+    settleClaim,
+    awaitWindow,
+    recordedAt,
+    expect,
+    expectRotated,
+    lovelaceOf,
+    writtenOnChain,
+    inceptionOfKey,
+    rotationOfKey,
+    witnesses,
     suspensionDevnet,
     claimRefutedJourney,
     convictDuringClaimJourney,
@@ -124,6 +143,7 @@ import E2E.Registry.InstalledDeploy
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings)
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
@@ -163,6 +183,22 @@ data Scene = Scene
     -- ^ what @status@ prints of an identifier of this registry, on a devnet with a provider the commands read
     , sceneHistory :: !(Maybe ProviderSettings)
     -- ^ the development chain's provider, which shows the transactions of its history, on a devnet that serves one
+    , sceneCommands :: !(Maybe Commands)
+    -- ^ what a journey runs the registry's commands over, on a devnet that serves a provider
+    }
+
+{- | What a command of this registry is run over in this process. The built @ckeri@ derives a registry from the chain with
+the release's terms and refuses one whose claim window is the journeys', so the commands' entry points are given a
+resolver that answers the identity and record the registry was deployed with.
+-}
+data Commands = Commands
+    { commandsResolver :: !RegistryResolver
+    , commandsRegistry :: !Asset
+    , commandsBlueprint :: !FilePath
+    , commandsProvider :: !ProviderSettings
+    , commandsProviderFlags :: ![String]
+    -- ^ the flags that name the devnet's provider to the built @ckeri@
+    , commandsScratch :: !FilePath
     }
 
 sceneProvider :: Scene -> Provider IO
@@ -229,25 +265,23 @@ deployScene socket lsq ltxs = do
                 , Tx.attestedClaimScript = Just claimOut
                 }
     registered <- newIORef []
-    status <- statusOver socket blueprintPath env identity record
-    pure Scene{sceneEnv = env, sceneReferences = references, sceneRegistered = registered, sceneStatus = Just status, sceneHistory = Just providerSettings}
-
-{- | What @status@ prints of an identifier of the registry: the command's entry point, run in this process over the devnet's
-provider, with a resolver that answers the identity and record the registry was deployed with. The built @ckeri@ derives
-them from the chain with the release's terms, and refuses a registry whose claim window is the journeys'.
--}
-statusOver :: FilePath -> FilePath -> CheckpointEnv -> Rel.ReleaseIdentity -> Files.ReferenceRecord -> IO (Text -> IO [String])
-statusOver socket blueprintPath env identity record = do
     providerFlags <- providerArgsFor socket
-    (url, networkTime) <- case providerFlags of
-        ["--koios-url", url, "--network-magic", "42", "--network-time", networkTime] -> pure (url, networkTime)
-        _ -> fail ("the devnet's provider flags are not the ones read here: " <> unwords providerFlags)
     let token = (statePolicyId env, AssetName (SBS.toShort (registryName (registryIdentity env))))
         resolver :: RegistryResolver
         resolver _ _ _ asked
             | asked == token = pure (Right (identity, record))
             | otherwise = pure (Left "registry-unresolved: not the registry of the journeys")
-        flags =
+        commands = Commands resolver token blueprintPath providerSettings providerFlags scratch
+    status <- statusOver commands
+    pure Scene{sceneEnv = env, sceneReferences = references, sceneRegistered = registered, sceneStatus = Just status, sceneHistory = Just providerSettings, sceneCommands = Just commands}
+
+-- | What @status@ prints of an identifier of the registry: the command's entry point, run as the other commands are.
+statusOver :: Commands -> IO (Text -> IO [String])
+statusOver Commands{commandsResolver = resolver, commandsRegistry = token, commandsBlueprint = blueprintPath, commandsProviderFlags = providerFlags} = do
+    (url, networkTime) <- case providerFlags of
+        ["--koios-url", url, "--network-magic", "42", "--network-time", networkTime] -> pure (url, networkTime)
+        _ -> fail ("the devnet's provider flags are not the ones read here: " <> unwords providerFlags)
+    let flags =
             RegistryReadFlags
                 { rrStateToken = Nothing
                 , rrRegistryAddress = Nothing
@@ -1134,6 +1168,7 @@ convictDuringClaimJourney env = do
                 , sceneRegistered = registered
                 , sceneStatus = Nothing
                 , sceneHistory = Nothing
+                , sceneCommands = Nothing
                 , sceneReferences =
                     Tx.AttestedReferences
                         { Tx.attestedCheckpointScript = checkpointRef

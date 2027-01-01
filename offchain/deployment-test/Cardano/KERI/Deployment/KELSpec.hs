@@ -9,6 +9,7 @@ import Cardano.KERI.AID.Checkpoint.Advance (
  )
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
+    blake2b_256,
     spellingOfView,
  )
 import Cardano.KERI.AID.Checkpoint.Registration (
@@ -20,16 +21,23 @@ import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     RotationExport (..),
+    RotationRefusal (..),
+    RotationSought (..),
     StreamEvent (..),
     jointRotationOverWriter,
     parseInceptionExport,
     parseRotationExport,
     replayJointWriter,
+    rotationOverWriter,
+    soughtRotationOverWriter,
     streamEvents,
     streamReceipts,
  )
+import Cardano.KERI.Deployment.KelFixtures qualified as Kel
+import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.Either (isLeft)
+import Data.Word (Word8)
 import Paths_cardano_keri (getDataFileName)
 import Test.Hspec (
     Spec,
@@ -90,6 +98,47 @@ spec =
                     replayJointWriter 1 writer [opening, second] `shouldSatisfy` isLeft
                 _ -> expectationFailure "expected the inception and two rotations"
 
+        describe "the rotation an export holds by number and digest, wherever it stands behind the checkpoint" $ do
+            -- the checkpoint sits at the inception; every rotation here reveals the two keys it committed to
+            let born = identifier 0x10
+                first' = later born 1 [0x30, 0x31] [0x20, 0x21] 3
+                second = later born 2 [0x32, 0x33] [0x20, 0x21] 3
+                rival = later born 2 [0x34, 0x35] [0x20, 0x21] 3
+                third = later born 3 [0x36, 0x37] [0x20, 0x21] 3
+                export = Kel.stream [born, first', second, rival, third]
+                sought bound what bytes = do
+                    live <- viewOf born
+                    pure (soughtRotationOverWriter bound what live [Kel.madeEvent born] bytes)
+                theEvent sn made = TheEvent sn (blake2b_256 (Kel.madeEvent made))
+            it "finds each later rotation by its own number and digest, behind the others and beside a rival of its number" $
+                forM_ [(1, first'), (2, second), (2, rival), (3, third)] $ \(sn, made) ->
+                    sought Nothing (theEvent sn made) export >>= \case
+                        Right found -> do
+                            aeEventBytes (rotationEvidence found) `shouldBe` Kel.madeEvent made
+                            cdNativeSn (rotationDatum found) `shouldBe` sn
+                        Left refusal -> expectationFailure (show refusal)
+            it "reads the first later rotation as an advance reads it, sought or not" $ do
+                live <- viewOf born
+                let advanced = rotationOverWriter live [Kel.madeEvent born] export
+                sought Nothing FirstLater export >>= (`shouldBe` advanced)
+                sought Nothing (theEvent 1 first') export >>= (`shouldBe` advanced)
+            it "finds none under another number or another digest, and none at or before the checkpoint" $
+                forM_ [(2, first'), (4, third), (1, second), (0, born)] $ \(sn, made) ->
+                    sought Nothing (theEvent sn made) export >>= (`shouldBe` Left (SoughtRotationAbsent sn))
+            it "asks of the rotation it finds what an advance asks of its own" $ do
+                let refusedAs made refusal = sought Nothing (theEvent 2 made) (Kel.stream [born, first', made]) >>= (`shouldBe` Left refusal)
+                refusedAs (later born 2 [0x32, 0x33] [0x20, 0x21] 1) ReceiptQuorumUnsatisfied
+                refusedAs (later born 2 [0x32, 0x33] [0x20] 3) PriorQuorumUnsatisfied
+                -- a fault bound of 1 over three witnesses asks three of the outgoing ones
+                let twoOf = later born 2 [0x32, 0x33] [0x20, 0x21] 2
+                sought (Just 1) (theEvent 2 twoOf) (Kel.stream [born, first', twoOf])
+                    >>= (`shouldBe` Left (JointWitnessRefused "rotation 2 requires 3 distinct predecessor receipts; verified 2"))
+                sought (Just 1) (theEvent 2 second) export >>= \case
+                    Right found -> map fst (rotationOutgoingReceipts found) `shouldBe` [0, 1, 2]
+                    Left refusal -> expectationFailure (show refusal)
+                sought Nothing (theEvent 2 second) (export <> Kel.madeMessage (identifier 0x11))
+                    >>= (`shouldBe` Left RotationOfAnotherIdentifier)
+
         describe "witnessed rotation" $ do
             it "consumes the second message from a genuine keripy 1.3.5 export" $ do
                 parsed <- loadRotation "kli-export-2-of-5-rotation.cesr"
@@ -144,3 +193,40 @@ predicateAccepts parsed =
 shouldSatisfyLength :: [a] -> Int -> IO ()
 shouldSatisfyLength values expected =
     length values `shouldBe` expected
+
+-- | An identifier with one key, two next-key commitments that both sign, and three witnesses of which two receipt.
+identifier :: Word8 -> Kel.Made
+identifier key =
+    Kel.inception
+        Kel.Inception
+            { Kel.icpKeys = [key]
+            , Kel.icpThreshold = Kel.Count 1
+            , Kel.icpNext = [0x20, 0x21]
+            , Kel.icpNextThreshold = Kel.Count 2
+            , Kel.icpWitnesses = [0x70, 0x71, 0x72]
+            , Kel.icpToad = 2
+            , Kel.icpTraits = []
+            }
+
+-- | A rotation of a number that reveals the inception's commitments: the next keys, the signers and the receipts given.
+later :: Kel.Made -> Int -> [Word8] -> [Word8] -> Int -> Kel.Made
+later born sn next signers receipts =
+    Kel.rotation
+        Kel.Rotation
+            { Kel.rotAid = Kel.madeAid born
+            , Kel.rotSn = sn
+            , Kel.rotPrior = Kel.madeDigest born
+            , Kel.rotPriorNext = Kel.madeNext born
+            , Kel.rotKeys = [0x20, 0x21]
+            , Kel.rotThreshold = Kel.Count 1
+            , Kel.rotNext = next
+            , Kel.rotNextThreshold = Kel.Count 2
+            , Kel.rotCuts = []
+            , Kel.rotAdds = []
+            , Kel.rotToad = 2
+            , Kel.rotSigners = signers
+            , Kel.rotWitnesses = take receipts [0x70, 0x71, 0x72]
+            }
+
+viewOf :: Kel.Made -> IO KeyStateView
+viewOf born = either fail (pure . inceptionDatum) (parseInceptionExport (Kel.stream [born]))

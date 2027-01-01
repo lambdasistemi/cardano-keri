@@ -1,0 +1,15 @@
+{
+    "exit": 0,
+    "receipt": {
+        "checkpoint-output": "f32670384b19ecc63ceb716ac1ecfabc51c473a3010e21b77d1102cf13623acd#0",
+        "checkpoint-spent": "2ac1946fac098a93318379aab9ec526622ee161763f5fda76ef9cb17a2f6c38c#0",
+        "command": "registry lift",
+        "freeze-bond-restored": "5000000",
+        "lift-fee": "1760041",
+        "lift-transaction": "f32670384b19ecc63ceb716ac1ecfabc51c473a3010e21b77d1102cf13623acd",
+        "outcome": "success",
+        "premium-paid": "2000000",
+        "premium-paid-to": "addr_test1vqg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygxrcya6",
+        "sequence": "0 -> 1"
+    }
+}

@@ -20,12 +20,16 @@ module Cardano.KERI.Deployment.RegistryAdvanceSpec (
     aid,
     base,
     rotates,
+    interacts,
     judgedMove,
+    attestedPolicyIds,
     moveTransaction,
     liveOfStream,
     outputWith,
     spentRef,
     successorOf,
+    requestOf,
+    writtenBy,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)

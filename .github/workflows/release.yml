@@ -69,7 +69,7 @@ jobs:
           # The first row of --version names the commit the artifact was built from: the commit this run checked out.
           version="$(scripts/release/version)"
           nix shell --extra-experimental-features 'nix-command flakes' \
-            nixpkgs#dpkg nixpkgs#rpm nixpkgs#cpio --command \
+            nixpkgs#dpkg nixpkgs#rpm nixpkgs#cpio nixpkgs#jq nixpkgs#diffutils nixpkgs#gawk --command \
             scripts/release/smoke-linux.sh dist "$version" "$(git rev-parse HEAD)"
 
       - name: Install the DEB and the RPM and check what they leave
@@ -84,6 +84,17 @@ jobs:
             nixpkgs#gnugrep nixpkgs#gnused nixpkgs#gnutar nixpkgs#diffutils \
             nixpkgs#gzip nixpkgs#xz nixpkgs#bzip2 nixpkgs#zstd nixpkgs#unzip --command \
             scripts/release/check-linux-install.sh dist "$version" "$(git rev-parse HEAD)"
+
+      - name: Run the released kli in containers without Nix
+        run: |
+          # The file a person without Nix downloads must run on the systems they have, or it is not published. The check fetches uv by its SHA-256 and runs the
+          # file in Ubuntu, Debian and Fedora containers: its libsodium package and what uv fetches come over the network, then the container is taken off it.
+          version="$(scripts/release/version)"
+          nix shell --extra-experimental-features 'nix-command flakes' \
+            nixpkgs#docker-client nixpkgs#coreutils nixpkgs#curl nixpkgs#gnutar nixpkgs#gzip nixpkgs#gnugrep nixpkgs#gnused nixpkgs#gawk \
+            nixpkgs#diffutils nixpkgs#jq --command \
+            bash -ec 'bash scripts/release/check-kli-file.sh --self-test dist/ckeri-kli-*.py "$1" "$2" && bash scripts/release/check-kli-run.sh dist/ckeri-kli-*.py "$1" "$2"' \
+            bash "$version" "$(git rev-parse HEAD)"
 
       - name: Create GitHub release (tag-push only)
         if: env.publish == 'true' && github.event_name == 'push'

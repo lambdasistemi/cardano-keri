@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - `holder:` lines for a convicted checkpoint and for a booked termination, and `proof:` lines for `key-terminal` and `never-registered`.
 - `claimant:`, `claim-stake:` and `settle-from:` lines for a claimed checkpoint: the address the claim records, which a settlement pays; the stake the claim holds, in lovelace; and the first moment a settlement is accepted. Anyone can name somebody else's address there, so it does not show who made the claim or who paid for it.
+- A release holds `ckeri-kli-<version>.py`, the `kli` of the demo shell as one file for a machine without Nix: `uv run --script` runs it, with libsodium from the distribution. The witness pool of the preprod deployment, the hidden passcode prompt, the kept witness threshold and the refusal after a stopped rotation are in it; `--version` names the release, the commit and keripy. See [Install and verify a released CLI](docs/user/releases.md).
 
 ## 0.15.0
 

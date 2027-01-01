@@ -1,10 +1,15 @@
-"""kli of the demo shell: keripy 1.3.5's own command line, with six things done for the person.
+"""kli of the demo shell and of the release: keripy 1.3.5's own command line, with six things done for the person.
+
+One program, run in two ways. The demo shell runs this file and names the library and the witness pool it ships (DEMO_KLI_LIBSODIUM, DEMO_KLI_CONFIG).
+The release's ckeri-kli-VERSION.py is this file behind a header that names what it needs, with RELEASE and BUILT_IN below filled in
+(offchain/flake.nix); scripts/release/check-kli-file.sh compares the two. It is run with `uv run --script`, or by a Python that has keripy 1.3.5.
 
 1. libsodium: pysodium finds it through ctypes.util.find_library, which finds nothing under the demo shell's PATH, so the library the
-   shell ships is named here (the wrapper script of the shell passes its path in DEMO_KLI_LIBSODIUM).
+   shell ships is named here (the wrapper script of the shell passes its path in DEMO_KLI_LIBSODIUM). The release file takes the one the
+   system has; with none, one line names the package to install.
 2. The witness pool of the preprod deployment (deploy/preprod/witnesses.json), named once:
    - `kli init` with no --config-file loads the pool's three out-of-band introductions while it creates the keystore, so no `kli oobi resolve` follows;
-   - `kli incept` with no --file takes the pool's witness list and threshold (two receipts of three) from the shell's inception file.
+   - `kli incept` with no --file takes the pool's witness list and threshold (two receipts of three) from an inception file made from the same manifest.
    Either default is dropped as soon as the person gives the flag themselves.
 3. The passcode, asked at a hidden prompt, once per command. keripy 1.3.5 asks only after a first failed attempt, prints two lines of diagnosis
    (which land in a file when the output of `kli export` is redirected), and `kli incept` cannot ask at all: its retry finds the configuration
@@ -33,6 +38,7 @@ cannot print it), in no file and in no environment variable.
 """
 import argparse
 import ctypes.util
+import importlib.metadata
 import os
 import re
 import shlex
@@ -41,12 +47,64 @@ import sys
 import tempfile
 import termios
 
-LIBSODIUM = os.environ.pop("DEMO_KLI_LIBSODIUM")
-CONFIG = os.environ.pop("DEMO_KLI_CONFIG")
+# The release file has the next two lines filled in: the release it is from, and the files of the witness pool by name.
+RELEASE = None
+BUILT_IN = None
+KERIPY = "1.3.5"
+
 # the commands (by the module of their handler) that open an existing keystore and take --passcode
 ASKS_PASSCODE = {"incept", "status", "export", "oobi.resolve", "rotate", "witness.submit"}
 # what keripy makes its key from is the first 21 characters of a passcode, and these are the ones it can read there
 READABLE = re.compile(r"[A-Za-z0-9_+/-]{21}")
+
+
+def typed_name():
+    """How the person types this program, for a line they are told to type."""
+    if RELEASE is None:
+        return "kli"
+    path = sys.argv[0]
+    if os.access(path, os.X_OK):
+        name = os.path.basename(path)
+        found = shutil.which(name)
+        if found and os.path.samefile(found, path):
+            return shlex.quote(name)
+        return shlex.quote(path if os.sep in path else os.path.join(".", path))
+    # uv sets UV for what it runs
+    return shlex.join([*(["uv", "run", "--script"] if "UV" in os.environ else [sys.executable]), path])
+
+
+def require_keripy():
+    try:
+        found = importlib.metadata.version("keri")
+    except importlib.metadata.PackageNotFoundError:
+        found = None
+    if found != KERIPY:
+        has = "there is none in this Python" if found is None else f"this Python has keripy {found}"
+        sys.exit(f"ERR: kli needs keripy {KERIPY} and {has}. `uv run --script` on this file brings it and changes nothing you have installed")
+
+
+def system_libsodium():
+    """The names Fedora (26) and Debian and Ubuntu (23) ship it under, then what the system's own search finds."""
+    for name in ("libsodium.so.26", "libsodium.so.23", "libsodium.so"):
+        try:
+            ctypes.CDLL(name)
+            return name
+        except OSError:
+            pass
+    found = ctypes.util.find_library("sodium")
+    if found:
+        return found
+    sys.exit("ERR: libsodium is not installed, and kli needs it: the package is libsodium23 on Debian and Ubuntu, libsodium on Fedora")
+
+
+if RELEASE and sys.argv[1:] == ["--version"]:
+    print(f"{RELEASE}, kli of keripy {KERIPY}")
+    sys.exit(0)
+require_keripy()
+# read before keripy's parser is given `kli` as the program's name
+PROGRAM = typed_name()
+LIBSODIUM = os.environ.pop("DEMO_KLI_LIBSODIUM", None) or system_libsodium()
+CONFIG = os.environ.pop("DEMO_KLI_CONFIG", None)
 
 find_library = ctypes.util.find_library
 ctypes.util.find_library = lambda name: LIBSODIUM if name in ("sodium", "libsodium") else find_library(name)
@@ -81,7 +139,7 @@ def option(flag, value):
 def check_receipts(hab, name, base):
     """No rotation while the last event of the identifier has fewer witness receipts than its threshold, and one line before a rotation on top of an event
     that a witness has not receipted; the receipts are read where `kli status` reads them."""
-    typed = " ".join(["kli witness submit", option("--name", name), option("--alias", hab.name), *([option("--base", base)] if base else [])])
+    typed = " ".join([f"{PROGRAM} witness submit", option("--name", name), option("--alias", hab.name), *([option("--base", base)] if base else [])])
     try:
         last = hab.kever.serder
         receipts = len(hab.db.getWigs(dbing.dgKey(last.preb, last.saidb)))
@@ -144,6 +202,12 @@ def hidden_prompt(prompt):
 
 def run():
     with tempfile.TemporaryDirectory(prefix="kli-demo-") as staging:
+        pool = CONFIG
+        if pool is None:  # the release file: the pool it holds, written where keripy can read it
+            pool = staging
+            for name, content in BUILT_IN.items():
+                with open(os.path.join(staging, name), "w") as held:
+                    held.write(content)
         parse_args = argparse.ArgumentParser.parse_args
 
         def with_the_shells_defaults(parser, *arguments, **keywords):
@@ -155,10 +219,10 @@ def run():
             if command == "init" and namespace.configFile is None and namespace.configDir is None:
                 # keripy reads DIR/keri/cf/NAME.json and opens it for writing; a file it cannot open for writing is not read, with no message. The shell's files are read-only (the store keeps them so), so it gets a private copy that is not: the content only, never the mode (copyfile, not copy)
                 os.makedirs(os.path.join(staging, "keri", "cf"))
-                shutil.copyfile(os.path.join(CONFIG, "preprod-witnesses.json"), os.path.join(staging, "keri", "cf", "preprod-witnesses.json"))
+                shutil.copyfile(os.path.join(pool, "preprod-witnesses.json"), os.path.join(staging, "keri", "cf", "preprod-witnesses.json"))
                 namespace.configDir, namespace.configFile = staging, "preprod-witnesses"
             if command == "incept" and not namespace.file:
-                namespace.file = os.path.join(CONFIG, "preprod-witness-pool.json")
+                namespace.file = os.path.join(pool, "preprod-witness-pool.json")
             if command in ASKS_PASSCODE and namespace.bran is None:
                 namespace.bran = hidden_prompt("Passcode: ")
             return namespace

@@ -8,6 +8,7 @@
 #   - AppImage: extract with --appimage-extract (no FUSE), run the binary
 #   - DEB: extract with dpkg-deb
 #   - RPM: extract with rpm2cpio
+#   - ckeri-kli-*.py: compared with this checkout (check-kli-file.sh), no execution; check-kli-run.sh runs it
 #
 # Checks:
 #   1. The AppImage's binary runs and prints a version string
@@ -16,6 +17,7 @@
 #   3. The DEB's and the RPM's command leads to a program the package holds. That program runs only installed, under /opt/ckeri:
 #      scripts/release/check-linux-install.sh installs it and checks its version and commit.
 #   4. The CA bundle (SSL_CERT_FILE target) is present in the closure
+#   5. The kli file is there once, named for the version, and is the file of <expected-commit>
 set -euo pipefail
 
 artifact_dir="${1:?usage: smoke-linux.sh <artifact-dir> <expected-version> <expected-commit>}"
@@ -126,6 +128,24 @@ if [[ -n "$rpm" ]]; then
   rm -rf "$extract_dir"
 else
   fail "no RPM found in $artifact_dir"
+fi
+
+# ── kli ────────────────────────────────────────────────────────────────
+# the one file a person without Nix runs `kli` from: exactly one, and the file of this commit. A dev artifact's name holds the short commit after the version.
+mapfile -t kli_files < <(find "$artifact_dir" -name 'ckeri-kli-*.py' -type f | sort)
+if [[ ${#kli_files[@]} -eq 1 ]]; then
+  echo "--- kli: $(basename "${kli_files[0]}")"
+  case $(basename "${kli_files[0]}") in
+    "ckeri-kli-$expected_version.py" | "ckeri-kli-$expected_version-"*.py) ;;
+    *) fail "the kli file is not named for version $expected_version: $(basename "${kli_files[0]}")" ;;
+  esac
+  if out="$(bash "$here/check-kli-file.sh" "${kli_files[0]}" "$expected_version" "$expected_commit" 2>&1)"; then
+    pass "kli file is this commit's: $out"
+  else
+    fail "kli file: $out"
+  fi
+else
+  fail "expected one ckeri-kli-*.py in $artifact_dir, found ${#kli_files[@]}"
 fi
 
 # ── Summary ────────────────────────────────────────────────────────────

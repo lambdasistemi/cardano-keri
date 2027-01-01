@@ -19,18 +19,55 @@ root.
 
 ## Artifacts
 
-Each release produces three packages from the same Nix build:
+Each release produces three packages from the same Nix build, and `kli` as one Python file *(from the next release)*:
 
 | Format | File | Install |
 |--------|------|---------|
 | AppImage | `ckeri-<version>-x86_64.AppImage` | `chmod +x` and run directly |
 | DEB | `ckeri_<version>_amd64.deb` | `sudo dpkg -i <file>` |
 | RPM | `ckeri-<version>-1.x86_64.rpm` | `sudo rpm -U --nosignature <file>` |
+| `kli` | `ckeri-kli-<version>.py` | run with `uv`, see [`kli` without Nix](#kli-without-nix) |
 
-All artifacts bundle the `ckeri` command-line runner (a wrapper that sets
+The three packages bundle the `ckeri` command-line runner (a wrapper that sets
 `CKERI_BLUEPRINT` and the CA certificate bundle, then runs `ckeri`) together with its
 complete runtime closure, including the CA certificate bundle used for
 TLS verification.
+
+## `kli` without Nix
+
+*(from the next release)*
+
+`ckeri-kli-<version>.py` is the `kli` of the demo shell in one file: keripy 1.3.5's command line, with the witness pool of the preprod deployment built
+in, the passcode asked at a hidden prompt, the witness threshold kept on a rotation and a rotation refused after a stopped one. It needs no Nix. It needs
+[uv](https://docs.astral.sh/uv/getting-started/installation/) and libsodium, and it is tried on Ubuntu, Debian and Fedora:
+
+```bash
+# Debian and Ubuntu
+sudo apt install libsodium23
+
+# Fedora
+sudo dnf install libsodium
+```
+
+Compare the file's SHA-256 with the digest the release page shows. Then, in the folder that holds it, put it under the name `kli` in a folder of its
+own, so that a `kli` you already have stays as it is, and put that folder first on the `PATH` of the terminal:
+
+```bash
+sha256sum ckeri-kli-*.py
+install -D -m 755 ckeri-kli-*.py ~/ckeri-bin/kli
+export PATH="$HOME/ckeri-bin:$PATH"
+kli --version
+```
+
+So installed, the `kli` commands of the guides are typed as they are written. Without installing it, `uv run --script ckeri-kli-*.py` followed by the
+same words runs it.
+
+The first run fetches over the network a Python 3.12, if uv finds none on the machine that it accepts, and the Python packages the file names: each at
+the version the head of the file states (versions, not contents), none published after the release's commit. Later runs use uv's cache and need no
+network. uv reports its work on standard error, so what `kli export` writes holds the key event log alone.
+
+A Python that already has keri 1.3.5 runs the file too (`python ckeri-kli-<version>.py`) and fetches nothing. With another keri, or none, the file says
+so and changes nothing that is installed.
 
 ## Verifying a release
 
@@ -84,7 +121,7 @@ the table.
 
 ## Removing
 
-The AppImage is one file: delete it. A package is removed by the system's
+The AppImage and the `kli` file are one file each: delete them; uv keeps what it fetched for `kli` in its own cache. A package is removed by the system's
 package manager:
 
 ```bash

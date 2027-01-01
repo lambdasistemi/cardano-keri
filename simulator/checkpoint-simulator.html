@@ -4292,7 +4292,7 @@ wire();
 render();
 if (/[?&]selftest=1/.test(location.search)) runSelftest();
 /* @@SYSTEM@@ */
-/* System source bindings: {"checkpoint-simulator-core.mjs":"e0384e4468f9975631af802befb1dbb8a654eefe8e2604ba14085b19315c1411","registry-simulator-core.mjs":"2bc2fc146cd576f09aa9fa1eb18445e6280e16e56204d8a0fd754d62d227f0e7","checkpoint-system-core.mjs":"1eab2dad410478c9b35e9b78b5843384babe69418afd8503c1727b5aefb1570a","checkpoint-system-properties.mjs":"a1d0ac84a6c95f1ddc9f115f13eb36c39cb65593d9ccb12834ea0b5ce7e5f8db","consumer-core.mjs":"83c623e203ff8cc6a7b695731904c5abc10ede4d0553ae55d87d0bba8004b4f1","consumer-properties.mjs":"e524c1a19051f458f5fac54aa12f46a2dc54453ad6622e1170604b2fea5ee312","checkpoint-system-corpus.json":"156a725826e44155ef395c88842170f6d69fcc18948576e33853f7a5e6cbb96c","joint-witness-traces.mjs":"ca53a921695a120fb25cedc3a7d9e24bd8727d9461228e787e9475b7fa84fc58","../lean/joint-witness-vectors.json":"02c741c50987856a630b4555b1c389f8e4a0ba66c86673eadeb3ffc773a778b2","checkpoint-system-page.mjs":"43e3e226a08679446714fb97ef35f5cefb542f80bf68968fc0cd9e26b928f809","consumer-corpus.json":"89e32ca6fee6f6817c01987e514e19e1d18c58a8004e315ffe088d580d5165fd","consumer-page.mjs":"2e95937147d63246984969928fb37bb53190173822a35a56b24bf38c82f5db04"} */
+/* System source bindings: {"checkpoint-simulator-core.mjs":"e0384e4468f9975631af802befb1dbb8a654eefe8e2604ba14085b19315c1411","registry-simulator-core.mjs":"2bc2fc146cd576f09aa9fa1eb18445e6280e16e56204d8a0fd754d62d227f0e7","checkpoint-system-core.mjs":"6d6b9d5edcdb7b208fd4782361bc03552e215d584d21903b4cd24f83f5506780","checkpoint-system-properties.mjs":"a1d0ac84a6c95f1ddc9f115f13eb36c39cb65593d9ccb12834ea0b5ce7e5f8db","consumer-core.mjs":"83c623e203ff8cc6a7b695731904c5abc10ede4d0553ae55d87d0bba8004b4f1","consumer-properties.mjs":"e524c1a19051f458f5fac54aa12f46a2dc54453ad6622e1170604b2fea5ee312","checkpoint-system-corpus.json":"156a725826e44155ef395c88842170f6d69fcc18948576e33853f7a5e6cbb96c","joint-witness-traces.mjs":"ca53a921695a120fb25cedc3a7d9e24bd8727d9461228e787e9475b7fa84fc58","../lean/joint-witness-vectors.json":"02c741c50987856a630b4555b1c389f8e4a0ba66c86673eadeb3ffc773a778b2","checkpoint-system-page.mjs":"43e3e226a08679446714fb97ef35f5cefb542f80bf68968fc0cd9e26b928f809","consumer-corpus.json":"89e32ca6fee6f6817c01987e514e19e1d18c58a8004e315ffe088d580d5165fd","consumer-page.mjs":"2e95937147d63246984969928fb37bb53190173822a35a56b24bf38c82f5db04"} */
 (()=>{
 const C={
   hasOutput, representativeHeld,
@@ -4715,16 +4715,18 @@ function inceptionWriter(writers, aid, datum, maxEquivocators) {
   const {signed, witnesses} = row;
   const e = signed.event;
   const receipts = C.verifiedSigners(e, signed.receipts);
-  // Existing traces without a decoder table use transferable basic identifiers.
-  const code = writers.prefixes ? writers.prefixes.codes.find(([id]) => E.equal(id, aid))?.[1] : 'D';
+  // Existing traces without a decoder table use digest identifiers, each row's bytes deriving the row's own.
+  const code = writers.prefixes ? writers.prefixes.codes.find(([id]) => E.equal(id, aid))?.[1] : 'E';
   const basic = E.equal(e.keys, [aid]) && e.threshold.count?.required === 1;
   let bound = false;
-  if (['D', '1AAB', '1AAD', '1AAJ'].includes(code)) bound = basic;
+  // A key that can rotate (D, 1AAB, 1AAD, 1AAJ) is refused (issue 1006): nothing binds it.
   if (['B', '1AAA', '1AAC', '1AAI'].includes(code))
     bound = basic && !e.nextKeys.length && !witnesses.length && !e.extension.length;
   if (['E', 'F', 'G', 'H', 'I', '0D', '0E', '0F', '0G'].includes(code)) {
-    const digest = writers.prefixes.digests.find(([body]) => body.eventDigest === e.eventDigest && E.equal(body, e));
-    bound = digest !== undefined && E.equal(digest[1], aid);
+    const derived = writers.prefixes
+      ? writers.prefixes.digests.find(([body]) => body.eventDigest === e.eventDigest && E.equal(body, e))?.[1]
+      : row.aid;
+    bound = derived !== undefined && E.equal(derived, aid);
   }
   require((maxEquivocators === undefined || (e.witnessThreshold > 0 && e.witnessThreshold <= witnesses.length)) &&
     bound && nextRuleFits(e.nextThreshold, e.nextKeys.length) &&

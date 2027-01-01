@@ -84,6 +84,6 @@ renderLiftFailure = \case
         renderRefused "lift" "" left (renderLiftRefusal refusal) $ case refusal of
             LiftRefused shared -> Just shared
             _ -> Nothing
-    LiftTransaction failure -> renderTransactionStop "lift" "" left failure
+    LiftTransaction failure -> renderTransactionStop "lift" "" failure
   where
     left = "the checkpoint output is where it was"

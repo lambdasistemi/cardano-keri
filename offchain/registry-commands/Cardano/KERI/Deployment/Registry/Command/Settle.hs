@@ -132,7 +132,7 @@ renderSettleFailure :: SettleFailure -> [String]
 renderSettleFailure = \case
     SettleNotBuilt refusal -> renderRefused "settle" "" left (renderSettleRefusal renderWait renderInstantUtc refusal) (sharedRefusal refusal)
     SettleDeclined -> renderRefused "settle" "" left "not-settled: nothing was sent" Nothing
-    SettleTransaction failure -> renderTransactionStop "settle" "" left failure
+    SettleTransaction failure -> renderTransactionStop "settle" "" failure
   where
     -- the checkpoint a settlement spends is a claimed one, not a live one
     left = "the checkpoint output is where it was"

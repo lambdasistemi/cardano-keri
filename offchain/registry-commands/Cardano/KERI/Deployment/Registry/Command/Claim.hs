@@ -205,7 +205,7 @@ renderClaimFailure :: ClaimFailure -> [String]
 renderClaimFailure = \case
     ClaimDeclined -> renderRefused "claim" "" live "not-claimed: nothing was locked: you did not confirm" Nothing
     ClaimNotBuilt refusal -> renderRefused "claim" "" (leftAfter refusal) (renderClaimRefusal renderInstantUtc renderAddress refusal) (sharedRefusal refusal)
-    ClaimTransaction failure -> renderTransactionStop "claim" "" live failure
+    ClaimTransaction failure -> renderTransactionStop "claim" "" failure
   where
     -- a claimed or a suspended checkpoint is not a live one
     leftAfter = \case

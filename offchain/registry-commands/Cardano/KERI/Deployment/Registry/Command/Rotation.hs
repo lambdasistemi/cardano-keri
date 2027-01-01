@@ -173,16 +173,18 @@ renderRefused verb over left said = \case
 {- | What is said of a spend that did not settle, worded for the provider as the other commands word theirs: what is
 marked as another's words is kept.
 -}
-renderTransactionStop :: String -> String -> String -> SubmitError -> [String]
-renderTransactionStop verb over left = map inProviderWords . transactionStopLines verb over left
+renderTransactionStop :: String -> String -> SubmitError -> [String]
+renderTransactionStop verb over = map inProviderWords . transactionStopLines verb over
 
 -- | The lines of a stopped spend, before they are worded for the provider.
-transactionStopLines :: String -> String -> String -> SubmitError -> [String]
-transactionStopLines verb over left = \case
+transactionStopLines :: String -> String -> SubmitError -> [String]
+transactionStopLines verb over = \case
     EvaluationFailed message ->
         [ "ckeri: registry " <> verb <> over <> " stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the " <> verb <> ": " <> evidence message
         , zeroSpend
-        , left
+        , -- the evaluation reads the chain as it is now: what the command read before may have been spent since
+          "this command changed nothing on the chain; somebody else may have moved the checkpoint first"
+        , "see ckeri status, then try again"
         ]
     failure@(SettledReportInterrupted _ message) ->
         ["ckeri: registry " <> verb <> over <> " settled; the command was cut short after that: " <> evidence message] <> failureRow verb failure

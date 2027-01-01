@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.Registry.Advance (
     renderAdvanceRefusal,
     renderMoveRefusal,
  )
+import Cardano.KERI.Deployment.Registry.Chain (SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
@@ -121,13 +122,15 @@ advanceStopClass = \case
 renderAdvanceFailure :: AdvanceFailure -> [String]
 renderAdvanceFailure = \case
     AdvanceRefused refusal -> renderRefused "advance" "" (leftAfter refusal) (renderAdvanceRefusal refusal) (Just refusal)
-    AdvanceTransaction failure -> renderTransactionStop "advance" "" live failure
+    AdvanceTransaction failure -> renderTransactionStop "advance" "" failure
     AdvanceOverClaim (Left refusal) ->
         renderRefused "advance" (unnamed refusal) left (renderMoveRefusal claimedCheckpoint "an advance" refusal) (Just refusal)
     AdvanceOverClaim (Right failure) ->
-        let said = renderTransactionStop "advance" overClaim left failure
-         in -- where nothing reached the node the output is where it was, whatever stopped the transaction
-            said <> [left | knownNothingSpent failure, left `notElem` said]
+        renderTransactionStop "advance" overClaim failure <> case failure of
+            -- refused by the evaluation: somebody else may already have moved the checkpoint
+            EvaluationFailed _ -> []
+            -- for any other stop before the node, the output is where it was
+            _ -> [left | knownNothingSpent failure]
   where
     -- a suspended or a claimed checkpoint is not a live one
     leftAfter = \case

@@ -665,6 +665,11 @@ jobs:
       - name: Spend mutants are killed by their named theorems
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash rotation-successor-mutants/run.sh spend-mutants 8
+      # Each edit of the payment rule, of the form it reads from the freshness model or of the
+      # example text must break the theorems named for it.
+      - name: The payment authorization mutants are killed by their named theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar --command lake env bash payment-authorization-mutants/run.sh
       # The reader's status: every case of its campaign must be caught by the row it names
       # and break the proof of each theorem it names. The count is stated here, so a case
       # dropped from the manifest is refused; the cases run in six parts side by side.

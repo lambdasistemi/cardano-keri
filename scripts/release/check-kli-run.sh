@@ -7,9 +7,9 @@
 # fetches its Python and the packages the file names. The file pins every package by version, not by content.
 #
 # In each container, with uv and nothing else added:
-#   without libsodium  the program ends with 1 and one line, which names the package to install.
+#   without libsodium  the program ends with 1 and one line, which names the package to install, for `version` and for `--version`.
 #   with libsodium     `version` prints keripy's line alone on standard output, also on uv's first run; `--version` names the release, the commit and
-#                      keripy; a Python that has no keripy, or another one, is told so; a Python that has keripy 1.3.5 runs the file; the file installed
+#                      keripy; a Python that has no keripy, or another one, is told so, for both words; a Python that has keripy 1.3.5 runs the file; the file installed
 #                      as `kli` runs.
 # Then the container is taken off the network:
 #   the file runs a second time; keripy's own demo witnesses run in the container and are reached over loopback; init, incept, status, export and
@@ -63,14 +63,17 @@ version_line() {
 }
 
 without_sodium() {
+  local asked
   ! /sbin/ldconfig -p | grep -q libsodium || die "this image has libsodium already, so the case without it cannot be seen"
   # -q: uv's own lines are left out, so that what is counted is the program's
-  one_line "without libsodium" "ERR: libsodium is not installed" uv run -q --script "$file" version
-  grep -qF 'libsodium23 on Debian and Ubuntu, libsodium on Fedora' /tmp/err || die "the line does not name the packages: $(cat /tmp/err)"
+  for asked in version --version; do
+    one_line "without libsodium, $asked" "ERR: libsodium is not installed" uv run -q --script "$file" "$asked"
+    grep -qF 'libsodium23 on Debian and Ubuntu, libsodium on Fedora' /tmp/err || die "the line does not name the packages: $(cat /tmp/err)"
+  done
 }
 
 with_sodium() { # with_sodium VERSION COMMIT
-  local python envpython out
+  local asked python envpython out
   reaches_out || die "control: the probe does not reach the network while the container is on it, so its failure later would say nothing"
   version_line "with libsodium, found where the distribution puts it" uv run --script "$file" version
   UV_CACHE_DIR=/tmp/fresh-cache version_line "uv's first run, which installs: nothing of uv on standard output" uv run --script "$file" version
@@ -78,10 +81,14 @@ with_sodium() { # with_sodium VERSION COMMIT
   [ "$out" = "ckeri $1 (commit $2), kli of keripy 1.3.5" ] || die "--version printed: $out"
   ok "--version: $out"
   python=$(uv python find '>=3.12.6,<3.13')
-  one_line "a Python without keripy" "there is none in this Python" "$python" -I "$file" version
+  for asked in version --version; do
+    one_line "a Python without keripy, $asked" "there is none in this Python" "$python" -I "$file" "$asked"
+  done
   mkdir -p /tmp/other/keri-1.2.0.dist-info
   printf 'Metadata-Version: 2.1\nName: keri\nVersion: 1.2.0\n' >/tmp/other/keri-1.2.0.dist-info/METADATA
-  one_line "a Python with another keripy" "this Python has keripy 1.2.0" env PYTHONPATH=/tmp/other "$python" "$file" version
+  for asked in version --version; do
+    one_line "a Python with another keripy, $asked" "this Python has keripy 1.2.0" env PYTHONPATH=/tmp/other "$python" "$file" "$asked"
+  done
   envpython=$(uv python find --script "$file")
   version_line "a Python that has keripy 1.3.5 runs the file" "$envpython" "$file" version
   install -m 755 "$file" /usr/local/bin/kli

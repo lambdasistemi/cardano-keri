@@ -103,13 +103,14 @@ def system_libsodium():
     sys.exit("ERR: libsodium is not installed, and kli needs it: the package is libsodium23 on Debian and Ubuntu, libsodium on Fedora")
 
 
-if RELEASE and sys.argv[1:] == ["--version"]:
-    print(f"{RELEASE}, kli of keripy {KERIPY}")
-    sys.exit(0)
 require_keripy()
 # read before keripy's parser is given `kli` as the program's name
 PROGRAM = typed_name()
 LIBSODIUM = os.environ.pop("DEMO_KLI_LIBSODIUM", None) or system_libsodium()
+# after both checks: a person types this to learn whether what they installed works
+if RELEASE and sys.argv[1:] == ["--version"]:
+    print(f"{RELEASE}, kli of keripy {KERIPY}")
+    sys.exit(0)
 CONFIG = os.environ.pop("DEMO_KLI_CONFIG", None)
 
 find_library = ctypes.util.find_library

@@ -138,7 +138,7 @@ It takes the first rotation after the checkpoint in the export. Before it signs,
 
 In a registry of the earlier rule, with a rotation of the last two rows you cannot end that claim. It stays open until somebody settles it, refutes it with a rotation of the first two rows, or convicts the checkpoint. Under either rule, once a claim is settled only the rotation it names can lift the suspension.
 
-**What this does not protect.** If enough of your former witnesses never saw your rotation, for example because you replaced them, somebody who holds enough of the keys your checkpoint commits as next can have them confirm another one. That ends an honest claim and moves the checkpoint to their rotation, as it can without a claim. Advance soon after every rotation.
+**What this does not protect.** If enough of your former witnesses never saw your rotation, for example because you replaced them, somebody who holds enough of the keys your checkpoint commits as next can have them confirm another one. That moves the checkpoint to their rotation, as it can without a claim, and ends an honest claim when the registry accepts that rotation by the table above. Advance soon after every rotation.
 
 **When the status is `checkpoint-suspended`,** `ckeri registry advance` refuses and names the other command. Only the settled rotation lifts the suspension, once it has its receipts; no other one can. There is no time limit, and anyone can do it. The wallet that sends it puts the freeze bond back into the checkpoint, and is paid the premium when the checkpoint's pool covers it.
 

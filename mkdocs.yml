@@ -44,6 +44,7 @@ nav:
   - Home: index.md
   - What the release does: what-it-does.md
   - Use it:
+      - Register an identifier on preprod: user/preprod-journey.md
       - Register, read and rotate: user/registry-journey.md
       - Attest the freshness of a checkpoint: user/attestation-journey.md
       - Check a transaction before you sign it: user/signer-rules.md
@@ -59,6 +60,7 @@ nav:
       - Follow one identity: architecture/follow-one-identity.md
       - Identity operations: architecture/identity-ops.md
       - The registry and its checkpoints: design/registry-as-mpfs.md
+      - Who pays and who is paid: design/checkpoint-payments.md
       - Exact consumer identity: design/consumer-identity.md
       - Trust model: design/trust-model.md
       - Joint witness confirmation: design/joint-witness-confirmation.md

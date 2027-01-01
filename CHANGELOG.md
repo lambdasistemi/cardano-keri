@@ -24,11 +24,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `--qualified-export` verifies only an identifier whose checkpoint is live. A checkpoint that answers `checkpoint-claimed` or `checkpoint-suspended` was verified before when the export matched what it records; it is refused now, with exit 1. For a convicted checkpoint, its termination booked or not, or an identifier that no output holds, the command ended with 1 and no answer before; it prints the answer and `qualified-prefix: not verified: …` now, with exit 1, or 17 or 18 where nothing is decided.
 - Refusals and failures that printed names from inside the program say what happened in words: a read the provider fails, a checkpoint move that is not classified (naming the transaction), an attestation reference record that cannot be read, a destination `ckeri registry deploy` cannot write to, and the outputs `ckeri registry advance` refuses over, written `TRANSACTION#INDEX`. What a provider says about a read or a history is quoted as it was written and kept on one line. A file name holding a line break stays on the line in the refusals of `ckeri registry deploy` about the files it writes, and in the refusal of an attestation reference record that cannot be read. A checkpoint move the history walk cannot classify now says that the history cannot be followed, not that signed bytes are absent; a stopped `ckeri registry advance` says the provider and the local evaluation where it said the node. The labels that begin these lines and the exit statuses are as before.
 - `registry-predates-attestation` names one more possible cause: the registry was deployed with checkpoint terms other than this release's, the claim window among them.
+- The signing rules compare the whole address a refund is owed to, its staking part included, for a return and for the refund of a conviction. A package written by 0.15.0 or earlier refuses an honest return to an address with a staking part.
+- `ckeri registry advance` puts into the transaction only the signatures and receipts the validators ask for, so some rotations that did not fit in a transaction's limits now do.
+- A switch (`--replace`, `--yes`, `--help`, `--version`, `--preview` and the others) given a value, as in `--replace=no`, is refused with status 2 by every command but `ckeri wallet`; `ckeri status` and `ckeri checkpoint` ended most of these lines with status 1 before.
+- A settings file name that is an address (from `--config` or `SINGULAR_CONFIG`, or a link that leads to one) is refused with status 2 before anything is read, sent or paid.
+- `ckeri status` and `ckeri checkpoint` refuse a word or an option they do not know, or an option given twice, in the same sentences as the registry commands, and every command that refuses an unknown word names `ckeri`, not `singular`.
 
 ### Added
 
 - `holder:` lines for a convicted checkpoint and for a booked termination, and `proof:` lines for `key-terminal` and `never-registered`.
 - `claimant:`, `claim-stake:` and `settle-from:` lines for a claimed checkpoint: the address the claim records, which a settlement pays; the stake the claim holds, in lovelace; and the first moment a settlement is accepted. Anyone can name somebody else's address there, so it does not show who made the claim or who paid for it.
+- `ckeri registry deploy` writes the registry's `state-token` into the settings file (`singular.json`, or the file `--config` or `SINGULAR_CONFIG` names) once the registry is on the chain, also when the run then stops. A file that names another registry, or that is not one JSON object, is left as it is, and the deploy prints the line that records the token, kept in the receipt as `recordCommand`.
+- `ckeri registry use --state-token POLICY.NAME [--replace]` writes a registry's state token into the settings file. It reads no chain, signs nothing, and replaces another registry only with `--replace`.
+- `ckeri registry deploy` with a key file, run again after a stop or for a second registry, publishes only the scripts the paying wallet does not already carry, names each one it uses before anything is sent, and lists them in the receipt as `alreadyPublished`. Registries of one wallet and terms share these scripts: spending the only output that carries one stops all of them until it is published again.
+- A deploy that stops says whether its registry was created, may exist, or was not created (`registryCreation` in the receipt and a sentence at a terminal), and names a registry that exists or may exist by its state token.
+- `ckeri registry register` by key file, run again after a stop, uses the hash proof and the chunk certificates the paying wallet already holds and pays only for what is missing; the receipt names them (`held-proof-output`, `certificate-<i>-held-output`).
+- Before it signs anything, `ckeri registry register` lists the bookings of the identifier that are not folded yet. At a terminal it asks `Book it a second time? [y/N]` unless every one is past its deadline; `--yes` answers beforehand; without a terminal it says so and books. `ckeri status` and `ckeri checkpoint` list the same bookings.
+- At a terminal `ckeri registry fold` says one line for each request it folded and each it skipped.
+- The signing rules of a package refuse a transaction that runs or mints under a script that is not one of the registry's, an output at a registry script that holds no token of the registry or a foreign one, a fold that changes the ada of the registry's state, and a booking whose refund address is not the signer's own. The overlay names the commitment script. A package written by 0.15.0 or earlier has none of these rules and has to be written again.
+
+### Fixed
+
+- A request reference (`--pending`, `--request`) holding a character that is not a hexadecimal digit is refused; some such characters were read as digits before.
+- A transaction built again after its validity window closed, whose replacement is not seen on the chain, is reported as possibly landed: the message asks to look for the first transaction before running the command again, and `rebuild-stopped-by` in the receipt says what stopped the second one. A run could report that nothing had been submitted, or that no registry had been created, when the first transaction was on the chain.
+- A provider that does not answer is reported as that, not as a refused read or an unpublished reason: the message says that the provider did not answer, failed or refused the request, and what to check.
+- A deploy run again after a stop keeps as its seed the output whose scripts the wallet already carries, and a chunk certificate the wallet holds twice is used, not minted a third time.
+- `ckeri wallet --help`, and the help of each wallet command, answer whatever `singular.json` holds.
+
+### Security
+
+- A refusal no longer repeats the user, password, query or fragment of an address given on the command line or in a setting, under the command-line library's own switches too.
 
 ## 0.15.0
 

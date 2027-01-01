@@ -71,7 +71,7 @@ version: only registries created by this deployment are.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `b8e4ee70f1a691f0995f9fdf40555330505b3189` |
+| Lean model revision | `75d0ea51f037bb55e03bee8278efd99c53978797` |
 | Public Singular commit | `e5562680587c098f6d3f82acfdde9f7078c5e05e` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |

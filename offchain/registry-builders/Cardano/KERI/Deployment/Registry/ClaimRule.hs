@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.Registry.ClaimRule (
     RefutationBy (..),
     ClaimRefusal (..),
     refutationToday,
+    refutedByToday,
     renderClaimRefusal,
 ) where
 
@@ -51,6 +52,10 @@ refutationToday claim rotation
   where
     claimed = scSn claim
     offered = cdNativeSn (rotationDatum rotation)
+
+-- | What refutes a claim, as the question of a claim says it.
+refutedByToday :: String
+refutedByToday = "the claimed rotation, or one with a lower sequence number, confirmed by the checkpoint's witnesses refutes it"
 
 renderClaimRefusal :: ClaimRefusal -> String
 renderClaimRefusal = \case

@@ -45,6 +45,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
 import Cardano.KERI.Deployment.Registry.Addresses (refusedAsAddress, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings (..), AttestationMintSettings (..), AttestationPublishSettings (..), AttestationReadSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Claim (RegistryClaimSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (attestationNameOf, notAnAttestationName)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
@@ -104,7 +105,7 @@ import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
 
 -- | The commands this reader reads: those of the registry, and those of the freshness attestation.
-data Verb = Deploy | Register | Advance | Lift | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay | RulesPackage
+data Verb = Deploy | Register | Advance | Lift | Claim | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay | RulesPackage
     deriving stock (Eq, Show, Enum, Bounded)
 
 verbName :: Verb -> String
@@ -113,6 +114,7 @@ verbName = \case
     Register -> "register"
     Advance -> "advance"
     Lift -> "lift"
+    Claim -> "claim"
     Fold -> "fold"
     Return -> "return"
     Publish -> "publish"
@@ -178,6 +180,7 @@ ownFlags = \case
     Register -> ["--kli-export"]
     Advance -> ["--aid", "--rotation-export"]
     Lift -> ["--aid", "--rotation-export"]
+    Claim -> ["--aid", "--rotation-export"]
     Fold -> ["--pending"]
     Return -> []
     Publish -> ["--attestation-reference-out"]
@@ -209,6 +212,7 @@ commonTaken verb =
             Return -> ["--request"] <> registrySelectors
             Advance -> registrySelectors
             Lift -> registrySelectors
+            Claim -> registrySelectors
             Fold -> registrySelectors
             Publish -> registrySelectors
             Mint -> registrySelectors
@@ -254,6 +258,7 @@ readRegistryLineFrom sources args = do
             ["registry", "register"] -> Right Register
             ["registry", "advance"] -> Right Advance
             ["registry", "lift"] -> Right Lift
+            ["registry", "claim"] -> Right Claim
             ["registry", "fold"] -> Right Fold
             ["registry", "return"] -> Right Return
             ["attestation", "publish"] -> Right Publish
@@ -264,7 +269,7 @@ readRegistryLineFrom sources args = do
             ["registry", "rules-package"] -> Right RulesPackage
             -- a word may be an address pasted out of its flag: it is repeated as Singular repeats one
             _ -> Left (UnknownCommand (map shownWord ws))
-        let accepted = commonTaken verb <> ownFlags verb <> ["--yes" | verb == Register] <> commonSwitches <> ["--config", "--wallet-config"]
+        let accepted = commonTaken verb <> ownFlags verb <> ["--yes" | isJust (yesHelp verb)] <> commonSwitches <> ["--config", "--wallet-config"]
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $
                 Left (BadValue flag ("is not accepted by " <> verbGroup verb <> " " <> verbName verb))
@@ -503,10 +508,10 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = described verb
-                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map (own verb) (ownShapes verb) <> [Takes (switch' "--yes" "Book although a booking is already pending for the identifier, without being asked") | verb == Register] <> [tracingShape])
+                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map (own verb) (ownShapes verb) <> [Takes (switch' "--yes" said) | Just said <- [yesHelp verb]] <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
-                , leafExamples = ["ckeri registry lift --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault" | verb == Lift]
+                , leafExamples = ["ckeri registry " <> verbName verb <> " --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault" | verb `elem` [Lift, Claim]]
                 , leafNotes = notes verb
                 }
     useLeaf =
@@ -541,12 +546,21 @@ ckeriProgram =
             , "sends it puts the freeze bond (5 ADA on a release registry) back into the checkpoint, and is"
             , "paid the premium when the checkpoint's pool holds it. Anyone can do it, at any time."
             ]
+        Claim ->
+            [ "Open a claim on a checkpoint: a later rotation exists that the registry cannot follow."
+            , "It locks the registry's stake (22 ADA on a release registry). If nobody refutes the claim in the"
+            , "registry's window (7 days), anyone can settle it: the checkpoint is suspended, and you are paid"
+            , "the stake and the checkpoint's freeze bond (5 ADA). If somebody refutes it you lose the stake."
+            , "From this moment nobody should rely on the checkpoint's keys. While your claim is open,"
+            , "ckeri registry advance can refute it."
+            ]
         _ -> []
     summary = \case
         Deploy -> "Create a fresh registry"
         Register -> "Book a registration"
         Advance -> "Advance a live checkpoint"
         Lift -> "Lift a suspension of a checkpoint"
+        Claim -> "Open a claim on a checkpoint"
         Fold -> "Fold booked registrations, from public history"
         Return -> "Return a booked request after its deadline"
         Publish -> "Publish the attestation policy as a reference script"
@@ -557,6 +571,7 @@ ckeriProgram =
         RulesPackage -> "Write the rule set package of a registry, the same for every signer, for the wallet"
     own verb = \case
         (True, name) | verb == Lift, Just (metavar, said) <- lookup name liftOptions -> Needs (valued name metavar said)
+        (True, name) | verb == Claim, Just (metavar, said) <- lookup name claimOptions -> Needs (valued name metavar said)
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) | Just (metavar, said) <- lookup name optionalFiles -> Takes (valued name metavar said)
         (False, name) -> Takes (valued name "VALUE" "")
@@ -569,6 +584,20 @@ liftOptions =
     [ ("--aid", ("AID", "the identifier whose checkpoint is suspended"))
     , ("--rotation-export", ("FILE", "a KERI export that holds the rotation and its witnesses' receipts"))
     ]
+
+-- | What the help of @registry claim@ says of its two valued options.
+claimOptions :: [(String, (String, String))]
+claimOptions =
+    [ ("--aid", ("AID", "the identifier whose checkpoint is claimed"))
+    , ("--rotation-export", ("FILE", "your KERI export, with the rotation; its receipts are not needed"))
+    ]
+
+-- | The commands that ask a question, each with what its help says of the flag that answers it.
+yesHelp :: Verb -> Maybe String
+yesHelp = \case
+    Register -> Just "Book although a booking is already pending for the identifier, without being asked"
+    Claim -> Just "open the claim without the question"
+    _ -> Nothing
 
 -- | What the help of every registry command states as the default of @--trace@.
 traceDefaultStated :: String
@@ -590,6 +619,7 @@ ownShapes = \case
     Register -> [(True, "--kli-export"), (False, "--deposit")]
     Advance -> [(True, "--aid"), (True, "--rotation-export")]
     Lift -> [(True, "--aid"), (True, "--rotation-export")]
+    Claim -> [(True, "--aid"), (True, "--rotation-export")]
     Fold -> [(False, "--pending")]
     Return -> [(True, "--request")]
     Publish -> [(True, "--attestation-reference-out")]
@@ -639,6 +669,7 @@ data RegistrySettings
     | RegisterSettingsOf !RegistryRegisterSettings
     | AdvanceSettingsOf !RegistryAdvanceSettings
     | LiftSettingsOf !RegistryAdvanceSettings
+    | ClaimSettingsOf !RegistryClaimSettings
     | FoldSettingsOf !RegistryFoldSettings
     | ReturnSettingsOf !RegistryReturnSettings
     | PublishSettingsOf !AttestationPublishSettings
@@ -685,6 +716,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (isJust (lookup "--yes" (lineFlags line)))
     Advance -> AdvanceSettingsOf <$> rotating
     Lift -> LiftSettingsOf <$> rotating
+    Claim -> ClaimSettingsOf <$> (RegistryClaimSettings <$> rotating <*> pure (isJust (lookup "--yes" (lineFlags line))))
     Fold ->
         fmap FoldSettingsOf $
             RegistryFoldSettings

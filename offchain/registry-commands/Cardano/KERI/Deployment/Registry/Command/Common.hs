@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     phrase,
     zeroSpend,
     renderInstantUtc,
+    renderAda,
     orRefuse,
     attemptRow,
     attemptRows,
@@ -121,7 +122,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Char (isHexDigit)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (intercalate, isInfixOf, nub, (\\))
+import Data.List (dropWhileEnd, intercalate, isInfixOf, nub, (\\))
 import Data.Maybe (isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -350,6 +351,13 @@ refusalFields = \case
     _ -> []
   where
     ms = T.pack . show
+
+-- | An amount of lovelace as ADA, with as many decimals as it has.
+renderAda :: Integer -> String
+renderAda lovelace = show whole <> (if part == 0 then "" else '.' : decimals)
+  where
+    (whole, part) = lovelace `divMod` 1_000_000
+    decimals = dropWhileEnd (== '0') (drop 1 (show (1_000_000 + part)))
 
 {- | A POSIX instant in milliseconds as a UTC time in ISO 8601, with the milliseconds only when there are some:
 @2027-01-15T10:48:15Z@, @2027-01-15T10:48:15.100Z@.

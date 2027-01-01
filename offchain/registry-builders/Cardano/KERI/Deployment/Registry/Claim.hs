@@ -40,6 +40,7 @@ import Cardano.KERI.AID.Checkpoint.Suspension (
     recordedDatumToData,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
+import Cardano.KERI.AID.Reader qualified as Reader
 import Cardano.KERI.AID.Release (ClaimTerms (..), ReleaseIdentity)
 import Cardano.KERI.Deployment.KEL (
     ReceiptsFound,
@@ -70,6 +71,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     feeOf,
     loadDeployment,
     nodeFailure,
+    renderTxIn,
     transactBudgeted,
     tryNode,
     txInOfReference,
@@ -381,18 +383,20 @@ renderClaimRefusal instant address = \case
     ClaimNoCheckpoint aid -> renderAdvanceRefusal (NoLiveCheckpoint aid)
     ClaimNotLive ref -> renderAdvanceRefusal (CheckpointNotLive ref)
     AlreadyClaimed ref from ->
-        "checkpoint-claimed: a claim is already open on checkpoint "
-            <> show ref
+        Reader.statusWord Reader.CheckpointClaimed
+            <> ": a claim is already open on checkpoint "
+            <> renderTxIn ref
             <> "; it can be settled from "
             <> instant from
             <> " (ckeri registry settle), or refuted until a settlement is on the chain (ckeri registry advance)"
     AlreadySuspended ref sn ->
-        "checkpoint-suspended: checkpoint "
-            <> show ref
+        Reader.statusWord Reader.CheckpointSuspended
+            <> ": checkpoint "
+            <> renderTxIn ref
             <> " is already suspended, on the rotation to sequence number "
             <> show sn
             <> "; ckeri registry lift ends that"
-    FrozenCheckpoint ref -> "checkpoint-frozen: checkpoint " <> show ref <> " is frozen and holds no freeze bond, so no claim can be opened on it"
+    FrozenCheckpoint ref -> "checkpoint-frozen: checkpoint " <> renderTxIn ref <> " is frozen and holds no freeze bond, so no claim can be opened on it"
     ClaimWriterMissing ref missing -> renderAdvanceRefusal (WriterEvidenceMissing ref missing)
     ClaimRotationRefused ref refusal -> renderAdvanceRefusal (RotationRefused ref refusal)
     ClaimantNotPayable claimant -> "claimant-not-payable: " <> address claimant <> " cannot be paid by a settlement: use a wallet of this network with a payment key"

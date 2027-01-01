@@ -33,6 +33,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryWriter,
     productionResolver,
     productionWriter,
+    renderAda,
     renderAddress,
  )
 import Cardano.KERI.Deployment.Registry.Command.Rotation (
@@ -47,7 +48,6 @@ import Cardano.KERI.Deployment.Registry.Command.Rotation (
  )
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, refusedWithPlanned, say, textFields)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (dropWhileEnd)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Singular.CLI.Receipt (OutcomeClass)
@@ -92,12 +92,9 @@ claimNotices Refuted{..} =
     , "ckeri: if you control this identifier and the rotation that claim names is not one of yours, somebody else signed it with a key of yours: after this advance, rotate again in KERI soon, and advance again"
     ]
 
--- | An amount of lovelace in ADA, with as many decimals as it has.
+-- | An amount of lovelace in ADA, with its unit.
 ada :: Integer -> String
-ada lovelace = show whole <> (if part == 0 then "" else '.' : decimals) <> " ADA"
-  where
-    (whole, part) = lovelace `divMod` 1_000_000
-    decimals = dropWhileEnd (== '0') (drop 1 (show (1_000_000 + part)))
+ada lovelace = renderAda lovelace <> " ADA"
 
 {- | What the receipt of an advance over a claim adds, given what the checkpoint released: everything paid. The part of
 the stake and the premium go to the wallet that sends, and the premium is 0 when the pool cannot pay it.

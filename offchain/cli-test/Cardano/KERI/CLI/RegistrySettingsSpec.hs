@@ -13,6 +13,7 @@ module Cardano.KERI.CLI.RegistrySettingsSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalLines)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Claim (RegistryClaimSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Line (RegistryRequest (..), RegistrySettings (..), readRegistryLineIn, readRegistryRequestIn, registrySettingsOf)
@@ -157,6 +158,11 @@ spec = describe "#621 the settings of each registry command, from the line the s
             refused (line "claim" []) `shouldReturn` Nothing
             refused (["registry", "claim"] <> signedBy <> files <> ["--rotation-export", "rotation.cesr"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
             refused (["registry", "claim"] <> signedBy <> files <> ["--aid", "Dexample"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --rotation-export")
+        it "gives the settings of the command, and --yes among them" $ do
+            forM_ [([], False), (["--yes"], True)] $ \(extra, confirmed) ->
+                parsed (line "claim" extra) >>= \case
+                    Right (RegistryClaim s) -> (rcYes s, raAid (rcRotation s), raRotationExport (rcRotation s)) `shouldBe` (confirmed, "Dexample", "rotation.cesr")
+                    other -> expectationFailure ("not a claim: " <> fromLeft "another command" other)
         it "takes --yes, which no command that has no question takes" $ do
             refused (line "claim" ["--yes"]) `shouldReturn` Nothing
             forM_ ["advance", "lift"] $ \verb ->

@@ -36,11 +36,12 @@ import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusa
 import Cardano.KERI.Deployment.Registry.Command.Line (readRegistryLine, refusalLines)
 
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
+import Cardano.KERI.Deployment.Registry.Command.Claim (RegistryClaimSettings (..), runRegistryClaimAsking)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter)
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Command.Lift (runRegistryLiftWith)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (Asking (..), RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployWriter, registryToken)
@@ -238,6 +239,7 @@ signerParsed = \case
     RegistryRegister settings -> Just (rgSigner settings)
     RegistryAdvance settings -> Just (raSigner settings)
     RegistryLift settings -> Just (raSigner settings)
+    RegistryClaim settings -> Just (raSigner (rcRotation settings))
     RegistryFold settings -> Just (rfSigner settings)
     RegistryReturn settings -> Just (rnSigner settings)
     _ -> Nothing
@@ -283,6 +285,7 @@ dispatch writers = \case
     RegistryRegister settings -> runRegistryRegisterWith fixtureResolver (writersRegistry writers) settings
     RegistryAdvance settings -> runRegistryAdvanceWith fixtureResolver (writersRegistry writers) settings
     RegistryLift settings -> runRegistryLiftWith fixtureResolver (writersRegistry writers) settings
+    RegistryClaim settings -> runRegistryClaimAsking (Asking (pure False) (const (pure Nothing)) 0) fixtureResolver (writersRegistry writers) settings
     RegistryFold settings -> runRegistryFoldWith fixtureResolver (writersRegistry writers) settings
     RegistryReturn settings -> runRegistryReturnWith fixtureResolver (writersRegistry writers) settings
     _ -> fail "the arguments were taken for another command"

@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -12,12 +13,14 @@ point over a recorded session, not the packaged binary and not a run on a chain.
 -}
 module Cardano.KERI.Deployment.RegistryClaimCommandSpec (spec) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..))
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), SuspensionClaim (..), recordedDatumFromData, recordedDatumToData)
 import Cardano.KERI.AID.Release (ClaimTerms (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.KelFixtures
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Chain (BodyWindow (..), RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.ClaimRule (refutedByToday)
 import Cardano.KERI.Deployment.Registry.Command.Claim (RegistryClaimSettings (..), runRegistryClaimAsking)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress, renderInstantUtc, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Register (Asking (..))
@@ -28,17 +31,26 @@ import Cardano.KERI.Deployment.RegistryClaimSpec (claimable, evaluatorTime)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, testTerms, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), loadBlueprint)
-import Cardano.Ledger.Address (serialiseAddr)
-import Cardano.Ledger.Api.Tx.Out (datumTxOutL)
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
+import Cardano.Ledger.Address (Addr (..), serialiseAddr)
+import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL, datumTxOutL, referenceScriptTxOutL)
+import Cardano.Ledger.BaseTypes (Network (..), StrictMaybe (..), TxIx (..))
+import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
+import Cardano.Ledger.Hashes (KeyHash (..))
+import Cardano.Ledger.TxIn (TxIn (..))
+import Control.Exception (throwIO)
 import Control.Monad (forM_)
+import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (findIndex, isInfixOf)
+import Data.List (elemIndex, find, findIndex, isInfixOf)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, listToMaybe)
+import Data.Maybe (fromJust, isJust, listToMaybe, mapMaybe)
 import Data.Text qualified as T
-import Lens.Micro ((&), (.~))
+import Lens.Micro ((&), (.~), (^.))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.Registry.LedgerProvider (ReadFailure (..))
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf, usualSpan)
 import System.Environment (getEnv)
@@ -77,13 +89,33 @@ timed prepared = plainly{runOver = evaluatorTime (preparedWorld prepared)}
 claimed :: Asking -> Bool -> Prepared -> Made -> IO Ran
 claimed person yes prepared made = ranWith (claimBy person yes) (timed prepared) prepared [made]
 
--- | The claim the chain holds for the identifier.
-heldClaim :: Prepared -> IO SuspensionClaim
-heldClaim prepared = do
+-- | The claims the chain holds.
+claimsHeld :: Prepared -> IO [SuspensionClaim]
+claimsHeld prepared = do
     chain <- readIORef (worldChain (preparedWorld prepared))
-    case [claim | out <- Map.elems (chainOutputs chain), Just (CheckpointClaimedDatum _ claim) <- [inlineDatumOf out >>= recordedDatumFromData]] of
+    pure [claim | out <- Map.elems (chainOutputs chain), Just (CheckpointClaimedDatum _ claim) <- [inlineDatumOf out >>= recordedDatumFromData]]
+
+-- | The one claim the chain holds.
+heldClaim :: Prepared -> IO SuspensionClaim
+heldClaim prepared =
+    claimsHeld prepared >>= \case
         [claim] -> pure claim
         other -> fail ("the chain holds " <> show (length other) <> " claims")
+
+-- | A claim of somebody else, of the rotation to sequence number 1.
+anothers :: SuspensionClaim
+anothers =
+    SuspensionClaim
+        { scSuspender = serialiseAddr (Addr Testnet (KeyHashObj (KeyHash (fromJust (hashFromBytes (BS.replicate 28 0x55))))) StakeRefNull)
+        , scSn = 1
+        , scDigest = BS.replicate 32 0x55
+        , scOpenedAt = 1_700_000_000_000
+        , scStake = 22_000_000
+        }
+
+-- | The text with each occurrence of the one word given as the other.
+replaced :: String -> String -> String -> String
+replaced word other = T.unpack . T.replace (T.pack word) (T.pack other) . T.pack
 
 -- | When the question says the claim can be settled from: the end of a window asked now, and the registry's window after it.
 foretold :: Prepared -> IO String
@@ -120,7 +152,7 @@ questionLines (Amounts stake paid treasury refuter) time lastLine =
     [ "ckeri: a claim on " <> T.unpack aid <> " at sequence number 0, for the rotation to 1"
     , "ckeri: it locks " <> stake <> " ADA of your wallet"
     , "ckeri: if nobody refutes it, it can be settled from about " <> time <> ", and you are paid " <> paid <> " ADA"
-    , "ckeri: the claimed rotation, or one with a lower sequence number, confirmed by the checkpoint's witnesses refutes it; you then lose the " <> stake <> " ADA: " <> treasury <> " to the treasury, " <> refuter <> " to whoever refutes it"
+    , "ckeri: " <> refutedByToday <> "; you then lose the " <> stake <> " ADA: " <> treasury <> " to the treasury, " <> refuter <> " to whoever refutes it"
     , lastLine
     ]
 
@@ -135,10 +167,10 @@ theQuestion = "Open the claim? [y/N]"
 saysBeforeSigning :: Ran -> [String] -> Expectation
 saysBeforeSigning ran wanted = do
     let said = lines (ranSaid ran)
-        position line = findIndex (== line) said
+        position line = elemIndex line said
         signer = findIndex (signerAsked `isInfixOf`) said
     map (isJust . position) wanted `shouldBe` map (const True) wanted
-    let places = [place | Just place <- map position wanted]
+    let places = mapMaybe position wanted
     first <- maybe (fail "nothing is wanted of what was said") pure (listToMaybe places)
     places `shouldBe` [first .. first + length places - 1]
     signer `shouldSatisfy` maybe False (> maximum places)
@@ -205,6 +237,16 @@ spec = describe "the registry claim command" $ do
                 `shouldBe` map Just ["1", "22000000", renderInstantUtc from, show from, "missing"]
             map (isJust . field) ["claim-transaction", "claim-fee", "checkpoint-output"] `shouldBe` [True, True, True]
             field "sequence" `shouldBe` Nothing
+        it "reports the time of the body it sent, not the time it told when it asked" $ do
+            prepared <- prepare Unclaimed claimedFirst
+            told <- foretold prepared
+            let later = modifyIORef' (worldTip (preparedWorld prepared)) (+ 600) >> pure (Just "y")
+            ran <- claimed (Asking (pure True) (const later) 0) False prepared unreceipted
+            ranCode ran `shouldBe` ExitSuccess
+            claim <- heldClaim prepared
+            let from = renderInstantUtc (scOpenedAt claim + claimWindowMilliseconds (claimTermsOf prepared))
+            receiptField "settle-from" (ranOut ran) `shouldBe` Just from
+            from `shouldNotBe` told
         it "says on the error output from when it can be settled, and that advance can refute it" $ do
             prepared <- prepare Unclaimed claimedFirst
             ran <- claimed nobody False prepared unreceipted
@@ -231,7 +273,7 @@ spec = describe "the registry claim command" $ do
                 prepared
                 [first']
                 ( "checkpoint-claimed: a claim is already open on checkpoint "
-                    <> show (fst (preparedSpent prepared))
+                    <> renderTxIn (fst (preparedSpent prepared))
                     <> "; it can be settled from "
                     <> from
                     <> " (ckeri registry settle), or refuted until a settlement is on the chain (ckeri registry advance)"
@@ -242,7 +284,7 @@ spec = describe "the registry claim command" $ do
                 (ranWith (claimBy nobody True) (timed prepared))
                 prepared
                 [first']
-                ("checkpoint-suspended: checkpoint " <> show (fst (preparedSpent prepared)) <> " is already suspended, on the rotation to sequence number 1; ckeri registry lift ends that")
+                ("checkpoint-suspended: checkpoint " <> renderTxIn (fst (preparedSpent prepared)) <> " is already suspended, on the rotation to sequence number 1; ckeri registry lift ends that")
         it "frozen: says that no claim can be opened on it" $ do
             prepared <- prepare Unclaimed claimedFirst
             freeze prepared
@@ -250,13 +292,42 @@ spec = describe "the registry claim command" $ do
                 (ranWith (claimBy nobody True) (timed prepared))
                 prepared
                 [first']
-                ("checkpoint-frozen: checkpoint " <> show (fst (preparedSpent prepared)) <> " is frozen and holds no freeze bond, so no claim can be opened on it")
+                ("checkpoint-frozen: checkpoint " <> renderTxIn (fst (preparedSpent prepared)) <> " is frozen and holds no freeze bond, so no claim can be opened on it")
         it "is never asked about" $ do
             prepared <- prepare UnderClaim claimedFirst
             (person, asked) <- answering (Just "y")
             ran <- claimed person False prepared first'
             ranCode ran `shouldBe` exitCodeOf ClientRefusal
             asked `shouldReturn` []
+    describe "a wallet, a provider or a chain that stops the claim" $ do
+        it "says what a wallet below the stake lacks, and signs and sends nothing" $ do
+            prepared <- prepare Unclaimed claimedFirst
+            walletHolding 10_000_000 prepared
+            sent <- submissionsMade (preparedWorld prepared)
+            ran <- claimed nobody True prepared unreceipted
+            ranCode ran `shouldBe` exitCodeOf ClientRefusal
+            ranSaid ran `shouldContain` "the claim locks 22 ADA beside the fee"
+            ranSaid ran `shouldContain` "nothing was submitted; nothing was spent"
+            signerAsked `isInfixOf` ranSaid ran `shouldBe` False
+            submissionsMade (preparedWorld prepared) `shouldReturn` sent
+        it "ends as advance does when the provider cannot be read: exit 12, in the same words" $ do
+            prepared <- prepare Unclaimed claimedFirst
+            ran <- ranWith (claimBy nobody True) (unreachable prepared) prepared [unreceipted]
+            advanced <- ranWith advanceCommand (unreachable prepared) prepared [first']
+            ranCode ran `shouldBe` exitCodeOf NodeUnavailable
+            let reason = receiptField "reason" . ranOut
+            reason ran `shouldSatisfy` maybe False ("connection refused" `isInfixOf`)
+            reason ran `shouldBe` fmap (replaced "advance" "claim") (reason advanced)
+        forM_ [("an advance of the controller", NoRecordDatum . preparedNamed), ("another claim", \prepared -> CheckpointClaimedDatum (preparedLive prepared) anothers)] $ \(what, datum) ->
+            it ("locks nothing and names no loss when " <> what <> " spends the checkpoint first") $ do
+                prepared <- prepare Unclaimed claimedFirst
+                ran <- ranWith (claimBy nobody True) (beforeSending (movedTo (datum prepared) prepared) prepared) prepared [unreceipted]
+                ranCode ran `shouldNotBe` ExitSuccess
+                ranSaid ran `shouldNotContain` "is spent"
+                ranSaid ran `shouldNotContain` "were spent"
+                ranSaid ran `shouldContain` "nothing was submitted; nothing was spent"
+                claim <- claimsHeld prepared
+                map scSuspender claim `shouldNotContain` [serialiseAddr walletAddress]
     describe "the refusals of the export and of the evaluation" $ do
         it "refuses an export with no later rotation in the words of advance, which name no receipt" $ do
             prepared <- prepare Unclaimed claimedFirst
@@ -268,6 +339,46 @@ spec = describe "the registry claim command" $ do
         it "says an evaluation's refusal in the provider's words, and sends nothing" $ do
             prepared <- prepare Unclaimed claimedFirst
             refusedByTheEvaluation (claimBy nobody True) "claim" prepared
+
+-- | The wallet left with one output of this much, beside the outputs that hold a reference script.
+walletHolding :: Integer -> Prepared -> IO ()
+walletHolding lovelace prepared = do
+    let world = preparedWorld prepared
+        plain out = out ^. addrTxOutL == walletAddress && out ^. referenceScriptTxOutL == SNothing
+    chain <- readIORef (worldChain world)
+    (ref, out) <- maybe (fail "the wallet holds nothing") pure (find (plain . snd) (Map.toList (chainOutputs chain)))
+    let only = out & coinTxOutL .~ Coin lovelace
+    modifyIORef' (worldChain world) $ \held ->
+        held{chainOutputs = Map.insert ref only (Map.filter (not . plain) (chainOutputs held))}
+
+-- | The checkpoint spent by somebody else's transaction, which leaves it with this datum.
+movedTo :: RecordedDatum -> Prepared -> IO ()
+movedTo datum prepared = do
+    let world = preparedWorld prepared
+        (ref@(TxIn txId _), _) = preparedSpent prepared
+    chain <- readIORef (worldChain world)
+    out <- maybe (fail "no checkpoint") pure (Map.lookup ref (chainOutputs chain))
+    modifyIORef' (worldChain world) $ \held ->
+        held{chainOutputs = Map.insert (TxIn txId (TxIx 99)) (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData datum)) (Map.delete ref (chainOutputs held))}
+
+-- | A run in which this happens once the transaction is built and evaluated, before it is sent.
+beforeSending :: IO () -> Prepared -> Run
+beforeSending happens prepared =
+    (timed prepared)
+        { runOver = \runtime ->
+            let chainRead = evaluatorTime (preparedWorld prepared) runtime
+                transactions = rtTransactions chainRead
+             in chainRead{rtTransactions = transactions{trSign = \tx -> happens >> trSign transactions tx}}
+        }
+
+-- | A provider that fails at its backend on every read of the chain.
+unreachable :: Prepared -> Run
+unreachable prepared =
+    (timed prepared)
+        { runOver = \runtime ->
+            let down = BackendReadFailure "connection refused"
+             in runtime{rtUtxosAt = \_ -> throwIO down, rtOutputs = \_ -> throwIO down, rtObserve = throwIO down}
+        }
 
 -- | The checkpoint the command finds, frozen.
 freeze :: Prepared -> IO ()

@@ -23,7 +23,7 @@ import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), accepts, purposeO
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing)
-import Cardano.KERI.Deployment.Registry.Chain (BodyWindow (..), RegistryRuntime (..), TimeReached (..), deriveRecordedDeployment)
+import Cardano.KERI.Deployment.Registry.Chain (BodyWindow (..), RegistryRuntime (..), TimeReached (..), deriveRecordedDeployment, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Claim
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress, renderInstantUtc)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
@@ -339,7 +339,7 @@ planSpec = describe "the plan" $ do
             Left refusal -> expectationFailure (show refusal)
     it "says each refusal with its name" $ do
         let said = renderClaimRefusal renderInstantUtc renderAddress
-            ref = show spentRef
+            ref = renderTxIn spentRef
         said (AlreadyClaimed spentRef 1_800_000_000_000)
             `shouldBe` ("checkpoint-claimed: a claim is already open on checkpoint " <> ref <> "; it can be settled from " <> renderInstantUtc 1_800_000_000_000 <> " (ckeri registry settle), or refuted until a settlement is on the chain (ckeri registry advance)")
         said (AlreadySuspended spentRef 2)

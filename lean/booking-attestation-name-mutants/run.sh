@@ -2,7 +2,7 @@
 # From lean/ after `lake build CardanoKeri.BookingAttestationName`, run
 #   lake env bash booking-attestation-name-mutants/run.sh
 #
-# A mutant is one literal edit of CardanoKeri/BookingAttestationName.lean, elaborated with Probes.lean as one disposable
+# A mutant is one literal edit of CardanoKeri/BookingAttestationName.lean, elaborated with Probes.lean, its imports left out, as one disposable
 # module. It is killed only if all three hold: each declaration its `fails` column names has an error in its own
 # text; each public theorem its `lost` column names depends on `sorryAx`, that is, its proof no longer stands,
 # in its own text or in what it rests on; and each probe its row names turns false. A guard of the module is named
@@ -25,7 +25,7 @@ awk -F'\t' '
   bad {print "mutants.tsv row " NR ": a column is empty or missing"; exit 1}' "$dir/mutants.tsv" >&2
 
 probe() {
-  { cat "$1"; cat "$dir/Probes.lean"; } >"$work/Test.lean"
+  { cat "$1"; sed '/^import /d' "$dir/Probes.lean"; } >"$work/Test.lean"
   status=0
   lean "$work/Test.lean" >"$work/out" 2>&1 || status=$?
   awk '/^PROBE / {print $2, $3; n++} END {if (!n) exit 1}' "$work/out" >"$work/rows" ||

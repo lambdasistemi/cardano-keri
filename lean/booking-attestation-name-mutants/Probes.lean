@@ -1,4 +1,7 @@
-/-! Probes of the booking-attestation-name mutants. The runner appends this file to the module, mutated or not.
+import CardanoKeri.BookingAttestationName
+
+/-! Probes of the booking-attestation-name mutants. The runner appends this file, without its imports, to the module,
+mutated or not; on its own it is the unmutated baseline.
 A premise is read off the declared type at a concrete instance and computed, so it answers although the proof no
 longer stands; the proofs handed to it are erased. -/
 
@@ -19,7 +22,10 @@ def asked {P : Prop} [Decidable P] (_h : P) : Bool := decide P
 /-- The vector claim with a datum that holds a "byte" of 256. -/
 def unreal : BookingClaim := { vectorClaim with datum := .list [.bytes [256], .int 0] }
 
-instance : Decidable vectorClaim.datum.Bytewise := .isTrue vectorClaim_bytewise
+theorem vectorWhole : vectorClaim.datum.Bytewise := by
+  simp [vectorClaim, Data.Bytewise, itemsBytewise, CardanoKeri.ConsumerIdentity.Bytes.Bytes]
+
+instance : Decidable vectorClaim.datum.Bytewise := .isTrue vectorWhole
 
 instance : Decidable unreal.datum.Bytewise := .isFalse (by
   simp [unreal, Data.Bytewise, itemsBytewise, CardanoKeri.ConsumerIdentity.Bytes.Bytes])
@@ -46,16 +52,23 @@ def elsewhere : BookingClaim := { vectorClaim with application := 0 }
 
 def blind : List Nat → Nat := fun _ => 0
 
+/-- A hash that tells the vector claim's preimage from every other. -/
+def marked : List Nat → Nat := fun bytes => if bytes = vectorClaim.preimage then 0 else 1
+
 def byteCheck : List Nat → Nat := fun bytes => if bytes.all (fun b => decide (b < 256)) then 0 else 1
 
 theorem apart : vectorClaim ≠ elsewhere := fun same => by
   have applications := congrArg BookingClaim.application same
   exact absurd applications (by decide)
 
-theorem told_apart : pack vectorClaim.preimage = pack elsewhere.preimage → vectorClaim.preimage = elsewhere.preimage :=
+theorem told_apart : marked vectorClaim.preimage = marked elsewhere.preimage → vectorClaim.preimage = elsewhere.preimage :=
   fun same => by
-    have both := congrArg CardanoKeri.ConsumerIdentity.Bytes.unpack same
-    rwa [written_bytes_read_back _ vectorClaim_bytewise, written_bytes_read_back elsewhere vectorClaim_bytewise] at both
+    by_cases equal : elsewhere.preimage = vectorClaim.preimage
+    · exact equal.symm
+    · simp [marked, equal] at same
+
+/-- The vector claim's own token under that hash. -/
+def markedMint : TxView := ⟨[], [], [(⟨1, marked vectorClaim.preimage⟩, 1)], [1]⟩
 
 #eval! IO.println s!"PROBE two-applications-two-preimages {vectorClaim.preimage != elsewhere.preimage}"
 #eval! IO.println s!"PROBE two-indexes-two-preimages {vectorClaim.preimage != { vectorClaim with output := 4 }.preimage}"
@@ -72,21 +85,20 @@ theorem told_apart : pack vectorClaim.preimage = pack elsewhere.preimage → vec
 #eval! IO.println
   s!"PROBE nothing-is-asked-of-a-datum-without-real-bytes {asked (contractPolicy_names 1 byteCheck unreal)}"
 #eval! IO.println s!"PROBE a-confusing-hash-is-excluded {!(premise (faithful_names (c := vectorClaim)
-  (e := elsewhere) (contractPolicy_names 1 blind) (by first | exact vectorClaim_bytewise | trivial)
-  (by first | exact vectorClaim_bytewise | trivial)))}"
+  (e := elsewhere) (contractPolicy_names 1 blind) (by first | exact vectorWhole | trivial)
+  (by first | exact vectorWhole | trivial)))}"
 #eval! IO.println s!"PROBE a-datum-without-real-bytes-is-excluded {!(premise (faithful_names (c := unreal)
   (e := vectorClaim) (contractPolicy_names 1 pack)))}"
-#eval! IO.println s!"PROBE the-booking-s-own-token-is-excluded {!(premise (another_booking_does_not_serve (tx := ownMint)
-  (c := vectorClaim) (e := elsewhere) (contractPolicy_names 1 pack) vectorClaim_bytewise vectorClaim_bytewise apart
-  told_apart))}"
+#eval! IO.println s!"PROBE the-booking-s-own-token-is-excluded {!(premise (another_booking_does_not_serve (tx := markedMint)
+  (c := vectorClaim) (e := elsewhere) (contractPolicy_names 1 marked) vectorWhole vectorWhole apart told_apart))}"
 #eval! IO.println s!"PROBE the-same-index-is-excluded {!(premise (another_index_does_not_serve (tx := ownMint)
-  (contractPolicy_names 1 pack) vectorClaim vectorClaim.output vectorClaim_bytewise))}"
+  (contractPolicy_names 1 pack) vectorClaim vectorClaim.output vectorWhole))}"
 #eval! IO.println s!"PROBE the-same-datum-is-excluded {!(premise (another_datum_does_not_serve (tx := ownMint)
-  (contractPolicy_names 1 pack) vectorClaim vectorClaim.datum vectorClaim_bytewise vectorClaim_bytewise))}"
+  (contractPolicy_names 1 pack) vectorClaim vectorClaim.datum vectorWhole vectorWhole))}"
 #eval! IO.println s!"PROBE the-same-deposit-is-excluded {!(premise (another_deposit_does_not_serve (tx := ownMint)
-  (contractPolicy_names 1 pack) vectorClaim vectorClaim.deposit vectorClaim_bytewise))}"
+  (contractPolicy_names 1 pack) vectorClaim vectorClaim.deposit vectorWhole))}"
 #eval! IO.println s!"PROBE the-same-application-is-excluded {!(premise (another_application_does_not_serve
-  (tx := ownMint) (contractPolicy_names 1 pack) vectorClaim vectorClaim.application vectorClaim_bytewise))}"
+  (tx := ownMint) (contractPolicy_names 1 pack) vectorClaim vectorClaim.application vectorWhole))}"
 #eval! IO.println s!"PROBE only-the-named-id-is-served {(contractPolicy 1 pack).minted ownMint vectorClaim.claim &&
   !((contractPolicy 2 pack).minted ownMint vectorClaim.claim)}"
 

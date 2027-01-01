@@ -142,9 +142,12 @@ nor the amount held.
 -}
 shortOf :: ClaimFailure -> ClaimPlan -> [String]
 shortOf failure ClaimPlan{planTerms} = case failure of
-    ClaimTransaction (BuildRefused (NotEnoughFunds _)) ->
-        ["ckeri: the claim locks " <> renderAda (claimStake planTerms) <> " ADA beside the fee"]
+    ClaimTransaction (BuildRefused (NotEnoughFunds _)) -> short
+    -- a wallet whose outputs do not hold the stake can also be refused as a fee that cannot be paid
+    ClaimTransaction (BuildRefused (FeeRefused _)) -> short
     _ -> []
+  where
+    short = ["ckeri: the claim locks " <> renderAda (claimStake planTerms) <> " ADA beside the fee"]
 
 -- | A yes on the line, or nobody at a terminal, goes on; a person is asked once, and anything but yes opens nothing.
 confirmed :: Asking -> Bool -> IO Bool

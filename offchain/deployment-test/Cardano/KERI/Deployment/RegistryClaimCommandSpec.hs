@@ -416,16 +416,17 @@ spec = describe "the registry claim command" $ do
             ranCode ran `shouldBe` exitCodeOf ClientRefusal
             asked `shouldReturn` []
     describe "a wallet, a provider or a chain that stops the claim" $ do
-        it "says what a wallet below the stake lacks, and signs and sends nothing" $ do
-            prepared <- prepare Unclaimed claimedFirst
-            walletHolding 10_000_000 prepared
-            sent <- submissionsMade (preparedWorld prepared)
-            ran <- claimed nobody True prepared unreceipted
-            ranCode ran `shouldBe` exitCodeOf ClientRefusal
-            ranSaid ran `shouldContain` "the claim locks 22 ADA beside the fee"
-            ranSaid ran `shouldContain` "nothing was submitted; nothing was spent"
-            signerAsked `isInfixOf` ranSaid ran `shouldBe` False
-            submissionsMade (preparedWorld prepared) `shouldReturn` sent
+        forM_ [("over the contracts of these sources", currentContracts), ("over those of release 0.15.0", releasedContracts)] $ \(which, contracts) ->
+            it ("says what a wallet below the stake lacks " <> which <> ", and signs and sends nothing") $ do
+                prepared <- prepareFrom contracts claimant Unclaimed claimedFirst
+                walletHolding 10_000_000 prepared
+                sent <- submissionsMade (preparedWorld prepared)
+                ran <- claimed nobody True prepared unreceipted
+                ranCode ran `shouldBe` exitCodeOf ClientRefusal
+                ranSaid ran `shouldContain` "the claim locks 22 ADA beside the fee"
+                ranSaid ran `shouldContain` "nothing was submitted; nothing was spent"
+                signerAsked `isInfixOf` ranSaid ran `shouldBe` False
+                submissionsMade (preparedWorld prepared) `shouldReturn` sent
         it "ends as advance does when the provider cannot be read: exit 12, in the same words" $ do
             prepared <- prepare Unclaimed claimedFirst
             ran <- ranWith (claimBy nobody True) (unreachable prepared) prepared [unreceipted]

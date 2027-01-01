@@ -10,6 +10,8 @@
 # may lose its proof. A probe of a premise reads it off the declared type at a concrete instance, so it answers although
 # the proof no longer stands. The unmutated module must elaborate without an error, with every probe true and no theorem
 # on `sorryAx`. A row with an empty or missing column is refused, and so is an edit that does not match exactly once.
+# Every row of the table is run, a last one without a newline too, and the count is checked. Every public theorem the
+# module's text declares must be answered by a `#print axioms` line of Probes.lean.
 #
 # Each elaboration is limited to 600 seconds and 16 GB: a systemd scope where the host gives one, an address-space limit
 # elsewhere.
@@ -23,13 +25,37 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 sha256sum "$module" "$dir/Probes.lean" "$table" "mutant-campaign/run.sh"
 # A row with an empty or missing column would run a loop over nothing and count as killed.
-awk -F'\t' '
+wanted=$(awk -F'\t' '
   /^#/ || /^$/ {next}
-  {bad = NF != 6; for (i = 1; i <= 6; i++) {value = $i; if (i > 3) gsub(/[ ,]/, "", value); if (value == "") bad = 1}}
-  bad {print "table row " NR ": a column is empty or missing"; exit 1}' "$table" >&2
+  {n++; bad = NF != 6; for (i = 1; i <= 6; i++) {value = $i; if (i > 3) gsub(/[ ,]/, "", value); if (value == "") bad = 1}}
+  bad {print "table row " NR ": a column is empty or missing" >"/dev/stderr"; exit 1}
+  END {print n + 0}' "$table")
 
-if systemd-run --user --scope --quiet --collect -p MemoryMax=16G true 2>/dev/null; then
-  limited() { systemd-run --user --scope --quiet --collect -p MemoryMax=16G -p MemorySwapMax=0 timeout 600 "$@"; }
+# The public theorems, read from the module's text with its comments left out: the probe file has no say in them.
+awk '
+  {rest = $0; code = ""
+   while (length(rest)) {
+     two = substr(rest, 1, 2)
+     if (two == "/-") {depth++; rest = substr(rest, 3)}
+     else if (depth && two == "-/") {depth--; rest = substr(rest, 3)}
+     else if (!depth && two == "--") break
+     else {if (!depth) code = code substr(rest, 1, 1); rest = substr(rest, 2)}}
+   $0 = code; sub(/^[[:space:]]+/, ""); sub(/^(@\[[^]]*\][[:space:]]*)+/, "")}
+  /^(noncomputable[[:space:]]+)?(namespace|section|mutual)([[:space:]]|$)/ {
+    n++; space[n] = ($1 == "namespace") ? $2 : ""; next}
+  /^end([[:space:]]|$)/ {if (n) n--; next}
+  /^((protected|nonrec)[[:space:]]+)*theorem[[:space:]]/ {
+    for (i = 1; $i != "theorem"; i++) {}
+    theorem = $(i + 1); sub(/[({:[].*/, "", theorem); sub(/\.$/, "", theorem)
+    full = ""
+    for (i = 1; i <= n; i++) if (space[i] != "") full = full space[i] "."
+    if (sub(/^_root_\./, "", theorem)) full = ""
+    print full theorem}' "$module" | sort >"$work/public"
+[[ -s $work/public ]] || { echo "no public theorem read from $module" >&2; exit 1; }
+
+scope=(systemd-run --user --scope --quiet --collect -p MemoryMax=16G -p MemorySwapMax=0)
+if "${scope[@]}" true 2>/dev/null; then
+  limited() { "${scope[@]}" timeout 600 "$@"; }
   echo "LIMIT systemd scope, 16 GB, 600 s"
 else
   limited() { (ulimit -v $((16 * 1024 * 1024)) && exec timeout 600 "$@"); }
@@ -55,12 +81,17 @@ probe() {
     done | sort -u >"$work/failed"
   # The public theorems whose proof no longer stands.
   # Lean wraps a long list of axioms over several lines: each answer is read to its closing bracket.
-  awk -v start="'CardanoKeri.$name." 'index($0, start) == 1 {
+  awk 'index($0, "\047") == 1 && (/ depends on axioms: / || / does not depend on any axioms/) {
     answer = $0
     while (answer ~ /axioms: \[/ && answer !~ /\]$/ && (getline more) > 0) answer = answer more
     print answer}' "$work/out" >"$work/axioms"
+  sed -E "s/^'(.*)' (depends|does) .*/\1/" "$work/axioms" | sort -u >"$work/answered"
+  missing=$(comm -23 "$work/public" "$work/answered")
+  [[ -z $missing ]] ||
+    { cat "$work/out" >&2; echo "no #print axioms answer for: $(paste -sd, <<<"$missing")" >&2; exit 1; }
   [[ $(wc -l <"$work/axioms") == $(grep -c '^#print axioms' "$dir/Probes.lean") ]] || { cat "$work/out" >&2; exit 1; }
-  grep sorryAx "$work/axioms" | sed -E "s/^'CardanoKeri\.$name\.([A-Za-z0-9_]+)'.*/\1/" | sort >"$work/lost" || true
+  grep sorryAx "$work/axioms" | sed -E "s/^'(.*)' depends .*/\1/" | sort >"$work/broken" || true
+  comm -12 "$work/public" "$work/broken" | sed "s/^CardanoKeri\.$name\.//" >"$work/lost"
 }
 
 probe "$module"
@@ -71,7 +102,7 @@ cut -d' ' -f1 "$work/rows" >"$work/baseline"
 echo "MODEL probes=$(wc -l <"$work/rows") false=0 errors=0 lost=0"
 
 rows=0
-while IFS=$'\t' read -r id find replacement fails lost expect; do
+while IFS=$'\t' read -r -u 3 id find replacement fails lost expect || [[ -n $id ]]; do
   [[ -n $id && $id != '#'* ]] || continue
   [[ -n $expect ]]
   hits=$(F="$find" perl -0777 -ne '$f=$ENV{F}; $f =~ s/\\n/\n/g; $n = () = /\Q$f\E/g; print $n' "$module")
@@ -97,6 +128,6 @@ while IFS=$'\t' read -r id find replacement fails lost expect; do
   done
   rows=$((rows + 1))
   echo "$id KILLED failed=$(paste -sd, "$work/failed") lost=$(paste -sd, "$work/lost") false=$(awk '$2=="false"{print $1}' "$work/rows" | paste -sd,)"
-done <"$table"
-((rows > 0))
+done 3<"$table"
+((rows > 0 && rows == wanted)) || { echo "ran $rows of $wanted rows" >&2; exit 1; }
 echo "KILLED $rows mutants"

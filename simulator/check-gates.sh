@@ -6,9 +6,14 @@
 #   LAKE_BIN=lake bash simulator/check-gates.sh        (needs node and the project's Lean toolchain)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# a gate that fails keeps its folder, a Lean build of most of a gigabyte: on a runner, which is not wiped, it goes where the runner empties after
-# the job (RUNNER_TEMP)
-export TMPDIR=${RUNNER_TEMP:-${TMPDIR:-/tmp}}
+# A gate that fails keeps its folder, a Lean build of most of a gigabyte. On a runner (RUNNER_TEMP set) nobody can look into it, and the
+# project's runners do not always empty RUNNER_TEMP: the gates work in a folder made for this run, removed however the script ends. A killed job
+# can still leave it. By hand the folder is kept.
+if [[ -n ${RUNNER_TEMP:-} ]]; then
+    TMPDIR=$(mktemp -d "$RUNNER_TEMP/simulator-gates.XXXXXX")
+    trap 'rm -rf -- "$TMPDIR"' EXIT
+fi
+export TMPDIR=${TMPDIR:-/tmp}
 
 run() {
     local start=$SECONDS

@@ -32,6 +32,7 @@ module Cardano.KERI.Deployment.Registry.Chain (
     feeOf,
     exportKey,
     txInOfReference,
+    renderTxIn,
 
     -- * Time
     Observation (..),
@@ -97,7 +98,7 @@ import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptRefer
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, FundingRules, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError, ValidityPlan (..), scriptOfProgram)
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), blueprintIsAttested)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx)
@@ -133,6 +134,7 @@ import Data.Maybe.Strict (StrictMaybe (SJust))
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as T
 import GHC.Conc (STM, atomically, retry)
 import Lens.Micro ((^.))
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
@@ -487,6 +489,10 @@ checkRecordGeneration deployment record =
             | otherwise -> Left (DeploymentDisagrees "the record names another chunk-certificate policy than the blueprint derives")
         (Just _, Nothing) -> Left (DeploymentDisagrees "the blueprint derives a chunk-certificate policy, and the record names none")
         (Nothing, Just _) -> Left (DeploymentDisagrees "the record names a chunk-certificate policy, and the blueprint derives none")
+
+-- | An output as a person writes it: the transaction and the index.
+renderTxIn :: TxIn -> String
+renderTxIn (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
 -- | The input an output reference of a record names.
 txInOfReference :: OutputReference -> TxIn

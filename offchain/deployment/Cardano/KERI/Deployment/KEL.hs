@@ -14,8 +14,11 @@ module Cardano.KERI.Deployment.KEL (
     parseRotationExport,
     RotationRefusal (..),
     renderRotationRefusal,
+    renderRotationRefusalOver,
     rotationOverWriter,
     jointRotationOverWriter,
+    RotationSought (..),
+    soughtRotationOverWriter,
     replayJointWriter,
     replayJointExport,
     witnessedInception,
@@ -37,6 +40,7 @@ import Cardano.KERI.AID.Checkpoint.Advance (
 import Cardano.KERI.AID.Checkpoint.Datum (
     KeyStateView (..),
     QualifiedIdentity (..),
+    blake2b_256,
     identitySpelling,
     keyStateWellFormed,
  )
@@ -430,6 +434,8 @@ data RotationRefusal
       WriterDoesNotProject !Integer
     | -- | the export holds no rotation later than the live checkpoint's
       NoLaterRotation !Integer
+    | -- | the export holds no later rotation of the native sequence and digest asked for
+      SoughtRotationAbsent !Integer
     | -- | the rotation's native sequence is not later than the live checkpoint's
       RotationNotLater !Integer !Integer
     | -- | the verified signers do not satisfy the live checkpoint's next threshold over its commitments
@@ -448,11 +454,15 @@ data RotationRefusal
     deriving stock (Eq, Show)
 
 renderRotationRefusal :: RotationRefusal -> String
-renderRotationRefusal = \case
+renderRotationRefusal = renderRotationRefusalOver "live checkpoint"
+
+-- | What is said of a refused rotation over the checkpoint named: a lift's stands over a suspended one.
+renderRotationRefusalOver :: String -> RotationRefusal -> String
+renderRotationRefusalOver checkpoint = \case
     ExportUnreadable why -> "export-unreadable: " <> why
-    RotationOfAnotherIdentifier -> "rotation-of-other-identity: an event of the export is of another identifier than the live checkpoint's"
-    WriterUnreadable why -> "writer-unreadable: the signed bytes that wrote the live checkpoint are not events this reader reads: " <> why
-    WriterOfAnotherIdentifier -> "writer-of-other-identity: a rotation of the events that wrote the live checkpoint names another identifier than the checkpoint's"
+    RotationOfAnotherIdentifier -> "rotation-of-other-identity: an event of the export is of another identifier than the " <> checkpoint <> "'s"
+    WriterUnreadable why -> "writer-unreadable: the signed bytes that wrote the " <> checkpoint <> " are not events this reader reads: " <> why
+    WriterOfAnotherIdentifier -> "writer-of-other-identity: a rotation of the events that wrote the " <> checkpoint <> " names another identifier than the checkpoint's"
     AlreadyInstalled digest sn ->
         "already-installed: the rotation offered is the event of native sequence "
             <> show sn
@@ -460,13 +470,16 @@ renderRotationRefusal = \case
             <> B8.unpack (qb64Aid digest)
             <> ", which the chain already carries as a writer of the checkpoint"
     WriterDoesNotProject sn ->
-        "writer-does-not-project: the signed events that wrote the live checkpoint do not project to its epoch, native sequence "
+        "writer-does-not-project: the signed events that wrote the "
+            <> checkpoint
+            <> " do not project to its epoch, native sequence "
             <> show sn
             <> " and key state"
-    NoLaterRotation sn -> "no-later-rotation: the export holds no rotation later than the live checkpoint's native sequence " <> show sn
-    RotationNotLater live signed -> "rotation-not-later: the rotation is of native sequence " <> show signed <> ", the live checkpoint's is " <> show live
+    NoLaterRotation sn -> "no-later-rotation: the export holds no rotation later than the " <> checkpoint <> "'s native sequence " <> show sn
+    SoughtRotationAbsent sn -> "rotation-absent: the export holds no rotation of native sequence " <> show sn <> " with the digest asked for"
+    RotationNotLater live signed -> "rotation-not-later: the rotation is of native sequence " <> show signed <> ", the " <> checkpoint <> "'s is " <> show live
     PriorQuorumUnsatisfied ->
-        "next-key-commitment: the keys that signed do not satisfy the live checkpoint's next-key threshold over its commitments"
+        "next-key-commitment: the keys that signed do not satisfy the " <> checkpoint <> "'s next-key threshold over its commitments"
     SignatureIndexOutsideKeys event code index keys ->
         event <> ": the " <> code <> " signature at current index " <> show index <> " is outside the " <> show keys <> " keys of the event"
     PriorNextIndexRefused sn current priorNext ->
@@ -522,7 +535,11 @@ own commitments by the verified signers whose keys those commitments name (a par
 and the rotation's current threshold over its own keys.
 -}
 rotationOverWriter :: KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
-rotationOverWriter live writer stream = do
+rotationOverWriter = soughtRotationOverWriter Nothing FirstLater
+
+-- | 'rotationOverWriter' for the rotation asked for, the writer and the export judged the same way.
+rotationFoundBy :: RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
+rotationFoundBy what live writer stream = do
     projected <- writerState writer
     unless (projected == live) $ Left (WriterDoesNotProject (cdNativeSn live))
     installed <- installedDigests writer
@@ -533,7 +550,13 @@ rotationOverWriter live writer stream = do
     let later event =
             headerType (streamHeader event) == "rot"
                 && headerSequence (streamHeader event) > cdNativeSn live
-    event <- maybe (Left (replayed installed events)) Right (find later events)
+        (asked, absent) = case what of
+            FirstLater -> (later, replayed installed events)
+            TheEvent sn digest ->
+                ( \event -> later event && headerSequence (streamHeader event) == sn && blake2b_256 (streamRaw event) == digest
+                , SoughtRotationAbsent sn
+                )
+    event <- maybe (Left absent) Right (find asked events)
     -- every event is identified by the digest of its own signed bytes: an offered event that is one installed is refused as such
     offered <- first (RotationMalformed . ("the offered rotation's own digest does not compute: " <>)) (offeredDigestOf event)
     forM_ (lookup offered installed) $ \sn -> Left (AlreadyInstalled offered sn)
@@ -617,12 +640,31 @@ the predecessor. Only the offered successor needs fresh receipt evidence
 (JointWitnessRotation.rotation_iff_advance).
 -}
 jointRotationOverWriter :: Natural -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
-jointRotationOverWriter bound live writer bytes = do
-    stream <- first ExportUnreadable (streamEvents bytes)
-    result <- rotationOverWriter live writer bytes
-    event <- plannedEvent live stream result
-    (_, receipts) <- jointStep bound live event
-    pure result{rotationOutgoingReceipts = receipts}
+jointRotationOverWriter bound = soughtRotationOverWriter (Just bound) FirstLater
+
+-- | Which rotation of an export is read over a checkpoint.
+data RotationSought
+    = -- | the first of a later native sequence than the checkpoint's: what an advance moves it by
+      FirstLater
+    | -- | the one of this native sequence whose event bytes have this BLAKE2b-256 digest, as a checkpoint records it
+      TheEvent !Integer !ByteString
+    deriving stock (Eq, Show)
+
+{- | The rotation of an export that is asked for, over a live checkpoint and the events that wrote it: the first later
+one, or one named by its native sequence and the digest of its bytes, wherever it stands after the checkpoint. Every
+check is the same for both, and a registry with a fault bound asks the predecessor's receipts of either.
+-}
+soughtRotationOverWriter :: Maybe Natural -> RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
+soughtRotationOverWriter bound what live writer bytes = case bound of
+    Nothing -> found
+    Just faultBound -> do
+        stream <- first ExportUnreadable (streamEvents bytes)
+        result <- found
+        event <- plannedEvent live stream result
+        (_, receipts) <- jointStep faultBound live event
+        pure result{rotationOutgoingReceipts = receipts}
+  where
+    found = rotationFoundBy what live writer bytes
 
 -- | The event of a planned rotation, in the export it was planned from, with everything attached to it there.
 plannedEvent :: KeyStateView -> [StreamEvent] -> RotationExport -> Either RotationRefusal StreamEvent

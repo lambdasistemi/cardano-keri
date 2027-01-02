@@ -17,7 +17,7 @@ service marks as partial is refused rather than read as whole.
 module Cardano.KERI.Deployment.RegistryProviderOpenerSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (BodyWindow (..), Observation (..), RegistryRuntime (..), TimeReached (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (ProviderParts (..), acquireLatest, providerRegistryRuntime)
 import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), SessionReads (..), sessionReads)
@@ -124,6 +124,8 @@ scripted ref =
         , partClock = noted ref "clock" >> pure 1_700_000_009_000
         , partWindow = noted ref "window" >> pure (EndAt (SlotNo 9_999))
         , partBodyLife = noted ref "body-life" >> pure (Just 4_321)
+        , partWindowWithin = \width -> noted ref ("window-within " <> show width) >> pure (Just (BodyWindow (SlotNo 1) (SlotNo 2) 3_000))
+        , partReached = \time -> noted ref ("reached " <> show time) >> pure (ReachedFrom (SlotNo 7))
         }
 
 routingSpec :: Spec
@@ -160,6 +162,12 @@ routingSpec = describe "every field of the runtime" $ do
         end <- rtValidityEnd runtime
         end `shouldBe` EndAt (SlotNo 9_999)
         afterwards ["window"]
+        within <- rtWindowWithin runtime 40_000
+        within `shouldBe` Just (BodyWindow (SlotNo 1) (SlotNo 2) 3_000)
+        afterwards ["window-within 40000"]
+        reached <- rtReached runtime 1_234
+        reached `shouldBe` ReachedFrom (SlotNo 7)
+        afterwards ["reached 1234"]
         life <- rtBodyLife runtime
         life `shouldBe` Just 4_321
         afterwards ["body-life"]

@@ -64,7 +64,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
  )
-import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), deriveDeployment, loadDeployment)
+import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime (..), TimeReached (..), ValidityEnd (..), deriveDeployment, loadDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (renderFailure)
 import Cardano.KERI.Deployment.Registry.Deploy
@@ -316,6 +316,8 @@ chainRuntimeWith parameters faults chainRef =
         , rtObserve = fail "a deployment reads no time"
         , rtNowMs = fail "a deployment reads no time"
         , rtValidityEnd = pure EndNotSet
+        , rtWindowWithin = \_ -> pure Nothing
+        , rtReached = \_ -> pure (NotReached 0)
         , rtBodyLife = pure Nothing
         , rtFunding = singularFundingRules
         , rtProviderOutage = providerOutage

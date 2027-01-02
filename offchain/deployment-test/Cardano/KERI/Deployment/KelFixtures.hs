@@ -22,6 +22,7 @@ module Cardano.KERI.Deployment.KelFixtures (
     rotationBig,
     rotationCurrentOnly,
     rotationSealing,
+    rotationAnchoring,
     alsoReceiptedBy,
     interaction,
     stream,
@@ -198,27 +199,33 @@ inception spec =
      in Made said said (map commitment (icpNext spec)) raw (raw <> attach False raw controllers receipts)
 
 rotation :: Rotation -> Made
-rotation = rotationIn False [] 0
+rotation = rotationIn False [] "[]"
 
 -- | A rotation whose signatures are written in the big codes (@2A@, @2B@), as keripy writes them past index 63.
 rotationBig :: Rotation -> Made
-rotationBig = rotationIn True [] 0
+rotationBig = rotationIn True [] "[]"
 
 {- | A rotation in which the signatures of the seeds given are written as keripy writes a signature of the current list alone:
 the code @B@ in the small form, @2B@ in the big one, with the key's current index and, in the big form, a zero other index.
 The signature is the same; only the code and the lists it counts in differ.
 -}
 rotationCurrentOnly :: Bool -> [Word8] -> Rotation -> Made
-rotationCurrentOnly big currentOnly = rotationIn big currentOnly 0
+rotationCurrentOnly big currentOnly = rotationIn big currentOnly "[]"
 
 {- | A rotation that anchors as many seals as given, each naming an event of the identifier, as a delegator's rotation
 does: the event is longer, and every program that reads it costs more.
 -}
 rotationSealing :: Int -> Rotation -> Made
-rotationSealing = rotationIn False []
+rotationSealing seals spec = rotationIn False [] ("[" <> B8.intercalate "," (replicate seals seal) <> "]") spec
+  where
+    seal = B8.concat ["{\"i\":\"", rotAid spec, "\",\"s\":\"0\",\"d\":\"", rotPrior spec, "\"}"]
 
-rotationIn :: Bool -> [Word8] -> Int -> Rotation -> Made
-rotationIn big currentOnly seals spec =
+-- | A rotation whose anchors are the JSON text given, which need not be a list.
+rotationAnchoring :: ByteString -> Rotation -> Made
+rotationAnchoring = rotationIn False []
+
+rotationIn :: Bool -> [Word8] -> ByteString -> Rotation -> Made
+rotationIn big currentOnly anchors spec =
     let render sizeText digestText _ =
             B8.concat
                 [ "{\"v\":\"KERI10JSON"
@@ -245,9 +252,9 @@ rotationIn big currentOnly seals spec =
                 , list (map (keyText codeB) (rotCuts spec))
                 , ",\"ba\":"
                 , list (map (keyText codeB) (rotAdds spec))
-                , ",\"a\":["
-                , B8.intercalate "," (replicate seals (B8.concat ["{\"i\":\"", rotAid spec, "\",\"s\":\"0\",\"d\":\"", rotPrior spec, "\"}"]))
-                , "]}"
+                , ",\"a\":"
+                , anchors
+                , "}"
                 ]
         (said, raw) = sealed False render
         controllers = [(i, if s `elem` currentOnly then Nothing else elemIndex (commitment s) (rotPriorNext spec), s) | (i, s) <- zip [0 ..] (rotKeys spec), s `elem` rotSigners spec]

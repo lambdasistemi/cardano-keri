@@ -28,6 +28,8 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     phrase,
     zeroSpend,
     renderInstantUtc,
+    renderWait,
+    renderAda,
     orRefuse,
     attemptRow,
     attemptRows,
@@ -45,6 +47,9 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     parseRequestReference,
     renderAddress,
     openSignerFor,
+    openedRegistry,
+    notForMainnet,
+    sayNotForMainnet,
     renderTransition,
     loadPrimaryBlueprint,
     renderRegistryRefusal,
@@ -83,7 +88,7 @@ import Cardano.KERI.Deployment.Registry.Derivation (
     renderDerivationRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord, ReferenceRecordError (..))
-import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner)
+import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner, refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.LedgerRefusal (ledgerFailureNames, namingRefusal, refusedForFailures)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
@@ -121,7 +126,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Char (isHexDigit)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (intercalate, isInfixOf, nub, (\\))
+import Data.List (dropWhileEnd, intercalate, isInfixOf, nub, (\\))
 import Data.Maybe (isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -351,6 +356,13 @@ refusalFields = \case
   where
     ms = T.pack . show
 
+-- | An amount of lovelace as ADA, with as many decimals as it has.
+renderAda :: Integer -> String
+renderAda lovelace = show whole <> (if part == 0 then "" else '.' : decimals)
+  where
+    (whole, part) = lovelace `divMod` 1_000_000
+    decimals = dropWhileEnd (== '0') (drop 1 (show (1_000_000 + part)))
+
 {- | A POSIX instant in milliseconds as a UTC time in ISO 8601, with the milliseconds only when there are some:
 @2027-01-15T10:48:15Z@, @2027-01-15T10:48:15.100Z@.
 -}
@@ -488,6 +500,26 @@ renderTransition (Transition txId kind basis) =
         RefuteEarlierMove -> "refute-earlier-transaction"
         OtherMove constructor -> "checkpoint-move-transaction (spend constructor " <> show constructor <> ")"
         UnclassifiedMove why -> "unclassified-transaction (" <> why <> ")"
+
+-- | What a command that spends says first.
+notForMainnet :: String
+notForMainnet = "ckeri: not for mainnet"
+
+sayNotForMainnet :: IO ()
+sayNotForMainnet = hPutStrLn stderr notForMainnet
+
+{- | The signer, the blueprint and the registry of a command that spends a checkpoint, read in this order before
+anything of the chain is asked. It runs inside the command's 'preflight'. The first argument says that the software is
+not for the main network, before anything is opened; what it throws stops the command.
+-}
+openedRegistry :: IO () -> Tracer IO Trace -> RegistryResolver -> String -> FilePath -> ProviderSettings -> Signer -> Asset -> IO (OpenedSigner, Blueprint, ReleaseIdentity, ReferenceRecord)
+openedRegistry announce tracer resolver verb blueprintPath provider signer registry = do
+    refuseTakenBundleOf signer
+    announce
+    opened <- openSignerFor verb provider signer
+    blueprint <- loadPrimaryBlueprint blueprintPath >>= orRefuse
+    (identity, record) <- resolveRegistryFor tracer resolver verb blueprintPath provider blueprint registry >>= orRefuse
+    pure (opened, blueprint, identity, record)
 
 {- | The blueprint a command was told to build for, read before anything else is asked: a file that cannot be read or is not a blueprint is refused by name,
 before the chain is read, with nothing built, signed or sent.

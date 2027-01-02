@@ -14,7 +14,7 @@ core ends it, with the typed failure of a window that closed ('WaitFailure' of t
 time). The body is a real one, built by the command; what closes it is its own upper slot against the tip the spec moves.
 What is observed is what the command handed over, what the chain took, what the command printed, and how it ended.
 -}
-module Cardano.KERI.Deployment.RegistryRebuildSpec (spec) where
+module Cardano.KERI.Deployment.RegistryRebuildSpec (spec, closedWindow) where
 
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), WriteStopped (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)

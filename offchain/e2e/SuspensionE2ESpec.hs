@@ -10,6 +10,7 @@ module SuspensionE2ESpec (spec) where
 
 import Test.Hspec
 
+import E2E.Registry.ClaimCommand (claimSettledByAnotherJourney, claimantSettlesAndSignsOutsideJourney, claimantSpendsSettlementJourney)
 import E2E.Registry.Suspension (
     anyRotationRefutesJourney,
     claimRefutedJourney,
@@ -49,6 +50,15 @@ spec = do
             it
                 "lifts a suspension with ckeri registry lift as a bundle that ckeri wallet signs and submits"
                 liftSignedOutsideJourney
+            it
+                "opens a claim with ckeri registry claim and settles it with ckeri registry settle from another wallet, which is refused while the window is open"
+                claimSettledByAnotherJourney
+            it
+                "claims from a vault and as a signed bundle, and the claimant settles its own claim each way, under the rules of the registry"
+                claimantSettlesAndSignsOutsideJourney
+            it
+                "claims again from what a settlement paid a wallet that could not have claimed without it"
+                claimantSpendsSettlementJourney
     describe "#734 the suspension of a checkpoint on a bonded claim, on a registry of release 0.15.0" $
         aroundAll (releasedSuspensionDevnet 3_600) $ do
             it

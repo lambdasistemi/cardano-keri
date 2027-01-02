@@ -120,6 +120,9 @@ spec = describe "the registry lift command" $ do
             receiptField "premium-paid-to" (ranOut ran) `shouldBe` Just (renderAddress walletAddress)
         it "says an evaluation's refusal in the provider's words, with no mark, and sends nothing" $
             prepare Suspended claimedFirst >>= refusedByTheEvaluation liftCommand "lift"
+        it "names no loss and does not say where it is when another lift spends the checkpoint first" $ do
+            prepared <- prepare Suspended claimedFirst
+            lostTheRace liftCommand (NoRecordDatum (preparedNamed prepared)) prepared
         it "words a deployment's refusal and a stopped transaction as the advance does" $ do
             prepared <- prepare Suspended claimedFirst
             let spent = fst (preparedSpent prepared)

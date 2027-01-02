@@ -1616,11 +1616,13 @@
               suspension = {
                 # The suspension of a checkpoint on a bonded claim, on registries deployed with a claim window of forty seconds: refutation, settlement, top-up and lift,
                 # and on one deployed from release 0.15.0, which keeps the earlier rule of refutation.
+                # The rule files are what the rules package of the commands is written from.
                 matches =
                   [ "#734 the suspension of a checkpoint on a bonded claim" ];
                 genesis = "${checkpointGenesis}/genesis";
                 protocol11 = wideWindowGenesis;
                 environment = ''
+                  export KERI_SIGNER_RULES="${../rules}"
                   export KERI_RELEASED_BLUEPRINT="${releasedBlueprint}"
                 '';
               };

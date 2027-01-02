@@ -49,7 +49,12 @@ module Cardano.KERI.Deployment.RegistryAdvanceClaimSpec (
     liftCommand,
     movedBy,
     refusedUnbuilt,
+    refusedUnbuiltBy,
     refusedByTheEvaluation,
+    movedTo,
+    beforeSending,
+    saysItMayHaveMoved,
+    lostTheRace,
     signerAsked,
     termsOf,
 ) where
@@ -134,6 +139,7 @@ import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), LedgerProvider (..), ReadFailure (..))
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
 import System.Directory (createDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
@@ -395,6 +401,45 @@ stoppedUnderClaim prepared run log' said = do
     filter ("live" `isInfixOf`) (lines (own (ranSaid ran))) `shouldBe` []
   where
     own = T.unpack . T.replace "no live output holds the token" "" . T.pack
+
+-- | The checkpoint spent by somebody else's transaction, which leaves it with this datum.
+movedTo :: RecordedDatum -> Prepared -> IO ()
+movedTo datum prepared = do
+    let world = preparedWorld prepared
+        (ref@(TxIn txId _), _) = preparedSpent prepared
+    chain <- readIORef (worldChain world)
+    out <- maybe (fail "no checkpoint") pure (Map.lookup ref (chainOutputs chain))
+    modifyIORef' (worldChain world) $ \held ->
+        held{chainOutputs = Map.insert (TxIn txId (TxIx 99)) (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData datum)) (Map.delete ref (chainOutputs held))}
+
+-- | The run in which this happens once the transaction is built and evaluated, before it is sent.
+beforeSending :: IO () -> Run -> Run
+beforeSending happens run =
+    run
+        { runOver = \runtime ->
+            let under = runOver run runtime
+                transactions = rtTransactions under
+             in under{rtTransactions = transactions{trSign = \tx -> happens >> trSign transactions tx}}
+        }
+
+{- | What is said once the evaluation refused a built transaction: nothing was submitted, the checkpoint is not said
+to be where it was, somebody else may have moved it, and the status shows it.
+-}
+saysItMayHaveMoved :: Ran -> Expectation
+saysItMayHaveMoved ran = do
+    ranSaid ran `shouldNotContain` "where it was"
+    mapM_
+        (ranSaid ran `shouldContain`)
+        ["nothing was submitted; nothing was spent", "somebody else may have moved the checkpoint first", "ckeri status"]
+
+-- | The command, its checkpoint spent by somebody else between the read and the send, which leaves this datum.
+lostTheRace :: Command -> RecordedDatum -> Prepared -> IO ()
+lostTheRace command datum prepared = do
+    sentBefore <- submissionsMade (preparedWorld prepared)
+    ran <- ranWith command (beforeSending (movedTo datum prepared) plainly) prepared [first']
+    ranCode ran `shouldNotBe` ExitSuccess
+    submissionsMade (preparedWorld prepared) `shouldReturn` sentBefore
+    saysItMayHaveMoved ran
 
 walletPayer :: World -> IO Payer
 walletPayer world = do
@@ -665,7 +710,7 @@ advancedTo prepared log' = do
 stake is split as a refutation splits it.
 -}
 refutedByTheAdvance :: String -> Claimed -> [Made] -> Integer -> IO ()
-refutedByTheAdvance contracts claim log' movedTo = do
+refutedByTheAdvance contracts claim log' reached = do
     prepared <- prepareFrom contracts claimant UnderClaim claim
     (_, moved) <- movedBy advanceCommand prepared log'
     rotated <- advancedTo prepared log'
@@ -674,7 +719,7 @@ refutedByTheAdvance contracts claim log' movedTo = do
         stake = claimStake (termsClaim terms)
         treasury = claimRefutedTreasuryAmount (termsClaim terms)
     pool `shouldSatisfy` (>= premium)
-    lvSn rotated `shouldBe` movedTo
+    lvSn rotated `shouldBe` reached
     moved
         `shouldBe` Moved
             { movedPayee = (walletAddress, premium + stake - treasury)
@@ -766,15 +811,33 @@ spec = describe "the registry advance command over a claimed and a suspended che
         it "when the interval from the tip is too short" $
             heldUnderClaim (const plainly{runOver = \runtime -> runtime{rtValidityEnd = pure NoUsableWindow}}) [first'] $ \ref ->
                 ["no-validity-window: the interval from the tip is too short to build an advance of the claimed checkpoint " <> ref]
-        it "when the evaluation refuses the transaction" $
-            heldUnderClaim (\prepared -> plainly{runOver = evaluationRefusing prepared}) [first'] $
-                const ["ckeri: registry advance of the claimed checkpoint stopped, "]
+        it "when the evaluation refuses the transaction, after which it does not say where the output is" $ do
+            prepared <- prepare UnderClaim claimedFirst
+            ran <- ranWith advanceCommand plainly{runOver = evaluationRefusing prepared} prepared [first']
+            ranCode ran `shouldNotBe` ExitSuccess
+            ranSaid ran `shouldContain` "ckeri: registry advance of the claimed checkpoint stopped, "
+            saysItMayHaveMoved ran
+            filter ("live" `isInfixOf`) (lines (ranSaid ran)) `shouldBe` []
         it "and a live checkpoint is called live in the words it was" $ do
+            prepared <- prepare Unclaimed claimedFirst
+            ran <- ranWith advanceCommand plainly{runOver = \runtime -> runtime{rtValidityEnd = pure NoUsableWindow}} prepared [first']
+            ranCode ran `shouldNotBe` ExitSuccess
+            mapM_ (ranSaid ran `shouldContain`) ["ckeri: registry advance refused by the command, ", "the live checkpoint output is where it was"]
+            filter ("claimed" `isInfixOf`) (lines (ranSaid ran)) `shouldBe` []
+        it "and of a live checkpoint it does not say where it is once the evaluation refused the advance" $ do
             prepared <- prepare Unclaimed claimedFirst
             ran <- ranWith advanceCommand plainly{runOver = evaluationRefusing prepared} prepared [first']
             ranCode ran `shouldNotBe` ExitSuccess
-            mapM_ (ranSaid ran `shouldContain`) ["ckeri: registry advance stopped, ", "the live checkpoint output is where it was"]
+            ranSaid ran `shouldContain` "ckeri: registry advance stopped, "
+            saysItMayHaveMoved ran
             filter ("claimed" `isInfixOf`) (lines (ranSaid ran)) `shouldBe` []
+    describe "a checkpoint somebody else spends before the advance is sent" $ do
+        it "names no loss and does not say where it is, after another advance" $ do
+            prepared <- prepare Unclaimed claimedFirst
+            lostTheRace advanceCommand (NoRecordDatum (preparedNamed prepared)) prepared
+        it "says the same of a claimed checkpoint that another refutation spends first" $ do
+            prepared <- prepare UnderClaim claimedFirst
+            lostTheRace advanceCommand (NoRecordDatum (preparedNamed prepared)) prepared
     describe "what the scripts say of the advances the command does not build, or builds another way" $ do
         -- (the case, how the checkpoint is found, the export, what refuses: the spend, the fact policy, the change policy)
         let cases lower another =

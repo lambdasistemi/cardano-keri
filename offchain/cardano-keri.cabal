@@ -240,6 +240,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Advance
     Cardano.KERI.Deployment.Registry.Attestation
     Cardano.KERI.Deployment.Registry.Chain
+    Cardano.KERI.Deployment.Registry.Claim
     Cardano.KERI.Deployment.Registry.ClaimRule
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
@@ -250,6 +251,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Rehearsal
     Cardano.KERI.Deployment.Registry.Request
     Cardano.KERI.Deployment.Registry.Return
+    Cardano.KERI.Deployment.Registry.Settle
     Cardano.KERI.Deployment.Registry.Transaction.Attestation
     Cardano.KERI.Deployment.Registry.Transaction.Balance
     Cardano.KERI.Deployment.Registry.Transaction.Certificate
@@ -436,6 +438,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Addresses
     Cardano.KERI.Deployment.Registry.Command.Advance
     Cardano.KERI.Deployment.Registry.Command.Attestation
+    Cardano.KERI.Deployment.Registry.Command.Claim
     Cardano.KERI.Deployment.Registry.Command.Common
     Cardano.KERI.Deployment.Registry.Command.Deploy
     Cardano.KERI.Deployment.Registry.Command.Fold
@@ -448,6 +451,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Command.Rotation
     Cardano.KERI.Deployment.Registry.Command.RulesPackage
+    Cardano.KERI.Deployment.Registry.Command.Settle
     Cardano.KERI.Deployment.Registry.Command.Use
     Cardano.KERI.Deployment.Registry.LedgerRefusal
     Cardano.KERI.Deployment.Registry.Provider
@@ -552,10 +556,12 @@ test-suite deployment-tests
   hs-source-dirs:   deployment-test test
   main-is:          Main.hs
   other-modules:
+    Cardano.KERI.AID.ConsumerVectorsSpec
     Cardano.KERI.AID.Freshness.MintVectors
     Cardano.KERI.AID.Freshness.MintVectorsSpec
     Cardano.KERI.AID.Freshness.Vectors
     Cardano.KERI.AID.Freshness.VectorsSpec
+    Cardano.KERI.AID.SuspensionDatumVectors
     Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec
     Cardano.KERI.Deployment.AdvanceVectors
     Cardano.KERI.Deployment.AttestationBoundarySpec
@@ -593,7 +599,9 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
     Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryChunkCertificateSpec
+    Cardano.KERI.Deployment.RegistryClaimCommandSpec
     Cardano.KERI.Deployment.RegistryClaimRuleSpec
+    Cardano.KERI.Deployment.RegistryClaimSpec
     Cardano.KERI.Deployment.RegistryClaimValueTraceSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
@@ -637,6 +645,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryReturnSpec
     Cardano.KERI.Deployment.RegistryScriptsSpec
     Cardano.KERI.Deployment.RegistrySessionReadsSpec
+    Cardano.KERI.Deployment.RegistrySettleCommandSpec
+    Cardano.KERI.Deployment.RegistrySettleSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
     Cardano.KERI.Deployment.RegistryShownAddressSpec
     Cardano.KERI.Deployment.RegistrySingularFold
@@ -1134,6 +1144,7 @@ test-suite e2e-tests
     E2E.Checkpoint.ReferenceInputMargins
     E2E.Checkpoint.Scenarios
     E2E.Checkpoint.TopUp
+    E2E.Registry.ClaimCommand
     E2E.Registry.Denominators
     E2E.Registry.IdentifierStatus
     E2E.Registry.InstalledBookFold

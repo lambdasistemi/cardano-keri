@@ -19,6 +19,8 @@ module Cardano.KERI.Deployment.KEL (
     jointRotationOverWriter,
     RotationSought (..),
     soughtRotationOverWriter,
+    ReceiptsFound (..),
+    claimedRotationOverWriter,
     replayJointWriter,
     replayJointExport,
     witnessedInception,
@@ -73,6 +75,7 @@ import Cardano.KERI.Deployment.KEL.Threshold (
     thresholdFromSpelling,
     thresholdOfField,
  )
+import Control.Applicative ((<|>))
 import Control.Monad (foldM, forM, forM_, guard, unless, when)
 import Data.Aeson (
     FromJSON (..),
@@ -80,7 +83,7 @@ import Data.Aeson (
     withObject,
     (.:),
  )
-import Data.Bifunctor (first)
+import Data.Bifunctor (first, second)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
@@ -89,6 +92,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (elemIndex, find, nub)
 import Data.Maybe (catMaybes, mapMaybe)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import KERI.CESR (
     qb64Aid,
@@ -537,8 +541,10 @@ and the rotation's current threshold over its own keys.
 rotationOverWriter :: KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
 rotationOverWriter = soughtRotationOverWriter Nothing FirstLater
 
--- | 'rotationOverWriter' for the rotation asked for, the writer and the export judged the same way.
-rotationFoundBy :: RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
+{- | 'rotationOverWriter' for the rotation asked for, the writer and the export judged the same way, with what its own
+witnesses' receipts fall short of given beside it instead of refused.
+-}
+rotationFoundBy :: RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal (RotationExport, Maybe RotationRefusal)
 rotationFoundBy what live writer stream = do
     projected <- writerState writer
     unless (projected == live) $ Left (WriterDoesNotProject (cdNativeSn live))
@@ -560,15 +566,17 @@ rotationFoundBy what live writer stream = do
     -- every event is identified by the digest of its own signed bytes: an offered event that is one installed is refused as such
     offered <- first (RotationMalformed . ("the offered rotation's own digest does not compute: " <>)) (offeredDigestOf event)
     forM_ (lookup offered installed) $ \sn -> Left (AlreadyInstalled offered sn)
-    (next, evidence) <- rotationStepState live event
+    (next, evidence, short) <- judgedStep live event
     pure
-        RotationExport
+        ( RotationExport
             { rotationAid = headerAid (streamHeader event)
             , rotationDatum = next
             , rotationEvidence = evidence
             , rotationOutgoingReceipts = []
             , rotationEventSignatures = streamSignatures event
             }
+        , short
+        )
   where
     -- no rotation later than the checkpoint: the export may end at an event the chain already carries
     -- the terminal rotation the export offers: if the chain already carries it, it is named, whichever installed event it is
@@ -655,16 +663,40 @@ one, or one named by its native sequence and the digest of its bytes, wherever i
 check is the same for both, and a registry with a fault bound asks the predecessor's receipts of either.
 -}
 soughtRotationOverWriter :: Maybe Natural -> RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal RotationExport
-soughtRotationOverWriter bound what live writer bytes = case bound of
+soughtRotationOverWriter bound what live writer bytes = do
+    (result, short) <- judgedRotation bound what live writer bytes
+    maybe (Right result) Left short
+
+{- | The rotation asked for with every check made, and the first shortfall of receipts, if any: of its own witnesses,
+then, on a registry with a fault bound, of the predecessor's. The rotation carries the predecessor's receipts found.
+-}
+judgedRotation :: Maybe Natural -> RotationSought -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal (RotationExport, Maybe RotationRefusal)
+judgedRotation bound what live writer bytes = case bound of
     Nothing -> found
     Just faultBound -> do
         stream <- first ExportUnreadable (streamEvents bytes)
-        result <- found
+        (result, short) <- found
         event <- plannedEvent live stream result
-        (_, receipts) <- jointStep faultBound live event
-        pure result{rotationOutgoingReceipts = receipts}
+        let (receipts, fewer) = outgoingReceipts faultBound live (rotationDatum result) event
+        pure (result{rotationOutgoingReceipts = receipts}, short <|> fewer)
   where
     found = rotationFoundBy what live writer bytes
+
+-- | Whether a rotation carries the receipts an advance would ask of it.
+data ReceiptsFound
+    = ReceiptsSuffice
+    | -- | the text of the refusal an advance would give of them
+      ReceiptsMissing !Text
+    deriving stock (Eq, Show)
+
+{- | The first rotation later than the checkpoint, with every check of an advance but those of the witnesses'
+receipts, whose result it says beside the rotation.
+-}
+claimedRotationOverWriter ::
+    Maybe Natural -> KeyStateView -> [ByteString] -> ByteString -> Either RotationRefusal (RotationExport, ReceiptsFound)
+claimedRotationOverWriter bound live writer bytes =
+    second (maybe ReceiptsSuffice (ReceiptsMissing . T.pack . renderRotationRefusal))
+        <$> judgedRotation bound FirstLater live writer bytes
 
 -- | The event of a planned rotation, in the export it was planned from, with everything attached to it there.
 plannedEvent :: KeyStateView -> [StreamEvent] -> RotationExport -> Either RotationRefusal StreamEvent
@@ -679,17 +711,25 @@ minimumOutgoing bound roster = (toInteger (length roster) + toInteger bound) `di
 jointStep :: Natural -> KeyStateView -> StreamEvent -> Either RotationRefusal (KeyStateView, [(Int, ByteString)])
 jointStep bound old event = do
     (next, _) <- rotationStepState old event
-    let roster = cdWitnesses old
-        retained = [(key, signature) | (i, signature) <- streamReceipts event, Just key <- [atMay (cdWitnesses next) i]]
-        verified (key, sig) = do
-            i <- elemIndex key roster
-            guard (verifyEd25519 key (streamRaw event) sig)
-            pure (i, sig)
-        outgoing = IntMap.fromList (mapMaybe verified (retained <> streamReceiptCouples event))
-        asked = minimumOutgoing bound roster
-    unless (distinct roster && toInteger (IntMap.size outgoing) >= asked) $
-        Left (JointWitnessRefused ("rotation " <> show (cdNativeSn next) <> " requires " <> show asked <> " distinct predecessor receipts; verified " <> show (IntMap.size outgoing)))
-    pure (next, IntMap.toAscList outgoing)
+    let (receipts, fewer) = outgoingReceipts bound old next event
+    maybe (Right (next, receipts)) Left fewer
+
+{- | The receipts of the predecessor's witnesses a rotation carries, and the refusal when they are fewer than a
+registry with this fault bound asks for.
+-}
+outgoingReceipts :: Natural -> KeyStateView -> KeyStateView -> StreamEvent -> ([(Int, ByteString)], Maybe RotationRefusal)
+outgoingReceipts bound old next event = (IntMap.toAscList outgoing, if enough then Nothing else Just refusal)
+  where
+    roster = cdWitnesses old
+    retained = [(key, signature) | (i, signature) <- streamReceipts event, Just key <- [atMay (cdWitnesses next) i]]
+    verified (key, sig) = do
+        i <- elemIndex key roster
+        guard (verifyEd25519 key (streamRaw event) sig)
+        pure (i, sig)
+    outgoing = IntMap.fromList (mapMaybe verified (retained <> streamReceiptCouples event))
+    asked = minimumOutgoing bound roster
+    enough = distinct roster && toInteger (IntMap.size outgoing) >= asked
+    refusal = JointWitnessRefused ("rotation " <> show (cdNativeSn next) <> " requires " <> show asked <> " distinct predecessor receipts; verified " <> show (IntMap.size outgoing))
 
 -- | The key state a rotation makes of the state before it: its fields, the witnesses it cuts and adds, one more epoch.
 rotationState :: KeyStateView -> ByteString -> Either RotationRefusal (KeyStateView, RotationEvent)
@@ -729,6 +769,14 @@ rotationState old raw = do
 -- | The key state a signed rotation makes of the state before it, and its evidence, when the model admits it.
 rotationStepState :: KeyStateView -> StreamEvent -> Either RotationRefusal (KeyStateView, AdvanceEvidence)
 rotationStepState old event = do
+    (datum, evidence, short) <- judgedStep old event
+    maybe (Right (datum, evidence)) Left short
+
+{- | 'rotationStepState' with every check made, and the shortfall of the rotation's own witness receipts given beside
+the result instead of refused.
+-}
+judgedStep :: KeyStateView -> StreamEvent -> Either RotationRefusal (KeyStateView, AdvanceEvidence, Maybe RotationRefusal)
+judgedStep old event = do
     let raw = streamRaw event
     (datum, rotation) <- rotationState old raw
     cuts <- first RotationMalformed (traverse (decodePublicKey "br") (rotationWitnessCuts rotation))
@@ -738,9 +786,9 @@ rotationStepState old event = do
     signingQuorums old datum event (streamControllerSignatures event)
     unless (null incoming || toad > 0) $ Left (RotationMalformed "a rotation with witnesses names a receipt threshold of zero")
     unless (fromIntegral (length incoming) >= toad) $ Left (RotationMalformed "the receipt threshold exceeds the witnesses")
-    unless (receiptQuorum datum raw (streamReceipts event)) $ Left ReceiptQuorumUnsatisfied
     unless (toad > 0 || null (streamReceipts event)) $ Left (RotationMalformed "a witnessless rotation carries receipts")
-    pure (datum, AdvanceEvidence raw cuts adds [] (streamReceipts event))
+    let short = if receiptQuorum datum raw (streamReceipts event) then Nothing else Just ReceiptQuorumUnsatisfied
+    pure (datum, AdvanceEvidence raw cuts adds [] (streamReceipts event), short)
 
 {- | Whether signatures of a rotation's event satisfy both rules it is held to: the next-key threshold the state before
 it committed to, then the rotation's own threshold over its keys. The signatures counted are those given, which may be

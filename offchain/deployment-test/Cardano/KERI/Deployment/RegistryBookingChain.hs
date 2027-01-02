@@ -93,7 +93,7 @@ import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor)
-import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..), ValidityEnd (..), feeOf, txInOfReference, whileConnected)
+import Cardano.KERI.Deployment.Registry.Chain (BodyWindow (..), Observation (..), RegistryRuntime (..), TimeReached (..), ValidityEnd (..), feeOf, txInOfReference, whileConnected)
 import Cardano.KERI.Deployment.Registry.Deploy (DeployRequest (..), Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (RegisterRequest (..))
@@ -328,6 +328,19 @@ runtimeOfUnder faults world readRef =
                     }
         , rtNowMs = clockNow world
         , rtValidityEnd = pure EndNotSet
+        , -- stand-ins for the reads of time over this chain's own slots, which have no horizon
+          rtWindowWithin = \width -> do
+            tip <- readIORef (worldTip world)
+            let end = tip + min 3_600_000 width `div` worldSlotMs world
+            pure $
+                if end < tip + 2
+                    then Nothing
+                    else Just (BodyWindow (SlotNo (fromInteger tip)) (SlotNo (fromInteger end)) (slotStart (worldSlotMs world) end))
+        , rtReached = \time -> do
+            tip <- readIORef (worldTip world)
+            let tipTime = slotStart (worldSlotMs world) tip
+                first = (time - slotStart (worldSlotMs world) 0 + worldSlotMs world - 1) `div` worldSlotMs world
+            pure $ if time > tipTime then NotReached tipTime else ReachedFrom (SlotNo (fromInteger (max 0 first)))
         , rtBodyLife = pure Nothing
         , rtFunding = singularFundingRules
         , rtProviderOutage = providerOutage

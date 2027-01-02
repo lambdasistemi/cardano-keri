@@ -30,6 +30,9 @@ module Cardano.KERI.Deployment.Registry.Advance (
     RotationPlan,
     RotationSpent (..),
     SpendFailure (..),
+    holdsActive,
+    onlyAsked,
+    explainRotationBudget,
     renderAdvanceRefusal,
     renderMoveRefusal,
     renderWriterMissing,
@@ -457,7 +460,7 @@ spending attemptRef found refusing plan rt report request = runExceptT $ do
                     EndNotSet -> pure Nothing
                     EndAt slot -> pure (Just slot)
                     NoUsableWindow -> refuse (NoValidityWindow (fst spent))
-            withExceptT (SpendTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
+            withExceptT (SpendTransaction . explainRotationBudget rotation) . ExceptT $
                 transactBudgeted rt' (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->
                     spendBy end params deployment references payer move Keep budgets
     let txId = transactionId advanced
@@ -473,10 +476,6 @@ spending attemptRef found refusing plan rt report request = runExceptT $ do
             , rotationSpentTerms = deploymentTerms deployment
             }
   where
-    -- the digits of the longest denominator of the rotation's thresholds, and the bytes of the longest threshold text as signed
-    denominatorDigitsOf rotation =
-        max (largestDenominatorDigits (cdCurThreshold (rotationDatum rotation))) (largestDenominatorDigits (cdNextThreshold (rotationDatum rotation)))
-    signedThresholdBytes rotation = longestThresholdText (aeEventBytes (rotationEvidence rotation))
     reading action = withExceptT (SpendTransaction . nodeFailure rt) (ExceptT (tryNode action))
     recordAttempt next attempt = writeIORef attemptRef (Just attempt) >> next attempt
     followed reporting attempt = case attempt of
@@ -488,6 +487,16 @@ spending attemptRef found refusing plan rt report request = runExceptT $ do
         pure (Refuted (scSn claim) (scStake claim) donated share claimant)
     lovelaceOf out = let Coin lovelace = out ^. coinTxOutL in lovelace
     sequenceOf (_, out) = maybe 0 cdNativeSn (inlineDatumOf out >>= recordedDatumFromData >>= datumKeyState . V2 . recordedLive)
+
+{- | A failure to submit a move by a rotation, saying, when the transaction is over its memory and the rotation's
+thresholds have longer denominators than the registry is stated for, the digits and the bytes of the threshold as signed.
+-}
+explainRotationBudget :: RotationExport -> SubmitError -> SubmitError
+explainRotationBudget rotation = explainBudget rotationDenominatorLimit digits signedBytes
+  where
+    next = rotationDatum rotation
+    digits = max (largestDenominatorDigits (cdCurThreshold next)) (largestDenominatorDigits (cdNextThreshold next))
+    signedBytes = longestThresholdText (aeEventBytes (rotationEvidence rotation))
 
 -- | Whether an output holds the active token of a key in the registry.
 holdsActive :: RegistryDeployment -> ByteString -> TxOut ConwayEra -> Bool

@@ -28,12 +28,15 @@ import Cardano.KERI.Deployment.Registry.Advance (
     renderAdvanceRefusal,
     renderMoveRefusal,
  )
+import Cardano.KERI.Deployment.Registry.Chain (SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
     productionResolver,
     productionWriter,
+    renderAda,
     renderAddress,
+    sayNotForMainnet,
  )
 import Cardano.KERI.Deployment.Registry.Command.Rotation (
     RegistryAdvanceSettings (..),
@@ -47,7 +50,6 @@ import Cardano.KERI.Deployment.Registry.Command.Rotation (
  )
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, refusedWithPlanned, say, textFields)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (dropWhileEnd)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Singular.CLI.Receipt (OutcomeClass)
@@ -78,7 +80,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
             case outcome of
                 Right advanced -> pure (fields <> textFields (foldMap (refutedFields (advancedReleased advanced)) claimed))
                 Left failure -> refusedWithPlanned (advanceStopClass failure) [] (unlines (renderAdvanceFailure failure)) fields
-    runByRotation resolver writer "advance" settings tracer move
+    runByRotation resolver writer "advance" sayNotForMainnet settings tracer move
 
 {- | The claim an advance is about to refute, said before anything is signed. Anyone may claim the owner's own rotation
 before it is advanced, so a claim alone says nothing of a key; a claim of a rotation that is not the owner's does.
@@ -92,12 +94,9 @@ claimNotices Refuted{..} =
     , "ckeri: if you control this identifier and the rotation that claim names is not one of yours, somebody else signed it with a key of yours: after this advance, rotate again in KERI soon, and advance again"
     ]
 
--- | An amount of lovelace in ADA, with as many decimals as it has.
+-- | An amount of lovelace in ADA, with its unit.
 ada :: Integer -> String
-ada lovelace = show whole <> (if part == 0 then "" else '.' : decimals) <> " ADA"
-  where
-    (whole, part) = lovelace `divMod` 1_000_000
-    decimals = dropWhileEnd (== '0') (drop 1 (show (1_000_000 + part)))
+ada lovelace = renderAda lovelace <> " ADA"
 
 {- | What the receipt of an advance over a claim adds, given what the checkpoint released: everything paid. The part of
 the stake and the premium go to the wallet that sends, and the premium is 0 when the pool cannot pay it.
@@ -124,13 +123,15 @@ advanceStopClass = \case
 renderAdvanceFailure :: AdvanceFailure -> [String]
 renderAdvanceFailure = \case
     AdvanceRefused refusal -> renderRefused "advance" "" (leftAfter refusal) (renderAdvanceRefusal refusal) (Just refusal)
-    AdvanceTransaction failure -> renderTransactionStop "advance" "" live failure
+    AdvanceTransaction failure -> renderTransactionStop "advance" "" failure
     AdvanceOverClaim (Left refusal) ->
         renderRefused "advance" (unnamed refusal) left (renderMoveRefusal claimedCheckpoint "an advance" refusal) (Just refusal)
     AdvanceOverClaim (Right failure) ->
-        let said = renderTransactionStop "advance" overClaim left failure
-         in -- where nothing reached the node the output is where it was, whatever stopped the transaction
-            said <> [left | knownNothingSpent failure, left `notElem` said]
+        renderTransactionStop "advance" overClaim failure <> case failure of
+            -- refused by the evaluation: somebody else may already have moved the checkpoint
+            EvaluationFailed _ -> []
+            -- for any other stop before the node, the output is where it was
+            _ -> [left | knownNothingSpent failure]
   where
     -- a suspended or a claimed checkpoint is not a live one
     leftAfter = \case

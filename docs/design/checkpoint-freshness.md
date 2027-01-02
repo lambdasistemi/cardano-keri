@@ -9,9 +9,10 @@
     [the commands](#the-commands-and-the-deployment) that publish the policy and mint, read and
     burn an attestation. A run on preprod on 14 December 2026 is recorded:
     [the record](../architecture/attestation-preprod-record.md). The claim, its refutation, its
-    settlement and the lift run on a local test chain. No command is made for them, but
+    settlement and the lift run on a local test chain. Release 0.15.0 has no command made for them, but its
     `ckeri registry advance` refutes a claim or lifts a suspension without saying so: see
-    [What the release does](../what-it-does.md#suspend-a-checkpoint). This project has deployed no consumer. A
+    [What the release does](../what-it-does.md#suspend-a-checkpoint). A later release has a command for
+    each of them: [suspend a checkpoint](../user/suspend.md) *(from the next release)*. This project has deployed no consumer. A
     simulator of the claim rule will follow: [#753](https://github.com/lambdasistemi/cardano-keri/issues/753).
     The model is stated and proved in Lean, in the repository's freshness library, with its own ledger of mutations.
     Evidence and measurements: [#725](https://github.com/lambdasistemi/cardano-keri/issues/725).

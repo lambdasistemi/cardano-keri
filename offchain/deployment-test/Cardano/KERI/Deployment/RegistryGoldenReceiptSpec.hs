@@ -22,9 +22,10 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceEvent (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), advanceEventFields, runRegistryAdvanceWith)
+import Cardano.KERI.Deployment.Registry.Command.Claim (RegistryClaimSettings (..), runRegistryClaimAsking)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..), runRegistryDeployWith)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), registerEventFields, runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (Asking (..), RegistryRegisterSettings (..), registerEventFields, runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), returnEventFields, runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..))
 import Cardano.KERI.Deployment.Registry.Return (ReturnEvent (..))
@@ -32,8 +33,11 @@ import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), textFields)
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec qualified as Claim
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, liveProvider, openerOver, runCaptured, withSetup, writerReading)
+import Cardano.KERI.Deployment.RegistryClaimCommandSpec qualified as ClaimCommand
+import Cardano.KERI.Deployment.RegistryClaimSpec (claimable, evaluatorTime)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
+import Cardano.KERI.Deployment.RegistrySettleCommandSpec qualified as SettleCommand
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
 import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, quoted, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider, withheldSentence)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
@@ -64,6 +68,7 @@ import System.Directory (listDirectory, withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
+import System.IO (hPutStrLn, stderr)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -307,6 +312,26 @@ spec = describe "the receipt and the exit status of each registry command, succe
             receipted Claim.liftCommand Claim.Suspended [Claim.first', Claim.second'] "lift-success"
         it "lift over a live checkpoint: the receipt of a client refusal, exit 10" $
             receipted Claim.liftCommand Claim.Unclaimed [Claim.first'] "lift-refused"
+    describe "claim" $ do
+        let claimedReceipt state name = do
+                prepared <- Claim.prepare state Claim.claimedFirst
+                let command resolver writer settings =
+                        runRegistryClaimAsking (Asking (pure False) (const (pure Nothing)) 0) (hPutStrLn stderr) resolver writer (RegistryClaimSettings settings True)
+                    timed = Claim.plainly{Claim.runOver = evaluatorTime (Claim.preparedWorld prepared)}
+                ran <- Claim.ranWith command timed prepared [claimable []]
+                golden name (actualOf [] (Claim.ranCode ran, Claim.ranOut ran))
+        it "claim: its receipt and exit 0" $ claimedReceipt Claim.Unclaimed "claim-success"
+        it "claim over a claimed checkpoint: the receipt of a client refusal, exit 10" $ claimedReceipt Claim.UnderClaim "claim-refused"
+    describe "settle" $ do
+        let settledReceipt :: (Claim.Prepared -> IO ()) -> String -> IO ()
+            settledReceipt reached name = do
+                prepared <- Claim.prepare Claim.UnderClaim Claim.claimedFirst
+                reached prepared
+                ran <- Claim.ranWith SettleCommand.settleCommand (ClaimCommand.timed prepared) prepared []
+                golden name (actualOf [] (Claim.ranCode ran, Claim.ranOut ran))
+            early prepared = SettleCommand.settleFromOf prepared >>= \from -> SettleCommand.atTime (from - 90_000) prepared
+        it "settle: its receipt and exit 0" $ settledReceipt SettleCommand.due "settle-success"
+        it "settle before the time: the receipt of a client refusal, exit 10" $ settledReceipt early "settle-refused"
     describe "a provider that cannot be reached inside the write is node-unavailable, exit 12, with a receipt" $ do
         let down = BackendReadFailure "connection refused"
             unreachable runtime = runtime{rtUtxosAt = \_ -> throwIO down, rtOutputs = \_ -> throwIO down, rtObserve = throwIO down}

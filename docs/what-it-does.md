@@ -25,6 +25,9 @@ flowchart TD
 | `ckeri registry fold` | any folder, with its own wallet | Finds the booked requests on the chain and folds the largest batch that fits. A request for an identifier the registry already holds is refused. |
 | `ckeri registry return` | anyone, after the request's deadline | Returns a request that was never folded to its refund address. The returner keeps the tip. |
 | `ckeri registry advance` | the controller, or anyone relaying the controller's rotation | Moves the checkpoint to the next witnessed rotation of the identifier. On a claimed or suspended checkpoint the same command refutes the claim or lifts the suspension, without saying so: see [the warning below](#suspend-a-checkpoint). |
+| `ckeri registry claim` *(from the next release)* | whoever holds a later rotation that the registry cannot follow | Locks a stake and opens a claim on the checkpoint, whose keys are then not to be relied on: [suspend a checkpoint](user/suspend.md). |
+| `ckeri registry settle` *(from the next release)* | anyone, from the time the claim can be settled, if nobody has refuted it | Settles the claim: the checkpoint is suspended, and the claimant is paid the stake and the freeze bond. |
+| `ckeri registry lift` *(from the next release)* | anyone who has the settled rotation with its receipts | Brings a suspended checkpoint back, and puts the freeze bond back from the wallet that sends it. |
 | `ckeri registry overlay` | someone who signs for a registry | Writes the names of the registry's scripts for a rule checker. |
 | `ckeri registry rules-package` | someone who signs for a registry | Writes the rules the wallet applies before it signs a transaction of that registry. |
 | `ckeri attestation publish` | anyone, once for a registry's terms | Publishes the attestation policy as a reference script. |
@@ -126,7 +129,7 @@ stateDiagram-v2
     Terminal --> [*]
 ```
 
-`ckeri` builds the booking, the return, the fold of a registration and the advance. The checkpoint validator also judges the steps below. They run on a local test chain. No command is made for them, but `ckeri registry advance` does two of them unasked: it [refutes a claim or lifts a suspension](#suspend-a-checkpoint).
+`ckeri` builds the booking, the return, the fold of a registration and the advance. The checkpoint validator also judges the steps below. They run on a local test chain. Release 0.15.0 has no command made for them, but its `ckeri registry advance` does two of them unasked: it [refutes a claim or lifts a suspension](#suspend-a-checkpoint). A later release has commands for the four steps of a claim: [suspend a checkpoint](user/suspend.md). *(from the next release)*
 
 - **Freeze.** When the pool is below one premium, and no claim is open or settled on the checkpoint, anyone holding the controller's later witnessed rotation may freeze the checkpoint and take the freeze bond. The keys stay as they were. A rotation that deposits the bond again unfreezes it.
 - **Top-up.** Anyone may add at least one premium to the pool, once between two rotations, with no signature.
@@ -145,7 +148,7 @@ Someone holds a later rotation of the identifier, signed by the keys the checkpo
 !!! warning "An advance can lift a suspension, and the payer puts up the bond"
     In release 0.15.0 `ckeri registry advance` reports an ordinary advance and does not tell you whether it refuted a claim or lifted a suspension. It takes the first rotation after the checkpoint in the export. With the settled rotation of a suspended checkpoint it lifts the suspension: whoever pays the transaction puts up the freeze bond of 5 ADA, and gets the premium only when the pool covers it. With the claimed rotation of a claimed checkpoint it refutes the claim: the claimant's stake is split as above, and the refuter's part goes to the payee of the advance. No command opens a claim, settles it, or refutes it by an earlier rotation.
 
-    The code after release 0.15.0 changes this: `ckeri registry advance` says before it signs that it refutes a claim, refutes with every rotation the registry accepts for it, and refuses on a suspended checkpoint, which `ckeri registry lift` brings back. *(from the next release)* See [a checkpoint with a claim](user/status-backends.md#a-checkpoint-with-a-claim).
+    The code after release 0.15.0 changes this: `ckeri registry advance` says before it signs that it refutes a claim, refutes with every rotation the registry accepts for it, and refuses on a suspended checkpoint, which `ckeri registry lift` brings back. `ckeri registry claim` opens a claim and `ckeri registry settle` settles one. *(from the next release)* See [how to suspend a checkpoint](user/suspend.md), and [a checkpoint with a claim](user/status-backends.md#a-checkpoint-with-a-claim) for the answer to one.
 
 A claim protects nobody from a conviction: a claimed or suspended checkpoint can be convicted, and the stake of an open claim goes back to the claimant. The rules and their reasons are in [the claim as the checkpoint enforces it](design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it).
 
@@ -180,7 +183,7 @@ The signer's statements read a payment only from an output with no token, no sta
 
 - This code is for test networks. It is not for mainnet.
 - In release 0.15.0, `ckeri checkpoint` and `ckeri status` print the keys of a claimed or suspended checkpoint without saying that it is claimed or suspended, and that its keys are not to be relied on ([issue 239](https://github.com/lambdasistemi/cardano-keri/issues/239)). They answer `checkpoint-claimed` or `checkpoint-suspended` and say, on a `keys:` line, not to rely on the keys they print ([the status of an identifier](user/status-backends.md#the-status-of-an-identifier)). *(from the next release)*
-- No command builds the freeze, the top-up, the claim, its settlement, its refutation by an earlier rotation, the conviction or the termination. The advance refutes a claim or lifts a suspension without saying so ([above](#suspend-a-checkpoint)). No hunter service watches identifiers ([issue 325](https://github.com/lambdasistemi/cardano-keri/issues/325)).
+- No command builds the freeze, the top-up, the conviction or the termination. In release 0.15.0 none builds the claim, its settlement or its refutation by an earlier rotation either, and the advance refutes a claim or lifts a suspension without saying so ([above](#suspend-a-checkpoint)); a later release has a command for each of these *(from the next release)*. No hunter service watches identifiers ([issue 325](https://github.com/lambdasistemi/cardano-keri/issues/325)).
 - The conviction does not yet follow the model's rule for a rival rotation (above).
 - The poison, the owner's own lock on a compromised epoch, is in the model only. No validator implements it.
 - After a controller rotates, its old keys stay current on Cardano until someone advances the checkpoint or opens a claim. A recent attestation protects a consumer only when enough of the old witnesses have confirmed the rotation and the consumer asks for enough of them ([above](#attest-that-a-checkpoint-is-up-to-date)); a consumer that does not ask for one is not protected ([issue 725](https://github.com/lambdasistemi/cardano-keri/issues/725)).

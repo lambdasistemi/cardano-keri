@@ -20,6 +20,8 @@ module Cardano.KERI.Deployment.Registry.Chain (
     RegistryRuntime (..),
     WriteStopped (..),
     ValidityEnd (..),
+    BodyWindow (..),
+    TimeReached (..),
     Rebuilt (..),
 
     -- * The registry
@@ -170,6 +172,10 @@ data RegistryRuntime = RegistryRuntime
     -}
     , rtRebuilt :: !(Rebuilt -> IO ())
     -- ^ told of each rebuild of a body whose validity window closed, as the rebuilt body is about to be handed over (see "Cardano.KERI.Deployment.Registry.Rebuild"); a runtime that reports nothing ignores it
+    , rtWindowWithin :: Integer -> IO (Maybe BodyWindow)
+    -- ^ the window of a transaction built now that is at most this many milliseconds wide
+    , rtReached :: Integer -> IO TimeReached
+    -- ^ whether the tip has reached this POSIX time in milliseconds, and the first slot at or after it
     }
 
 -- | One rebuild: a body whose validity window closed with nothing of it on the chain, and the body built again from the tip that replaces it.
@@ -199,6 +205,24 @@ data Rebuilt = Rebuilt
 upper slot. @NoUsableWindow@: the interval from the tip is too short, so nothing is built.
 -}
 data ValidityEnd = EndNotSet | EndAt !SlotNo | NoUsableWindow
+    deriving stock (Eq, Show)
+
+-- | The validity of a transaction whose datum says when it ends.
+data BodyWindow = BodyWindow
+    { windowFirst :: !SlotNo
+    , windowEnd :: !SlotNo
+    -- ^ the exclusive upper slot
+    , windowEndMs :: !Integer
+    -- ^ the POSIX time of that slot, in milliseconds
+    }
+    deriving stock (Eq, Show)
+
+-- | Whether the tip has reached a time.
+data TimeReached
+    = -- | it has: the first slot at or after the time
+      ReachedFrom !SlotNo
+    | -- | it has not: the time of the tip, POSIX milliseconds
+      NotReached {tipMs :: !Integer}
     deriving stock (Eq, Show)
 
 -- | A registry the files name, with what its transactions read by reference.

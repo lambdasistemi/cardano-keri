@@ -17,7 +17,7 @@ with their scripts taken off, from which the command does spend.
 module Cardano.KERI.Deployment.RegistryRecordedWalletSpec (spec, replayed, recordedDirectory, recordedTipStart, recordedWalletRows, walletAddress) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), TimeReached (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (ProviderParts (..), acquireLatest, providerRegistryRuntime)
@@ -151,6 +151,8 @@ deployOver reads' = do
                 , partClock = pure recordedTipStart
                 , partWindow = pure EndNotSet
                 , partBodyLife = pure Nothing
+                , partWindowWithin = \_ -> pure Nothing
+                , partReached = \_ -> pure (NotReached 0)
                 }
     let writer _ _ _ _ _ body =
             body

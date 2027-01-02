@@ -12,10 +12,15 @@
 # on `sorryAx`, private ones included. A row with an empty or missing column is refused, and so is an edit that does not
 # match exactly once. Every row of the table is run, a last one without a newline too, and the count is checked.
 #
-# Lean itself says which theorems there are and what they rest on: a command added at the end of the joined file lists
-# every public theorem of the file outside `Probes` with its axioms, names every declaration that rests on `sorryAx`,
-# and closes with the number of theorems. A run without that closing line, or with no theorem, is refused, and so is a
-# mutant under which a theorem of the unmutated module is no longer there.
+# Lean itself says which theorems there are and what they rest on: a command added at the end of the joined file writes
+# to a file of the run's own every theorem of the file that has a place in its source and is neither private nor in the
+# probes' namespace, with its axioms, every declaration that rests on `sorryAx`, and the number of theorems. Nothing a
+# module or a probe file prints is read for this. No such file, or no theorem in it, is refused, and so is a mutant under
+# which a theorem of the unmutated module is no longer there.
+#
+# The bound of the tool: it holds against an honest mistake in a module, a table or a probe file, not against a probe
+# file written to deceive it. The `fails` column is read from the joined file's text: an error inside a form that text
+# does not show, such as `public theorem`, is counted to the declaration above it.
 #
 # Each elaboration is limited to 600 seconds and 16 GB: a systemd scope where the host gives one, an address-space limit
 # elsewhere.
@@ -44,27 +49,30 @@ else
   echo "LIMIT address space 16 GB, 600 s"
 fi
 
-cat >"$work/census" <<'LEAN'
+sed "s/PROBES/CardanoKeri.$name.Probes/g" >"$work/census" <<'LEAN'
 open Lean Elab Command in
 run_cmd do
   let env ← getEnv
   let names := (env.constants.map₂.toList.map Prod.fst).mergeSort (fun a b => a.toString < b.toString)
+  let mut lines : Array String := #[]
   let mut count := 0
   for name in names do
     let axioms ← collectAxioms name
-    if axioms.contains ``sorryAx then IO.println s!"RUNNER-SORRY {name}"
+    if axioms.contains ``sorryAx then lines := lines.push s!"SORRY {name}"
     let some (.thmInfo _) := env.find? name | continue
-    if isPrivateName name || name.isInternalDetail || name.components.contains `Probes then continue
+    if isPrivateName name || ((`PROBES).isPrefixOf name && name != `PROBES) then continue
     unless (← findDeclarationRanges? name).isSome do continue
-    IO.println s!"RUNNER-THEOREM {name} {axioms.toList}"
+    lines := lines.push s!"THEOREM {name} {axioms.toList}"
     count := count + 1
-  IO.println s!"RUNNER-END {count}"
+  let some answer ← IO.getEnv "RUNNER_ANSWER" | throwError "no file to answer in"
+  IO.FS.writeFile answer ("\n".intercalate (lines.push s!"END {count}").toList ++ "\n")
 LEAN
 
 probe() {
   { echo 'import Lean'; cat "$1"; sed '/^import /d' "$dir/Probes.lean"; cat "$work/census"; } >"$work/Test.lean"
   status=0
-  limited lean "$work/Test.lean" >"$work/out" 2>&1 || status=$?
+  answer=$(mktemp -u "$work/answer.XXXXXX")
+  limited env "RUNNER_ANSWER=$answer" lean "$work/Test.lean" >"$work/out" 2>&1 || status=$?
   # A run ended by the limits says nothing about the mutant.
   ((status < 2)) || { echo "elaboration ended with status $status" >&2; tail -n 20 "$work/out" >&2; exit 1; }
   awk '/^PROBE / {print $2, $3; n++} END {if (!n) exit 1}' "$work/out" >"$work/rows" ||
@@ -79,17 +87,18 @@ probe() {
         END {print name}' "$work/Test.lean"
     done | sort -u >"$work/failed"
   # What Lean answered: the public theorems, and of them those whose proof no longer stands.
-  sed -n 's/^RUNNER-THEOREM \([^ ]*\) .*/\1/p' "$work/out" | sort >"$work/theorems"
-  count=$(sed -n 's/^RUNNER-END //p' "$work/out")
+  [[ -f $answer ]] || { cat "$work/out" >&2; echo "Lean listed no theorem, or did not finish its list" >&2; exit 1; }
+  sed -n 's/^THEOREM \([^ ]*\) .*/\1/p' "$answer" | sort >"$work/theorems"
+  count=$(sed -n 's/^END //p' "$answer")
   [[ $count == "$(wc -l <"$work/theorems")" && $count != 0 ]] ||
     { cat "$work/out" >&2; echo "Lean listed no theorem, or did not finish its list" >&2; exit 1; }
-  sed -n 's/^RUNNER-THEOREM \([^ ]*\) .*sorryAx.*/\1/p' "$work/out" | sed "s/^CardanoKeri\.$name\.//" | sort >"$work/lost"
+  sed -n 's/^THEOREM \([^ ]*\) .*sorryAx.*/\1/p' "$answer" | sed "s/^CardanoKeri\.$name\.//" | sort >"$work/lost"
 }
 
 probe "$module"
 [[ $status == 0 ]] || { cat "$work/out" >&2; exit 1; }
 ! grep -q ' false$' "$work/rows" || { cat "$work/rows" >&2; exit 1; }
-! grep '^RUNNER-SORRY ' "$work/out" >&2 || { echo "the unmutated module rests on sorryAx" >&2; exit 1; }
+! grep '^SORRY ' "$answer" >&2 || { echo "the unmutated module rests on sorryAx" >&2; exit 1; }
 cp "$work/theorems" "$work/all"
 cut -d' ' -f1 "$work/rows" >"$work/baseline"
 echo "MODEL probes=$(wc -l <"$work/rows") theorems=$(wc -l <"$work/all") false=0 errors=0 lost=0"

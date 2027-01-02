@@ -9,17 +9,22 @@ import {createHash} from 'node:crypto';
 const root=path.resolve(import.meta.dirname,'../..');
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const dir=path.join(root,'lean/CardanoKeri');
-const files=fs.readdirSync(dir).filter(f=>/^(AbandonmentExamples|Attestation|Application|Checkpoint|InceptionPrefix|Registry|ReleaseEconomics|Consumer|Reader|ConcreteConvictionGoals|Samaritan|JointWitness|WitnessPolicy|WitnessQuorum|ConvictionQuorum).*\.lean$/.test(f)).sort();
+const files=fs.readdirSync(dir).filter(f=>/^(AbandonmentExamples|Attestation|Application|Checkpoint|InceptionPrefix|Registry|ReleaseEconomics|Consumer|Reader|ConcreteConvictionGoals|Samaritan|JointWitness|WitnessPolicy|WitnessQuorum|ConvictionQuorum|PaymentAuthorization).*\.lean$/.test(f)).sort();
 function separator(text, wanted) {
   let depth = 0;
   let letBinding = false;
+  let matching = false;
   // A let in the result type has its own assignment before the proof begins.
-  for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|--[^\n]*|\b(?:let|have)\b|:=|[(){}\[\]:]/g)) {
+  // A theorem proved by equations has no assignment before its proof: its statement ends at the first line that starts
+  // an equation, unless the result type has a match of its own.
+  for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|--[^\n]*|\b(?:let|have|match)\b|\n[ \t]*\|(?!\|)|:=|[(){}\[\]:]/g)) {
     const value = token[0];
     if ('({['.includes(value)) depth++;
     else if (')}]'.includes(value)) depth--;
     else if (depth === 0) {
       if (value === 'let' || value === 'have') letBinding = true;
+      else if (value === 'match') matching = true;
+      else if (value[0] === '\n') { if (wanted === ':=' && !matching) return token.index; }
       else if (value === ':=' && letBinding) letBinding = false;
       else if (value === wanted) return token.index;
     }
@@ -45,7 +50,7 @@ export function collect(){
       rows.push({declaration,path:relative,line:text.slice(0,ev.index).split('\n').length,
         statement,statementSha256:hash(statement),sourceStory:narrative,
         story:{given:given||'No additional local parameters; use the definitions in this module.',
-          when: file==='InceptionPrefix.lean'?'Check the signed inception and its prefix in the indexed booking, or read its kind from the delivered datum.':file.startsWith('Application')?'Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.':file.startsWith('Consumer')?'Evaluate the exact consumer holding, naming premises or bounded joint bridge named by this theorem.':file.startsWith('Reader')?'Read the answer the reader gives on the evidence, or the chain state the evidence is about, named by this theorem.':file.startsWith('Registry')?'Observe the Registry transition, projection or custody relation named by this theorem.':file==='Samaritan.lean'?'Observe the booking split or accepted fold accounting named by this theorem.':'Observe the local Checkpoint or associated system relation named by this theorem.',
+          when: file==='InceptionPrefix.lean'?'Check the signed inception and its prefix in the indexed booking, or read its kind from the delivered datum.':file.startsWith('Application')?'Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.':file.startsWith('Consumer')?'Evaluate the exact consumer holding, naming premises or bounded joint bridge named by this theorem.':file.startsWith('Reader')?'Read the answer the reader gives on the evidence, or the chain state the evidence is about, named by this theorem.':file.startsWith('Registry')?'Observe the Registry transition, projection or custody relation named by this theorem.':file==='PaymentAuthorization.lean'?'Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.':file==='Samaritan.lean'?'Observe the booking split or accepted fold accounting named by this theorem.':'Observe the local Checkpoint or associated system relation named by this theorem.',
           then},storySha256:hash(JSON.stringify({narrative,given,then}))});
     }
   }
@@ -57,6 +62,10 @@ if(process.argv.includes('--write'))fs.writeFileSync(target,JSON.stringify(curre
 else {assert.deepEqual(JSON.parse(fs.readFileSync(target)),current,'theorem story/source/statement drift');
   const resultType = 'let tip := read checkpoint\n  let event := read tip\n  valid event = true';
   assert.equal(separator(resultType + ' := by decide', ':='), resultType.length + 1);
+  const byEquations = 'theorem same : ∀ n : Nat, n = n';
+  assert.equal(separator(byEquations + '\n  | 0 => rfl\n  | _ + 1 => rfl\n\ndef next := 0', ':='), byEquations.length);
+  const withMatch = 'theorem same (n : Nat) : match n with\n  | 0 => True\n  | _ + 1 => True';
+  assert.equal(separator(withMatch + ' := by cases n <;> trivial', ':='), withMatch.length + 1);
   const missing=structuredClone(current);missing.rows.pop();assert.notDeepEqual(missing,current);
   const altered=structuredClone(current);altered.rows[0].story.then='True';assert.notDeepEqual(altered,current);
 }

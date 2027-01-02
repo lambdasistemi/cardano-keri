@@ -210,9 +210,11 @@ theorem the_vector_booking_passes (id : Nat) (hash : List Nat → Nat) :
     (contractPolicy id hash).minted (vectorMint (contractPolicy id hash) vectorClaim) vectorClaim.claim = true := by
   simp [Policy.minted, vectorMint, mintQty, List.filter]
 
+/-- The datum of the contract's vector holds bytes below 256. -/
 private theorem vectorClaim_bytewise : vectorClaim.datum.Bytewise := by
   simp [vectorClaim, Data.Bytewise, itemsBytewise, CardanoKeri.ConsumerIdentity.Bytes.Bytes]
 
+/-- A claim's preimage, carried as a number, reads back as the same bytes. -/
 private theorem written_bytes_read_back (c : BookingClaim) (datum : c.datum.Bytewise) :
     unpack (pack c.preimage) = c.preimage := by
   refine CardanoKeri.ConsumerIdentity.Bytes.unpack_pack _ (cbor_bytes _ ?_)

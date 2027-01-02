@@ -14,11 +14,12 @@
     "lean/CardanoKeri/ApplicationRotationRefusals.lean": "9f97f8e290e432293d0c0c4712e4e1b2cf8de6bb7eadc3c0076dcb615d1f0b14",
     "lean/CardanoKeri/ApplicationSpendAcceptance.lean": "1041fa0cbd5c19359e16cefe19a3090a91737c46902576dde988975269246baf",
     "lean/CardanoKeri/ApplicationSpendRefusals.lean": "9dc9a42277b33f9e6ecae05212aab6ec8532598ae40121cc1d905ac84ed4292c",
-    "lean/CardanoKeri/ApplicationVectors.lean": "6b99f637a08b469182bbdeb32152b694daf64c24a15f99f3555309da7114a21e",
+    "lean/CardanoKeri/ApplicationVectors.lean": "94be093a3766ad36de270abb068f68d9c1a67eec8a87c29dbedd5b8a929e05c1",
     "lean/CardanoKeri/ApplicationWholeAddress.lean": "d30ccc2f7f84bfa3757ea1e397b791a31f35743c026c11d6beb6a59172da313d",
     "lean/CardanoKeri/Attestation.lean": "cc268dfbd8e98e7c8932eefc36dd032a04073ae5280bd97e6523fed2e68e2954",
     "lean/CardanoKeri/AttestationFixtures.lean": "4984063fac0e6773442598f3898bafed46b4884f0bd3300fa9bb958109732a7e",
     "lean/CardanoKeri/AttestationGoals.lean": "87b4eb97ae6b14a2d7588c2f0431fb8f095aac7b7001d79b93a4a49a2a3bb805",
+    "lean/CardanoKeri/BookingAttestationName.lean": "fd7c4f484a3e186bc81af04234b7b28f5e569074b21505983941c26ad2ab8b77",
     "lean/CardanoKeri/Checkpoint.lean": "e880248205f2d9af2810e295e8dff7054a5d24f6df904b95f39578886eae0464",
     "lean/CardanoKeri/CheckpointCertificate.lean": "84e153704ca22bb012360b6334deebe1edf006db46d10a160b7dcfdb292a58a8",
     "lean/CardanoKeri/CheckpointCommitmentGoals.lean": "4f91a28c88eaef4440f1a6ce1c57a8e9e211e4a3bffa5fa8f657dc3ada617bf1",
@@ -66,6 +67,7 @@
     "lean/CardanoKeri/JointWitnessInstallation.lean": "50dfb09f54af3fce804f4dbc9c89d244b60bad4381f232f6c228982e03ab43a1",
     "lean/CardanoKeri/JointWitnessRotation.lean": "3304a919b0f5b0bee97c16e8af244c6ad25470074b574f3f495d394893458903",
     "lean/CardanoKeri/JointWitnessSystemStories.lean": "2502ada299b65889decfda7a95e1cf5ea7256c05647980bcdf8da02655edddd9",
+    "lean/CardanoKeri/MintedFacts.lean": "cafd49ff72ce358802bf28fd5f877840e5a0ee72ad044ebfd797109d6fc91204",
     "lean/CardanoKeri/PaymentAuthorization.lean": "0ab06f62e6e2aa8a9fa9e028a3c1cf053de386de2628f01910132aa3a612ee93",
     "lean/CardanoKeri/ReaderStatus.lean": "5f533f87d74f169e5573f2296d586c0abd280174bbd847cd8c2933ed3e6d96fe",
     "lean/CardanoKeri/ReaderStatusGoals.lean": "f877bc9785da3ab6687a3234a291fcfdfc87ea265915bc79851f618c284daeff",
@@ -3781,7 +3783,7 @@
     {
       "declaration": "CardanoKeri.Application.Vectors.addressOf_plain",
       "path": "lean/CardanoKeri/ApplicationVectors.lean",
-      "line": 128,
+      "line": 125,
       "statement": "theorem addressOf_plain (raw : Nat) (plain : (addressOf raw).stakingCredential = none) :\n    (addressOf raw).paymentCredential = raw",
       "statementSha256": "34aae8297fb75e37f60dedd323ec67e6e7ff9f5946af120e41117864819fff46",
       "sourceStory": "",
@@ -3795,7 +3797,7 @@
     {
       "declaration": "CardanoKeri.Application.Vectors.addressOf_credential",
       "path": "lean/CardanoKeri/ApplicationVectors.lean",
-      "line": 137,
+      "line": 134,
       "statement": "theorem addressOf_credential (raw : Nat) :\n    addressOf (addressOf raw).paymentCredential = ⟨(addressOf raw).paymentCredential, none⟩",
       "statementSha256": "db02004d55bd0eb83e89a61ca8718031a7d774ddd93ef803296dcb6928c39d66",
       "sourceStory": "The payment credential of a whole address, written alone, reads as that credential with no stake\npart: what is read from a number is written back byte for byte (`ofBytes?_written_again`).",
@@ -3809,7 +3811,7 @@
     {
       "declaration": "CardanoKeri.Application.Vectors.credentialIn_some",
       "path": "lean/CardanoKeri/ApplicationVectors.lean",
-      "line": 189,
+      "line": 186,
       "statement": "theorem credentialIn_some {shape read} {raw kind : Nat} {hash : List Nat}\n    (h : credentialIn shape read raw = some (kind, hash)) :\n    kind ≤ 1 ∧ hash.length = 28 ∧ CardanoKeri.ConsumerIdentity.Bytes.Bytes hash ∧\n      CheckpointDatum.raw (shape kind hash) = raw",
       "statementSha256": "12b6a63d1d2f1d6fba0d5f4c6deaba86415cfc9f4792ab681c5d7a97b62fec84",
       "sourceStory": "",
@@ -3823,7 +3825,7 @@
     {
       "declaration": "CardanoKeri.Application.Vectors.ledgerBytes_some",
       "path": "lean/CardanoKeri/ApplicationVectors.lean",
-      "line": 205,
+      "line": 202,
       "statement": "theorem ledgerBytes_some {a : Address} {bytes : Nat} (h : ledgerBytes a = some bytes) :\n    ∃ kind hash, kind ≤ 1 ∧ hash.length = 28 ∧ CardanoKeri.ConsumerIdentity.Bytes.Bytes hash ∧\n      a.paymentCredential = CheckpointDatum.raw (plainAddress kind hash) ∧\n      ((a.stakingCredential = none ∧ bytes = pack (((6 + kind) * 16 + network) :: hash)) ∨\n       ∃ stakeKind stakeHash, stakeKind ≤ 1 ∧ stakeHash.length = 28 ∧\n         CardanoKeri.ConsumerIdentity.Bytes.Bytes stakeHash ∧\n         a.stakingCredential = some (CheckpointDatum.raw (stakePart stakeKind stakeHash)) ∧\n         bytes = pack (((kind + 2 * stakeKind) * 16 + network) :: (hash ++ stakeHash)))",
       "statementSha256": "2b28038a6a22331e85b2aedce827117fe6908ed6e704cdac7f167e0c236f7b3b",
       "sourceStory": "An address with ledger bytes is written from its credentials, and its ledger bytes are bytes.",
@@ -3837,7 +3839,7 @@
     {
       "declaration": "CardanoKeri.Application.Vectors.ledgerBytes_injective",
       "path": "lean/CardanoKeri/ApplicationVectors.lean",
-      "line": 229,
+      "line": 226,
       "statement": "theorem ledgerBytes_injective (a b : Address) (bytes : Nat) (ha : ledgerBytes a = some bytes)\n    (hb : ledgerBytes b = some bytes) : a = b",
       "statementSha256": "d6461801ccc24951fafcd7bc76c3eba0873f3dd0d69ebd28c747d62c9d7c52da",
       "sourceStory": "**Two addresses with the same ledger bytes are one address**: the header fixes the kind of each\ncredential and whether there is a stake part, and the hashes follow it.",
@@ -3851,7 +3853,7 @@
     {
       "declaration": "CardanoKeri.Application.Vectors.decoders_disjoint",
       "path": "lean/CardanoKeri/ApplicationVectors.lean",
-      "line": 386,
+      "line": 383,
       "statement": "theorem decoders_disjoint : ∀ raw, decode raw ≠ none → decodeConfiguration raw = none",
       "statementSha256": "78fec0c416dbce01643e0246cb687cf8a0338acf73a8644e1dc96597292ff1a0",
       "sourceStory": "The fixture datums that decode as requests and as configuration records are different\nnumbers: no raw datum is read as both.",
@@ -3865,7 +3867,7 @@
     {
       "declaration": "CardanoKeri.Application.Vectors.repayment_disjoint",
       "path": "lean/CardanoKeri/ApplicationVectors.lean",
-      "line": 420,
+      "line": 417,
       "statement": "theorem repayment_disjoint : ∀ raw, decodeRepayment raw ≠ none →\n    decode raw = none ∧ decodeConfiguration raw = none ∧ CheckpointDatum.decode release raw = none ∧\n      decodeRecorded raw = none",
       "statementSha256": "f9cb13f9ebdc03bffc7bf1ef7c3e9faebe2e3d886fa29dc16ec3deee5472adbb",
       "sourceStory": "A fixture repayment datum is none of a request, a configuration record or a checkpoint datum.",
@@ -3879,7 +3881,7 @@
     {
       "declaration": "CardanoKeri.Application.Vectors.request_not_checkpoint",
       "path": "lean/CardanoKeri/ApplicationVectors.lean",
-      "line": 437,
+      "line": 434,
       "statement": "theorem request_not_checkpoint : ∀ raw, decode raw ≠ none → CheckpointDatum.decode release raw = none",
       "statementSha256": "0100c660b27a794cd9adb0aef0bba3fb821d3b381d11f700128d5f7a325b9bf5",
       "sourceStory": "A fixture request is not a checkpoint datum.",
@@ -4169,6 +4171,286 @@
         "then": "policy.authorizes tx.observation.assets emptyName verified [] = true ∧\n    ∀ o : ObservedOutput, o.credential = script → (o ∈ after.unspent ↔ o ∈ before.unspent)"
       },
       "storySha256": "9f38bfa7643e28de0fdd791d340112a01f2bf79ca55f131a587e973ee4734ae3"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.preimage_eq_claimBytes",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 56,
+      "statement": "theorem preimage_eq_claimBytes (c : BookingClaim) :\n    c.preimage = claimBytes c.application c.output (cbor c.datum) c.deposit",
+      "statementSha256": "8f79976375d68aa2e66a86c2bf805376444121e2e092f75ab03f8c68e713e080",
+      "sourceStory": "Both ways of writing the bytes agree.",
+      "story": {
+        "given": "(c : BookingClaim)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "c.preimage = claimBytes c.application c.output (cbor c.datum) c.deposit"
+      },
+      "storySha256": "1edbe65eeadb1c2cdaa67d4b1bba457cc36f349717f6704139ba5ba85d4e87ec"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.toData_injective",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 61,
+      "statement": "theorem toData_injective {c e : BookingClaim} (h : c.toData = e.toData) : c = e",
+      "statementSha256": "69487a5685e1b63eba938e56ad50c7e2e724ddeeb0c511c925ff1fcac4267eef",
+      "sourceStory": "Two claims with the same Data are the same claim.",
+      "story": {
+        "given": "{c e : BookingClaim} (h : c.toData = e.toData)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "c = e"
+      },
+      "storySha256": "f4152c0ec38cffaccc9aa60fdc4bec7de8b2833ee1363ff4b24d2860c4aa992a"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.preimage_injective",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 74,
+      "statement": "theorem preimage_injective {c e : BookingClaim} (h : c.preimage = e.preimage) : c = e",
+      "statementSha256": "dcecc9b08b7fc139f5662a2a1ab36f587a17edfd9bd37dd627fbc4d4a735db33",
+      "sourceStory": "Two claims with the same bytes are the same claim.",
+      "story": {
+        "given": "{c e : BookingClaim} (h : c.preimage = e.preimage)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "c = e"
+      },
+      "storySha256": "b9f3cc5fbee953ab8da817865c74eb6a44d225759835f2af00c2775558b1b59a"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.faithful_names",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 87,
+      "statement": "theorem faithful_names {hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {c e : BookingClaim} (whole : c.datum.Bytewise) (whole' : e.datum.Bytewise)\n    (separates : hash c.preimage = hash e.preimage → c.preimage = e.preimage) :\n    FaithfulNames policy c.claim e.claim",
+      "statementSha256": "4534c36a8ab1ae2206f39fba85f060ffc74040b860c37fe5253fd4a57518a20b",
+      "sourceStory": "Such a policy gives two bookings the same name only if they are the same claim, when the hash does not confuse their two preimages.",
+      "story": {
+        "given": "{hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {c e : BookingClaim} (whole : c.datum.Bytewise) (whole' : e.datum.Bytewise)\n    (separates : hash c.preimage = hash e.preimage → c.preimage = e.preimage)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "FaithfulNames policy c.claim e.claim"
+      },
+      "storySha256": "e5692a7c776c4f26e0f73d160a80906a6079569f0d85746cc774040a2e68c49c"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.another_booking_does_not_serve",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 99,
+      "statement": "theorem another_booking_does_not_serve {hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} {c e : BookingClaim} (whole : c.datum.Bytewise) (whole' : e.datum.Bytewise) (different : c ≠ e)\n    (separates : hash c.preimage = hash e.preimage → c.preimage = e.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 → asset = policy.asset e.claim) :\n    policy.minted tx c.claim = false",
+      "statementSha256": "3ff1c747bf575f6725070ca7722300862c32e693b2532ed883a967d8c7baca65",
+      "sourceStory": "A mint in which the only token of this policy at quantity one, if any, is the named other booking's does not\nserve this booking. A mint with several other names is not covered.",
+      "story": {
+        "given": "{hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} {c e : BookingClaim} (whole : c.datum.Bytewise) (whole' : e.datum.Bytewise) (different : c ≠ e)\n    (separates : hash c.preimage = hash e.preimage → c.preimage = e.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 → asset = policy.asset e.claim)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "policy.minted tx c.claim = false"
+      },
+      "storySha256": "fb589f46910810bebd5196c454977b7944dfb5dc558ae21a9c0becc4a0f724d7"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.another_index_does_not_serve",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 118,
+      "statement": "theorem another_index_does_not_serve {hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} (c : BookingClaim) (output : Nat) (whole : c.datum.Bytewise) (different : output ≠ c.output)\n    (separates : hash c.preimage = hash { c with output }.preimage → c.preimage = { c with output }.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 →\n      asset = policy.asset { c with output }.claim) :\n    policy.minted tx c.claim = false",
+      "statementSha256": "e00d7d053dd24dea06a02820af5791e39428301fd87728ae05368d0c4d6e64eb",
+      "sourceStory": "A token minted for another output index does not serve.",
+      "story": {
+        "given": "{hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} (c : BookingClaim) (output : Nat) (whole : c.datum.Bytewise) (different : output ≠ c.output)\n    (separates : hash c.preimage = hash { c with output }.preimage → c.preimage = { c with output }.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 →\n      asset = policy.asset { c with output }.claim)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "policy.minted tx c.claim = false"
+      },
+      "storySha256": "d5c236ab130f86a0c2ef6c0b4ae7aa6392f0ecf314a97c5a70a2ea535dd0b8ba"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.another_datum_does_not_serve",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 128,
+      "statement": "theorem another_datum_does_not_serve {hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} (c : BookingClaim) (datum : Data) (whole : c.datum.Bytewise) (whole' : datum.Bytewise)\n    (different : datum ≠ c.datum)\n    (separates : hash c.preimage = hash { c with datum }.preimage → c.preimage = { c with datum }.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 →\n      asset = policy.asset { c with datum }.claim) :\n    policy.minted tx c.claim = false",
+      "statementSha256": "fbd21fb484dc9cac5262bf68f0ddfd2098f7de6b5111b00ac52db0715b54805b",
+      "sourceStory": "A token minted for another initial datum does not serve.",
+      "story": {
+        "given": "{hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} (c : BookingClaim) (datum : Data) (whole : c.datum.Bytewise) (whole' : datum.Bytewise)\n    (different : datum ≠ c.datum)\n    (separates : hash c.preimage = hash { c with datum }.preimage → c.preimage = { c with datum }.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 →\n      asset = policy.asset { c with datum }.claim)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "policy.minted tx c.claim = false"
+      },
+      "storySha256": "fa3d8b368ed6f3b9c7eafbb85cdf1d6db62ad9e22d1d7655a3370c2db658d265"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.another_deposit_does_not_serve",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 139,
+      "statement": "theorem another_deposit_does_not_serve {hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} (c : BookingClaim) (deposit : Nat) (whole : c.datum.Bytewise) (different : deposit ≠ c.deposit)\n    (separates : hash c.preimage = hash { c with deposit }.preimage → c.preimage = { c with deposit }.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 →\n      asset = policy.asset { c with deposit }.claim) :\n    policy.minted tx c.claim = false",
+      "statementSha256": "c412528b541518fa7cc9d2b155cd52ec802e22b715015b1830fde27149c22ccf",
+      "sourceStory": "A token minted for another deposit does not serve.",
+      "story": {
+        "given": "{hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} (c : BookingClaim) (deposit : Nat) (whole : c.datum.Bytewise) (different : deposit ≠ c.deposit)\n    (separates : hash c.preimage = hash { c with deposit }.preimage → c.preimage = { c with deposit }.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 →\n      asset = policy.asset { c with deposit }.claim)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "policy.minted tx c.claim = false"
+      },
+      "storySha256": "0fd4c5f80fa583e36f5565d76e212e046432ac4bf3938025e03f0b0ae216c2ff"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.another_application_does_not_serve",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 149,
+      "statement": "theorem another_application_does_not_serve {hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} (c : BookingClaim) (application : Nat) (whole : c.datum.Bytewise)\n    (different : application ≠ c.application)\n    (separates : hash c.preimage = hash { c with application }.preimage → c.preimage = { c with application }.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 →\n      asset = policy.asset { c with application }.claim) :\n    policy.minted tx c.claim = false",
+      "statementSha256": "12bba77d52b5d8a08d449e6a3a72989cc3a52573c3340bde82e1f4de05e80a52",
+      "sourceStory": "A token minted for another application does not serve.",
+      "story": {
+        "given": "{hash : List Nat → Nat} {policy : Policy} (names : NamesBookings hash policy)\n    {tx : TxView} (c : BookingClaim) (application : Nat) (whole : c.datum.Bytewise)\n    (different : application ≠ c.application)\n    (separates : hash c.preimage = hash { c with application }.preimage → c.preimage = { c with application }.preimage)\n    (onlyOther : ∀ asset, asset.policy = policy.id → mintQty tx asset = 1 →\n      asset = policy.asset { c with application }.claim)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "policy.minted tx c.claim = false"
+      },
+      "storySha256": "e8d528793c35ae16f65f96c8506a60503b081942aa7cd3a7d766d4217d13d2c3"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.contractPolicy_names",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 168,
+      "statement": "theorem contractPolicy_names (id : Nat) (hash : List Nat → Nat) : NamesBookings hash (contractPolicy id hash)",
+      "statementSha256": "aa7c1bbea53bfe4c5119b4c43c03617cb12c1a5488b94922c349eb52ecc2f9ef",
+      "sourceStory": "A policy that names bookings as the contract does exists.",
+      "story": {
+        "given": "(id : Nat) (hash : List Nat → Nat)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "NamesBookings hash (contractPolicy id hash)"
+      },
+      "storySha256": "d3b73474304ff38de5936a814c33d72ccfe585d5ad258576dcd3f82fbb37d342"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.contractPolicy_asks_for_this_asset",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 173,
+      "statement": "theorem contractPolicy_asks_for_this_asset (id : Nat) (hash : List Nat → Nat) (c : BookingClaim)\n    (whole : c.datum.Bytewise) : (contractPolicy id hash).asset c.claim = ⟨id, hash c.preimage⟩",
+      "statementSha256": "359f71cb9e820d26a9e43e34fdef657cf3bdfa15f91ac287bd6db5893a41369d",
+      "sourceStory": "The asset a booking asks for is the policy id given to the model, with the hash of the preimage.",
+      "story": {
+        "given": "(id : Nat) (hash : List Nat → Nat) (c : BookingClaim)\n    (whole : c.datum.Bytewise)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "(contractPolicy id hash).asset c.claim = ⟨id, hash c.preimage⟩"
+      },
+      "storySha256": "f6c20247a29988bbdabe4aa7ab0d88e7514794fa8f90e9ec473b3aad914a5933"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.a_mint_under_another_policy_does_not_serve",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 179,
+      "statement": "theorem a_mint_under_another_policy_does_not_serve (id : Nat) (hash : List Nat → Nat) (tx : TxView)\n    (claim : Claim) (elsewhere : ∀ entry ∈ tx.mint, entry.1.policy ≠ id) :\n    (contractPolicy id hash).minted tx claim = false",
+      "statementSha256": "44ce9ba5497bef9fb13660ff50159b438458e08f8a63af69c66a1c70a0d0c482",
+      "sourceStory": "A transaction that mints nothing under the given policy id serves no booking, whatever the names it mints.",
+      "story": {
+        "given": "(id : Nat) (hash : List Nat → Nat) (tx : TxView)\n    (claim : Claim) (elsewhere : ∀ entry ∈ tx.mint, entry.1.policy ≠ id)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "(contractPolicy id hash).minted tx claim = false"
+      },
+      "storySha256": "31407731cf67f5272b2f707b1c1c68f4903ca49cd659d99a1b550910207bad61"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.the_vector_booking_passes",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 209,
+      "statement": "theorem the_vector_booking_passes (id : Nat) (hash : List Nat → Nat) :\n    (contractPolicy id hash).minted (vectorMint (contractPolicy id hash) vectorClaim) vectorClaim.claim = true",
+      "statementSha256": "16c6fb7b3caa78898c449cbe46891c5d51ebe61b61f5d7bea5c0b670b55ecbca",
+      "sourceStory": "The booking of the contract's vector is served by the token minted for it.",
+      "story": {
+        "given": "(id : Nat) (hash : List Nat → Nat)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "(contractPolicy id hash).minted (vectorMint (contractPolicy id hash) vectorClaim) vectorClaim.claim = true"
+      },
+      "storySha256": "45c882867779b1ff1e9e9ba6584fb6c5dc8f8865b099e1de84458b8352640ad5"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.vectorClaim_bytewise",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 214,
+      "statement": "private theorem vectorClaim_bytewise : vectorClaim.datum.Bytewise",
+      "statementSha256": "f41776c03e4e4afb16c2cf8c7e520e884d6bfcc05a5771c148a9b82e5a043695",
+      "sourceStory": "The datum of the contract's vector holds bytes below 256.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "vectorClaim.datum.Bytewise"
+      },
+      "storySha256": "77b3422da8a5fb48bb33a6b862e4f414aecf3f76840cad4ba6206bf733062176"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.written_bytes_read_back",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 218,
+      "statement": "private theorem written_bytes_read_back (c : BookingClaim) (datum : c.datum.Bytewise) :\n    unpack (pack c.preimage) = c.preimage",
+      "statementSha256": "2a53812ae8f41b84bf2e87d46590badbf78bc2460168129f23446613d27f07a5",
+      "sourceStory": "A claim's preimage, carried as a number, reads back as the same bytes.",
+      "story": {
+        "given": "(c : BookingClaim) (datum : c.datum.Bytewise)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "unpack (pack c.preimage) = c.preimage"
+      },
+      "storySha256": "0693e35a619cdb69d2082d96c286b4d3d09673d25323297fc5c5a8d15c30097b"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.the_vector_booking_with_another_index_is_refused",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 229,
+      "statement": "theorem the_vector_booking_with_another_index_is_refused (id : Nat) :\n    (contractPolicy id pack).minted (vectorMint (contractPolicy id pack) { vectorClaim with output := 4 })\n      vectorClaim.claim = false",
+      "statementSha256": "ca6d113f8a21f6676b336f03e0ed2d7620fe19541e6008125496f9ef480c37d9",
+      "sourceStory": "The refusals' premises are met by a hash that keeps the bytes.",
+      "story": {
+        "given": "(id : Nat)",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "(contractPolicy id pack).minted (vectorMint (contractPolicy id pack) { vectorClaim with output := 4 })\n      vectorClaim.claim = false"
+      },
+      "storySha256": "76caf8f819a84d95ddf589e53dfdeff62b1101c6fdfdde2372330513a3a72c2c"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.two_numbers_read_as_one_datum",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 249,
+      "statement": "theorem two_numbers_read_as_one_datum :\n    ofBytes? (unpack 1) = some (.int 0) ∧ ofBytes? (unpack 281) = some (.int 0)",
+      "statementSha256": "82a79ab1c53b514c1f68e068b91bb92af264f53139f075fa55110e4715f82d28",
+      "sourceStory": "The plain and the long spelling of zero are two numbers that read as one datum.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "ofBytes? (unpack 1) = some (.int 0) ∧ ofBytes? (unpack 281) = some (.int 0)"
+      },
+      "storySha256": "a99d9634619af543fc7e0e8829c2f13fa931f8f27b47fd6bfeb538588cbc1861"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.two_claims_of_bare_numbers_have_one_preimage",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 257,
+      "statement": "theorem two_claims_of_bare_numbers_have_one_preimage :\n    claimBytes 5 3 (unpack 26) 64 = claimBytes 5 3 (unpack 0) 6208",
+      "statementSha256": "89c54270f42352378cc67899aae3b7ff70dd24d3291ba0840a37a32b781fc7d4",
+      "sourceStory": "Over numbers that are no serialised datum, two different claims have the same bytes.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "claimBytes 5 3 (unpack 26) 64 = claimBytes 5 3 (unpack 0) 6208"
+      },
+      "storySha256": "d1ab6f8fbf7dd81227e901fcd7dae2d6439a35204224dcabc077954c9d7b35b8"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.two_data_outside_the_byte_range_share_a_number",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 270,
+      "statement": "theorem two_data_outside_the_byte_range_share_a_number :\n    raw (.list [.bytes [256], .int 0]) = raw (.list [.bytes [0], .int 1])",
+      "statementSha256": "bac8a82064c61c116d3e3d200c98466577934fd2b1459506b823220f474acf5e",
+      "sourceStory": "Two data holding a value of 256 or more, and not, share one number.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "raw (.list [.bytes [256], .int 0]) = raw (.list [.bytes [0], .int 1])"
+      },
+      "storySha256": "2881113a95f50cd5bb4263c024eafa69a7e8c1471ddc7cec88e9a429d7183a5f"
+    },
+    {
+      "declaration": "CardanoKeri.BookingAttestationName.without_the_byte_range_no_policy_could_name_bookings",
+      "path": "lean/CardanoKeri/BookingAttestationName.lean",
+      "line": 275,
+      "statement": "theorem without_the_byte_range_no_policy_could_name_bookings :\n    ∃ hash : List Nat → Nat, ¬ ∃ policy : Policy, ∀ c : BookingClaim, policy.digest c.claim = hash c.preimage",
+      "statementSha256": "5d18a50b36375ca6d5bf12e2f8b3c6f4d640a1f1ff775a37ceb07c3892c88a99",
+      "sourceStory": "Without the byte condition there is a hash for which no policy names all bookings.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Serialise a booking claim, name its attestation by the hash, or ask the attestation policy whether a mint serves the claim, as named by this theorem.",
+        "then": "∃ hash : List Nat → Nat, ¬ ∃ policy : Policy, ∀ c : BookingClaim, policy.digest c.claim = hash c.preimage"
+      },
+      "storySha256": "55da13116054cef4f53d8134f48b5e70737891be4f723690bf2f051684e0ff56"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Env.convictionSpend_attested",
@@ -12317,6 +12599,146 @@
         "then": "let h := EventHistory.rotation (.rotation (.inception icp pool) handover) second\n    ∃ edges s, SystemHistory Examples.p ledger reg.deployment edges s ∧ edges.length = 3 ∧\n      SysReach Examples.p ledger s ∧ s.witnessProfile = .joint reg.policy ∧ s.writers 11 = some h"
       },
       "storySha256": "561726f1bc1c61b89e510ca9417e2d05e2ce6571501e0bb2d70ca7f2f81b533c"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.positive_was_checked",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 56,
+      "statement": "private theorem positive_was_checked (p : Policy α) (checked : α → Bool) (tx : TxView) (f : α)\n    (runs : (∃ entry ∈ tx.mint, entry.1.policy = p.id) → p.accepts checked tx)\n    (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f)\n    (minted : 0 < mintQty tx (p.asset f)) : checked f = true",
+      "statementSha256": "37df598b2699db2942db01a65e0d04d21eb41fd31908fa4bc246daf8db578433",
+      "sourceStory": "A fact with a positive net quantity in a transaction was checked: the policy ran there and accepted its token.",
+      "story": {
+        "given": "(p : Policy α) (checked : α → Bool) (tx : TxView) (f : α)\n    (runs : (∃ entry ∈ tx.mint, entry.1.policy = p.id) → p.accepts checked tx)\n    (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f)\n    (minted : 0 < mintQty tx (p.asset f))",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "checked f = true"
+      },
+      "storySha256": "6558771f8f19d2b730e3bec30bf317288f18863e1126f052b6651981ec9c8e1b"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.held_fact_was_minted",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 73,
+      "statement": "theorem held_fact_was_minted (p : Policy α) (checked : α → Bool) (f : α)\n    (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f) {past : List TxView}\n    {w : CandidateWorld}\n    (before : History p checked past w) (held : 0 < totalQuantity w.unspent (p.asset f)) :\n    checked f = true ∧ ∃ earlier ∈ past, 0 < mintQty earlier (p.asset f)",
+      "statementSha256": "6665fb8c803f37f6ec824a08aab78e26f5ac2c1b79774bda591ac017aa05fdf3",
+      "sourceStory": "**A token that lies in an unspent output was minted after its fact was checked.** `Transaction` does not say that\na reference input is an unspent output, so this says nothing of a reference input until that is shown.",
+      "story": {
+        "given": "(p : Policy α) (checked : α → Bool) (f : α)\n    (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f) {past : List TxView}\n    {w : CandidateWorld}\n    (before : History p checked past w) (held : 0 < totalQuantity w.unspent (p.asset f))",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "checked f = true ∧ ∃ earlier ∈ past, 0 < mintQty earlier (p.asset f)"
+      },
+      "storySha256": "11256514d5fed300f35a0d7788c32ffb54076c24236afb79abcd4a8d621bb362"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.burned_fact_was_minted_earlier",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 99,
+      "statement": "theorem burned_fact_was_minted_earlier (p : Policy α) (checked : α → Bool) {past : List TxView}\n    {w w' : CandidateWorld} (before : History p checked past w) (tx : Transaction w w') (f : α)\n    (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f)\n    (burned : mintQty tx.observation.assets (p.asset f) < 0) :\n    checked f = true ∧ ∃ earlier ∈ past, 0 < mintQty earlier (p.asset f)",
+      "statementSha256": "47da4b613da1c171798d5b0addb87fe8fcbd4c0a3eb2a480b80923b5f90d44b8",
+      "sourceStory": "**A fact presented by a burn was minted by its policy in an earlier transaction of the history, and checked\nthen.**",
+      "story": {
+        "given": "(p : Policy α) (checked : α → Bool) {past : List TxView}\n    {w w' : CandidateWorld} (before : History p checked past w) (tx : Transaction w w') (f : α)\n    (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f)\n    (burned : mintQty tx.observation.assets (p.asset f) < 0)",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "checked f = true ∧ ∃ earlier ∈ past, 0 < mintQty earlier (p.asset f)"
+      },
+      "storySha256": "01ce8028f28a3b0bd2fc7ca61a72f9e6fed3e469ebde0fa6c5fa2d482d9c22f3"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.presented_fact_was_checked",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 110,
+      "statement": "theorem presented_fact_was_checked (p : Policy α) (checked : α → Bool) {past : List TxView}\n    {w w' : CandidateWorld} (before : History p checked past w) (tx : Transaction w w') (f : α)\n    (runs : (∃ entry ∈ tx.observation.assets.mint, entry.1.policy = p.id) →\n      p.accepts checked tx.observation.assets)\n    (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f)\n    (shown : p.presented tx.observation.assets f = true) : checked f = true",
+      "statementSha256": "3f0f7c991685a6ec9af123b996b1fa54122acb61f46542cd0b5593b1cbe7a282",
+      "sourceStory": "**A fact presented in a transaction, minted or burned, was checked.**",
+      "story": {
+        "given": "(p : Policy α) (checked : α → Bool) {past : List TxView}\n    {w w' : CandidateWorld} (before : History p checked past w) (tx : Transaction w w') (f : α)\n    (runs : (∃ entry ∈ tx.observation.assets.mint, entry.1.policy = p.id) →\n      p.accepts checked tx.observation.assets)\n    (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f)\n    (shown : p.presented tx.observation.assets f = true)",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "checked f = true"
+      },
+      "storySha256": "35fc3ffff73e25f052af6a5ce1f946a366ebb778b8c5278f5abe1ca1ab2e20b1"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.unmoved_fact_is_not_presented",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 122,
+      "statement": "theorem unmoved_fact_is_not_presented (p : Policy α) (f : α) (tx : TxView)\n    (still : mintQty tx (p.asset f) = 0) : p.presented tx f = false",
+      "statementSha256": "3032ff7eabf0615b545a92d07301f3c7d42ac086c4f3e5c358cdd4878549cbda",
+      "sourceStory": "**A fact that is not moved is not presented**, whatever holds its token.",
+      "story": {
+        "given": "(p : Policy α) (f : α) (tx : TxView)\n    (still : mintQty tx (p.asset f) = 0)",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "p.presented tx f = false"
+      },
+      "storySha256": "1ae1c194894b7b4a666552b8321e052f62ff9f8078a8e5072ee20c5f9baf97af"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.Examples.accepts_mint",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 167,
+      "statement": "private theorem accepts_mint : policy.accepts checked minting.assets",
+      "statementSha256": "3d5591ae5ec21037910ca97f102a743ebac7423048e654d793fff1c4a5ba26d7",
+      "sourceStory": "The policy accepts the minting transaction of the example.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "policy.accepts checked minting.assets"
+      },
+      "storySha256": "dd0dd01f5c3f4765a7178710b43847a21c4fdf05f2db3fa387ffe84acf104ffe"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.Examples.accepts_burn",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 174,
+      "statement": "private theorem accepts_burn : policy.accepts checked burning.assets",
+      "statementSha256": "a4c850e16d1f02a219bf2b341906bf48bb85afccf355672f2c191c50d2d80ac0",
+      "sourceStory": "The policy accepts the burning transaction of the example.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "policy.accepts checked burning.assets"
+      },
+      "storySha256": "3071e8a100bb5704fbebc19d232689ca33cf061550141f36fef5b2460ede9d10"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.Examples.the_history_holds_the_fact",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 181,
+      "statement": "theorem the_history_holds_the_fact :\n    History policy checked [holding.assets, minting.assets] world2",
+      "statementSha256": "f768360c7bb4ad0018e3f35d8a70a998aa056a99d97c278e2af1e0eae4ca38be",
+      "sourceStory": "The history up to the burn: the fact minted, then held by a transaction that runs no policy.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "History policy checked [holding.assets, minting.assets] world2"
+      },
+      "storySha256": "5fcdb967fa75d7ad92eecb8cc6422b1844deae7e7c9aa2b24288e97a3a91b234"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.Examples.the_burned_fact_was_minted",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 188,
+      "statement": "theorem the_burned_fact_was_minted :\n    checked 7 = true ∧ ∃ earlier ∈ [holding.assets, minting.assets], 0 < mintQty earlier (policy.asset 7)",
+      "statementSha256": "ab9004572690d1a37db281f989b8eb4ef2191a93c99c3e77b8970688c6b8b12a",
+      "sourceStory": "The burn reads a fact that was checked and minted in an earlier transaction.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "checked 7 = true ∧ ∃ earlier ∈ [holding.assets, minting.assets], 0 < mintQty earlier (policy.asset 7)"
+      },
+      "storySha256": "16e748f49368bd340977658e0e087be4f5ae9d119bd83377f26473a453135384"
+    },
+    {
+      "declaration": "CardanoKeri.MintedFacts.Examples.only_movement_presents",
+      "path": "lean/CardanoKeri/MintedFacts.lean",
+      "line": 194,
+      "statement": "theorem only_movement_presents :\n    policy.presented mintTx.observation.assets 7 = true ∧\n    policy.presented holdTx.observation.assets 7 = false ∧\n    policy.presented burnTx.observation.assets 7 = true",
+      "statementSha256": "65d8391c089bb7c01d7bc87e2c605a5ade4cb1fe0173d956b2c27a81f99aafab",
+      "sourceStory": "The mint and the burn present the fact; the transaction that only holds its token presents nothing.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Run the fact policy over the transactions of a history, or read which facts one of them presents, as named by this theorem.",
+        "then": "policy.presented mintTx.observation.assets 7 = true ∧\n    policy.presented holdTx.observation.assets 7 = false ∧\n    policy.presented burnTx.observation.assets 7 = true"
+      },
+      "storySha256": "2463934e4a9f66f8cb2b0230f0c5bc938ed2c2c63081f80f6d6d69e031f43640"
     },
     {
       "declaration": "CardanoKeri.PaymentAuthorization.add_below",

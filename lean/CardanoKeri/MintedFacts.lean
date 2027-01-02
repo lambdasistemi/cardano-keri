@@ -52,6 +52,7 @@ inductive History (p : Policy α) (checked : α → Bool) : List TxView → Cand
         p.accepts checked tx.observation.assets) :
       History p checked (tx.observation.assets :: past) w'
 
+/-- A fact with a positive net quantity in a transaction was checked: the policy ran there and accepted its token. -/
 private theorem positive_was_checked (p : Policy α) (checked : α → Bool) (tx : TxView) (f : α)
     (runs : (∃ entry ∈ tx.mint, entry.1.policy = p.id) → p.accepts checked tx)
     (names : ∀ other, checked other = true → p.digest other = p.digest f → other = f)
@@ -162,12 +163,14 @@ def mintTx : Transaction world0 world1 := ⟨2, minting, 0, by constructor <;> f
 def holdTx : Transaction world1 world2 := ⟨3, holding, 0, by constructor <;> first | rfl | decide⟩
 def burnTx : Transaction world2 world3 := ⟨4, burning, 0, by constructor <;> first | rfl | decide⟩
 
+/-- The policy accepts the minting transaction of the example. -/
 private theorem accepts_mint : policy.accepts checked minting.assets := by
   intro asset quantity member _
   simp only [minting, moving, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at member
   obtain ⟨rfl, rfl⟩ := member
   exact Or.inr ⟨rfl, 7, rfl, rfl⟩
 
+/-- The policy accepts the burning transaction of the example. -/
 private theorem accepts_burn : policy.accepts checked burning.assets := by
   intro asset quantity member _
   simp only [burning, moving, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at member

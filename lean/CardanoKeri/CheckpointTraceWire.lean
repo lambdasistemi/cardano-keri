@@ -146,18 +146,19 @@ def EnvTable.read (t : EnvTable) (mints : MintTable) (aid : Nat := 0) : Env wher
       row.epoch == e && row.sn == sn && row.next == next)).map (⟨·.observation, recordedSuccessor⟩)⟩
   depositAuthorized := fun e => t.depositAuthorized.contains e
   quorum := fun e => t.quorum.contains e
-  -- Historical traces use synthetic transferable basic identifiers.
+  -- A trace without a decoder table uses digest identifiers, each row's bytes deriving the row's own.
   inceptionBytes := fun subject datum => do
     let row ← t.writers.inceptions.find? fun row => row.aid == subject && row.datum == datum
     return row.bytes
   inceptionOpening := {
     prefixCode := fun subject => match t.writers.prefixes with
-      | none => if t.writers.inceptions.any (·.aid == subject) then some "D" else none
+      | none => if t.writers.inceptions.any (·.aid == subject) then some "E" else none
       | some prefixes => (prefixes.codes.lookup subject)
     deriveIdentifier := fun bytes => do
-      let table ← t.writers.prefixes
       let row ← t.writers.inceptions.find? (·.bytes == bytes)
-      table.digests.lookup row.signed.event
+      match t.writers.prefixes with
+      | none => pure row.aid
+      | some table => table.digests.lookup row.signed.event
     decodeEvidence := fun bytes => do
       let row ← t.writers.inceptions.find? (·.bytes == bytes)
       return ⟨row.signed, row.witnesses⟩ }

@@ -65,6 +65,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Script (
     Observers (..),
+    RefutationRule,
     ScriptArtifact (..),
     scriptHashBytes,
  )
@@ -107,6 +108,8 @@ data RegistryDeployment = RegistryDeployment
     , deploymentScripts :: !RegistryScripts
     , deploymentPolicies :: !(Maybe AdvanceAttestation)
     -- ^ the two policies of the attested generation, whose checkpoint requires their change attestation; absent in the deployed generation
+    , deploymentRefutation :: !RefutationRule
+    -- ^ which rotation refutes a claim on a checkpoint of this registry, read from the blueprint it is derived from
     }
 
 -- | The outputs a registry's transactions read by reference, once its genesis has settled.

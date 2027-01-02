@@ -20,8 +20,9 @@ def env (aid : AID) : Env := {
   quorum := fun _ => false,
   inceptionBytes := fun subject raw => if subject == aid && raw == 777 then some [1] else none,
   inceptionOpening := {
-    prefixCode := fun subject => if subject == aid then some "D" else none
-    decodeEvidence := fun bytes => if bytes == [1] then some ⟨Duplicity.writerFixture aid 0 .inception, []⟩ else none },
+    prefixCode := fun subject => if subject == aid then some "E" else none
+    decodeEvidence := fun bytes => if bytes == [1] then some ⟨Duplicity.writerFixture aid 0 .inception, []⟩ else none
+    deriveIdentifier := fun bytes => if bytes == [1] then some aid else none },
   rotationWriter := fun subject _ _ target => if subject == aid then
     some (Duplicity.writerFixture aid target .rotation) else none,
   keyReads := KeyReads.symbolic

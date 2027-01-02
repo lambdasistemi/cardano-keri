@@ -37,6 +37,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     movedTx,
     providerOf,
     refutesEarlierBy,
+    releasedOf,
     resolvesBy,
     settles,
     shownBy,
@@ -193,28 +194,39 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
             writerOf bare (providerOf [latest] (shownBy w [wFold w, historical advance [wHolding w]] [wBooking w, wFold w])) identifier (fst latest)
                 >>= (`shouldSatisfy` unfollowed)
     describe "the installed writer through a claim" $ do
-        let through steps = do
+        let throughUnder deploymentOf steps = do
                 w <- worldOf "reference:I02"
-                deployment <- attestedOf w
+                deployment <- deploymentOf w
                 writerThrough w deployment steps
+            through = throughUnder attestedOf
+            -- the action of an earlier rotation is on the chain of release 0.15.0 only
+            throughReleased = throughUnder releasedOf
             installed = fmap (drop 1)
         it "walks through the opening of a claim and its settlement, and the lift that installs the settled rotation" $ do
             through [Keeps suspends, Keeps settles, Installs (resolvesBy 2) ["R2"]] >>= (`shouldBe` Right ["R2"]) . installed
         it "walks through the opening of a claim and its refutation by the claimed rotation itself" $
             through [Keeps suspends, Installs (resolvesBy 2) ["R2"]] >>= (`shouldBe` Right ["R2"]) . installed
         it "installs the earlier rotation that refutes a claim, and never the claimed one: the history holds the inception and R1 once" $ do
-            written <- through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"]]
+            written <- throughReleased [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"]]
             installed written `shouldBe` Right ["R1"]
             fmap length written `shouldBe` Right 2
             fmap (elem "R2") written `shouldBe` Right False
         it "walks on through every move: the next ordinary advance after a settlement, a claim refutation and an earlier refutation succeeds" $ do
             through [Keeps suspends, Keeps settles, Installs (resolvesBy 2) ["R2"], Installs (resolvesBy 1) ["R3"]] >>= (`shouldBe` Right ["R2", "R3"]) . installed
             through [Keeps suspends, Installs (resolvesBy 2) ["R2"], Installs (resolvesBy 1) ["R3"]] >>= (`shouldBe` Right ["R2", "R3"]) . installed
-            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"], Installs (resolvesBy 1) ["R2"]] >>= (`shouldBe` Right ["R1", "R2"]) . installed
+            throughReleased [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"], Installs (resolvesBy 1) ["R2"]] >>= (`shouldBe` Right ["R1", "R2"]) . installed
         it "refuses an earlier refutation whose change attestation is absent or contradicts itself" $ do
-            through [Keeps suspends, Keeps (refutesEarlierBy 1)] >>= (`shouldSatisfy` absent)
-            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1 but another"]] >>= (`shouldSatisfy` unfollowed)
-            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1"]] >>= (`shouldBe` Right ["R1"]) . installed
+            throughReleased [Keeps suspends, Keeps (refutesEarlierBy 1)] >>= (`shouldSatisfy` absent)
+            throughReleased [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1 but another"]] >>= (`shouldSatisfy` unfollowed)
+            throughReleased [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1"]] >>= (`shouldBe` Right ["R1"]) . installed
+        it "by the rule of these sources, installs a rotation below the claimed one that refutes by an ordinary advance, which the rule of release 0.15.0 cannot follow" $ do
+            written <- through [Keeps suspends, Installs (resolvesBy 1) ["R1"]]
+            installed written `shouldBe` Right ["R1"]
+            fmap length written `shouldBe` Right 2
+            fmap (elem "R2") written `shouldBe` Right False
+            throughReleased [Keeps suspends, Installs (resolvesBy 1) ["R1"]] >>= (`shouldSatisfy` unfollowed)
+        it "by the rule of these sources, cannot follow a history that holds the action of an earlier rotation" $
+            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"]] >>= (`shouldSatisfy` unfollowed)
     describe "the fold" $
         it "must create the checkpoint output the walk reached, not another output of its own" $ do
             w <- worldOf "reference:I02"

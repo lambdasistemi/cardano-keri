@@ -266,9 +266,10 @@ what each ending pays. Every other statement on this page about a claim follows 
 !!! note "Which registries follow this rule"
     The model states that any confirmed rotation the checkpoint can follow refutes a claim
     ([#997](https://github.com/lambdasistemi/cardano-keri/issues/997), decided 2026-12-30). The validators
-    and the builders do not do this yet. A registry created before #997 is delivered keeps the earlier
-    rule: the claimed rotation, by a refutation or by an advance, or a rotation with a lower number than
-    the claimed one, refutes; a different rotation at the claimed number or above it does not.
+    enforce it in a registry deployed from contracts that carry #997. A registry deployed from the contracts of releases 0.10.0 to 0.15.0
+    keeps the earlier rule, whenever it is deployed: the claimed rotation refutes, by an ordinary advance,
+    and a rotation with a lower number than the claimed one refutes, by a refutation of its own; a
+    different rotation at the claimed number or above it does not.
 
 **Opening.** Any party may open a claim by submitting a transaction that presents a rotation later than the
 checkpoint, signed by the keys the checkpoint commits as next, and funds the stake of 22 ADA. The checkpoint
@@ -891,18 +892,22 @@ Fetching the replies through the signify client library, and through a mailbox s
 
 The checkpoint machine carries the suspension: a checkpoint's live datum has an
 ordinary form, a claimed form and a suspended form. The checkpoint validator, the
-change policy and the transaction builders implement the claim, with the earlier rule of refutation named
-under [the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it),
-and the devnet journeys exercise that: a refutation by the claimed rotation, an earlier
-refutation, a settlement, a lift, and a conviction during a claim.
+change policy and the transaction builders implement the claim under the rule of
+[the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it).
+The devnet journeys run both rules: over the contracts of these sources, refutations by a rotation numbered
+below, at and above the claimed one, a settlement, a lift and a conviction during a claim; over those of
+release 0.15.0, the earlier refutation and what that rule refuses.
 That conviction is the validators' conviction: in a registry with a witness fault bound they do not yet ask
 the rival for the outgoing minimum of the earlier witnesses, which the model asks
 ([#573](https://github.com/lambdasistemi/cardano-keri/issues/573)).
 
-The position here corresponds to the checkpoint's sequence number. In those validators, while
-a claim is open an advance is accepted only to the claimed rotation, with its digest; an earlier
-jointly confirmed rotation refutes through its own move; a target past the claim is refused.
-Someone must still present the receipts before settlement to win the refuter's share of the stake.
+The position here corresponds to the checkpoint's sequence number. While a claim is open, an
+advance is accepted to any rotation the checkpoint would accept with no claim, and it refutes the
+claim; neither the checkpoint nor the change policy compares it with the claimed rotation. In
+a registry deployed from the contracts of releases 0.10.0 to 0.15.0 an advance is accepted only to
+the claimed rotation, with its digest; an earlier jointly confirmed rotation refutes through its own
+move; a target past the claim is refused. Someone must still present the receipts before settlement
+to win the refuter's share of the stake.
 
 A claim adds the claimant's stake to the checkpoint and is made on a checkpoint that has
 not paid its freeze bond. The relay pool can be empty. While the claim is open, a consumer

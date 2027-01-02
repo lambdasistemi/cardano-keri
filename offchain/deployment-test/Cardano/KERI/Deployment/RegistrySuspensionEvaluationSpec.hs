@@ -52,7 +52,7 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
-import Cardano.KERI.Deployment.Registry.ClaimRule (RefutationBy (..), refutationToday)
+import Cardano.KERI.Deployment.Registry.ClaimRule (RefutationBy (..), refutationUnder)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
 import Cardano.KERI.Deployment.Registry.Lift (LiftRefusal (..), planLift)
@@ -79,6 +79,7 @@ import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
     factPolicy,
     flipFirstByte,
     payeeAddress,
+    releasedWorld,
     rotationMove,
     withNextKeys,
     world,
@@ -89,7 +90,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), walletAddress)
 import Cardano.KERI.Deployment.RegistryLiftSpec (lower, settled, suspendedOn)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn)
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..))
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), RefutationRule (..), ScriptArtifact (..))
 import Cardano.Ledger.Address (serialiseAddr)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -233,8 +234,15 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
         (tx ^. bodyTxL . treasuryDonationTxBodyL) `shouldBe` Coin (claimRefutedTreasuryAmount claimTerms')
         outputLovelace tx 1
             `shouldBe` Just (termsPremium checkpointTerms + claimStake claimTerms' - claimRefutedTreasuryAmount claimTerms')
-    it "accepts the refutation of a claim by a strictly earlier rotation, and refuses an advance past the claimed sequence number" $ do
+    it "accepts the ordinary advance as the refutation of a claim numbered above, at and below the rotation" $ do
         w <- world
+        forM_ [3, 0, -1] $ \above -> do
+            let claim = (claimOf w){scSn = scSn (claimOf w) + above}
+                move = (claimedMove w (txIn 0xb4) claim){movePayee = payeeAddress}
+            tx <- buildAdvanceOn w move Keep
+            (above, accepts (answers w move tx)) `shouldBe` (above, True)
+    it "accepts under release 0.15.0 the refutation of a claim by a strictly earlier rotation, and refuses it at the claimed sequence number" $ do
+        w <- releasedWorld
         let later = (claimOf w){scSn = scSn (claimOf w) + 3}
             move = claimedMove w (txIn 0xb4) later
         tx <- buildRefuteEarlier w move
@@ -320,15 +328,15 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
                 case outcome of
                     Left refusal -> fail ("the builder refused, not the spend: " <> refusal)
                     Right (tx, verdict) -> refusedAt tx verdict (SpendingOf (fst (moveSpent move))) `shouldBe` True
-    describe "the earlier refutation on a protected registry" $ do
+    describe "the earlier refutation on a protected registry of release 0.15.0" $ do
         it "does not build without the registry's configuration, and carries the outgoing receipts it is given verbatim beside it" $ do
-            joint <- Chain.newJointWorld 1 1_000
+            joint <- Chain.newJointWorldOver "KERI_RELEASED_BLUEPRINT" 1 1_000
             let deployed = Chain.worldDeployed joint
             deployment <- either (fail . show) pure (deriveRecordedDeployment (Chain.worldBlueprint joint) (deployedIdentity deployed) (deployedRecord deployed))
             ledger <- readIORef (Chain.worldChain joint)
             let configurationRef = txInOfReference (recordConfiguration (deployedRecord deployed))
             configuration <- maybe (fail "the deployed registry holds no configuration record") (pure . (,) configurationRef) (Map.lookup configurationRef (chainOutputs ledger))
-            base <- world
+            base <- releasedWorld
             let w = base{worldDeployment = deployment}
                 claim = (claimOf w){scSn = scSn (claimOf w) + 3}
                 move receipts = (claimedMove w (txIn 0xbf) claim){moveOutgoingReceipts = receipts}
@@ -350,7 +358,7 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
                 Set.member (fst configuration) (tx ^. bodyTxL . referenceInputsTxBodyL) `shouldBe` True
     describe "the earlier refutation, in the sequence numbers around the claim and the tip" $ do
         it "refuses a successor that is not strictly below the claimed sequence number (at the spend) or not strictly above the checkpoint's (at the change policy)" $ do
-            w <- world
+            w <- releasedWorld
             let newSn = lvSn (live (vectorNew (worldVector w)))
                 oldSn = lvSn (live (vectorOld (worldVector w)))
                 refutedAt claimSn spentSn = do
@@ -371,32 +379,36 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
             refutedAt (newSn - 1) oldSn >>= (`shouldBe` (True, False, False))
             -- at the checkpoint's own number the successor moves nothing: the change policy refuses
             refutedAt (newSn + 1) newSn >>= (`shouldBe` (False, True, False))
-    describe "the rule of today against the real scripts" $ do
-        it "accepts, for each claim over the rotation, the one redeemer the rule names and no other" $ do
-            w <- world
-            let new = live (vectorNew (worldVector w))
-                sn = lvSn new
-                view = fromMaybe (error "the successor holds no key state") (datumKeyState (V2 new))
-                export = RotationExport "" view (AdvanceEvidence (eventOf w) [] [] [] []) [] []
-                other = BS.replicate 32 0x5a
-                claim = claimOf w
-                cases =
-                    [ ("claimed", claim, [ByTheClaimed])
-                    , ("lower than claimed", claim{scSn = sn + 3, scDigest = other}, [ByALower])
-                    , ("another of the claimed number", claim{scDigest = other}, [])
-                    , ("past the claimed one", claim{scSn = sn - 1}, [])
-                    ]
-            forM_ cases $ \(name, held, expected) -> do
-                let move = (claimedMove w (txIn 0xc4) held){movePayee = payeeAddress}
-                    taken by build = do
-                        tx <- build
-                        pure [by | accepts (answers w move tx)]
-                ordinary <- taken ByTheClaimed (buildAdvanceOn w move Keep)
-                earlier <- taken ByALower (buildRefuteEarlier w move)
-                (name :: String, ordinary <> earlier) `shouldBe` (name, expected)
-                (name, either (const []) pure (refutationToday held export)) `shouldBe` (name, expected)
-        it "writes the earlier refutation with a last slot, and the ledger accepts it" $ do
-            w <- world
+    describe "the rule of each registry against the real scripts" $ do
+        let asked rule registry expectedOf = do
+                w <- registry
+                let new = live (vectorNew (worldVector w))
+                    sn = lvSn new
+                    view = fromMaybe (error "the successor holds no key state") (datumKeyState (V2 new))
+                    export = RotationExport "" view (AdvanceEvidence (eventOf w) [] [] [] []) [] []
+                    other = BS.replicate 32 0x5a
+                    claim = claimOf w
+                    cases =
+                        [ ("claimed", claim)
+                        , ("lower than claimed", claim{scSn = sn + 3, scDigest = other})
+                        , ("another of the claimed number", claim{scDigest = other})
+                        , ("past the claimed one", claim{scSn = sn - 1})
+                        ]
+                forM_ (zip cases expectedOf) $ \((name, held), expected) -> do
+                    let move = (claimedMove w (txIn 0xc4) held){movePayee = payeeAddress}
+                        taken by build = do
+                            tx <- build
+                            pure [by | accepts (answers w move tx)]
+                    ordinary <- taken ByAdvance (buildAdvanceOn w move Keep)
+                    earlier <- taken ByALower (buildRefuteEarlier w move)
+                    (name :: String, ordinary <> earlier) `shouldBe` (name, expected)
+                    (name, either (const []) pure (refutationUnder rule held export)) `shouldBe` (name, expected)
+        it "accepts under release 0.15.0, for each claim over the rotation, the one redeemer its rule names and no other" $
+            asked ClaimedRotationOrEarlier releasedWorld [[ByAdvance], [ByALower], [], []]
+        it "accepts, for each of those claims, the ordinary advance alone over the contracts of these sources" $
+            asked AnyAcceptedRotation world [[ByAdvance], [ByAdvance], [ByAdvance], [ByAdvance]]
+        it "writes the earlier refutation with a last slot, and the ledger of release 0.15.0 accepts it" $ do
+            w <- releasedWorld
             let move = claimedMove w (txIn 0xc5) (claimOf w){scSn = scSn (claimOf w) + 3}
             (tx, _) <- built (refuteEarlierAttestedUntil (Just (SlotNo 1_050)) (worldParameters w) (worldDeployment w) (worldReferences w) (worldPayer w) move Keep Map.empty)
             fmap (\(SlotNo s) -> s) (strictMaybe (invalidHereafter (tx ^. bodyTxL . vldtTxBodyL))) `shouldBe` Just 1_050

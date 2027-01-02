@@ -408,6 +408,8 @@ jobs:
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/application-vectors.mjs --check
       - name: Attestation vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/attestation-vectors.mjs --check
+      - name: Advance split vectors drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/advance-split-vectors.mjs --check
 
   onchain-freeze:
     name: Onchain freeze mutation controls
@@ -460,6 +462,31 @@ jobs:
       - name: Top-up mutation controls
         working-directory: aiken-singular-consumer
         run: bash "$GITHUB_WORKSPACE/scripts/build-and-upload.sh" --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-topup-mutants
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+  onchain-refutation:
+    name: Onchain refutation mutation controls
+    needs: onchain-scope
+    if: needs.onchain-scope.outputs.run == 'true'
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # Nothing below reads the paths pruned here (scripts/onchain-scope.sh): the steps run without them on every run, which keeps that list true.
+      - name: Remove the paths these steps do not read
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash scripts/onchain-scope.sh --prune
+      # The public Singular registry package is a dependency of onchain/ that
+      # Aiken cannot fetch by name: stage it at the pinned commit, before every
+      # step that compiles onchain/ (the mutation controls copy the staged tree).
+      - name: Stage the Singular registry package
+        run: bash onchain/stage-dependencies.sh
+      - name: Refutation mutation controls
+        working-directory: aiken-singular-consumer
+        run: bash "$GITHUB_WORKSPACE/scripts/build-and-upload.sh" --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-refutation-mutants
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
@@ -591,7 +618,7 @@ jobs:
   # conviction job is not scoped and must succeed either way. Any other result of any of them, a cancelled or a failed scope included, fails it.
   onchain:
     name: Onchain (Aiken)
-    needs: [onchain-scope, onchain-check, onchain-freeze, onchain-topup, onchain-deposit, onchain-conviction, onchain-consumer]
+    needs: [onchain-scope, onchain-check, onchain-freeze, onchain-topup, onchain-refutation, onchain-deposit, onchain-conviction, onchain-consumer]
     if: always()
     runs-on: nixos
     steps:
@@ -602,13 +629,14 @@ jobs:
           CHECK: ${{ needs.onchain-check.result }}
           FREEZE: ${{ needs.onchain-freeze.result }}
           TOPUP: ${{ needs.onchain-topup.result }}
+          REFUTATION: ${{ needs.onchain-refutation.result }}
           DEPOSIT: ${{ needs.onchain-deposit.result }}
           CONVICTION: ${{ needs.onchain-conviction.result }}
           CONSUMER: ${{ needs.onchain-consumer.result }}
         run: |
           test "$SCOPE" = success
           case "$SCOPE_RUN" in true) want=success ;; false) want=skipped ;; *) echo "the scope gave no decision"; exit 1 ;; esac
-          for job in CHECK FREEZE TOPUP DEPOSIT CONSUMER; do
+          for job in CHECK FREEZE TOPUP REFUTATION DEPOSIT CONSUMER; do
             echo "$job: ${!job} (wanted $want)"
             test "${!job}" = "$want"
           done
@@ -665,12 +693,24 @@ jobs:
       - name: Spend mutants are killed by their named theorems
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash rotation-successor-mutants/run.sh spend-mutants 8
+      # Each edit of the payment rule, of the form it reads from the freshness model or of the
+      # example text must break the theorems named for it.
+      - name: The payment authorization mutants are killed by their named theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar --command lake env bash payment-authorization-mutants/run.sh
+      # The opening rule put back to admitting a key that can rotate: the refusal at the booking and the
+      # refusal of the first history must both break.
+      - name: The rotating-key mutant is killed by its named theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash rotating-key-mutants/run.sh
       # The reader's status: every case of its campaign must be caught by the row it names
       # and break the proof of each theorem it names. The count is stated here, so a case
       # dropped from the manifest is refused; the cases run in six parts side by side.
       - name: Reader status mutants are killed by their rows and theorems
         working-directory: lean
-        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command lake env node retained-parking/run-registry-mutants.mjs "$RUNNER_TEMP/reader-status-mutants" ReaderStatus --cases=70 --parts=6
+        env:
+          RED_REPORT: node ../scripts/print-red-campaign.mjs
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command bash ../scripts/run-in-fresh-folder.sh reader-status-mutants lake env node retained-parking/run-registry-mutants.mjs '{}/campaign' ReaderStatus --cases=70 --parts=6
       # The old-model theorems the registry layer imports are vendored from Singular at the
       # revision that still carried them; each file must equal upstream's under the module-prefix
       # rename, and the check refuses a one-byte mutant and a missing file.
@@ -780,7 +820,7 @@ jobs:
       # nixpkgs; the check also turns itself red with an empty corpus and with a page that
       # lacks one query of the corpus.
       - name: Consumer page browser check
-        run: nix shell --no-write-lock-file github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils --command bash simulator/check-browser.sh "$RUNNER_TEMP/consumer-browser"
+        run: nix shell --no-write-lock-file github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils --command bash scripts/run-in-fresh-folder.sh consumer-browser bash simulator/check-browser.sh '{}'
 
       # The simulator gates, each with its self-test; a red gate fails this job. Every gate
       # compares what it ran with what it found.

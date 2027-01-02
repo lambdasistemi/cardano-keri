@@ -32,7 +32,7 @@ _:ckeri_checkpoint a cardano:Identifier ;
 
 _:ckeri_freshness_attestation_policy a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
-  cardano:bytesHex "ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad0" .
+  cardano:bytesHex "5945a4d7ac2dc52e8bce131ca8d6531118fd9c77cb50ea0f01e4ba8d" .
 
 :ckeri_hash_proof_policy a cardano:Entity ;
   rdfs:label "ckeri.hash-proof-policy" ;

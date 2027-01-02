@@ -93,7 +93,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
     txInOfReference,
  )
-import Cardano.KERI.Deployment.Registry.ClaimRule (ClaimRefusal, RefutationBy (..), refutationToday, renderClaimRefusal)
+import Cardano.KERI.Deployment.Registry.ClaimRule (ClaimRefusal, RefutationBy (..), refutationUnder, renderClaimRefusal)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
@@ -104,7 +104,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
     refutedSplit,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), activeTokenName, checkpointAddress, statePolicyId)
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..))
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), RefutationRule)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr, decodeAddr)
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -351,17 +351,18 @@ advanceRegistration rt report request = do
             SpendTransaction transaction -> Right transaction
 
 {- | What the checkpoint's datum says of an advance, before its history is read, and then the plan of the move: a
-suspended checkpoint is lifted and not advanced, and over a claim the rotation has to be one that refutes it.
+suspended checkpoint is lifted and not advanced, and over a claim the rotation has to be one that refutes it under the
+registry's rule.
 -}
-advancePlan :: Maybe Natural -> ByteString -> RotationPlan AdvanceRefusal
-advancePlan bound export spent@(spentIn, spentOut) =
+advancePlan :: Maybe Natural -> ByteString -> RefutationRule -> RotationPlan AdvanceRefusal
+advancePlan bound export rule spent@(spentIn, spentOut) =
     case inlineDatumOf spentOut >>= recordedDatumFromData of
         Just (CheckpointSuspendedDatum _ (RecordedRotation sn _)) -> Left (CheckpointSuspended spentIn sn)
         recorded -> Right $ \writer payee -> do
             (move, rotation) <- planAdvanceFor bound export writer payee spent
             refuting <- case recorded of
                 Just (CheckpointClaimedDatum _ claim) ->
-                    Just . (,) claim <$> first RefutationRefused (refutationToday claim rotation)
+                    Just . (,) claim <$> first RefutationRefused (refutationUnder rule claim rotation)
                 _ -> pure Nothing
             pure (move, rotation, refuting)
 
@@ -388,13 +389,13 @@ data RotationSpent = RotationSpent
 
 {- | Spend the checkpoint of the request's identifier by a rotation of its export: load the registry, find the
 checkpoint, plan the move, and submit it. The first argument is told of the output found, as soon as it is; the second
-says a refusal the run itself makes in the caller's words.
+says a refusal the run itself makes in the caller's words. The plan is given the registry's rule for refuting a claim.
 -}
 spendByRotation ::
     (Show refusal) =>
     (TxOut ConwayEra -> IO ()) ->
     (AdvanceRefusal -> refusal) ->
-    RotationPlan refusal ->
+    (RefutationRule -> RotationPlan refusal) ->
     RegistryRuntime ->
     (AdvanceEvent -> IO ()) ->
     AdvanceRequest ->
@@ -413,7 +414,7 @@ spending ::
     IORef (Maybe Attempt) ->
     (TxOut ConwayEra -> IO ()) ->
     (AdvanceRefusal -> refusal) ->
-    RotationPlan refusal ->
+    (RefutationRule -> RotationPlan refusal) ->
     RegistryRuntime ->
     (AdvanceEvent -> IO ()) ->
     AdvanceRequest ->
@@ -433,7 +434,7 @@ spending attemptRef found refusing plan rt report request = runExceptT $ do
     spent <- maybe (refuse (NoLiveCheckpoint (advanceAid request))) pure (find (holdsActive deployment key . snd) held)
     liftIO (found (snd spent))
     let payee = fromMaybe (advancePayer request) (advancePayee request)
-    planned <- either (throwE . SpendRefused) pure (plan spent)
+    planned <- either (throwE . SpendRefused) pure (plan (deploymentRefutation deployment) spent)
     writer <- reading (advanceWriter request (fst spent)) >>= either (refuse . WriterEvidenceMissing (fst spent)) pure
     (move, rotation, refuting) <- either (throwE . SpendRefused) pure (planned writer payee)
     refutes <- case refuting of

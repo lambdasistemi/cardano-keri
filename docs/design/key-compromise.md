@@ -153,9 +153,9 @@ The asymmetry is exact and worth stating: a rotation supersedes an interaction,
 but a non-delegated rotation **cannot** supersede another rotation. Rotation
 beats `ixn`; nothing beats a first-seen rotation.
 
-On Cardano the rotation is an ordinary Advance. It installs the new keys, and
-any authorization the thief had bound to the previous checkpoint input becomes
-invalid — pending authorization does not silently survive a rotation.
+On Cardano the rotation is an ordinary Advance. It installs the new keys. A transaction that reads the old
+checkpoint fails, because that output is gone. A signature alone is judged against the keys the checkpoint
+holds when it is shown: it is worth nothing if too few of its keys stayed.
 
 Rotation is **not retroactive**:
 
@@ -262,10 +262,11 @@ key used again is not retired by the next advance, and a claim can be opened on 
     - Settled on a forged one: your rotation never lifts it. It stays suspended for good, unless the forged
       rotation is itself confirmed or the checkpoint is convicted.
 
-!!! warning "Registries created before #997"
-    The answer above holds once [#997](https://github.com/lambdasistemi/cardano-keri/issues/997) is delivered,
-    for registries created after that. In a registry created earlier, a claim on a forged rotation numbered
-    like your own rotation, or lower, cannot be refuted by you at all.
+!!! warning "Registries deployed from the contracts of releases 0.10.0 to 0.15.0"
+    The answer above holds in a registry deployed from contracts that carry
+    [#997](https://github.com/lambdasistemi/cardano-keri/issues/997). In a registry deployed from the
+    contracts of releases 0.10.0 to 0.15.0, a claim on a forged rotation numbered like your own rotation,
+    or lower, cannot be refuted by you at all.
 
 ## Related pages
 

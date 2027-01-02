@@ -8,7 +8,7 @@
     "lean/CardanoKeri/ApplicationBookedHistory.lean": "9674baf59ffc4609b5bd9e06e941fc6098e6aff11b1c53b531fe9c2e0dac57d6",
     "lean/CardanoKeri/ApplicationCreationChecks.lean": "c799446b7b448c9181517b04f33cd4e0737adc08b28bfcf7889a4ff69930de1c",
     "lean/CardanoKeri/ApplicationCreationGoals.lean": "3c0635eef2fd19c5a3791d0255a917ee4c01ff797c585a24c054ec02d1751057",
-    "lean/CardanoKeri/ApplicationCustodyExample.lean": "6a956b17b9b7a10ea0aa8fb4de1b94e07659dfd830695751f07a81502508edc6",
+    "lean/CardanoKeri/ApplicationCustodyExample.lean": "2cb0f3b80c9156eaf2a289ec05f47dd615f0e8a81e0a60e407dd999e73fe0980",
     "lean/CardanoKeri/ApplicationCustodyHistory.lean": "fc49f44e36bad494e0323d0dc8b474d55f2485406cc04d66cd91b28750e45842",
     "lean/CardanoKeri/ApplicationGoals.lean": "5da6440d7cee0ebb924330d9d178308893ee61e528238d004f213dc4ef8992e4",
     "lean/CardanoKeri/ApplicationRotationRefusals.lean": "9f97f8e290e432293d0c0c4712e4e1b2cf8de6bb7eadc3c0076dcb615d1f0b14",
@@ -19,7 +19,7 @@
     "lean/CardanoKeri/Attestation.lean": "cc268dfbd8e98e7c8932eefc36dd032a04073ae5280bd97e6523fed2e68e2954",
     "lean/CardanoKeri/AttestationFixtures.lean": "4984063fac0e6773442598f3898bafed46b4884f0bd3300fa9bb958109732a7e",
     "lean/CardanoKeri/AttestationGoals.lean": "87b4eb97ae6b14a2d7588c2f0431fb8f095aac7b7001d79b93a4a49a2a3bb805",
-    "lean/CardanoKeri/Checkpoint.lean": "b42195eb9cdeadc2558bdb42cfddb270101a99192710ffa7367ab20eefea5aa9",
+    "lean/CardanoKeri/Checkpoint.lean": "e880248205f2d9af2810e295e8dff7054a5d24f6df904b95f39578886eae0464",
     "lean/CardanoKeri/CheckpointCertificate.lean": "84e153704ca22bb012360b6334deebe1edf006db46d10a160b7dcfdb292a58a8",
     "lean/CardanoKeri/CheckpointCommitmentGoals.lean": "4f91a28c88eaef4440f1a6ce1c57a8e9e211e4a3bffa5fa8f657dc3ada617bf1",
     "lean/CardanoKeri/CheckpointCommitmentVectors.lean": "d00f7396b9e6a13bd4e58709ab3627b0355361923d16606784aad15be9152519",
@@ -33,7 +33,7 @@
     "lean/CardanoKeri/CheckpointDepositVectors.lean": "f082f23afc11eb3f24969e1e57310152bb8c2aa2bad7898f64e51c3f3b4489fc",
     "lean/CardanoKeri/CheckpointEventHistory.lean": "69adad945ff127edf599fef7348236eb4c86e717f63c224c4742f41f83e76bb9",
     "lean/CardanoKeri/CheckpointGoals.lean": "a3c7fc0005d3a320ecca331a5c5b1af973fc53c27bba205d16d7390d96bf284f",
-    "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "be424daeaa14bd86b532c5084611dcd0e6c14f5eeec2f7900cde72b7f51ff406",
+    "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "f2c221c158d986dce03806e8cd16f40db3fe3b39eaec444841582ef75c2c836c",
     "lean/CardanoKeri/CheckpointReceiptCheck.lean": "d3f17db4e033f649285c025fd86e19e13dfb6ba02101b1fc12c7ae1f69b96769",
     "lean/CardanoKeri/CheckpointSuspensionDatum.lean": "0743b81844e5a2f5c2f108a06385750ed6cb9580fcfe2e8da4d399622b69ee39",
     "lean/CardanoKeri/CheckpointSuspensionDatumGoals.lean": "c7b66d21930025c89c708117ff05069fce58ce8f3f555d687f5f08484f5fbe89",
@@ -44,9 +44,9 @@
     "lean/CardanoKeri/CheckpointSuspensionWitnesses.lean": "f1dd511267a4fcd5ab121f8db3ad31cc72c78345bf2e68b339e3a6065619a4c1",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/CheckpointSystemFixtures.lean": "9af1e8ed5376c70bcd3dfd3978b5c066e8031294a82470c331b401f277074bc1",
-    "lean/CardanoKeri/CheckpointSystemHistory.lean": "9b52ce0cd1df68130c40f601b38d4e1d809fd1dc5120c601996ed3418e2a4080",
+    "lean/CardanoKeri/CheckpointSystemHistory.lean": "04d8d17d416eff0b5a66c8cea1623773bcbb9819a39b46afb6f52863dec4c731",
     "lean/CardanoKeri/CheckpointSystemWire.lean": "03413979e70ec07f20a68fa29429b20ee0b700cc772ff0ab6d72b8dfa392c7a9",
-    "lean/CardanoKeri/CheckpointTraceWire.lean": "9ffabcb443e144fd8d375ee7e1b801b38b710291a17f681e22b19f8d930f29a2",
+    "lean/CardanoKeri/CheckpointTraceWire.lean": "e8d90a1674c702cc6293557411a97753b1fbb5342e9d0c583fb01fc61186c2ef",
     "lean/CardanoKeri/CheckpointValue.lean": "a726ffff81f4bc17f8fa598cb2389d50a7bdd54b2c89fb4b45e97bc57e120bf2",
     "lean/CardanoKeri/CheckpointValueGoals.lean": "e4f69031b4617ee4429a8526dd0b96d96230e4cd1acd39c801a00c904a8af76c",
     "lean/CardanoKeri/CheckpointValueVectors.lean": "3e1e7424fe7d132482f53ef483b18809c4b120df66e05c2d8ba0f3717050caa0",
@@ -60,12 +60,13 @@
     "lean/CardanoKeri/ConsumerIdentity.lean": "adcd0d9007a8041a778c79f91409c43771ce07545ec6b8ebe1e3cc6b8309b03d",
     "lean/CardanoKeri/ConsumerJourney.lean": "3d0b9939d8c5d45c0e1364a09ca6271e0da0c697e6a5a58886787961910fb35a",
     "lean/CardanoKeri/ConsumerWire.lean": "96efe71d02bfbafb035c5407113aae8d6330f21b7ebcaee7bc6e5b663d960e23",
-    "lean/CardanoKeri/ConvictionQuorumExamples.lean": "e142f673cb365e10ea3fc43523600b48f347eb978ae951cd7eacc018312ebaac",
-    "lean/CardanoKeri/InceptionPrefix.lean": "5cee75063af756b7b7ae45344e9730212950e746e7093f9da759b7d4c5704483",
-    "lean/CardanoKeri/InceptionPrefixOpening.lean": "5d88e3dda8148a030f14a11f82a2ede6ef972a4258a4038e4ef834fb87856d15",
+    "lean/CardanoKeri/ConvictionQuorumExamples.lean": "1923b55a318d4ef535863bea983612bb0abd3061ae3ecdf0e9a3000ebe5bc0c2",
+    "lean/CardanoKeri/InceptionPrefix.lean": "da612527894dfdc5e52dfbde9b6d2aedc0461eca74e8d8ac2d38e651fcf60d63",
+    "lean/CardanoKeri/InceptionPrefixOpening.lean": "7b23732adf0a897f0decd534c1f64187c158897f72bc012d231ab3685bab8c04",
     "lean/CardanoKeri/JointWitnessInstallation.lean": "50dfb09f54af3fce804f4dbc9c89d244b60bad4381f232f6c228982e03ab43a1",
     "lean/CardanoKeri/JointWitnessRotation.lean": "3304a919b0f5b0bee97c16e8af244c6ad25470074b574f3f495d394893458903",
     "lean/CardanoKeri/JointWitnessSystemStories.lean": "2502ada299b65889decfda7a95e1cf5ea7256c05647980bcdf8da02655edddd9",
+    "lean/CardanoKeri/PaymentAuthorization.lean": "0ab06f62e6e2aa8a9fa9e028a3c1cf053de386de2628f01910132aa3a612ee93",
     "lean/CardanoKeri/ReaderStatus.lean": "5f533f87d74f169e5573f2296d586c0abd280174bbd847cd8c2933ed3e6d96fe",
     "lean/CardanoKeri/ReaderStatusGoals.lean": "f877bc9785da3ab6687a3234a291fcfdfc87ea265915bc79851f618c284daeff",
     "lean/CardanoKeri/ReaderStatusVectors.lean": "1a7ef7b659aa92caf3d81243c12487a4bdc20ae9a900c4f6904c3fe3e7033817",
@@ -406,7 +407,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.genesisLedger",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 327,
+      "line": 355,
       "statement": "private theorem genesisLedger : ValidLedger initWorld genesisWorld openObs",
       "statementSha256": "ab27eb99468e62c0c7787662117ec91c6622b08ae5c05b1cf2c006ca71b74c65",
       "sourceStory": "Given the seed and its value, when genesis creates the state and configuration, then the ledger accounts for both outputs.",
@@ -420,7 +421,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.regLedger",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 330,
+      "line": 358,
       "statement": "private theorem regLedger : ValidLedger genesisWorld requestWorld regObs",
       "statementSha256": "02ad70fe3d107888be2565a2b772695c2d54697e27299b33f92f4595a4875014",
       "sourceStory": "Given the funded controller, when registration is booked, then its input value and minted approval reach the request.",
@@ -434,7 +435,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.neutral",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 351,
+      "line": 379,
       "statement": "private theorem neutral {before after : CandidateWorld} (past : Reach before)\n    (tx : Transaction before after)\n    (mint : policyDelta tx.observation.assets release.statePolicy [] = true)\n    (noStateInput : ∀ input ∈ tx.observation.inputs, input.credential ≠ release.statePolicy)\n    (untouched : ∀ r ∈ before.registries, r.state.reference ∉ tx.observation.assets.spent)\n    (registries : after.registries = before.registries) (domain : after.domain = before.domain)\n    (log : after.genesisLog = before.genesisLog) :\n    Reach after",
       "statementSha256": "deba5774ff3708410544dc7082074ec266a812b339c89cd8b652f4973badae70",
       "sourceStory": "Given a reachable public world, when a valid ledger step preserves the registry state and mints no state-policy asset, then the successor is reachable.",
@@ -448,7 +449,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.publicHistory",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 362,
+      "line": 390,
       "statement": "private theorem publicHistory : Reach convictionWorld",
       "statementSha256": "c0724c16c9cd594ff6c9804302bae09ff63535fa55da86955c0ca44723f9d448",
       "sourceStory": "Given the funded initial world, when genesis, booking, fold and checkpoint spends run, then the pre-booking world is reachable under the public registry model.",
@@ -462,7 +463,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.history",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 379,
+      "line": 407,
       "statement": "private theorem history : HistoryPremises i.hash i.code commit release convictionWorld registry1 11",
       "statementSha256": "9e4428817c336354733dee4393192fe93794e52ceac74a2f1955b0da074be27e",
       "sourceStory": "Given that execution and its finite naming table, when identifier 11 is queried, then the registry has the required history and unambiguous names.",
@@ -476,7 +477,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.namedApproval",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 393,
+      "line": 421,
       "statement": "private theorem namedApproval (preimage : Preimage)\n    (same : i.hash (i.code preimage) = i.hash (i.code target)) : preimage = target",
       "statementSha256": "5318287fdaa2084a568c4b9db87308914a562db0486be9a1284f606d38beb76e",
       "sourceStory": "Given the example naming table, when a preimage has the name of the termination approval, then it is the exact termination preimage.",
@@ -490,7 +491,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.registeredPath",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 407,
+      "line": 435,
       "statement": "private theorem registeredPath : CarrierHistory p env i active 11 startEdges registered foldWorld carrier",
       "statementSha256": "b73e83db3a97df3119675c71f339ae39019cd4cc3fd9b8c896ef2a166f75d960",
       "sourceStory": "Given the accepted registration, when its fold delivers the new holding, then the carrier history starts at that indexed output.",
@@ -504,7 +505,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.rotatedPath",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 416,
+      "line": 444,
       "statement": "private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced",
       "statementSha256": "77b6437fcc6b04083a63dbcd5591577323b6136f292045e2453dc2bce34e8d06",
       "sourceStory": "Given the registered holding, when the signed advance is paid, then its successor output is the next carrier in the history.",
@@ -518,7 +519,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.honest_rotation_is_a_carrier_history",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 446,
+      "line": 474,
       "statement": "theorem honest_rotation_is_a_carrier_history :\n    CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced",
       "statementSha256": "38293bbec559fc79c8e0b20618412bd4f75f09bf4d5623080f7a265077a5cc80",
       "sourceStory": "**The honest rotation is a carrier history.** Given the registered holding, when the signed\nadvance is paid and its successor is at the script of the spent output holding exactly what the\nrotated state holds and the token alone, then the history of the successor exists: the guards of the\nspend edge refuse faulty successors (`RotationRefusals`), not this one.",
@@ -532,7 +533,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.convictedPath",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 450,
+      "line": 478,
       "statement": "private theorem convictedPath : CarrierHistory p env i active 11 convictionEdges checkpointConvicted convictionWorld convicted",
       "statementSha256": "bb6e2403c0dfd57507636dbc84d70da16d595c519c7d8a426c2b5d603fe2024e",
       "sourceStory": "Given the rotated holding, when the commitment opens and its conviction spends the holding, then the carrier history ends at the convicted output.",
@@ -546,7 +547,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.witnessed_termination_booking",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 483,
+      "line": 511,
       "statement": "theorem witnessed_termination_booking :\n    namedInput bookObs convicted.reference = some convicted ∧\n    checkpointDatum i convicted = some ⟨11, .checkpointConvicted rotatedLive.hash⟩ ∧\n    (committed, checkpointConvicted, convicted) ∈ convictionEdges ∧\n    ConvictionEdge p env 11 rotatedLive.hash committed checkpointConvicted",
       "statementSha256": "2acc34d1b8a6ea7cc6afc696ade5022d47fd3dd0f2a9a796e3edab2687e06d52",
       "sourceStory": "Given the public genesis, registration, rotation, commitment and conviction\nabove, when the application mints the termination approval, then it spends\nthe output created by that conviction at the rotated position.",
@@ -560,7 +561,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.economic_booking_reads_rotated_position",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 517,
+      "line": 545,
       "statement": "theorem economic_booking_reads_rotated_position :\n    Registry.bookTermination rp registryCheckpointConvicted 11 7 bookingTx.fee termination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, registryBooked) ∧\n    bookingTx.bookingSpend i release rp rid termination convicted.reference = some nativeReceipt ∧\n    ∃ request before after, bookingTx.creates request ∧ request.reference = termination.request.reference ∧\n      namedInput bookObs nativeReceipt.reference = some convicted ∧\n      nativeReceipt.reference = convicted.reference ∧ nativeReceipt.aid = termination.request.key ∧\n      checkpointDatum i convicted = some ⟨nativeReceipt.aid, .checkpointConvicted nativeReceipt.position⟩ ∧\n      (before, after, convicted) ∈ convictionEdges ∧\n      ConvictionEdge p env nativeReceipt.aid nativeReceipt.position before after ∧\n      ∃ writer, before.writers nativeReceipt.aid = some writer ∧ writer.authenticated nativeReceipt.aid = true ∧\n        writer.epoch = nativeReceipt.position.epoch ∧ writer.writer.event.sn = nativeReceipt.position.sn",
       "statementSha256": "9fd5b419ac3332907b0ca804b97607d2caa62f5596506a0a8d00f096c799fec6",
       "sourceStory": "Given the registered carrier has rotated and been convicted,\nwhen the booker pays the fee and places the economic request, then the\napplication receipt reads the rotated position from the spent output. Both\nthe economic booking and the mint succeed for this request reference.",
@@ -574,7 +575,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.economic_entry_for_rotated_checkpoint",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 547,
+      "line": 575,
       "statement": "theorem economic_entry_for_rotated_checkpoint :\n    bookingTx.economicBooking i release rp rid termination convicted.reference = some termination ∧\n    ∃ entry source target, Registry.pendingAt registryBooked termination.request.reference = some entry ∧\n      entry.booking = termination.toTerminationBooking ∧ entry.payload.spend.reference = convicted.reference ∧\n      entry.payload.spend.aid = 11 ∧\n      checkpointDatum i convicted = some ⟨entry.payload.spend.aid, .checkpointConvicted entry.payload.spend.position⟩ ∧\n      (source, target, convicted) ∈ convictionEdges ∧\n      ConvictionEdge p env entry.payload.spend.aid entry.payload.spend.position source target",
       "statementSha256": "5dd9e1eaa803c017e8db244f22f3c1e1780c285e3cb0179afe2e050388b4cf13",
       "sourceStory": "Given the public registration, rotation and conviction, when the observed\nmint books the economic request, its stored receipt is for the convicted output\nat 105#0 and the authenticated writer at epoch one and sequence one.",
@@ -588,7 +589,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.rotated_booking_compares_its_writer",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 563,
+      "line": 591,
       "statement": "theorem rotated_booking_compares_its_writer :\n    ∃ writer comparison, committed.writers 11 = some writer ∧ writer.authenticated 11 = true ∧\n      (env 11).comparison 1 1 = some comparison ∧\n      (env 11).keyReads.matches 11 writer comparison.tip = true ∧\n      comparison.tip.epoch = 1 ∧ comparison.tip.sn = 1 ∧\n      CheckpointConviction.accepts comparison.tip comparison.rival = true",
       "statementSha256": "6ebb75d36574d78155e62fd294d1d8c688a003d2524b2cd85a54df6339e5d620",
       "sourceStory": "Given the public history ending at the rotated checkpoint, when its\nconviction spends that state, then its accepted comparison uses the\nauthenticated writer and native position of the produced convicted carrier.",
@@ -602,7 +603,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.witnessed_shared_conviction",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 578,
+      "line": 606,
       "statement": "theorem witnessed_shared_conviction :\n    ∃ observed before after, (before, after, convicted) ∈ convictionEdges ∧\n      ConvictionEdge p env 11 association.keyState before after ∧\n      (env 11).convictionSpend association.keyState.epoch association.keyState.sn = some observed ∧\n      association.origin.environment.conviction 11 = some observed ∧ observed.output = convicted.reference ∧\n      association.entry.payload.spend = ⟨convicted.reference, 11, association.keyState⟩ ∧\n      Registry.ConvictionOrigin association.origin.parameters association.origin.environment\n        association.origin.configuration 11 association.entry.payload.token\n        (some association.entry.payload.spend) association.entry.payload.original",
       "statementSha256": "d8e0ff1e1da890f98643107068ef8bf278285abcf2024cf2cabd711867221581",
       "sourceStory": "Given the public carrier after rotation, when the termination request is\nbooked, the economic and checkpoint histories identify the same comparison\nand the same indexed convicted output created by the earlier conviction.",
@@ -616,7 +617,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.witnessed_terminal_fold",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 592,
+      "line": 620,
       "statement": "theorem witnessed_terminal_fold :\n    Registry.pendingAt completionReceipt.before association.reference = some association.entry ∧\n    Singular.inputsContainReference completionReceipt.transaction.transaction.inputs association.reference = true ∧\n    Registry.pendingAt completionReceipt.after association.reference = none ∧\n    Singular.trieGet completionReceipt.after.trie 11 = .known .terminal ∧\n    ∃ observed source target, (source, target) ∈ [(checkpointConvicted, booked), (committed, checkpointConvicted),\n      (rotated, committed), (registered, rotated), (Sys.init deployment, registered)] ∧\n      ConvictionEdge p env 11 association.keyState source target ∧\n      (env 11).convictionSpend association.keyState.epoch association.keyState.sn = some observed ∧\n      association.origin.environment.conviction 11 = some observed ∧\n      association.entry.payload.spend = ⟨observed.output, 11, association.keyState⟩ ∧\n      CheckpointConviction.accepts observed.comparison.tip observed.comparison.rival = true",
       "statementSha256": "5d0e14212215ef7906b5667b67c46b92f59ecc6e796e9ec09a7efc9a9839dd69",
       "sourceStory": "Given the registered and rotated AID 11 with a convicted checkpoint, when the fold consumes\nrequest 200#0, it records the terminal leaf and the consumed entry traces\nto the accepted comparison which produced convicted output 105#0.",
@@ -630,7 +631,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.Examples.rotated_journey_establishes_duplicity",
       "path": "lean/CardanoKeri/ApplicationCustodyExample.lean",
-      "line": 624,
+      "line": 652,
       "statement": "theorem rotated_journey_establishes_duplicity :\n    ∃ previous writer, ∃ (observed : Registry.Conviction),\n      committed.writers 11 = some (.rotation previous writer) ∧\n      (env 11).presentedSpend 1 1 = some observed ∧ (env 11).attestationMinted observed = true ∧\n      observed.comparison.tip.previous = some previous.predecessor ∧\n      Duplicity.duplicityAt 1 1 ⟨previous.epoch + 1, previous.predecessor, writer⟩\n        observed.comparison.rival = true",
       "statementSha256": "c150092581b44aec5a1438ffefa0807c9479cb5b4a168b60e4e46c5332b7d59a",
       "sourceStory": "Registration, advance and commitment opening reach the checkpoint consumed\nby transaction 105. The mint field records both conviction attestations and the submitter receives them in change.",
@@ -4228,21 +4229,21 @@
     {
       "declaration": "CardanoKeri.Checkpoint.registration_basic_sole_key",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 680,
-      "statement": "theorem registration_basic_sole_key {p env s s'} (event : RegistrationEvent p env s s') :\n    ∃ aid origin, s.origins aid = none ∧ s'.origins aid = some origin ∧\n      ∀ transferable, Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =\n        some (.basic transferable) → origin.inception.writer.event.keys = [aid] ∧\n          origin.inception.writer.event.threshold = .count 1",
-      "statementSha256": "c9254163f2a789d9927b8f630257cab2c86c9b67c9e6557f7b86ed85d6f31e56",
-      "sourceStory": "Given a system registration, when the delivered origin is installed and\nits public identifier is basic, its recorded inception has that sole signing\nkey and numeric signing threshold one.",
+      "line": 681,
+      "statement": "theorem registration_basic_sole_key {p env s s'} (event : RegistrationEvent p env s s') :\n    ∃ aid origin, s.origins aid = none ∧ s'.origins aid = some origin ∧\n      (Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =\n        some (.basic false) → origin.inception.writer.event.keys = [aid] ∧\n          origin.inception.writer.event.threshold = .count 1)",
+      "statementSha256": "a75559056eadefe914b2ef033c8a5b03ac74d57b71c99f8f3fe092ffdc53cfaa",
+      "sourceStory": "Given a system registration, when the delivered origin is installed and\nits public identifier is a key that cannot rotate, its recorded inception has\nthat sole signing key and numeric signing threshold one. A key that can rotate\nis never registered (`transferable_basic_is_never_registered`).",
       "story": {
         "given": "{p env s s'} (event : RegistrationEvent p env s s')",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∃ aid origin, s.origins aid = none ∧ s'.origins aid = some origin ∧\n      ∀ transferable, Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =\n        some (.basic transferable) → origin.inception.writer.event.keys = [aid] ∧\n          origin.inception.writer.event.threshold = .count 1"
+        "then": "∃ aid origin, s.origins aid = none ∧ s'.origins aid = some origin ∧\n      (Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =\n        some (.basic false) → origin.inception.writer.event.keys = [aid] ∧\n          origin.inception.writer.event.threshold = .count 1)"
       },
-      "storySha256": "3b9690470fac68248bc2d5e18c85d9c646163ac9c94842a05f630531daf6eeb7"
+      "storySha256": "ce3efc1106ac291e5574b846f774576362119bc921ef9e0851db89bf4c1c5070"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Sys.retireRevealed_frame",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 719,
+      "line": 721,
       "statement": "theorem Sys.retireRevealed_frame (s : Sys) (a : Action) :\n    (s.retireRevealed a).leaves = s.leaves ∧ (s.retireRevealed a).states = s.states ∧\n      (s.retireRevealed a).origins = s.origins ∧ (s.retireRevealed a).pending = s.pending",
       "statementSha256": "24144a9a077cd3d5c27bc015f35d0415ba02344068e2424a09305622cf31231a",
       "sourceStory": "Burning a revealed marker changes the commitments only: leaves, states,\norigins and pending associations are those of the system before.",
@@ -4256,7 +4257,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Sys.retireRevealed_convictions",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 724,
+      "line": 726,
       "statement": "@[simp] theorem Sys.retireRevealed_convictions (s : Sys) (a : Action) :\n    (s.retireRevealed a).convictions = s.convictions",
       "statementSha256": "89af8ce637c262690c158e45f945ff9db95a6a6e5628a4544753bb17730498cc",
       "sourceStory": "",
@@ -4270,7 +4271,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Sys.retireRevealed_leaves",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 729,
+      "line": 731,
       "statement": "@[simp] theorem Sys.retireRevealed_leaves (s : Sys) (a : Action) :\n    (s.retireRevealed a).leaves = s.leaves",
       "statementSha256": "1b8d3df99ac499db49c2f7cc4ac743dc14471e18538741205e57951e7aa9bbc9",
       "sourceStory": "",
@@ -4284,7 +4285,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Sys.retireRevealed_states",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 731,
+      "line": 733,
       "statement": "@[simp] theorem Sys.retireRevealed_states (s : Sys) (a : Action) :\n    (s.retireRevealed a).states = s.states",
       "statementSha256": "b6a7a79087d1b4298405ffb2bece9cafe712cfc0f7ab42b3d18a6b952e85b473",
       "sourceStory": "",
@@ -4298,7 +4299,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Sys.retireRevealed_origins",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 733,
+      "line": 735,
       "statement": "@[simp] theorem Sys.retireRevealed_origins (s : Sys) (a : Action) :\n    (s.retireRevealed a).origins = s.origins",
       "statementSha256": "e8ca6e9c4406500f4c0503c5cf4f36376b46b40068a8288a44777285eae75232",
       "sourceStory": "",
@@ -4312,7 +4313,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Sys.retireRevealed_pending",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 735,
+      "line": 737,
       "statement": "@[simp] theorem Sys.retireRevealed_pending (s : Sys) (a : Action) :\n    (s.retireRevealed a).pending = s.pending",
       "statementSha256": "2dfc75a78f4dc50c5ffde2df432dc00943c8cb795f309d03fe72465d9be5fc91",
       "sourceStory": "",
@@ -4326,7 +4327,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Sys.conviction_keeps_writer",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 770,
+      "line": 772,
       "statement": "@[simp] theorem Sys.conviction_keeps_writer (s : Sys) (env : Env) (aid payee : Nat) (c : Commitment) :\n    (s.localWriter env aid (.convict payee c)).join = none",
       "statementSha256": "0ad756d54b3859c9b626dd199c9843d354308c08b93239dc64d4eb881427bf98",
       "sourceStory": "",
@@ -4340,7 +4341,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.local_event_uses_own_authorization",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 804,
+      "line": 806,
       "statement": "theorem local_event_uses_own_authorization {p : Params} {env : SystemEnv} {s s' : Sys}\n    (event : LocalEvent p env s s') :\n    ∃ aid a now flow st, Step p (env aid) a now (s.states aid) flow st ∧\n      a.authorizedFor env aid (s.states aid) ∧ s.revealOpen aid a ∧\n      s' = (s.set aid st (s.localWriter (env aid) aid a).join (st.producingSpend (env aid))).retireRevealed a",
       "statementSha256": "e5e55694f5f9076d266c5e26ee774971dd4c58e478cc7f467400929f0db8defe",
       "sourceStory": "Given a local system event, when it updates a checkpoint, then the very\naction and identifier producing the successor have that identifier's required\nrotation, deposit or poison authorization for its prior live state.",
@@ -4354,7 +4355,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.SysStep.registry_preserved",
       "path": "lean/CardanoKeri/Checkpoint.lean",
-      "line": 901,
+      "line": 903,
       "statement": "theorem SysStep.registry_preserved {p env s t} (step : SysStep p env s t) :\n    t.deployment = s.deployment ∧ t.witnessProfile = s.witnessProfile",
       "statementSha256": "d75ba92785e40e6b2a65964a34debbc7c1e2f1eb42dfa601edf17dab70138935",
       "sourceStory": "Given any certificate edge, the next state keeps the deployment and its\ncreation-time witness profile, including when a commitment is revealed.",
@@ -5447,15 +5448,15 @@
       "declaration": "CardanoKeri.CheckpointDatum.mapM_some_inverse",
       "path": "lean/CardanoKeri/CheckpointDatumGoals.lean",
       "line": 576,
-      "statement": "theorem mapM_some_inverse {α β : Type} {f : α → Option β} {g : β → α}\n    (h : ∀ a b, f a = some b → a = g b) :\n    ∀ (as : List α) (bs : List β), as.mapM f = some bs → as = bs.map g\n  | [], bs, hm => by simp at hm; subst hm; rfl\n  | a :: as, bs, hm => by\n    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at hm\n    obtain ⟨b, hb, bs', hbs, rfl⟩",
-      "statementSha256": "21c418cb36e5527dd450fe3aacbdd6cd1a9005e7a7990f95e8d359aafd88d10a",
+      "statement": "theorem mapM_some_inverse {α β : Type} {f : α → Option β} {g : β → α}\n    (h : ∀ a b, f a = some b → a = g b) :\n    ∀ (as : List α) (bs : List β), as.mapM f = some bs → as = bs.map g",
+      "statementSha256": "58dca41c81183f2ff900aebddf28a97cba2352f8b04233090a32d3f99b7a3550",
       "sourceStory": "Given a reader whose every success reads back what a writer writes; when it reads a whole list successfully; then the list is the writer's output of the result.",
       "story": {
         "given": "{α β : Type} {f : α → Option β} {g : β → α}\n    (h : ∀ a b, f a = some b → a = g b)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∀ (as : List α) (bs : List β), as.mapM f = some bs → as = bs.map g\n  | [], bs, hm => by simp at hm; subst hm; rfl\n  | a :: as, bs, hm => by\n    simp only [List.mapM_cons, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at hm\n    obtain ⟨b, hb, bs', hbs, rfl⟩"
+        "then": "∀ (as : List α) (bs : List β), as.mapM f = some bs → as = bs.map g"
       },
-      "storySha256": "23fdfd625534222afb466cec2d2522b7372fa037482a1fb3e0c974bb914baa87"
+      "storySha256": "f02094805f948f68376ad987b1a94f8088729722d286f328864a54d5f3729e97"
     },
     {
       "declaration": "CardanoKeri.CheckpointDatum.bool?_boolData",
@@ -7896,7 +7897,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.delivered_origin",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 82,
+      "line": 83,
       "statement": "theorem delivered_origin : DeliveredOrigin registrationReceipt CardanoKeri.Registry.Examples.registration 11 origin",
       "statementSha256": "f5d9f6c12d9996388aad08ed1c10ebd20d68e222a8dd95438b36ba5f1b3872cc",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nDeliveredOrigin registrationReceipt CardanoKeri.Registry.Examples.registration 11 origin",
@@ -7910,7 +7911,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.registered_step",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 98,
+      "line": 99,
       "statement": "theorem registered_step : SysStep p env (Sys.init deployment) registered",
       "statementSha256": "b4aca9af07a24498638b662635cb211dbc80e1fc7587ccc46c97eb79690cf812",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env (Sys.init deployment) registered",
@@ -7924,7 +7925,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.rotated_step",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 113,
+      "line": 114,
       "statement": "theorem rotated_step : SysStep p env registered rotated",
       "statementSha256": "f04d3a7301674ffab9c0f1c9e093c8b71c935d940d1a406340c2ffc7a4631d12",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env registered rotated",
@@ -7938,7 +7939,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.committed_step",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 130,
+      "line": 131,
       "statement": "theorem committed_step : SysStep p env rotated committed",
       "statementSha256": "654a06c2c0ae56db83b6f2c10c6b232f9379ac57ff1cc539fbd3ec3b40bbd974",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env rotated committed",
@@ -7952,7 +7953,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.conviction_at_five",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 136,
+      "line": 137,
       "statement": "private theorem conviction_at_five : (ClosingEvent.convict 11 7 5).Occurs p env committed checkpointConvicted commitment",
       "statementSha256": "9c6503ba077951a5389baa331ffabba35015c929cb8f920e4ac4e446ddebdb26",
       "sourceStory": "Given the registered and rotated checkpoint, when its payee convicts at\nslot five, the checked transition consumes the open marker and leaves the checkpoint convicted.",
@@ -7966,7 +7967,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.checkpoint_convicted_step",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 233,
+      "line": 234,
       "statement": "theorem checkpoint_convicted_step : SysStep p env committed checkpointConvicted",
       "statementSha256": "9f70abdba449cc92787eef3db9c3a1789f5b94af7e47f09638590a039f301224",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env committed checkpointConvicted",
@@ -7980,7 +7981,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.registry_convicted",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 246,
+      "line": 247,
       "statement": "theorem registry_convicted :\n    CardanoKeri.Registry.convictCkpt CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered 11 = .ok ({}, registryCheckpointConvicted)",
       "statementSha256": "0b6b8d516930dd05a9376f540ec4b88b24ed3047caf7ae21c3ec3f6556097d2d",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nCardanoKeri.Registry.convictCkpt CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered 11 = .ok ({}, registryCheckpointConvicted)",
@@ -7994,7 +7995,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.registry_booked",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 259,
+      "line": 260,
       "statement": "theorem registry_booked :\n    CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryCheckpointConvicted 11 7 1 CardanoKeri.Registry.Examples.termination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, registryBooked)",
       "statementSha256": "ec1d9fc0d1e439491238557e10f9e78c3eb3d49fec769231173717d4c9ee6947",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nCardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryCheckpointConvicted 11 7 1 CardanoKeri.Registry.Examples.termination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, registryBooked)",
@@ -8008,7 +8009,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.registry_folded",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 274,
+      "line": 275,
       "statement": "theorem registry_folded :\n    CardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p registryBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy\n      CardanoKeri.Registry.Examples.terminationUnspent CardanoKeri.Registry.Examples.terminationTransaction = .ok ({}, CardanoKeri.Registry.Examples.keyTerminal)",
       "statementSha256": "65c0d7b5fdb7d197539ad431c2303c9e63d4ae9842b55e291d85057128124e42",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nCardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p registryBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy\n      CardanoKeri.Registry.Examples.terminationUnspent CardanoKeri.Registry.Examples.terminationTransaction = .ok ({}, CardanoKeri.Registry.Examples.keyTerminal)",
@@ -8022,7 +8023,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.origin_history",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 288,
+      "line": 289,
       "statement": "theorem origin_history : CardanoKeri.Registry.History CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered registryCheckpointConvicted",
       "statementSha256": "42d92be2545e25eb3acff0712ebfaa9194feacdcb29adebbfb8dbd7136650d21",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nCardanoKeri.Registry.History CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.registered registryCheckpointConvicted",
@@ -8036,7 +8037,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.registry_checkpoint_convicted_reachable",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 301,
+      "line": 302,
       "statement": "theorem registry_checkpoint_convicted_reachable : CardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryCheckpointConvicted",
       "statementSha256": "89b7d0dd2e2caeeabfd8d7d5982ec7cdb2b304e7879377b649f56ac54fe482b1",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nCardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryCheckpointConvicted",
@@ -8050,7 +8051,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.registry_booked_reachable",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 314,
+      "line": 315,
       "statement": "theorem registry_booked_reachable : CardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryBooked",
       "statementSha256": "8c768dfb9086468a6114a7ff6c43fe8a168f95fc0afd54dde9000697f7f55a57",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nCardanoKeri.Registry.Reach CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg registryBooked",
@@ -8064,7 +8065,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.booked_event",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 324,
+      "line": 325,
       "statement": "theorem booked_event : BookingEvent checkpointConvicted booked",
       "statementSha256": "b669d3dda5efcc43c799a2b781119ca8ef20354e0e5e3a1407ef8d97f8b228e5",
       "sourceStory": "The observed booking associates the request with the prior checkpoint spend.",
@@ -8078,7 +8079,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.booked_step",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 338,
+      "line": 339,
       "statement": "theorem booked_step : SysStep p env checkpointConvicted booked",
       "statementSha256": "c4902b34cdc86d0e75355b0fc795c7071fa09e82f8160a14e94f93275ad3272b",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env checkpointConvicted booked",
@@ -8092,7 +8093,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.receipt_matches",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 349,
+      "line": 350,
       "statement": "theorem receipt_matches : ReceiptMatches booked 11 association completionReceipt",
       "statementSha256": "5ded725db09efb5eb5c274eaa1533e37d1e98f381948908e9af8142e502ad555",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nReceiptMatches booked 11 association completionReceipt",
@@ -8106,7 +8107,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.completed_step",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 362,
+      "line": 363,
       "statement": "theorem completed_step : SysStep p env booked completed",
       "statementSha256": "4e196bb7d6b49634497cccb756aa73afa2e5f4ecd33d4c8aae787893f0f66710",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysStep p env booked completed",
@@ -8120,7 +8121,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.connected_completion",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 376,
+      "line": 377,
       "statement": "theorem connected_completion :\n    SysReach p env completed ∧ completed.states 11 = .keyTerminal ∧\n      completed.leaves 11 = .keyTerminal ∧ completed.pending 11 = none ∧\n      completed.origins 11 = some origin",
       "statementSha256": "a5ac85d4d5517d3303007dd05be7e8f30cbc2755c7fc69be05ff6aa55e9483a4",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nSysReach p env completed ∧ completed.states 11 = .keyTerminal ∧\n      completed.leaves 11 = .keyTerminal ∧ completed.pending 11 = none ∧\n      completed.origins 11 = some origin",
@@ -8134,7 +8135,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.other_booked",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 409,
+      "line": 410,
       "statement": "theorem other_booked :\n    CardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryCheckpointConvicted 11 7 1 otherTermination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, otherBooked)",
       "statementSha256": "b7d88fbc25ac007d8d5d066d134610d36a24225f7a404cde736135a413267f2f",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nCardanoKeri.Registry.bookTermination CardanoKeri.Registry.Examples.p registryCheckpointConvicted 11 7 1 otherTermination =\n      .ok ({ premium := some (7, 1), intoRequest := 3, bookingFee := 1 }, otherBooked)",
@@ -8148,7 +8149,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.other_folded",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 432,
+      "line": 433,
       "statement": "theorem other_folded :\n    CardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p otherBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy otherUnspent otherTransaction =\n      .ok ({}, CardanoKeri.Registry.Examples.keyTerminal)",
       "statementSha256": "608a65b8ca27e53328cc495dd4d297f1064e4179a0928d74dbb9c8da4f152f32",
       "sourceStory": "Given the complete parameters and hypotheses:\n\nNo additional local parameters; use the definitions in this module.\n\nWhen observe the local Checkpoint or associated system relation named by this theorem.\nThen the complete conclusion is:\n\nCardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p otherBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy otherUnspent otherTransaction =\n      .ok ({}, CardanoKeri.Registry.Examples.keyTerminal)",
@@ -8162,7 +8163,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.other_request_receipt_refused",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 518,
+      "line": 519,
       "statement": "theorem other_request_receipt_refused : ¬ ReceiptMatches booked 11 association otherReceipt",
       "statementSha256": "8aca6542c0e868e5546359131fb4cb7362dfb590bad480af48a4bc471b6ec439",
       "sourceStory": "Given an actual successful termination receipt at the same context, AID and\nalias but reference201, when offered to the stored reference200 association,\nthen the association refuses; the correct receipt has receipt_matches.",
@@ -8176,7 +8177,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.changed_pending_key_refused",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 526,
+      "line": 527,
       "statement": "theorem changed_pending_key_refused :\n    ¬ ReceiptMatches booked 11 { association with keyState := ⟨2, 3⟩ } completionReceipt",
       "statementSha256": "5276ef97a515473a9b3e89f99599243bd93724568b0058fafec3f265ef712aff",
       "sourceStory": "Given the genuine receipt and convicted checkpoint, changing the recorded\npending key cannot satisfy the stored association check.",
@@ -8190,7 +8191,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.stored_context_conviction_refused",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 536,
+      "line": 537,
       "statement": "theorem stored_context_conviction_refused :\n    CardanoKeri.Registry.convictCkpt { CardanoKeri.Registry.Examples.env with presentedConviction := fun _ => none } CardanoKeri.Registry.Examples.registered 11 =\n      .error \"keri-conviction-refused\"",
       "statementSha256": "e5ee3b9ba8ab35768c1fa453a2461ecb2a14b8c4fa71db3141b236b302f4efb1",
       "sourceStory": "Given the same successful conviction source, replay under an environment with\nno conviction authorization actually refuses at the canonical function.",
@@ -8204,7 +8205,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.rotated_spend_uses_one_rival",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 544,
+      "line": 545,
       "statement": "theorem rotated_spend_uses_one_rival :\n    let localEnv := { env 11 with convictionContext := fun _ _ => none, convictionRival := fun _ _ => none }\n    stepFn p localEnv (.convict 7 commitment) 5 (.checkpointLive rotatedLive) =\n      some ({ refund := some { addr := 42, b := 2, pool := 4 }, convictor := some { addr := 7, dreg := 3 } },\n        .checkpointConvicted rotatedLive.hash)",
       "statementSha256": "e771aa65bba4eacd5709c1facbe8ca2c6fcb9ce29b7808ec3962486c9674472c",
       "sourceStory": "Given the reachable rotated checkpoint and its open commitment, when the\nconvictor supplies the same observed rival with no separate two-event history\nlookup, then the local spend leads to the convicted checkpoint at the rotated position.",
@@ -8218,7 +8219,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.conviction_mint_bound_to_output",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 554,
+      "line": 555,
       "statement": "theorem conviction_mint_bound_to_output :\n    let exactClaim : Registry.Conviction :=\n      ⟨⟨105, 0⟩, CheckpointConviction.Fixtures.comparison 11 1 1⟩\n    let other := {exactClaim with output.index := 1}\n    let atUse := fun (claim : Registry.Conviction) =>\n      ({env 11 with convictionReads := CardanoKeri.Attestation.Fixtures.convictionReads claim.output} : Env)\n    (atUse exactClaim).acceptsRival 1 1 = true ∧\n      (atUse other).acceptsRival 1 1 = false",
       "statementSha256": "6d9e1ade87d681bbec97bf315670b60fee4be9fe71a6f26637e7174da60cdbb5",
       "sourceStory": "The convicted output selects its producing spend. A production recorded only\nat 105#1 fails the read for 105#0 with the same spent-tip comparison.",
@@ -8232,7 +8233,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.NestedWriter.reachable",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 588,
+      "line": 589,
       "statement": "private theorem reachable : SysReach p environment state",
       "statementSha256": "dfa10c9ecbc6b9f7af97981b1e6ef7ed51cf8d0a33c2caffdcea34fd907e4250",
       "sourceStory": "",
@@ -8246,7 +8247,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Examples.NestedWriter.reachable_nested_writer_accepts_sibling",
       "path": "lean/CardanoKeri/CheckpointLifecycleExamples.lean",
-      "line": 606,
+      "line": 607,
       "statement": "theorem reachable_nested_writer_accepts_sibling :\n    SysReach p environment state ∧ state.writers 11 = some history ∧\n    comparison.tip.keys.curThreshold = threshold ∧ comparison.tip.keys.nextThreshold = threshold ∧\n    Duplicity.duplicityAt 1 1 ⟨1, origin.inception.predecessor, writer 11 1⟩ sibling = true ∧\n    state.comparisonMatchesWriter (environment 11) 11 = true ∧\n    (environment 11).acceptsRival 1 1 = true",
       "statementSha256": "0ffff73c39352be71858c1ce0c7f54e3c674ae794a52e7b6bb1516a8095e9618",
       "sourceStory": "Registration and advance reach a writer with nested signing and next\nthresholds. Its seal-only sibling binds to that live input and passes both\ncomparison gates in the environment of the same execution.",
@@ -9185,43 +9186,43 @@
       "declaration": "CardanoKeri.Checkpoint.Suspension.numbers_at_most_the_newest",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
       "line": 986,
-      "statement": "private theorem numbers_at_most_the_newest :\n    ∀ log : EventHistory, RevealsCommitted log →\n      ∀ s ∈ establishmentSns log, s ≤ log.writer.event.sn\n  | .inception event _, _, s, member => by\n      simp [establishmentSns] at member\n      simp [EventHistory.writer, member]\n  | .rotation previous event, reveals, s, member => by\n      obtain ⟨newer, _, _, _⟩",
-      "statementSha256": "610a67f82d380c88f57972e9fae8a8143eac7cec2b29bda270bb508a00287e4b",
+      "statement": "private theorem numbers_at_most_the_newest :\n    ∀ log : EventHistory, RevealsCommitted log →\n      ∀ s ∈ establishmentSns log, s ≤ log.writer.event.sn",
+      "statementSha256": "2cd78049f0d3de63dc702c70e76e9bd41a804802dca7b004255695ad3414b5e9",
       "sourceStory": "",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∀ log : EventHistory, RevealsCommitted log →\n      ∀ s ∈ establishmentSns log, s ≤ log.writer.event.sn\n  | .inception event _, _, s, member => by\n      simp [establishmentSns] at member\n      simp [EventHistory.writer, member]\n  | .rotation previous event, reveals, s, member => by\n      obtain ⟨newer, _, _, _⟩"
+        "then": "∀ log : EventHistory, RevealsCommitted log →\n      ∀ s ∈ establishmentSns log, s ≤ log.writer.event.sn"
       },
-      "storySha256": "e56ff53398983a4266351006e64ffa672c671d2c7e872909c69f41480e2319d9"
+      "storySha256": "c8c02d863296768ce7f5c5f840ef95f83bea8cbedc9614d117abe487a730377a"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.same_event_of_shared_key",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
       "line": 1000,
-      "statement": "private theorem same_event_of_shared_key {k : Nat} {a b : Content}\n    (ka : k ∈ a.nextKeys) (kb : k ∈ b.nextKeys) :\n    ∀ events : List Content, (events.flatMap (·.nextKeys)).Nodup →\n      a ∈ events → b ∈ events → a = b\n  | [], _, ha, _ => by cases ha\n  | x :: xs, once, ha, hb => by\n      rw [List.flatMap_cons] at once\n      obtain ⟨_, rest, apart⟩",
-      "statementSha256": "c3848102593b162ec87619752461fdb41d1a4f7be1d2153245fc25740b844f0c",
+      "statement": "private theorem same_event_of_shared_key {k : Nat} {a b : Content}\n    (ka : k ∈ a.nextKeys) (kb : k ∈ b.nextKeys) :\n    ∀ events : List Content, (events.flatMap (·.nextKeys)).Nodup →\n      a ∈ events → b ∈ events → a = b",
+      "statementSha256": "f76e0b26358779b478feab21934035f8254028464aa95745616d896b9a9363c7",
       "sourceStory": "",
       "story": {
         "given": "{k : Nat} {a b : Content}\n    (ka : k ∈ a.nextKeys) (kb : k ∈ b.nextKeys)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∀ events : List Content, (events.flatMap (·.nextKeys)).Nodup →\n      a ∈ events → b ∈ events → a = b\n  | [], _, ha, _ => by cases ha\n  | x :: xs, once, ha, hb => by\n      rw [List.flatMap_cons] at once\n      obtain ⟨_, rest, apart⟩"
+        "then": "∀ events : List Content, (events.flatMap (·.nextKeys)).Nodup →\n      a ∈ events → b ∈ events → a = b"
       },
-      "storySha256": "5739111ab0c4d22bb3a10da505d5a9d6f936f5588a338ab8f69459919d22b0a7"
+      "storySha256": "61eb568deefd6c6cf70cf19d85eb939babd9638bb0b3fd5e24a369ea3b413346"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.opening_event_is_first",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
       "line": 1017,
-      "statement": "private theorem opening_event_is_first {atTip ev : Content} (after : atTip.sn < ev.sn)\n    (opens : ∀ k ∈ ev.keys, k ∈ atTip.nextKeys) :\n    ∀ log : EventHistory, RevealsCommitted log → NoKeyCommittedTwice log →\n      atTip ∈ establishmentEvents log → ev ∈ establishmentEvents log →\n      ∀ s ∈ establishmentSns log, atTip.sn < s → ev.sn ≤ s\n  | .inception event _, _, _, mem, found, _, _, _ => by\n      simp [establishmentEvents] at mem found\n      rw [mem, found] at after\n      exact absurd after (Nat.lt_irrefl _)\n  | .rotation previous event, reveals, once, mem, found, s, member, above => by\n      obtain ⟨newer, revealed, committed, older⟩",
-      "statementSha256": "8aec892591b2d25007152a1eaedfb816c2e13f564b92d94fc67a24ecc2d1c019",
+      "statement": "private theorem opening_event_is_first {atTip ev : Content} (after : atTip.sn < ev.sn)\n    (opens : ∀ k ∈ ev.keys, k ∈ atTip.nextKeys) :\n    ∀ log : EventHistory, RevealsCommitted log → NoKeyCommittedTwice log →\n      atTip ∈ establishmentEvents log → ev ∈ establishmentEvents log →\n      ∀ s ∈ establishmentSns log, atTip.sn < s → ev.sn ≤ s",
+      "statementSha256": "caba20d949c6bafb312aed185f7645352680ca37ac2981ddd4909e42b88168d9",
       "sourceStory": "",
       "story": {
         "given": "{atTip ev : Content} (after : atTip.sn < ev.sn)\n    (opens : ∀ k ∈ ev.keys, k ∈ atTip.nextKeys)",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "∀ log : EventHistory, RevealsCommitted log → NoKeyCommittedTwice log →\n      atTip ∈ establishmentEvents log → ev ∈ establishmentEvents log →\n      ∀ s ∈ establishmentSns log, atTip.sn < s → ev.sn ≤ s\n  | .inception event _, _, _, mem, found, _, _, _ => by\n      simp [establishmentEvents] at mem found\n      rw [mem, found] at after\n      exact absurd after (Nat.lt_irrefl _)\n  | .rotation previous event, reveals, once, mem, found, s, member, above => by\n      obtain ⟨newer, revealed, committed, older⟩"
+        "then": "∀ log : EventHistory, RevealsCommitted log → NoKeyCommittedTwice log →\n      atTip ∈ establishmentEvents log → ev ∈ establishmentEvents log →\n      ∀ s ∈ establishmentSns log, atTip.sn < s → ev.sn ≤ s"
       },
-      "storySha256": "547a73321881d40f6b05fea14477a0dfd5365ecf05fe199dd78c7ebfc4abe56d"
+      "storySha256": "7d8df571456fcbed870d649291312bd6b0044e02c76ed2882381bb429f010467"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.opens_only_at_the_first",
@@ -10552,6 +10553,76 @@
         "then": "¬ ConvictionEdge p env aid key before after"
       },
       "storySha256": "c2cbf180c384b17113fa0770107e3a8ea333edeb1c1c0e2c8d46202fabddde68"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.transferable_basic_never_opens",
+      "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
+      "line": 1097,
+      "statement": "theorem transferable_basic_never_opens {s : Sys} {env : Env} {aid datum}\n    (kind : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some (.basic true)) :\n    s.initialHistory env aid datum = none",
+      "statementSha256": "900e73bc52a4a2f498f7a58ec2744856a9424c79a75529e46c602c4db0a4ba18",
+      "sourceStory": "Given a key that can rotate, when its opening is offered, then no history opens, in a registry with a\nbound or without.",
+      "story": {
+        "given": "{s : Sys} {env : Env} {aid datum}\n    (kind : Application.InceptionPrefix.kindOf env.inceptionOpening.prefixCode aid = some (.basic true))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "s.initialHistory env aid datum = none"
+      },
+      "storySha256": "64927771384fda2ae0018ce3f8685e7ac2f6c7ed65370d626a782d724fbc5500"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.rotating_key_untouched",
+      "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
+      "line": 1109,
+      "statement": "private theorem rotating_key_untouched {p env s aid} (reach : SysReach p env s)\n    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =\n      some (.basic true)) :\n    s.origins aid = none ∧ s.writers aid = none ∧ s.states aid = .keyUnknown ∧ s.pending aid = none",
+      "statementSha256": "fa7e2b7f6d843a34def03765c654e7d92afefd09e3ce0ad350393138341afc56",
+      "sourceStory": "",
+      "story": {
+        "given": "{p env s aid} (reach : SysReach p env s)\n    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =\n      some (.basic true))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "s.origins aid = none ∧ s.writers aid = none ∧ s.states aid = .keyUnknown ∧ s.pending aid = none"
+      },
+      "storySha256": "fcf41aba2df87a9e11942276a12cdf9c1aa260ddc56da88365ffa93ec3d58db9"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.transferable_basic_is_never_registered",
+      "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
+      "line": 1159,
+      "statement": "theorem transferable_basic_is_never_registered {p env s aid} (reach : SysReach p env s)\n    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =\n      some (.basic true)) :\n    s.origins aid = none ∧ s.states aid = .keyUnknown ∧ ∀ after key, ¬ ConvictionEdge p env aid key s after",
+      "statementSha256": "18473004bf38e818c17e7d36b72df85e5110cecb0cadb8fa8e5fc4b693c5a79a",
+      "sourceStory": "Given any reachable system, then a key that can rotate has no origin there, its identifier is still\nunknown, so it has no live checkpoint and is not convicted, and no conviction edge leaves the system for it.",
+      "story": {
+        "given": "{p env s aid} (reach : SysReach p env s)\n    (kind : Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid =\n      some (.basic true))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "s.origins aid = none ∧ s.states aid = .keyUnknown ∧ ∀ after key, ¬ ConvictionEdge p env aid key s after"
+      },
+      "storySha256": "6a620d2fc4603466cad854f98b79a73da6e8e34a507e143ed27491ed9602c432"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.stored_origin_opened",
+      "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
+      "line": 1170,
+      "statement": "private theorem stored_origin_opened {p env s} (reach : SysReach p env s) {aid origin}\n    (stored : s.origins aid = some origin) :\n    ∃ datum, s.initialHistory (env aid) aid datum = some origin.inception",
+      "statementSha256": "d3a93986309734c4ee76915f8b64de7d3f057d5fc3700b8bf11526fe8e1cef9f",
+      "sourceStory": "A stored origin's inception is the history its registration opened, under the profile the system keeps.",
+      "story": {
+        "given": "{p env s} (reach : SysReach p env s) {aid origin}\n    (stored : s.origins aid = some origin)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∃ datum, s.initialHistory (env aid) aid datum = some origin.inception"
+      },
+      "storySha256": "a7eb1058589bb1c7e4766eae78cba4108bdcd868f4ac7b98af8c3099f292d36c"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.bounded_registry_identifiers_are_self_addressing",
+      "path": "lean/CardanoKeri/CheckpointSystemHistory.lean",
+      "line": 1202,
+      "statement": "theorem bounded_registry_identifiers_are_self_addressing {p env s aid policy origin}\n    (reach : SysReach p env s) (bounded : s.witnessProfile = .joint policy)\n    (registered : s.origins aid = some origin) :\n    Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid = some .selfAddressing ∧\n      ∃ raw bytes, (env aid).initialHistory aid (some raw) = some origin.inception ∧\n        (env aid).inceptionBytes aid raw = some bytes ∧\n        (env aid).inceptionOpening.deriveIdentifier bytes = some aid",
+      "statementSha256": "ad24c2433141b5578da9caedd1286a618e7ca17d71c5e5b1aba6c4b4f15603bc",
+      "sourceStory": "Given a reachable system whose registry has a bound, then every registered identifier is\nself-addressing: its first history was opened from bytes whose digest is the identifier.",
+      "story": {
+        "given": "{p env s aid policy origin}\n    (reach : SysReach p env s) (bounded : s.witnessProfile = .joint policy)\n    (registered : s.origins aid = some origin)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Application.InceptionPrefix.kindOf (env aid).inceptionOpening.prefixCode aid = some .selfAddressing ∧\n      ∃ raw bytes, (env aid).initialHistory aid (some raw) = some origin.inception ∧\n        (env aid).inceptionBytes aid raw = some bytes ∧\n        (env aid).inceptionOpening.deriveIdentifier bytes = some aid"
+      },
+      "storySha256": "9d0d01c3fb71964d63c13c06299e919344a3bb307cd29855bd0039a9e840c812"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.checkpoint_live_held_amounts",
@@ -11886,7 +11957,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.ConvictionQuorum.fixed_key_checkpoint_is_reachable",
       "path": "lean/CardanoKeri/ConvictionQuorumExamples.lean",
-      "line": 577,
+      "line": 580,
       "statement": "theorem fixed_key_checkpoint_is_reachable :\n    SysReach p (fun _ => readsOf \"B\" fixedKey []) fixedKeyRegistered ∧\n    fixedKeyRegistered.states 11 = .checkpointLive live ∧\n    kindOf (readsOf \"B\" fixedKey []).inceptionOpening.prefixCode 11 = some (.basic false)",
       "statementSha256": "03d8d72cc0c054e9f7d3181a1779f6bd3fa860df0861d901dfc114d08945470e",
       "sourceStory": "Given a registry without a bound, then a checkpoint of a key that cannot rotate is reachable, so\n`nontransferable_is_never_convicted` speaks of checkpoints that exist.",
@@ -11940,23 +12011,37 @@
       "storySha256": "889b19dc2c9a12e3fd2b1872d0f8850172f7e711fbe6bf646afbd177a5aceb15"
     },
     {
+      "declaration": "CardanoKeri.Application.InceptionPrefix.transferable_basic_booking_refused",
+      "path": "lean/CardanoKeri/InceptionPrefix.lean",
+      "line": 110,
+      "statement": "theorem transferable_basic_booking_refused {i env rp cp release reads emptyName o index output data d}\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (kind : kindOf reads.prefixCode d.aid = some (.basic true)) :\n    admittedWithEvidence i env rp cp release reads emptyName o = false",
+      "statementSha256": "785de7a62565d05889de6211b2f5863365ab73db7e6ada94d7df69ba5393aedd",
+      "sourceStory": "Given a request whose identifier is a key that can rotate, when it is booked,\nthen the booking is refused, whatever inception is presented with it.",
+      "story": {
+        "given": "{i env rp cp release reads emptyName o index output data d}\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (kind : kindOf reads.prefixCode d.aid = some (.basic true))",
+        "when": "Check the signed inception and its prefix in the indexed booking, or read its kind from the delivered datum.",
+        "then": "admittedWithEvidence i env rp cp release reads emptyName o = false"
+      },
+      "storySha256": "dbd2ab9dc1812760403af8353bbb9772583b937913f9df4708a170a13147d564"
+    },
+    {
       "declaration": "CardanoKeri.Application.InceptionPrefix.admitted_basic_sole_key",
       "path": "lean/CardanoKeri/InceptionPrefix.lean",
-      "line": 111,
-      "statement": "theorem admitted_basic_sole_key {i env rp cp release reads emptyName o index output data d transferable}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (basic : datumKind i reads.prefixCode data.initialDatum = some (.basic transferable)) :\n    ∃ bytes e, reads.bytesAt o index = some bytes ∧ reads.decodeEvidence bytes = some e ∧\n      inceptionWrites d.aid e.signed e.witnesses = true ∧\n      e.signed.event.keys = [d.aid] ∧ e.signed.event.threshold = .count 1",
-      "statementSha256": "8b1a819247cc3f26f71fb239818579940117aad8a03412ba1ec9dc1fe83a1f39",
-      "sourceStory": "Given an admitted booking whose public datum reads as a basic prefix, when\nthe controller's signed inception is opened, then its only inception key is\nthe datum's qualified identifier and its numeric signing threshold is one.",
+      "line": 133,
+      "statement": "theorem admitted_basic_sole_key {i env rp cp release reads emptyName o index output data d}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (basic : datumKind i reads.prefixCode data.initialDatum = some (.basic false)) :\n    ∃ bytes e, reads.bytesAt o index = some bytes ∧ reads.decodeEvidence bytes = some e ∧\n      inceptionWrites d.aid e.signed e.witnesses = true ∧\n      e.signed.event.keys = [d.aid] ∧ e.signed.event.threshold = .count 1",
+      "statementSha256": "d96d0e315c111ae510f1e890e72b8001b786a916ac19fe15467a52121439d6ef",
+      "sourceStory": "Given an admitted booking whose public datum reads as a key that cannot\nrotate, when the controller's signed inception is opened, then its only\ninception key is the datum's qualified identifier and its numeric signing\nthreshold is one. A key that can rotate is not admitted\n(`transferable_basic_booking_refused`).",
       "story": {
-        "given": "{i env rp cp release reads emptyName o index output data d transferable}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (basic : datumKind i reads.prefixCode data.initialDatum = some (.basic transferable))",
+        "given": "{i env rp cp release reads emptyName o index output data d}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (basic : datumKind i reads.prefixCode data.initialDatum = some (.basic false))",
         "when": "Check the signed inception and its prefix in the indexed booking, or read its kind from the delivered datum.",
         "then": "∃ bytes e, reads.bytesAt o index = some bytes ∧ reads.decodeEvidence bytes = some e ∧\n      inceptionWrites d.aid e.signed e.witnesses = true ∧\n      e.signed.event.keys = [d.aid] ∧ e.signed.event.threshold = .count 1"
       },
-      "storySha256": "2d470a722c15eaa17da1d2305e2a89170688639175acf8c2e990a4946c953238"
+      "storySha256": "c8d495d078c752a887ad4a44d1884c6bac5d34dfb904d31c3dd62034dc9d2619"
     },
     {
       "declaration": "CardanoKeri.Application.InceptionPrefix.admitted_opening_fields",
       "path": "lean/CardanoKeri/InceptionPrefix.lean",
-      "line": 134,
+      "line": 156,
       "statement": "theorem admitted_opening_fields {i env rp cp release reads emptyName o index output data d bytes e k}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (kind : kindOf reads.prefixCode d.aid = some k)\n    (source : reads.bytesAt o index = some bytes) (decodedBody : reads.decodeEvidence bytes = some e) :\n    binding reads bytes d.aid e k = true ∧ e.signed.event.nextThreshold.width ≤ e.signed.event.nextKeys.length ∧\n      e.signed.event.threshold.satisfied e.signed.event.keys (verifiedSigners e.signed.event e.signed.signatures) = true",
       "statementSha256": "859d46d237a412052540a6360c802067c60abfdc4e7fcbf8f6624b4db129fefc",
       "sourceStory": "Given the public datum and the decoded evidence at an admitted booking,\nthe identifier binds that same body, its next threshold fits its commitments,\nand the controller signature threshold is satisfied.",
@@ -11970,7 +12055,7 @@
     {
       "declaration": "CardanoKeri.Application.InceptionPrefix.admitted_initial_history",
       "path": "lean/CardanoKeri/InceptionPrefix.lean",
-      "line": 154,
+      "line": 176,
       "statement": "theorem admitted_initial_history {i env rp cp release reads emptyName o index output data d}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d) (system : Checkpoint.Env)\n    (decoders : system.inceptionOpening = reads.toOpeningReads)\n    (indexed : system.inceptionBytes d.aid data.initialDatum = reads.bytesAt o index) :\n    ∃ bytes e, reads.bytesAt o index = some bytes ∧ reads.decodeEvidence bytes = some e ∧\n      system.initialHistory d.aid (some data.initialDatum) = some (.inception e.signed e.witnesses)",
       "statementSha256": "30f590c92db5c65d1c1622b949bdfc1981047d6dc4ef9c08b375c9e9981479f4",
       "sourceStory": "Given an admitted booking, when the registration reader opens the same\nindexed evidence and uses the same public decoders, it installs that booking's\nsigned writer and witnesses as the initial history.",
@@ -11984,7 +12069,7 @@
     {
       "declaration": "CardanoKeri.Application.InceptionPrefix.admitted_self_addressing_digest",
       "path": "lean/CardanoKeri/InceptionPrefix.lean",
-      "line": 176,
+      "line": 198,
       "statement": "theorem admitted_self_addressing_digest {i env rp cp release reads emptyName o index output data d}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (kind : kindOf reads.prefixCode d.aid = some .selfAddressing) :\n    ∃ bytes, reads.bytesAt o index = some bytes ∧ reads.deriveIdentifier bytes = some d.aid",
       "statementSha256": "aa62b18fd896be175ab212b13e5ac8423039f6508270457e6d11feda164a4b0f",
       "sourceStory": "Given an admitted self-addressing booking, when its indexed evidence is\nread, deriving the qualified digest from those very bytes returns the AID.",
@@ -11996,18 +12081,32 @@
       "storySha256": "a608d757efffc7cfe656be1634fa87eaf5b9da5609a4382a9b75aea67eb8e169"
     },
     {
+      "declaration": "CardanoKeri.Application.InceptionPrefix.self_addressing_bookings_derive_one_digest",
+      "path": "lean/CardanoKeri/InceptionPrefix.lean",
+      "line": 219,
+      "statement": "theorem self_addressing_bookings_derive_one_digest {reads aid\n    i env rp cp release emptyName o index output data d\n    i' env' rp' cp' release' emptyName' o' index' output' data' d'}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (ok' : admittedWithEvidence i' env' rp' cp' release' reads emptyName' o' = true)\n    (booked' : Application.Action.bookRegistration index' ∈ o'.actions)\n    (found' : o'.outputs[index']? = some output')\n    (registered' : decoded i'.decode output' = some (.registration data'))\n    (opened' : i'.decodeCheckpoint data'.initialDatum = some d')\n    (same : d.aid = aid) (same' : d'.aid = aid)\n    (kind : kindOf reads.prefixCode aid = some .selfAddressing) :\n    ∃ bytes bytes', reads.bytesAt o index = some bytes ∧ reads.bytesAt o' index' = some bytes' ∧\n      reads.deriveIdentifier bytes = some aid ∧ reads.deriveIdentifier bytes' = some aid",
+      "statementSha256": "fd0e57ce5e6616a1b7245a3e37fca8e1d1afbb39bd2bf9f218e819fec620f303",
+      "sourceStory": "Given two admitted bookings of one self-addressing identifier, read with the\nsame public decoders, when the identifier is derived from the bytes of each,\nthen both derivations give it. That two bodies with one digest are one body is\nthe premise the registry rests on (EXTERNAL-PREMISES.md); it is not claimed\nhere.",
+      "story": {
+        "given": "{reads aid\n    i env rp cp release emptyName o index output data d\n    i' env' rp' cp' release' emptyName' o' index' output' data' d'}\n    (ok : admittedWithEvidence i env rp cp release reads emptyName o = true)\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (ok' : admittedWithEvidence i' env' rp' cp' release' reads emptyName' o' = true)\n    (booked' : Application.Action.bookRegistration index' ∈ o'.actions)\n    (found' : o'.outputs[index']? = some output')\n    (registered' : decoded i'.decode output' = some (.registration data'))\n    (opened' : i'.decodeCheckpoint data'.initialDatum = some d')\n    (same : d.aid = aid) (same' : d'.aid = aid)\n    (kind : kindOf reads.prefixCode aid = some .selfAddressing)",
+        "when": "Check the signed inception and its prefix in the indexed booking, or read its kind from the delivered datum.",
+        "then": "∃ bytes bytes', reads.bytesAt o index = some bytes ∧ reads.bytesAt o' index' = some bytes' ∧\n      reads.deriveIdentifier bytes = some aid ∧ reads.deriveIdentifier bytes' = some aid"
+      },
+      "storySha256": "5e67660d2cdec86733438a218054a9d3d428a94a1b341ed1119fed3304418719"
+    },
+    {
       "declaration": "CardanoKeri.Application.InceptionPrefix.inconsistent_booking_refused",
       "path": "lean/CardanoKeri/InceptionPrefix.lean",
-      "line": 196,
-      "statement": "theorem inconsistent_booking_refused {i env rp cp release reads emptyName o index output data d bytes e k}\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (kind : kindOf reads.prefixCode d.aid = some k)\n    (source : reads.bytesAt o index = some bytes) (decodedBody : reads.decodeEvidence bytes = some e)\n    (invalid : e.signed.event.nextKeys.length < e.signed.event.nextThreshold.width ∨\n      e.signed.event.threshold = .count 0 ∨\n      (match k with\n      | .basic transferable => e.signed.event.keys ≠ [d.aid] ∨ e.signed.event.threshold ≠ .count 1 ∨\n        (transferable = false ∧ (e.signed.event.nextKeys ≠ [] ∨ e.witnesses ≠ [] ∨ e.signed.event.extension ≠ []))\n      | .selfAddressing => reads.deriveIdentifier bytes ≠ some d.aid)) :\n    admittedWithEvidence i env rp cp release reads emptyName o = false",
-      "statementSha256": "c0918e55b67dd8ff08981a1f04256593c621b56ee7f9d25c829d7171d342d545",
-      "sourceStory": "Given the signed body and the public identifier at the indexed request,\nbooking refuses an oversized next threshold, zero numeric signing threshold,\nincorrect basic key list or threshold, non-transferable commitments, witnesses\nor signed anchors, and a self-addressing digest mismatch.",
+      "line": 247,
+      "statement": "theorem inconsistent_booking_refused {i env rp cp release reads emptyName o index output data d bytes e k}\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (kind : kindOf reads.prefixCode d.aid = some k)\n    (source : reads.bytesAt o index = some bytes) (decodedBody : reads.decodeEvidence bytes = some e)\n    (invalid : e.signed.event.nextKeys.length < e.signed.event.nextThreshold.width ∨\n      e.signed.event.threshold = .count 0 ∨\n      (match k with\n      | .basic transferable => transferable = true ∨\n        e.signed.event.keys ≠ [d.aid] ∨ e.signed.event.threshold ≠ .count 1 ∨\n        (transferable = false ∧ (e.signed.event.nextKeys ≠ [] ∨ e.witnesses ≠ [] ∨ e.signed.event.extension ≠ []))\n      | .selfAddressing => reads.deriveIdentifier bytes ≠ some d.aid)) :\n    admittedWithEvidence i env rp cp release reads emptyName o = false",
+      "statementSha256": "b93f486f24732ba399da794341cbc52eba6d96edea91de2187281c14d95626ac",
+      "sourceStory": "Given the signed body and the public identifier at the indexed request,\nbooking refuses an oversized next threshold, zero numeric signing threshold,\nevery key that can rotate, incorrect basic key list or threshold,\nnon-transferable commitments, witnesses or signed anchors, and a\nself-addressing digest mismatch.",
       "story": {
-        "given": "{i env rp cp release reads emptyName o index output data d bytes e k}\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (kind : kindOf reads.prefixCode d.aid = some k)\n    (source : reads.bytesAt o index = some bytes) (decodedBody : reads.decodeEvidence bytes = some e)\n    (invalid : e.signed.event.nextKeys.length < e.signed.event.nextThreshold.width ∨\n      e.signed.event.threshold = .count 0 ∨\n      (match k with\n      | .basic transferable => e.signed.event.keys ≠ [d.aid] ∨ e.signed.event.threshold ≠ .count 1 ∨\n        (transferable = false ∧ (e.signed.event.nextKeys ≠ [] ∨ e.witnesses ≠ [] ∨ e.signed.event.extension ≠ []))\n      | .selfAddressing => reads.deriveIdentifier bytes ≠ some d.aid))",
+        "given": "{i env rp cp release reads emptyName o index output data d bytes e k}\n    (booked : Application.Action.bookRegistration index ∈ o.actions)\n    (found : o.outputs[index]? = some output)\n    (registered : decoded i.decode output = some (.registration data))\n    (opened : i.decodeCheckpoint data.initialDatum = some d)\n    (kind : kindOf reads.prefixCode d.aid = some k)\n    (source : reads.bytesAt o index = some bytes) (decodedBody : reads.decodeEvidence bytes = some e)\n    (invalid : e.signed.event.nextKeys.length < e.signed.event.nextThreshold.width ∨\n      e.signed.event.threshold = .count 0 ∨\n      (match k with\n      | .basic transferable => transferable = true ∨\n        e.signed.event.keys ≠ [d.aid] ∨ e.signed.event.threshold ≠ .count 1 ∨\n        (transferable = false ∧ (e.signed.event.nextKeys ≠ [] ∨ e.witnesses ≠ [] ∨ e.signed.event.extension ≠ []))\n      | .selfAddressing => reads.deriveIdentifier bytes ≠ some d.aid))",
         "when": "Check the signed inception and its prefix in the indexed booking, or read its kind from the delivered datum.",
         "then": "admittedWithEvidence i env rp cp release reads emptyName o = false"
       },
-      "storySha256": "3c02eb83cfd310f55b96f08f5eff65e94454c2dc1d2f6b6f0398f96ff995d075"
+      "storySha256": "17adb8504720d0d5d1c3b50f7165ef19c62b6cd216ef89a92adcf58ea43f2bd8"
     },
     {
       "declaration": "connected_installation_iff",
@@ -12218,6 +12317,692 @@
         "then": "let h := EventHistory.rotation (.rotation (.inception icp pool) handover) second\n    ∃ edges s, SystemHistory Examples.p ledger reg.deployment edges s ∧ edges.length = 3 ∧\n      SysReach Examples.p ledger s ∧ s.witnessProfile = .joint reg.policy ∧ s.writers 11 = some h"
       },
       "storySha256": "561726f1bc1c61b89e510ca9417e2d05e2ce6571501e0bb2d70ca7f2f81b533c"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.add_below",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 92,
+      "statement": "private theorem add_below {x x' y y' : Duplicity.Fraction} (hx : below x x') (hy : below y y') :\n    below (x.add y) (x'.add y')",
+      "statementSha256": "8874531a1f3a499eea50c7bbffc5dbe32a1c99b3c37cade44e13245c7a2c920c",
+      "sourceStory": "",
+      "story": {
+        "given": "{x x' y y' : Duplicity.Fraction} (hx : below x x') (hy : below y y')",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "below (x.add y) (x'.add y')"
+      },
+      "storySha256": "2adef9f4a54488968496b915f37acd991ac1ce97710f0dfe4283f6267b2ec9b7"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.atLeastOne_below",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 110,
+      "statement": "private theorem atLeastOne_below {a b : Duplicity.Fraction} (h : below a b) (db : 0 < b.denominator)\n    (one : a.atLeastOne = true) : b.atLeastOne = true",
+      "statementSha256": "b1775453b7351b0fac5e817c99f1abffbf43fc6a1435d1622860688b472530cf",
+      "sourceStory": "",
+      "story": {
+        "given": "{a b : Duplicity.Fraction} (h : below a b) (db : 0 < b.denominator)\n    (one : a.atLeastOne = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "b.atLeastOne = true"
+      },
+      "storySha256": "9395d47b78b3c86bcbfa984f78596a2fd143adc5373c90f07d201fd2db00a524"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.clauseSum_cons",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 123,
+      "statement": "private theorem clauseSum_cons (f : Duplicity.Fraction) (rest : List Duplicity.Weight)\n    (signed : List Bool) : Duplicity.clauseSum (.key f :: rest) signed =\n      (if signed.headD false then f else ⟨0, 1⟩).add (Duplicity.clauseSum rest (signed.drop 1))",
+      "statementSha256": "03b832a70b062c1b753310c79376de1781138b953b43cdd954bab1d32da14407",
+      "sourceStory": "",
+      "story": {
+        "given": "(f : Duplicity.Fraction) (rest : List Duplicity.Weight)\n    (signed : List Bool)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "Duplicity.clauseSum (.key f :: rest) signed =\n      (if signed.headD false then f else ⟨0, 1⟩).add (Duplicity.clauseSum rest (signed.drop 1))"
+      },
+      "storySha256": "e094c5eebed8425e975bc760c6d5f6413dab0cec2b387a6458bf5b3f10ac16ca"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.clauseSum_positive",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 127,
+      "statement": "private theorem clauseSum_positive : ∀ (clause : List Duplicity.Weight), Plain clause →\n    ∀ signed, 0 < (Duplicity.clauseSum clause signed).denominator",
+      "statementSha256": "3a167248b6c7a6ad92cb9f440dd5e6618cc256590495aae87a9efa2f63e0d61d",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ (clause : List Duplicity.Weight), Plain clause →\n    ∀ signed, 0 < (Duplicity.clauseSum clause signed).denominator"
+      },
+      "storySha256": "706b83ab52d06aea9c3abed8fc34053b5c4ef8d56dd92daea9ad54efcbf407f2"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.clauseSum_below",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 139,
+      "statement": "private theorem clauseSum_below (p q : Nat → Bool) (more : ∀ x, p x = true → q x = true) :\n    ∀ (clause : List Duplicity.Weight), Plain clause → ∀ keys : List Nat,\n      below (Duplicity.clauseSum clause (keys.map p)) (Duplicity.clauseSum clause (keys.map q))",
+      "statementSha256": "7c6925f9f30aad9ab90eb7523c1e90be4537444da4082db21f221765a87649f5",
+      "sourceStory": "",
+      "story": {
+        "given": "(p q : Nat → Bool) (more : ∀ x, p x = true → q x = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ (clause : List Duplicity.Weight), Plain clause → ∀ keys : List Nat,\n      below (Duplicity.clauseSum clause (keys.map p)) (Duplicity.clauseSum clause (keys.map q))"
+      },
+      "storySha256": "6589cb158c9d89253a1c3a9525d72fabb553014b1b69396af5d0333734a6c14c"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.authorized_more",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 157,
+      "statement": "private theorem authorized_more (p q : Nat → Bool) (more : ∀ x, p x = true → q x = true) :\n    ∀ (clauses : List (List Duplicity.Weight)), (∀ c ∈ clauses, Plain c) → ∀ keys : List Nat,\n      Duplicity.clausesAuthorized clauses (keys.map p) = true →\n      Duplicity.clausesAuthorized clauses (keys.map q) = true",
+      "statementSha256": "2ae1a64ad157f7c5e6e7405fd9196ed7a0f783782c703717abb604159ab0e8d6",
+      "sourceStory": "",
+      "story": {
+        "given": "(p q : Nat → Bool) (more : ∀ x, p x = true → q x = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ (clauses : List (List Duplicity.Weight)), (∀ c ∈ clauses, Plain c) → ∀ keys : List Nat,\n      Duplicity.clausesAuthorized clauses (keys.map p) = true →\n      Duplicity.clausesAuthorized clauses (keys.map q) = true"
+      },
+      "storySha256": "bf7cdfcd17ea9cbbb2fb3b20cd569e5fde9b470bbcb4127b7e8717b350cd87c7"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.spelled",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 170,
+      "statement": "private theorem spelled {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) :\n    (∃ n, t = .count n) ∨\n    (∃ cs, t = .weighted cs ∧ (∀ c ∈ cs, ∀ w ∈ c, ∃ f, w = Duplicity.Weight.key f))",
+      "statementSha256": "ccc350dd59e7843d27280fe90986aa0e4613a411b13d590d854482af9a5b8812",
+      "sourceStory": "The rules the datum can spell are a number, or weights of keys without groups.",
+      "story": {
+        "given": "{r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "(∃ n, t = .count n) ∨\n    (∃ cs, t = .weighted cs ∧ (∀ c ∈ cs, ∀ w ∈ c, ∃ f, w = Duplicity.Weight.key f))"
+      },
+      "storySha256": "d1bc1438fff61a02eb6a41aa785689928d13d14c93642ee70341f8576813e04f"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.satisfied_more",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 191,
+      "statement": "private theorem satisfied_more {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) (keys : List Nat) {a b : List Nat} (more : ∀ i ∈ a, i ∈ b)\n    (ok : t.satisfied keys a = true) : t.satisfied keys b = true",
+      "statementSha256": "31199ecc73c38ac5524db75bafbb95690f98547c3be32a48d6a638e024f374e5",
+      "sourceStory": "More signers never unsay a rule the datum spells.",
+      "story": {
+        "given": "{r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) (keys : List Nat) {a b : List Nat} (more : ∀ i ∈ a, i ∈ b)\n    (ok : t.satisfied keys a = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "t.satisfied keys b = true"
+      },
+      "storySha256": "e1349be6bae45012577ad3c7470744f2ddfed52d027b58a29bf7a3ba40504d43"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.unsigned_clause",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 216,
+      "statement": "private theorem unsigned_clause : ∀ (clause : List Duplicity.Weight),\n    (∀ w ∈ clause, ∃ f, w = Duplicity.Weight.key f) → ∀ signed : List Bool, (∀ b ∈ signed, b = false) →\n    (Duplicity.clauseSum clause signed).numerator = 0",
+      "statementSha256": "feb02315ec55ea8b63f867733a0295c61a7286fd1a1263008436f9d08f57ccaf",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ (clause : List Duplicity.Weight),\n    (∀ w ∈ clause, ∃ f, w = Duplicity.Weight.key f) → ∀ signed : List Bool, (∀ b ∈ signed, b = false) →\n    (Duplicity.clauseSum clause signed).numerator = 0"
+      },
+      "storySha256": "6cafa4c6cd763bd9585a2c326417ca9a1b796e5f33f9014d7a46e68e62b5a0d2"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.nobody",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 232,
+      "statement": "private theorem nobody {r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) (keys : List Nat) : t.satisfied keys [] = false",
+      "statementSha256": "cc099cab8e717f0129be406633c00e9b2809efcaee8e82c7edbf33f854ae267f",
+      "sourceStory": "No rule the datum spells is met by nobody.",
+      "story": {
+        "given": "{r : CardanoKeri.CheckpointDatum.Threshold} {t : Duplicity.Threshold}\n    (rule : countingRule r = some t) (keys : List Nat)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "t.satisfied keys [] = false"
+      },
+      "storySha256": "dceb02069dcd0d12ea95e48b68969668c935df652e4b611daf3198cad626111c"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.written_again",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 256,
+      "statement": "private theorem written_again {d : Data} (h : d.Bytewise) : ofBytes? (unpack (raw d)) = some d",
+      "statementSha256": "9777137020145eb8c11b1dcdb709867af3f5c8b7ea81ccdb68893d6b9d2a2c3d",
+      "sourceStory": "",
+      "story": {
+        "given": "{d : Data} (h : d.Bytewise)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "ofBytes? (unpack (raw d)) = some d"
+      },
+      "storySha256": "007be359a7b1752be40fef9771ab1bfad57f326db5fc849b746da8f936eb7758"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.mem_verified",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 259,
+      "statement": "private theorem mem_verified {verify : Verify} {keys : List (List Nat)} {message : List Nat}\n    {signatures : List (Nat × List Nat)} {i : Nat} :\n    i ∈ verifiedPositions verify keys message signatures ↔\n      ∃ signature, (i, signature) ∈ signatures ∧ ∃ key, keys[i]? = some key ∧\n        verify key message signature = true",
+      "statementSha256": "cef6266a12f8d21b5f25ff33ce27e027f1cf542f0badbefc9c7ac6ae764edf4c",
+      "sourceStory": "",
+      "story": {
+        "given": "{verify : Verify} {keys : List (List Nat)} {message : List Nat}\n    {signatures : List (Nat × List Nat)} {i : Nat}",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "i ∈ verifiedPositions verify keys message signatures ↔\n      ∃ signature, (i, signature) ∈ signatures ∧ ∃ key, keys[i]? = some key ∧\n        verify key message signature = true"
+      },
+      "storySha256": "9ac066260ee63d3bb6cd06378a697131d4d6332f459c8bad5f746e62507de4a3"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.released_of_keys",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 279,
+      "statement": "private theorem released_of_keys {α : Type} {economics : CardanoKeri.ReleaseEconomicsOf} {verify : Verify}\n    {text : α → List Nat} {c : Context} {e : Environment} {now : Slot} {o : AH.ObservedOutput}\n    {payment : α} {signatures : List (Nat × List Nat)} {k : KeyMaterial} {t : Duplicity.Threshold}\n    (keys : keysIn o = some k) (rule : countingRule k.curThreshold = some t) :\n    released economics verify text c e now o payment signatures =\n      (consumableForReleaseB (reader economics) c e now o &&\n        t.satisfied (List.range k.curKeys.length)\n          (verifiedPositions verify k.curKeys (text payment) signatures))",
+      "statementSha256": "b3ea84f480ea24e69679ed40cd4080b1bd08408d9f039ea196c3e4c65bb945bf",
+      "sourceStory": "",
+      "story": {
+        "given": "{α : Type} {economics : CardanoKeri.ReleaseEconomicsOf} {verify : Verify}\n    {text : α → List Nat} {c : Context} {e : Environment} {now : Slot} {o : AH.ObservedOutput}\n    {payment : α} {signatures : List (Nat × List Nat)} {k : KeyMaterial} {t : Duplicity.Threshold}\n    (keys : keysIn o = some k) (rule : countingRule k.curThreshold = some t)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures =\n      (consumableForReleaseB (reader economics) c e now o &&\n        t.satisfied (List.range k.curKeys.length)\n          (verifiedPositions verify k.curKeys (text payment) signatures))"
+      },
+      "storySha256": "a66ad5a3b2f8f1183bf1fdea8dda9f7725a70c4ce3ae237c5d12c5f2c357ff84"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.stands_at",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 289,
+      "statement": "private theorem stands_at : ∀ {keys : List (List Nat)} {read : List Nat → Option Nat} {listed : List Nat}\n    {i : Nat} {key : List Nat}, keys.mapM read = some listed → keys[i]? = some key →\n      ∃ identity, read key = some identity ∧ listed[i]? = some identity",
+      "statementSha256": "8dae543e05d1eb381e3477d4b6fb245cac5bbe49ba92b04663c003457a3932ff",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ {keys : List (List Nat)} {read : List Nat → Option Nat} {listed : List Nat}\n    {i : Nat} {key : List Nat}, keys.mapM read = some listed → keys[i]? = some key →\n      ∃ identity, read key = some identity ∧ listed[i]? = some identity"
+      },
+      "storySha256": "9bbec25c448742aadfd709ca153ed8f3a32767edc56ea9a81cf14eb09f33e0fe"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.dedup_no_longer",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 304,
+      "statement": "private theorem dedup_no_longer : ∀ l : List Nat, l.eraseDups.length ≤ l.length",
+      "statementSha256": "30aea4b294fc34c33e805f73ee0c246b6635f8578f7c87bfe0ba4c41c6563c97",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ l : List Nat, l.eraseDups.length ≤ l.length"
+      },
+      "storySha256": "18cc497090b050017fb9cfd86bf865a7187f9d95c17760edbe0a1da110b19765"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.listed_once",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 318,
+      "statement": "private theorem listed_once : ∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup",
+      "statementSha256": "4c262642290f77b2e3526874f5faaae65c3af08aa7f714d969c8c229b12caa88",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "∀ {l : List Nat}, Duplicity.distinct l = true → l.Nodup"
+      },
+      "storySha256": "ba0e67cfbfd783a2bed1cb27dcec5a8d916a95fac6c6870cb7259428c9e7fd55"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.admitted_keys",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 333,
+      "statement": "private theorem admitted_keys {aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true) :\n    Duplicity.distinct history.writer.event.keys = true",
+      "statementSha256": "cfcfcc64bc256bd86257d2700639e8a7407c97753a8ca3de44b05012b348fe8b",
+      "sourceStory": "",
+      "story": {
+        "given": "{aid : Nat} {history : EventHistory} (admitted : history.authenticated aid = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "Duplicity.distinct history.writer.event.keys = true"
+      },
+      "storySha256": "50778b59b252c1fea85e05133b9de696319d9bf9ed0decd96a031cd61203d59b"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.released_iff",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 355,
+      "statement": "theorem released_iff (payment : α) (signatures : List (Nat × List Nat)) :\n    released economics verify text c e now o payment signatures = true ↔\n      consumableForReleaseB (reader economics) c e now o = true ∧\n      ∃ k t, keysIn o = some k ∧ countingRule k.curThreshold = some t ∧\n        t.satisfied (List.range k.curKeys.length)\n          (verifiedPositions verify k.curKeys (text payment) signatures) = true",
+      "statementSha256": "e2e1d065f53d97057efbca86ba67bf22eb695561dd0059e24411f3698c66059f",
+      "sourceStory": "The payment is released exactly when the output is this identifier's usable checkpoint and the\nkeys in its datum, at the threshold in it, signed the text of this payment.",
+      "story": {
+        "given": "(payment : α) (signatures : List (Nat × List Nat))",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = true ↔\n      consumableForReleaseB (reader economics) c e now o = true ∧\n      ∃ k t, keysIn o = some k ∧ countingRule k.curThreshold = some t ∧\n        t.satisfied (List.range k.curKeys.length)\n          (verifiedPositions verify k.curKeys (text payment) signatures) = true"
+      },
+      "storySha256": "b745186d53109cfe6a428d4933cbd7059db3642d6306e6c5774d273b87a06334"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.below_threshold_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 369,
+      "statement": "theorem below_threshold_releases_nothing (payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t)\n    (below : t.satisfied (List.range k.curKeys.length)\n      (verifiedPositions verify k.curKeys (text payment) signatures) = false) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "c78e8f2afa59616142c45c19ca6c3176f3d19374cbbdceca312aacf1bf2f7156",
+      "sourceStory": "Signatures that do not reach the current threshold release nothing.",
+      "story": {
+        "given": "(payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t)\n    (below : t.satisfied (List.range k.curKeys.length)\n      (verifiedPositions verify k.curKeys (text payment) signatures) = false)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "754936231a36dc70c96d9d8ed0eac65bba9e7334d9b0a6c497282eb5c63fc199"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.counted_by_position",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 379,
+      "statement": "theorem counted_by_position (payment : α) (signatures others : List (Nat × List Nat))\n    (same : ∀ k, keysIn o = some k → ∀ i,\n      i ∈ verifiedPositions verify k.curKeys (text payment) signatures ↔\n        i ∈ verifiedPositions verify k.curKeys (text payment) others) :\n    released economics verify text c e now o payment signatures =\n      released economics verify text c e now o payment others",
+      "statementSha256": "19c17a3883e183d64715ac295610879f79e7b1b41b137128898286600f50aeba",
+      "sourceStory": "A position that signs twice counts once: two signature lists that verify at the same positions\nrelease alike.",
+      "story": {
+        "given": "(payment : α) (signatures others : List (Nat × List Nat))\n    (same : ∀ k, keysIn o = some k → ∀ i,\n      i ∈ verifiedPositions verify k.curKeys (text payment) signatures ↔\n        i ∈ verifiedPositions verify k.curKeys (text payment) others)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures =\n      released economics verify text c e now o payment others"
+      },
+      "storySha256": "ca3c0b385135f244e26a0f354373fc4557343f39f8fd1dc304888ec9950fdcb7"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.one_key_counts_once",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 412,
+      "statement": "theorem one_key_counts_once (payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t) (reads : KeyReads) (listed : List Nat)\n    (stand : k.curKeys.mapM reads.verificationKey = some listed)\n    (listedOnce : Duplicity.distinct listed = true) (signer : Nat)\n    (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →\n      verify key (text payment) s = true → reads.verificationKey key = some signer)\n    (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "5ff37f62db4d69614212ffd27a80d62761adef2255774ae3c8c9a64adfe3248b",
+      "sourceStory": "With the keys that the listed texts stand for all distinct, one key signing twice counts once:\nwhen every signature that verifies does so under a text that stands for one key, and no one position\nreaches the threshold, nothing is released, however often that key signs and at whatever\npositions.",
+      "story": {
+        "given": "(payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t) (reads : KeyReads) (listed : List Nat)\n    (stand : k.curKeys.mapM reads.verificationKey = some listed)\n    (listedOnce : Duplicity.distinct listed = true) (signer : Nat)\n    (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →\n      verify key (text payment) s = true → reads.verificationKey key = some signer)\n    (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "fcb768b3471c803d1dcc50de980ec21d89c67d6c428d1e17a066345c0c6bd5b4"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.one_key_counts_once_for_admitted_keys",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 449,
+      "statement": "theorem one_key_counts_once_for_admitted_keys (payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t) (reads : KeyReads)\n    (aid : Nat) (history : EventHistory) (admitted : history.authenticated aid = true)\n    (written : k.curKeys.mapM reads.verificationKey = some history.writer.event.keys)\n    (signer : Nat)\n    (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →\n      verify key (text payment) s = true → reads.verificationKey key = some signer)\n    (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "61683e58f51e16c63b7b94fb623c5f4535edea2254fa935867ee9aa2c054b735",
+      "sourceStory": "The same for a checkpoint whose listed texts stand for the keys of an admitted booking or\nrotation: those keys are distinct, so nothing has to be assumed about the list. That this output's\ndatum carries the keys of that event (`written`) is assumed, not proved.",
+      "story": {
+        "given": "(payment : α) (signatures : List (Nat × List Nat))\n    (k : KeyMaterial) (t : Duplicity.Threshold) (keys : keysIn o = some k)\n    (rule : countingRule k.curThreshold = some t) (reads : KeyReads)\n    (aid : Nat) (history : EventHistory) (admitted : history.authenticated aid = true)\n    (written : k.curKeys.mapM reads.verificationKey = some history.writer.event.keys)\n    (signer : Nat)\n    (only : ∀ i s, (i, s) ∈ signatures → ∀ key, k.curKeys[i]? = some key →\n      verify key (text payment) s = true → reads.verificationKey key = some signer)\n    (notAlone : ∀ i, t.satisfied (List.range k.curKeys.length) [i] = false)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "bfe8a4f16f7e99f51e3431ff7fa9f2dff2778ce2f40a3a6f2e78d6aba7ee4883"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.unusable_checkpoint_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 464,
+      "statement": "theorem unusable_checkpoint_releases_nothing (aid : AID) (k : KeyMaterial) (s : SState) (d : Data)\n    (written : suspensionDatum aid k s = some d) (bytes : k.Bytewise)\n    (held : o.datum = .application (raw d))\n    (unusable : ∀ l, s = .base (.checkpointLive l) →\n      l.frozen = true ∨ l.poisoned = true ∨\n        now < l.bornAt + (c.economics (reader economics)).checkpoint.W)\n    (payment : α) (signatures : List (Nat × List Nat)) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "e0828079c1d48d09f1b3e458394e5bb920e1368b4c23dcde3a91e48b21528b1d",
+      "sourceStory": "A claimed, suspended, convicted, frozen, poisoned or young checkpoint releases nothing, whatever\nthe signatures.",
+      "story": {
+        "given": "(aid : AID) (k : KeyMaterial) (s : SState) (d : Data)\n    (written : suspensionDatum aid k s = some d) (bytes : k.Bytewise)\n    (held : o.datum = .application (raw d))\n    (unusable : ∀ l, s = .base (.checkpointLive l) →\n      l.frozen = true ∨ l.poisoned = true ∨\n        now < l.bornAt + (c.economics (reader economics)).checkpoint.W)\n    (payment : α) (signatures : List (Nat × List Nat))",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "352c1846a4a13e827945bb6453413ef3e159e64dec988f7c8ff4e7c008ef8309"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.keys_no_longer_current_release_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 516,
+      "statement": "theorem keys_no_longer_current_release_nothing (payment : α)\n    (signatures : List (Nat × List Nat)) (k : KeyMaterial) (t : Duplicity.Threshold)\n    (keys : keysIn o = some k) (rule : countingRule k.curThreshold = some t)\n    (tooFew : t.satisfied (List.range k.curKeys.length)\n      (stillSigned verify k signatures (text payment)) = false) :\n    released economics verify text c e now o payment signatures = false",
+      "statementSha256": "ad69d989782023206dd4c4f0d32f10707aef0bee22b8b38eb33f1171cc2b5bf5",
+      "sourceStory": "After a rotation, signatures of which too few belong to keys still current release nothing,\nwhatever positions they are offered at.",
+      "story": {
+        "given": "(payment : α)\n    (signatures : List (Nat × List Nat)) (k : KeyMaterial) (t : Duplicity.Threshold)\n    (keys : keysIn o = some k) (rule : countingRule k.curThreshold = some t)\n    (tooFew : t.satisfied (List.range k.curKeys.length)\n      (stillSigned verify k signatures (text payment)) = false)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment signatures = false"
+      },
+      "storySha256": "9d3f6853396be4f1936ad4dc7034e1501881a6da0101a337ffa7e5d27ac0084d"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.signature_releases_no_other_payment",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 536,
+      "statement": "theorem signature_releases_no_other_payment (binds : SignatureBinding verify)\n    (one : OneTextPerPayment text) (payment other : α) (signatures : List (Nat × List Nat))\n    (over : ∀ k, keysIn o = some k → ∀ i s, (i, s) ∈ signatures → ∀ key,\n      k.curKeys[i]? = some key → verify key (text payment) s = true)\n    (different : other ≠ payment) :\n    released economics verify text c e now o other signatures = false",
+      "statementSha256": "3fd9abe54d4ea18a8c5d80460cf8cee19cf12b4cf5527f685deed8aa468b2d63",
+      "sourceStory": "A signature over one payment releases no other.",
+      "story": {
+        "given": "(binds : SignatureBinding verify)\n    (one : OneTextPerPayment text) (payment other : α) (signatures : List (Nat × List Nat))\n    (over : ∀ k, keysIn o = some k → ∀ i s, (i, s) ∈ signatures → ∀ key,\n      k.curKeys[i]? = some key → verify key (text payment) s = true)\n    (different : other ≠ payment)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o other signatures = false"
+      },
+      "storySha256": "4bc94e87ddbef7645c5e0f9f0b2d09985fbe360c0f6385cd19da0a1a405bd904"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.one_key_is_the_freshness_spend",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 568,
+      "statement": "theorem one_key_is_the_freshness_spend (s : Freshness.State) (ks : Freshness.KeyState)\n    (atCheckpoint : s.checkpointState = some ks)\n    (k : KeyMaterial) (keyed : k.curKeys = [unpack ks.key]) (one : k.curThreshold = .unweighted 1)\n    (bytes : k.Bytewise) (l : Live) (claim : Claim) (rotation : Rotation) (d : Data)\n    (written : suspensionDatum c.aid k (formOf s l claim rotation) = some d)\n    (held : o.datum = .application (raw d))\n    (authentic : authenticatedContext c e) (credential : o.credential = c.checkpointCredential)\n    (token : AH.quantity o (representativeAsset (reader economics) c) = 1)\n    (usable : l.frozen = false ∧ l.poisoned = false ∧\n      l.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now)\n    (signer : Freshness.Key) (party : Freshness.Party)\n    (can : Freshness.canSign s party signer = true) (payment : α) (signature : List Nat)\n    (made : ∀ key, verify key (text payment) signature = true ↔ key = unpack signer)\n    (consumer : Freshness.Consumer) (noFreshness : consumer.requirement = none)\n    (upper : Freshness.Time) (current : s.now + 1 ≤ upper) (a : Option Freshness.Attestation) :\n    released economics verify text c e now o payment [(0, signature)] = true ↔\n      ∃ s', Freshness.step s (.spend consumer party signer upper a) = .ok s'",
+      "statementSha256": "ced4bd98c54eabad794a0b38112cd2d6b77e7dc62a2aca98eee66fbd0fc02a0a",
+      "sourceStory": "Take an existing checkpoint with one key and a threshold of one, and an output that is otherwise\nusable: authentic, under the checkpoint's script with its one token, carrying the datum written from\nthe model's state, with key bytes that are bytes, and neither frozen, poisoned nor young. Take a\nsigner who can sign, a transaction that has not expired and a consumer that asks no freshness, and let\nthe signature offered at position zero be the signer's own over this payment: it verifies for this\npayment under the signer's key and under no other. Then this rule is the rule of the freshness model's\nspend: the same key, and both refuse a claim, a suspension and another key.",
+      "story": {
+        "given": "(s : Freshness.State) (ks : Freshness.KeyState)\n    (atCheckpoint : s.checkpointState = some ks)\n    (k : KeyMaterial) (keyed : k.curKeys = [unpack ks.key]) (one : k.curThreshold = .unweighted 1)\n    (bytes : k.Bytewise) (l : Live) (claim : Claim) (rotation : Rotation) (d : Data)\n    (written : suspensionDatum c.aid k (formOf s l claim rotation) = some d)\n    (held : o.datum = .application (raw d))\n    (authentic : authenticatedContext c e) (credential : o.credential = c.checkpointCredential)\n    (token : AH.quantity o (representativeAsset (reader economics) c) = 1)\n    (usable : l.frozen = false ∧ l.poisoned = false ∧\n      l.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now)\n    (signer : Freshness.Key) (party : Freshness.Party)\n    (can : Freshness.canSign s party signer = true) (payment : α) (signature : List Nat)\n    (made : ∀ key, verify key (text payment) signature = true ↔ key = unpack signer)\n    (consumer : Freshness.Consumer) (noFreshness : consumer.requirement = none)\n    (upper : Freshness.Time) (current : s.now + 1 ≤ upper) (a : Option Freshness.Attestation)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c e now o payment [(0, signature)] = true ↔\n      ∃ s', Freshness.step s (.spend consumer party signer upper a) = .ok s'"
+      },
+      "storySha256": "b336f321a5b0eaac560b437b30b83c67c37a4f0ef2007782780bb4d520b0f6ef"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.holding_keys",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 745,
+      "statement": "private theorem holding_keys (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (bytes : k.Bytewise) : keysIn (holding economics c k l) = some k",
+      "statementSha256": "dfae9c0d0b2308280474cd3761e7644391fc47796c76e1cce9d45b4d8ec2146c",
+      "sourceStory": "The consumer reads the keys the example output was built with.",
+      "story": {
+        "given": "(economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (bytes : k.Bytewise)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "keysIn (holding economics c k l) = some k"
+      },
+      "storySha256": "11ae73afe9f92070970eaf9b439828f932389861761adbfc9c1ab9ac392ba5e1"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.holding_usable",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 755,
+      "statement": "private theorem holding_usable (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (now : Slot) (bytes : k.Bytewise) (frozen : l.frozen = false) (poisoned : l.poisoned = false)\n    (old : l.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now) :\n    consumableForReleaseB (reader economics) c (environment c) now (holding economics c k l) = true",
+      "statementSha256": "6573f7b8c7018006272b9af5aaa2e801c4d94ec99a7bb954be433b05d0677d12",
+      "sourceStory": "A live, unfrozen, unpoisoned example output past its waiting time is usable.",
+      "story": {
+        "given": "(economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (now : Slot) (bytes : k.Bytewise) (frozen : l.frozen = false) (poisoned : l.poisoned = false)\n    (old : l.bornAt + (c.economics (reader economics)).checkpoint.W ≤ now)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "consumableForReleaseB (reader economics) c (environment c) now (holding economics c k l) = true"
+      },
+      "storySha256": "8a3a70f135ab6e46c604f5238eca46b9d79c130852079c3de1be0ca2649b674e"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.holding_decoded",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 777,
+      "statement": "private theorem holding_decoded (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (bytes : k.Bytewise) :\n    decoded (reader economics).toIdentityInterpretation c (holding economics c k l) =\n      some ⟨c.aid, (State.checkpointLive l).datumFacts⟩",
+      "statementSha256": "56ae388ed7d3afb227c784e04aec4355566edb9973db769e5c795ed29f950041",
+      "sourceStory": "The consumer reads the state the example output was built with.",
+      "story": {
+        "given": "(economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (bytes : k.Bytewise)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "decoded (reader economics).toIdentityInterpretation c (holding economics c k l) =\n      some ⟨c.aid, (State.checkpointLive l).datumFacts⟩"
+      },
+      "storySha256": "8eb2db983a67dc0217cb6465103092949b1cd104d4bc345439fcf1955a48c41e"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.holding_frozen",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 789,
+      "statement": "private theorem holding_frozen (economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (now : Slot) (bytes : k.Bytewise) (frozen : l.frozen = true) :\n    consumableForReleaseB (reader economics) c (environment c) now (holding economics c k l) = false",
+      "statementSha256": "3d88d9224bf78c5abf02aef0853d90ce868199882f8978ac25a9c1569f7c16b6",
+      "sourceStory": "A frozen example output is not usable.",
+      "story": {
+        "given": "(economics : CardanoKeri.ReleaseEconomicsOf) (c : Context) (k : KeyMaterial)\n    (l : Live) (now : Slot) (bytes : k.Bytewise) (frozen : l.frozen = true)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "consumableForReleaseB (reader economics) c (environment c) now (holding economics c k l) = false"
+      },
+      "storySha256": "37b140fa1925ec3d16242f2d2fd512211098bf99bac51b21344f9e0d83ea85f4"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.alone_bytes",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 795,
+      "statement": "private theorem alone_bytes : alone.Bytewise",
+      "statementSha256": "43f4dc1f2e914171984d25ecc62fdddf0cedbc7687cd9a8e8e579038991849d0",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "alone.Bytewise"
+      },
+      "storySha256": "49d1c4f11956815f06a9fe85a593d9195c863132b89d979f556567ee33b4f5b7"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.flat_bytes",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 798,
+      "statement": "private theorem flat_bytes (ns : List Nat) (small : ∀ x ∈ ns, x < 256) :\n    Bytes (ns.map List.singleton).flatten",
+      "statementSha256": "33d50c5bb62416682e11b8e682308a961de012d6a4de4c2684f996bebf2a6783",
+      "sourceStory": "",
+      "story": {
+        "given": "(ns : List Nat) (small : ∀ x ∈ ns, x < 256)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "Bytes (ns.map List.singleton).flatten"
+      },
+      "storySha256": "307906feae9b723ba55e0129a1cf2b938f64a5a6ff0a221e186c569f1e35dd3a"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.booked_bytes",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 806,
+      "statement": "private theorem booked_bytes (aid : Nat) : (written (booked aid)).Bytewise",
+      "statementSha256": "8fd1a06c9d5f13700237a70224840bfb2520178187e2d733aaec210eafd9c431",
+      "sourceStory": "",
+      "story": {
+        "given": "(aid : Nat)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "(written (booked aid)).Bytewise"
+      },
+      "storySha256": "b50e0e8c2a7e938b20c34b3a57bb70a4943e0501c96aa778c5decf1756b5b601"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.rotated_bytes",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 809,
+      "statement": "private theorem rotated_bytes (aid : Nat) (keys : List Nat) (small : ∀ x ∈ keys, x < 256) :\n    (written (rotatedTo aid keys)).Bytewise",
+      "statementSha256": "64973e809dc8cecbb73b0b2c20b4998f97d47497fb03f3ae0dc0dcc5fab6313f",
+      "sourceStory": "",
+      "story": {
+        "given": "(aid : Nat) (keys : List Nat) (small : ∀ x ∈ keys, x < 256)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "(written (rotatedTo aid keys)).Bytewise"
+      },
+      "storySha256": "e9ba5f807f640149f10a8c46f48972ec31991d6e03a8133ade3825316cdf6fbb"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.verify_binds",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 813,
+      "statement": "theorem verify_binds : SignatureBinding verify",
+      "statementSha256": "7e9624f656b573bb247cca10911a3964c206c969722072a1a52d7369345c3574",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "SignatureBinding verify"
+      },
+      "storySha256": "d568b843312d2c00e680a24b074bf62c552df9ef9927e53095ed555c3e87294d"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.text_names_the_payment",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 818,
+      "statement": "theorem text_names_the_payment : OneTextPerPayment text",
+      "statementSha256": "4a3c534b0f0e632d61a6c33f49f84df2fc979d9ab071d308fefb2f789b4d171a",
+      "sourceStory": "",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "OneTextPerPayment text"
+      },
+      "storySha256": "c38c2bb321e0e9b94c974e7fc26255be82665c6168101cb64546b31064b250c3"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.all_sign",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 823,
+      "statement": "private theorem all_sign (event : Content) (keys : List Nat) :\n    CardanoKeri.Duplicity.verifiedSigners event (CardanoKeri.Duplicity.sign event keys) = keys.eraseDups",
+      "statementSha256": "c851ef7e274cd7ba70bebad9cf6b39e60704e1440690b011e9194168002fc307",
+      "sourceStory": "A fixture signature of an event verifies for that event: the signers are the signing keys.",
+      "story": {
+        "given": "(event : Content) (keys : List Nat)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "CardanoKeri.Duplicity.verifiedSigners event (CardanoKeri.Duplicity.sign event keys) = keys.eraseDups"
+      },
+      "storySha256": "e51f0d679f9a0afac51fdddbd580ac8d4b300615e9550488b6ec20c748979721"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.rotations_are_admitted",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 837,
+      "statement": "theorem rotations_are_admitted (aid : Nat) :\n    (booked aid).authenticated aid = true ∧\n    ∀ history ∈ [danForCarol aid, onlyAliceStays aid],\n      history.authenticated aid = true ∧\n      (bookedSystem aid).rotationHistory (reading history) aid 1 = some history ∧\n      (Checkpoint.stepFn CardanoKeri.Checkpoint.Examples.p (reading history)\n        (.rotate 1 .keep 7) 3 (.checkpointLive CardanoKeri.Checkpoint.Examples.live)).map Prod.snd =\n        some (.checkpointLive CardanoKeri.Checkpoint.Examples.rotatedLive)",
+      "statementSha256": "dfc5eaa2ba89304337fc411781e8dd776569ff796eb3ae0eb46df452309da2d7",
+      "sourceStory": "The booking is admitted. Each of the two rotations is admitted, the checkpoint machine reading its\nevent makes the booked history into that rotation's history, and its step gives the state both\nsuccessors carry: the next epoch and the next sequence number.",
+      "story": {
+        "given": "(aid : Nat)",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "(booked aid).authenticated aid = true ∧\n    ∀ history ∈ [danForCarol aid, onlyAliceStays aid],\n      history.authenticated aid = true ∧\n      (bookedSystem aid).rotationHistory (reading history) aid 1 = some history ∧\n      (Checkpoint.stepFn CardanoKeri.Checkpoint.Examples.p (reading history)\n        (.rotate 1 .keep 7) 3 (.checkpointLive CardanoKeri.Checkpoint.Examples.live)).map Prod.snd =\n        some (.checkpointLive CardanoKeri.Checkpoint.Examples.rotatedLive)"
+      },
+      "storySha256": "41592c7cf56cb0919b4f0f6640610400e34c5365c94eed84bea35bf902ed1c2d"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.one_key_releases",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 918,
+      "statement": "theorem one_key_releases :\n    released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = true",
+      "statementSha256": "d209ee29b90136c5b3abdeb21a0b3f4aadd57d85c641a75182de784e59d393df",
+      "sourceStory": "One key.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = true"
+      },
+      "storySha256": "f57e741951b8ed1c2372914a96f629e815aae3057af220dbec8f941e5e531428"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.two_of_three_releases",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 931,
+      "statement": "theorem two_of_three_releases :\n    released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true",
+      "statementSha256": "514fd509fd86cbd21ce2ceef321c45f72f79c8d7ae6c023fb831c8d46e6d8eac",
+      "sourceStory": "Two of three.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true"
+      },
+      "storySha256": "16c55087666cfde09a9d6c0e6523f3de319ce5dfc41ce384d875db9ccc60a311"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.weights_release",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 943,
+      "statement": "theorem weights_release :\n    released economics verify text c (environment c) now\n      (holding economics c halves CardanoKeri.Checkpoint.Examples.live) 7\n      [(0, sign [1] 7), (2, sign [3] 7)] = true",
+      "statementSha256": "bdec5878407ce118877de6b6c0696677406672bb5ebe0c226d6b3adf04a3be9d",
+      "sourceStory": "Weights: two halves, of Alice and Carol.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c halves CardanoKeri.Checkpoint.Examples.live) 7\n      [(0, sign [1] 7), (2, sign [3] 7)] = true"
+      },
+      "storySha256": "3343a0af1f4407d80ec601b04e6f81b865f030f03a311b8777f109ab42eb23ad"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.prepared_signature_still_releases",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 961,
+      "statement": "theorem prepared_signature_still_releases :\n    released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true ∧\n    released economics verify text c (environment c) now (outputAfter (danForCarol c.aid)) 7\n      aliceAndBob = true",
+      "statementSha256": "0af0a809953e388b9d6f0de964ffae626af8e973ffb37753c9c47c02b4f58818",
+      "sourceStory": "A signature made before a rotation still releases when enough of its keys stayed. Alice and Bob\nsigned while Carol held the third key; Dan holds it after the rotation. The signatures are the same;\nonly the position a signature is offered at may have to be given anew, because positions are those of\nthe current list.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now bookedOutput 7 aliceAndBob = true ∧\n    released economics verify text c (environment c) now (outputAfter (danForCarol c.aid)) 7\n      aliceAndBob = true"
+      },
+      "storySha256": "456cdb5c90fcb9918b0b3dc4bc830cf523e7908d8b2f4e506e7d7fc643772c24"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.prepared_signature_releases_nothing_when_one_key_stays",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 977,
+      "statement": "theorem prepared_signature_releases_nothing_when_one_key_stays :\n    released economics verify text c (environment c) now (outputAfter (onlyAliceStays c.aid)) 7\n      aliceAndBob = false",
+      "statementSha256": "78a92be630ae8a5b5635d8f797cf1edaf5c97d9d931a1bc9d94a0801966ba007",
+      "sourceStory": "The same signatures release nothing after the rotation that leaves only Alice.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now (outputAfter (onlyAliceStays c.aid)) 7\n      aliceAndBob = false"
+      },
+      "storySha256": "41811e4799ab1bcc2455e1faee337ab787d124cdd365866e021cba08d47df858"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.a_key_listed_twice_counts_twice",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 993,
+      "statement": "theorem a_key_listed_twice_counts_twice :\n    released economics verify text c (environment c) now\n      (holding economics c (material [[1], [1]] (.unweighted 2)) CardanoKeri.Checkpoint.Examples.live) 7\n      [(0, sign [1] 7), (1, sign [1] 7)] = true",
+      "statementSha256": "ee98a70992b54e649d2e0275be863993edca72540ae5b4e2a0f4f833aca7b5d8",
+      "sourceStory": "Why the keys have to be distinct: with Alice's key listed twice and a threshold of two, her one\nsignature at both positions releases. No validator writes such a checkpoint: a repeated key is\nrefused when the datum is written.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c (material [[1], [1]] (.unweighted 2)) CardanoKeri.Checkpoint.Examples.live) 7\n      [(0, sign [1] 7), (1, sign [1] 7)] = true"
+      },
+      "storySha256": "5e93841b27ff875dcd8a5b8e0e684c0a476e7a8a8aa5ce5ef86cd8442e005ff5"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.no_signature_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1009,
+      "statement": "theorem no_signature_releases_nothing :\n    released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [] = false",
+      "statementSha256": "801f9dd9f7e5d93061a070f367df6e4182f80b944fc3455a8c75a2af7a14fa1f",
+      "sourceStory": "One key, and no signature: nothing is released.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 7 [] = false"
+      },
+      "storySha256": "12a470468428b38f9b0e5f91a9fead7200860c2f9560267b145a2a1b8e568729"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.the_promised_rule_releases_nothing_now",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1022,
+      "statement": "theorem the_promised_rule_releases_nothing_now :\n    released economics verify text c (environment c) now\n      (holding economics c\n        { material [[1], [2], [3]] (.unweighted 2) with nextKeys := [[4]], nextThreshold := .unweighted 1 }\n        CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = false",
+      "statementSha256": "8e03d7d640528573ea59c21edf681eb99d7e5e54e3e7e23f49c976b73d94ab83",
+      "sourceStory": "The current rule decides, not the promised one: two of three now, one promised, and Alice alone.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c\n        { material [[1], [2], [3]] (.unweighted 2) with nextKeys := [[4]], nextThreshold := .unweighted 1 }\n        CardanoKeri.Checkpoint.Examples.live) 7 [(0, sign [1] 7)] = false"
+      },
+      "storySha256": "1d54ab1f5921dea153d1a258aaff4ca21ace48df75c9b5f1bab60ac92ab5b8c5"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.one_position_twice_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1037,
+      "statement": "theorem one_position_twice_releases_nothing :\n    released economics verify text c (environment c) now bookedOutput 7\n      [(0, sign [1] 7), (0, sign [1] 7)] = false",
+      "statementSha256": "b4ecb916697e0230f2f38155d958f0f6a53cb52eb93e753e83f9e70303062da3",
+      "sourceStory": "One position that signs twice counts once: Alice twice is not two of the booking's three.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now bookedOutput 7\n      [(0, sign [1] 7), (0, sign [1] 7)] = false"
+      },
+      "storySha256": "099c2553e6564008543f33bd8449dd9ae29b903f6861d053bffd91100b7b37f3"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.a_frozen_checkpoint_releases_nothing",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1050,
+      "statement": "theorem a_frozen_checkpoint_releases_nothing :\n    released economics verify text c (environment c) now\n      (holding economics c alone { CardanoKeri.Checkpoint.Examples.live with frozen := true }) 7\n      [(0, sign [1] 7)] = false",
+      "statementSha256": "fa4850d0a9c756a67cfa53174ad06b38add330dafbb24dbb39d82b042871bb7a",
+      "sourceStory": "A frozen checkpoint releases nothing, whoever signed.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c alone { CardanoKeri.Checkpoint.Examples.live with frozen := true }) 7\n      [(0, sign [1] 7)] = false"
+      },
+      "storySha256": "8ebfe147d5d708272aad97f9ae1fa947d135d97f1e1272acbac88457016ad5af"
+    },
+    {
+      "declaration": "CardanoKeri.PaymentAuthorization.Example.a_signature_over_seven_releases_no_eight",
+      "path": "lean/CardanoKeri/PaymentAuthorization.lean",
+      "line": 1060,
+      "statement": "theorem a_signature_over_seven_releases_no_eight :\n    released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 8 [(0, sign [1] 7)] = false",
+      "statementSha256": "ac8e5e4d2a5f9b650cb3efdd4173ee28bd1df988ae22c2543b17a39c00f53356",
+      "sourceStory": "Payment 7 signed does not release payment 8.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Judge the payment release, or the admission of the booking and rotations of its examples, on the output and signatures named by this theorem.",
+        "then": "released economics verify text c (environment c) now\n      (holding economics c alone CardanoKeri.Checkpoint.Examples.live) 8 [(0, sign [1] 7)] = false"
+      },
+      "storySha256": "3e3b59930c9b78ce52bfb177c01b5f158f2e3cf293f0fcf862234d49f368790b"
     },
     {
       "declaration": "CardanoKeri.ReaderStatus.applyChange_exact",

@@ -120,11 +120,23 @@ const baseRules = [
     [at(model('WitnessQuorum'), 'def accepts '), dup('rotationValid')], 'not enforced; the conviction receipt check uses the spent tip’s witnesses and threshold and reads no fault bound',
     [convict('} else if count_receipts('), convict(') < tip.toad {')], [573]),
     january: {status: 'the January model asks no outgoing minimum, and no validator does', sites: []}},
-  // The model has had this since #997; no validator does. January has no claim at all.
-  {...row('partial', 'Any rotation the checkpoint would accept without the claim refutes it, whatever its number relative to the claimed one.',
-    [at(model('Checkpoint'), 'def refute '), dup('rotationValid')], 'a claim is refuted by its own rotation, which at the claimed number must carry the recorded digest, or by one with a lower number; a different rotation at the claimed number or above it is refused',
-    [at('onchain/validators/checkpoint_register.ak', 'new_sn < claim.sn'), at('onchain/validators/checkpoint_register.ak', 'new_sn == claim.sn'), at(ck('attest'), 'new_sn != at_sn ||')], [997]),
+  // The validators ask nothing of a refutation under a claim. January has no claim at all.
+  {...row('enforced', 'Any rotation the checkpoint would accept without the claim refutes it, whatever its number relative to the claimed one.',
+    [at(model('Checkpoint'), 'def refute '), dup('rotationValid')], 'Enforced: under a claim the checkpoint validator asks nothing of the sequence number, its one arm that asks a number being the suspension’s, and the change policy is handed no claimed number or digest to compare',
+    [at('onchain/validators/checkpoint_register.ak', 'RotationRecorded(rotation) -> new_sn == rotation.sn'), datum('(live_data, -1, "")')], [997]),
     january: {coverage: 'missing', status: 'the January source has no claim and no refutation of one', sites: []}},
+  // The model has had this since #993; no consumer contract reads a signature.
+  {...row('missing', 'Release a payment only on signatures of the checkpoint’s current keys, at its current threshold, over the text of that payment.',
+    [at(model('PaymentAuthorization'), 'def released '), at(model('ConsumerIdentity'), 'def consumableHoldingB ')],
+    'not enforced: the consumer check reads the checkpoint and verifies no signature',
+    [at('onchain/lib/cardano_keri/consumer.ak', 'pub fn consumable_for_release(')], [993]),
+    january: {coverage: 'missing', status: 'the January source releases on the checkpoint alone', sites: []}},
+  // The model has had this since #1006; main's validator does not.
+  {...row('missing', 'Refuse a transferable basic identifier, whatever its inception promises.',
+    prefix('def OpeningReads.binding '), 'not enforced: the registration admits a D identifier whose sole current key is the identifier',
+    [reg('} else if code == code_d {')], [1006]),
+    january: {coverage: 'enforced', status: 'Enforced: the booking issuer requires a digest identifier',
+      sites: [issue('expect Some(digest) = aid_digest(aid)'), reg('RegistrationInvalid(E2AidMismatch)')]}},
 ];
 
 // Main's assessment where the December validators changed what a row says; January keeps the reviewed binding.
@@ -135,7 +147,7 @@ const onMain = {
     sites: [reg('pub fn event_binding('), reg('|> bytearray.concat("_\\",\\"t\\":\\"icp\\"'), reg('|> bytearray.concat("\\",\\"s\\":")')]},
   'An ordinary inception has no prior digest': {coverage: 'enforced', status: 'Enforced by the rebuilt event, which has none of these fields',
     sites: [reg('pub fn event_binding('), reg('|> bytearray.concat(",\\"c\\":")')]},
-  'Derive a basic prefix from the sole signing key': {coverage: 'enforced', status: 'Enforced at registration for B and D identifiers: the sole current key is the identifier under numeric threshold one',
+  'Derive a basic prefix from the sole signing key': {coverage: 'enforced', status: 'Enforced at registration for B identifiers: the sole current key is the identifier under numeric threshold one; a D identifier is held to the same, and the row on transferable basic identifiers says that the model refuses it',
     sites: [reg('} else if code == code_d {'), at(ck('qualified'), 'pub fn identifier_parts(')]},
   'A non-transferable basic inception has no next keys': {coverage: 'enforced', status: 'Enforced at registration for B identifiers: empty next keys, witnesses and anchor',
     sites: [reg('} else if code == code_b {')]},

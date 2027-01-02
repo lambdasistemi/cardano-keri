@@ -21,6 +21,8 @@ Run everything, from the repository root:
 
     nix shell --no-write-lock-file ./lean#lean --command node simulator/freshness/gate.mjs --selftest
 
+No hosted job runs these checks, and those that read the published page fail while the page is absent from the tree (issue 753).
+
 `pin-stories.mjs` rewrites each step's pinned verdict and exhibits from the core; review the diff before committing.
 After a change of the Lean: `node simulator/freshness/trace-gate.mjs --write` (inside the same shell), then `pin-stories.mjs`,
 then `build.mjs`.

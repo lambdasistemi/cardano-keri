@@ -91,7 +91,8 @@ pub fn anchors_ok(v: SuspensionVector) -> Bool {
 
 /// What the scripts read of an accepted datum, written back, is the datum the
 /// Lean wrote, byte for byte, and the narrower read of the change policy finds
-/// the same live record, sequence number and digest.
+/// the same live record, and the sequence number and digest of a suspension
+/// alone.
 pub fn rewrite_ok(v: SuspensionVector) -> Bool {
   expect Some(raw) = read(v)
   let (facts, recorded) = datum.read_recorded(raw)
@@ -107,7 +108,7 @@ pub fn rewrite_ok(v: SuspensionVector) -> Bool {
   let (live, sn, digest) = datum.read_advance(raw)
   let narrower = when recorded is {
     datum.NoRecord -> sn == -1
-    datum.ClaimRecorded(claim) -> sn == claim.sn && digest == claim.digest
+    datum.ClaimRecorded(_) -> sn == -1 && digest == ""
     datum.RotationRecorded(rotation) ->
       sn == rotation.sn && digest == rotation.digest
   }

@@ -2,8 +2,9 @@
 Module      : SuspensionE2ESpec
 Description : A checkpoint is claimed, refuted, settled, topped up and lifted on a devnet
 
-One protocol-11 devnet and one registry with a claim window of forty seconds; each example registers identifiers of its own and moves their
+A protocol-11 devnet and a registry with a claim window of forty seconds; each example registers identifiers of its own and moves their
 checkpoints through the library's builders; the examples of the commands then move them by @ckeri registry advance@ and @ckeri registry lift@.
+The examples of the earlier rule of refutation run on a registry deployed from the blueprint of release 0.15.0, on a devnet of its own.
 -}
 module SuspensionE2ESpec (spec) where
 
@@ -11,11 +12,13 @@ import Test.Hspec
 
 import E2E.Registry.ClaimCommand (claimSettledByAnotherJourney, claimantSettlesAndSignsOutsideJourney, claimantSpendsSettlementJourney)
 import E2E.Registry.Suspension (
+    anyRotationRefutesJourney,
     claimRefutedJourney,
     convictDuringClaimJourney,
     convictionDevnet,
     earlierAtClaimJourney,
     lateReceiptsJourney,
+    releasedSuspensionDevnet,
     reusedKeysJourney,
     suspensionDevnet,
     unfollowableSettlesJourney,
@@ -36,11 +39,8 @@ spec = do
                 "lifts a suspension by the late receipts of the rotation it settled on, topping up a claimed and a suspended checkpoint on the way"
                 lateReceiptsJourney
             it
-                "refutes a claim by an earlier rotation that reuses the next keys, claims again and settles"
-                reusedKeysJourney
-            it
-                "refuses an earlier refutation by the claimed rotation itself and by a rotation above it, at the checkpoint's script alone"
-                earlierAtClaimJourney
+                "refutes a claim numbered below, at and above the controller's next rotation by its ordinary advance, and not a settled one"
+                anyRotationRefutesJourney
             it
                 "refutes a claim with ckeri registry advance from a key file, and advances by the next rotation after it"
                 advanceFromAKeyJourney
@@ -59,6 +59,14 @@ spec = do
             it
                 "claims again from what a settlement paid a wallet that could not have claimed without it"
                 claimantSpendsSettlementJourney
+    describe "#734 the suspension of a checkpoint on a bonded claim, on a registry of release 0.15.0" $
+        aroundAll (releasedSuspensionDevnet 3_600) $ do
+            it
+                "refutes a claim by an earlier rotation that reuses the next keys, and not a settled one"
+                reusedKeysJourney
+            it
+                "refuses a refutation by the claimed rotation as an earlier one, and by a rotation above it either way, at the checkpoint's script alone"
+                earlierAtClaimJourney
     -- the conviction story's registry, with a claim open on the checkpoint it convicts
     describe "#734 the suspension of a checkpoint on a bonded claim, and a conviction" $
         around convictionDevnet $

@@ -62,7 +62,7 @@ import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.SessionReads (historyWords, providerOutage, readWords, spelledOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
+import Cardano.KERI.Deployment.Script (Observers (..), RefutationRule (..), ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -170,7 +170,7 @@ data TransitionKind
       SuspendMove
     | -- | the spend redeemer is a Settle and the successor is the same facts, suspended on the claimed rotation
       SettleMove
-    | -- | the spend redeemer is a RefuteEarlier and the successor is a rotation earlier than the claimed one
+    | -- | the spend redeemer is a RefuteEarlier and the successor is a rotation earlier than the claimed one: only a registry whose rule has that action carries it
       RefuteEarlierMove
     | -- | a spend redeemer of another constructor
       OtherMove !Integer
@@ -464,12 +464,15 @@ transitionOf generation holds tx spent successor =
 -- | How an output is told to hold the active token.
 type ActiveHolds = TxOut ConwayEra -> Bool
 
--- | The deployment generation whose spend actions a checkpoint is read under: the attested one names the successor output in an Advance and a Freeze, the deployed one does not.
-data Generation = AttestedGeneration | DeployedGeneration
+{- | The deployment generation whose spend actions a checkpoint is read under: the attested one names the successor
+output in an Advance and a Freeze, the deployed one does not. An attested registry also keeps the rule of refutation
+of the scripts it was deployed with.
+-}
+data Generation = AttestedGeneration !RefutationRule | DeployedGeneration
 
--- | The generation of a deployment: attested when it has the fact and change policies.
+-- | The generation of a deployment: attested, with its rule of refutation, when it has the fact and change policies.
 generationOf :: RegistryDeployment -> Generation
-generationOf deployment = maybe DeployedGeneration (const AttestedGeneration) (deploymentPolicies deployment)
+generationOf deployment = maybe DeployedGeneration (const (AttestedGeneration (deploymentRefutation deployment))) (deploymentPolicies deployment)
 
 -- | The complete spend action of the checkpoint validator, as its redeemer carries it.
 data SpendAction
@@ -496,28 +499,29 @@ payload that does not have the shape of its constructor is malformed, whatever i
 decodeAction :: Generation -> PLC.Data -> Either String SpendAction
 decodeAction generation = \case
     PLC.Constr 0 fields -> case (generation, fields) of
-        (AttestedGeneration, [PLC.I _, bond, PLC.I successor]) -> (\b -> ActionAdvance b (Just successor)) <$> decodeBond bond
+        (AttestedGeneration _, [PLC.I _, bond, PLC.I successor]) -> (\b -> ActionAdvance b (Just successor)) <$> decodeBond bond
         (DeployedGeneration, [PLC.I _, bond]) -> (`ActionAdvance` Nothing) <$> decodeBond bond
         (_, [PLC.I _, _, PLC.I _]) -> Left otherGeneration
         (_, [PLC.I _, _]) -> Left otherGeneration
         _ -> Left "the spend action of constructor 0 does not have the fields of that action"
     PLC.Constr 3 fields -> case (generation, fields) of
-        (AttestedGeneration, [PLC.I _, PLC.I successor]) -> Right (ActionFreeze (Just successor))
+        (AttestedGeneration _, [PLC.I _, PLC.I successor]) -> Right (ActionFreeze (Just successor))
         (DeployedGeneration, [PLC.I _]) -> Right (ActionFreeze Nothing)
         (_, [PLC.I _, PLC.I _]) -> Left otherGeneration
         (_, [PLC.I _]) -> Left otherGeneration
         _ -> Left "the spend action of constructor 3 does not have the fields of that action"
     PLC.Constr 4 [PLC.I amount] | amount > 0 -> Right (ActionTopUp amount)
     PLC.Constr 4 _ -> Left "the spend action of constructor 4 does not have the fields of that action"
-    PLC.Constr 6 fields | AttestedGeneration <- generation -> case fields of
+    PLC.Constr 6 fields | AttestedGeneration _ <- generation -> case fields of
         [PLC.I successor] -> Right (ActionSuspend successor)
         _ -> Left "the spend action of constructor 6 does not have the fields of that action"
-    PLC.Constr 7 fields | AttestedGeneration <- generation -> case fields of
+    PLC.Constr 7 fields | AttestedGeneration _ <- generation -> case fields of
         [PLC.I _, PLC.I successor] -> Right (ActionSettle successor)
         _ -> Left "the spend action of constructor 7 does not have the fields of that action"
-    PLC.Constr 8 fields | AttestedGeneration <- generation -> case fields of
-        [PLC.I _, PLC.I successor] -> Right (ActionRefuteEarlier successor)
-        _ -> Left "the spend action of constructor 8 does not have the fields of that action"
+    PLC.Constr 8 fields | AttestedGeneration rule <- generation -> case (rule, fields) of
+        (AnyAcceptedRotation, _) -> Left "the checkpoint of this registry has no action of constructor 8, for an earlier rotation: no transaction of the chain can carry it"
+        (ClaimedRotationOrEarlier, [PLC.I _, PLC.I successor]) -> Right (ActionRefuteEarlier successor)
+        (ClaimedRotationOrEarlier, _) -> Left "the spend action of constructor 8 does not have the fields of that action"
     PLC.Constr tag _ -> Right (ActionOther (toInteger tag))
     _ -> Left "the spend redeemer is not a constructor"
   where
@@ -610,7 +614,7 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
             | not (ordinary newRecord) -> Just "the Advance leaves the checkpoint under a claim or suspended"
             | otherwise -> case (bond, oldRecord) of
                 (BondDeposit, CheckpointSuspendedDatum{}) -> Just "the Advance that lifts a suspension deposits a bond: the bond option is Keep"
-                (_, CheckpointClaimedDatum _ claim) | lvSn new /= scSn claim -> Just "the Advance of a claimed checkpoint does not reach the claimed sequence"
+                (_, CheckpointClaimedDatum _ claim) | claimedNumberOnly, lvSn new /= scSn claim -> Just "the Advance of a claimed checkpoint does not reach the claimed sequence"
                 (_, CheckpointSuspendedDatum _ rotation) | lvSn new /= rrSn rotation -> Just "the Advance of a suspended checkpoint does not reach the settled sequence"
                 (BondKeep, _) | lvFrozen new /= lvFrozen old -> Just "the Advance under Keep changes the frozen flag"
                 (BondDeposit, _) | lvFrozen new -> Just "the Advance under Deposit leaves the checkpoint frozen"
@@ -654,6 +658,10 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
       where
         old = recordedLive oldRecord
         new = recordedLive newRecord
+        -- where every accepted rotation refutes a claim, the Advance of a claimed checkpoint is held to no number
+        claimedNumberOnly = case generation of
+            AttestedGeneration AnyAcceptedRotation -> False
+            _ -> True
         ordinary = \case
             NoRecordDatum _ -> True
             _ -> False

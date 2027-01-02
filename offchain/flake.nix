@@ -501,6 +501,10 @@
             '';
           keriBlueprintPath =
             if (e2eWiring ? blueprint) then "${e2eWiring.blueprint}" else "";
+          releasedBlueprintPath = if (e2eWiring ? releasedBlueprint) then
+            "${e2eWiring.releasedBlueprint}"
+          else
+            "";
 
           # One strict-PATH app that proves the focused cli-tests suite passes
           # AND the packaged `ckeri` binary's read surface holds (`status`,
@@ -840,28 +844,78 @@
           # defaults: the files of ./demo and what each does are in demo/kli.py; the pool is read from the deployment's own manifest
           witnessPool = builtins.fromJSON
             (builtins.readFile ../deploy/preprod/witnesses.json);
-          demoKliConfig = pkgs.linkFarm "ckeri-demo-kli-config" [
-            {
-              name = "preprod-witnesses.json";
-              path = pkgs.writeText "preprod-witnesses.json" (builtins.toJSON {
-                dt = "2026-12-07T00:00:00.000000+00:00";
-                iurls = map (witness: witness.oobi) witnessPool;
-              });
-            }
-            {
-              name = "preprod-witness-pool.json";
-              path = pkgs.writeText "preprod-witness-pool.json"
-                (builtins.toJSON {
-                  transferable = true;
-                  wits = map (witness: witness.aid) witnessPool;
-                  toad = 2;
-                  icount = 1;
-                  isith = 1;
-                  ncount = 1;
-                  nsith = 1;
-                });
-            }
-          ];
+          # the two files of the pool, by name: the shell's kli is given them in a folder, the release file holds them
+          witnessPoolFiles = {
+            "preprod-witnesses.json" = builtins.toJSON {
+              dt = "2026-12-07T00:00:00.000000+00:00";
+              iurls = map (witness: witness.oobi) witnessPool;
+            };
+            "preprod-witness-pool.json" = builtins.toJSON {
+              transferable = true;
+              wits = map (witness: witness.aid) witnessPool;
+              toad = 2;
+              icount = 1;
+              isith = 1;
+              ncount = 1;
+              nsith = 1;
+            };
+          };
+          demoKliConfig = pkgs.linkFarm "ckeri-demo-kli-config"
+            (pkgs.lib.mapAttrsToList (name: text: {
+              inherit name;
+              path = pkgs.writeText name text;
+            }) witnessPoolFiles);
+          # #702: the release's kli, one file a person without Nix runs with `uv run --script`. It is demo/kli.py behind a header that names what it needs (the packages
+          # of the lock the shell's kli is built from, each by version, and nothing published after this commit), with the release and the witness pool filled in.
+          # scripts/release/check-kli-file.sh compares a built file with this tree.
+          kliReleaseFile = let
+            lock = builtins.fromTOML
+              (builtins.readFile "${inputs.keriFixtures}/uv.lock");
+            # in byte order, the order scripts/release/check-kli-file.sh expects the header's lines in
+            needs = builtins.sort builtins.lessThan
+              (map (package: "${package.name}==${package.version}")
+                (builtins.filter (package: package.source ? registry)
+                  lock.package));
+            date = self.lastModifiedDate;
+            digits = builtins.substring;
+            header = ''
+              #!/usr/bin/env -S uv run --script
+              # ckeri ${cabalVersion} (commit ${commit}): kli of keripy 1.3.5
+              # /// script
+              # requires-python = "${
+                builtins.replaceStrings [ " " ] [ "" ] lock.requires-python
+              }"
+              # dependencies = [
+              ${pkgs.lib.concatMapStrings (need: ''
+                #     "${need}",
+              '') needs}# ]
+              # [tool.uv]
+              # exclude-newer = "${digits 0 4 date}-${digits 4 2 date}-${
+                digits 6 2 date
+              }T${digits 8 2 date}:${digits 10 2 date}:${digits 12 2 date}Z"
+              # ///
+            '';
+            source = builtins.readFile ./demo/kli.py;
+            unfilled = [ "\nRELEASE = None" "\nBUILT_IN = None" ];
+            program = assert pkgs.lib.all
+              (line: pkgs.lib.hasInfix "${line}\n" source) unfilled;
+              builtins.replaceStrings unfilled [
+                "\nRELEASE = \"ckeri ${cabalVersion} (commit ${commit})\""
+                "\nBUILT_IN = ${builtins.toJSON witnessPoolFiles}"
+              ] source;
+          in pkgs.writeTextFile {
+            name = "ckeri-kli.py";
+            text = header + program;
+            executable = true;
+          };
+          # the release file installed as `kli` for the check below, run by the shell's Python, which has keripy 1.3.5, in place of uv (the sandbox has no network)
+          releasedKli = pkgs.runCommand "ckeri-released-kli" { } ''
+            mkdir -p $out/bin
+            sed '1s|.*|#!${
+              inputs.keriFixtures.packages.${system}.venv
+            }/bin/python3.12|' ${kliReleaseFile} > $out/bin/kli
+            chmod +x $out/bin/kli
+          '';
           # the demo shell's own command that writes singular.json, the one settings file of the demo (offchain/demo/demo-settings.sh; builtins only)
           demoSettings = pkgs.writeScript "demo-settings" ''
             #!${pkgs.bashNonInteractive}/bin/bash
@@ -975,13 +1029,13 @@
             # `aikenPkgs.aiken` (the repo-pinned v1.1.23, matching
             # `check-onchain`/`aiken fmt`/every `gen-*-vectors` recipe), not
             # the flake's own `pkgs.aiken` (v1.1.21 via nixpkgs-unstable).
-            keriBlueprint = pkgs.stdenvNoCC.mkDerivation {
+            keriBlueprintOf = source: pkgs.stdenvNoCC.mkDerivation {
               name = "keri-plutus-blueprint-silent";
               dontUnpack = true;
               nativeBuildInputs = [ aikenPkgs.aiken ];
               buildPhase = ''
                 export HOME="$TMPDIR"
-                cp -rL ${onchainSrc}/. ./work
+                cp -rL ${source}/. ./work
                 chmod -R +w ./work
                 mkdir -p ./work/build/packages
                 cp ${aikenPackagesToml} ./work/build/packages/packages.toml
@@ -1007,9 +1061,9 @@
             # needs are copied verbatim from the release blueprint, as Singular's own reference application merges
             # its registry blueprint; a definition both documents carry must agree (a display title may differ), and a
             # validator title both carry is refused, so the merge can fail.
-            blueprint = pkgs.runCommand "keri-plutus-blueprint-silent-merged" {
+            mergedBlueprintOf = compiled: pkgs.runCommand "keri-plutus-blueprint-silent-merged" {
               nativeBuildInputs = [ pkgs.jq ];
-              keri = keriBlueprint;
+              keri = compiled;
               singular =
                 inputs.singularBlueprint.packages.${system}.open-datum-blueprint;
             } ''
@@ -1037,6 +1091,16 @@
                 | .definitions = ($s.definitions * $k.definitions)
               ' "$keri" "$singular" > "$out"
             '';
+            blueprint = mergedBlueprintOf (keriBlueprintOf onchainSrc);
+            # The blueprint of release 0.15.0, compiled from the sources of its tag by the same derivation: registries deployed by it keep its rules,
+            # and the deployment tests judge the programs of both. Its `aiken.toml`, `aiken.lock` and package revisions are the ones pinned above.
+            releasedSource = pkgs.fetchFromGitHub {
+              owner = "lambdasistemi";
+              repo = "cardano-keri";
+              rev = "17d68593214cd4328aa1380eb6357cf9ca61e7d4";
+              hash = "sha256-+Ea6/+bXpiWXKrrWhCRuqs0QiN2eRq3d4T1e29oLsXM=";
+            };
+            releasedBlueprint = mergedBlueprintOf (keriBlueprintOf "${releasedSource}/onchain");
             # #699: the blueprint of the registry-record lookup spike (`spikes/699-registry-record-lookup`), compiled by the repository's pinned
             # aiken from its tracked sources and the standard library vendored above. A measurement fixture: no shipped script depends on it.
             recordLookupBlueprint = pkgs.stdenvNoCC.mkDerivation {
@@ -1225,6 +1289,7 @@
                   ../rules-packages
                 }}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_RELEASED_BLUEPRINT="${releasedBlueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${
                   inputs.singularDevnet.packages.${system}.devnet
@@ -1549,13 +1614,17 @@
                 protocol11 = externalWindowGenesis;
               };
               suspension = {
-                # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
+                # The suspension of a checkpoint on a bonded claim, on registries deployed with a claim window of forty seconds: refutation, settlement, top-up and lift,
+                # and on one deployed from release 0.15.0, which keeps the earlier rule of refutation.
+                # The rule files are what the rules package of the commands is written from.
                 matches =
                   [ "#734 the suspension of a checkpoint on a bonded claim" ];
                 genesis = "${checkpointGenesis}/genesis";
                 protocol11 = wideWindowGenesis;
-                # the rule files the rules package of the commands is written from
-                environment = ''export KERI_SIGNER_RULES="${../rules}"'';
+                environment = ''
+                  export KERI_SIGNER_RULES="${../rules}"
+                  export KERI_RELEASED_BLUEPRINT="${releasedBlueprint}"
+                '';
               };
               double-satisfaction-return = {
                 # #757: a conviction and an expired request return to one refund address, refused unless each is paid by an output that names it, accepted when each is.
@@ -1892,7 +1961,7 @@
               touch "$out"
             '';
           in {
-            inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
+            inherit blueprint releasedBlueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner check shardPrograms
               shardChecks shardCoverage sweepRunner sweepConsistency
               timingRunner deployRoutesRunner referenceInputMarginsRunner
@@ -2511,6 +2580,7 @@
             hlint = hlint-runner;
           } // pkgs.lib.optionalAttrs (demoPackage != null) {
             demo = demoPackage;
+            kli-release-file = kliReleaseFile;
           } // pkgs.lib.optionalAttrs (e2eWiring ? runner) {
             ckeri = e2eWiring.ckeriRunner;
             deployment-tests = e2eWiring.deploymentTestsRunner;
@@ -2536,6 +2606,7 @@
               } ''
                 mkdir -p $out
                 cp "$appimage" "$out/ckeri-$version-x86_64.AppImage"
+                cp ${kliReleaseFile} "$out/ckeri-kli-$version.py"
                 cp "$deb"/* $out/ 2>/dev/null || true
                 cp "$rpm"/* $out/ 2>/dev/null || true
               '';
@@ -2551,6 +2622,7 @@
               } ''
                 mkdir -p $out
                 cp "$appimage" "$out/ckeri-$version-$shortRev-x86_64.AppImage"
+                cp ${kliReleaseFile} "$out/ckeri-kli-$version-$shortRev.py"
                 cp "$deb"/* $out/ 2>/dev/null || true
                 cp "$rpm"/* $out/ 2>/dev/null || true
               '';
@@ -2606,6 +2678,10 @@
                   [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.util-linux ];
               } ''
                 bash ${../scripts/check-demo-kli-rotate.sh} ${demoKli}
+                # the same for the release file, installed as `kli`: it finds libsodium by its name, and holds its own defaults
+                PATH=${releasedKli}/bin:$PATH LD_LIBRARY_PATH=${
+                  inputs.keriFixtures.packages.${system}.libsodium
+                }/lib bash ${../scripts/check-demo-kli-rotate.sh} ${releasedKli}/bin/kli
                 touch "$out"
               '';
               # #908: the guides' registry deploy commands are accepted by the built ckeri and use fault bound 0; the check can fail (controls).
@@ -2762,8 +2838,10 @@
             }
           else
             project.shell;
-          devShells.default = project.shell.overrideAttrs
-            (_previous: { KERI_ATTESTED_BLUEPRINT = keriBlueprintPath; });
+          devShells.default = project.shell.overrideAttrs (_previous: {
+            KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;
+            KERI_RELEASED_BLUEPRINT = releasedBlueprintPath;
+          });
         };
     };
 }

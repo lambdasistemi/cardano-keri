@@ -163,41 +163,51 @@ private def prefixBooking (reads : InceptionPrefix.Reads) (tx := regObs) : Bool 
 private def evidence (e : Content) (witnesses : List Nat := []) : InceptionPrefix.Evidence :=
   ⟨signedByKeys e, witnesses⟩
 
-#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with nextThreshold := .count 1}))
-#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [22] with nextThreshold := .count 2}))
+-- A digest identifier, its bytes deriving 11: the carrier of every rule that is not about the kind of the identifier.
+private def digested (e : InceptionPrefix.Evidence) : InceptionPrefix.Reads := readsFor "E" e (some 11)
+
+#guard !prefixBooking (digested (evidence {prefixEvent [] with nextThreshold := .count 1}))
+#guard !prefixBooking (digested (evidence {prefixEvent [22] with nextThreshold := .count 2}))
 #guard !prefixBooking (readsFor "B" (evidence {prefixEvent [] with nextThreshold := .count 1}))
-#guard !prefixBooking (readsFor "E" (evidence {prefixEvent [] with threshold := .count 0}) (some 11))
+#guard !prefixBooking (digested (evidence {prefixEvent [] with threshold := .count 0}))
 #guard !prefixBooking (readsFor "B" (evidence {prefixEvent [] with extension := [7]}))
 
 private def basic := evidence (prefixEvent [])
 #guard prefixBooking (readsFor "B" basic)
-#guard prefixBooking (readsFor "D" basic)
-#guard prefixBooking (readsFor "D" (evidence (prefixEvent [22])))
+#guard prefixBooking (digested basic)
+#guard prefixBooking (digested (evidence (prefixEvent [22])))
 #guard !prefixBooking (readsFor "B" (evidence (prefixEvent [22])))
 private def witnessed : InceptionPrefix.Evidence :=
   let e := { prefixEvent [] with witnessThreshold := 1 }
   ⟨{ signedByKeys e with receipts := [⟨17, e, true⟩] }, [17]⟩
+-- A key that can rotate is refused, whatever its inception promises (issue 1006): with no next key, with one,
+-- with witnesses, with an anchor.
+#guard !prefixBooking (readsFor "D" basic)
+#guard !prefixBooking (readsFor "D" (evidence (prefixEvent [22])))
+#guard !prefixBooking (readsFor "D" witnessed)
+#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with extension := [7]}))
 -- At the same funded request, the protected booking mint checks the witnessed
 -- inception on the booked output. The legacy witnessless fixture is refused.
-#guard admitted ⟨1⟩ i aenv rp p release (readsFor "D" witnessed) 0 regObs
-#guard !admitted ⟨1⟩ i aenv rp p release (readsFor "D" basic) 0 regObs
-#guard prefixBooking (readsFor "D" witnessed)
+#guard admitted ⟨1⟩ i aenv rp p release (digested witnessed) 0 regObs
+#guard !admitted ⟨1⟩ i aenv rp p release (digested basic) 0 regObs
+#guard !admitted ⟨1⟩ i aenv rp p release (readsFor "D" witnessed) 0 regObs
+#guard prefixBooking (digested witnessed)
 #guard !prefixBooking (readsFor "B" witnessed)
-#guard !prefixBooking (readsFor "D" {witnessed with signed.receipts := []})
+#guard !prefixBooking (digested {witnessed with signed.receipts := []})
 #guard !prefixBooking (readsFor "B" (evidence {prefixEvent [] with extension := [7]}))
-#guard prefixBooking (readsFor "D" (evidence {prefixEvent [] with extension := [7]}))
-#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with keys := [12]}))
-#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with keys := [11, 12]}))
-#guard !prefixBooking (readsFor "D"
+#guard prefixBooking (digested (evidence {prefixEvent [] with extension := [7]}))
+#guard !prefixBooking (readsFor "B" (evidence {prefixEvent [] with keys := [12]}))
+#guard !prefixBooking (readsFor "B" (evidence {prefixEvent [] with keys := [11, 12]}))
+#guard !prefixBooking (readsFor "B"
   (evidence {prefixEvent [] with threshold := .weighted [[.key ⟨1, 1⟩]]}))
-#guard prefixBooking (readsFor "E" (evidence {prefixEvent [] with keys := [12]}) (some 11))
+#guard prefixBooking (digested (evidence {prefixEvent [] with keys := [12]}))
 #guard !prefixBooking (readsFor "E" basic (some 12))
 #guard !prefixBooking (readsFor "E" basic none)
 /-- The same indexed booking verdicts checked by the pinned keripy reference. -/
 def inceptionReferenceCases : List (String × Bool) :=
-  let booking := fun code body => prefixBooking (readsFor code (evidence body))
-  let future := fun (next : List Nat) (clauses : List (List Weight)) =>
-    booking "D" {prefixEvent next with nextThreshold := .weighted clauses}
+  let booking := fun code body => prefixBooking (readsFor code (evidence body) (some 11))
+  let future := fun (code : String) (next : List Nat) (clauses : List (List Weight)) =>
+    booking code {prefixEvent next with nextThreshold := .weighted clauses}
   let half := Weight.key ⟨1, 2⟩
   let third := Weight.key ⟨1, 3⟩
   let one := Weight.key ⟨1, 1⟩
@@ -209,6 +219,7 @@ def inceptionReferenceCases : List (String × Bool) :=
    ("D witness", prefixBooking (readsFor "D" witnessed)),
    ("B seal", booking "B" {prefixEvent [] with extension := [7]}),
    ("D seal", booking "D" {prefixEvent [] with extension := [7]}),
+   ("B weighted one", booking "B" {prefixEvent [] with threshold := .weighted [[.key ⟨1,1⟩]]}),
    ("D weighted one", booking "D" {prefixEvent [] with threshold := .weighted [[.key ⟨1,1⟩]]}),
    ("E digest", prefixBooking (readsFor "E" basic (some 11))),
    ("D missing next", booking "D" {prefixEvent [] with nextThreshold := .count 1}),
@@ -216,15 +227,31 @@ def inceptionReferenceCases : List (String × Bool) :=
    ("B missing next", booking "B" {prefixEvent [] with nextThreshold := .count 1}),
    ("E zero signing", prefixBooking (readsFor "E" (evidence {prefixEvent [] with threshold := .count 0}) (some 11))),
    ("D zero next with digest", booking "D" {prefixEvent [22] with nextThreshold := .count 0}),
-   ("D next below one", future [21,22] [[third, third]]),
-   ("D next unreduced", future [21,22] [[.key ⟨2,4⟩, .key ⟨2,4⟩]]),
-   ("D next partial coverage", future [21,22,23] [[one], [one]]),
-   ("D weighted next without commitments", future [] [[one]]),
-   ("D next exact one", future [21,22] [[half, half]]),
-   ("D next second clause below one", future [21,22] [[one], [third]]),
-   ("D next inner below one", future [21,22,23] [[one, .group ⟨1,2⟩ [⟨1,3⟩, ⟨1,3⟩]]]),
-   ("D next nested exact one", future [21,22,23] [[half, .group ⟨1,2⟩ [⟨1,2⟩, ⟨1,2⟩]]]),
-   ("D next no clauses", future [] [])]
+   ("D next below one", future "D" [21,22] [[third, third]]),
+   ("D next unreduced", future "D" [21,22] [[.key ⟨2,4⟩, .key ⟨2,4⟩]]),
+   ("D next partial coverage", future "D" [21,22,23] [[one], [one]]),
+   ("D weighted next without commitments", future "D" [] [[one]]),
+   ("D next exact one", future "D" [21,22] [[half, half]]),
+   ("D next second clause below one", future "D" [21,22] [[one], [third]]),
+   ("D next inner below one", future "D" [21,22,23] [[one, .group ⟨1,2⟩ [⟨1,3⟩, ⟨1,3⟩]]]),
+   ("D next nested exact one", future "D" [21,22,23] [[half, .group ⟨1,2⟩ [⟨1,2⟩, ⟨1,2⟩]]]),
+   ("D next no clauses", future "D" [] []),
+   ("E next below one", future "E" [21,22] [[third, third]]),
+   ("E next unreduced", future "E" [21,22] [[.key ⟨2,4⟩, .key ⟨2,4⟩]]),
+   ("E next partial coverage", future "E" [21,22,23] [[one], [one]]),
+   ("E weighted next without commitments", future "E" [] [[one]]),
+   ("E next exact one", future "E" [21,22] [[half, half]]),
+   ("E next second clause below one", future "E" [21,22] [[one], [third]]),
+   ("E next inner below one", future "E" [21,22,23] [[one, .group ⟨1,2⟩ [⟨1,3⟩, ⟨1,3⟩]]]),
+   ("E next nested exact one", future "E" [21,22,23] [[half, .group ⟨1,2⟩ [⟨1,2⟩, ⟨1,2⟩]]]),
+   ("E next no clauses", future "E" [] []),
+   ("E empty", booking "E" (prefixEvent [])),
+   ("E next", booking "E" (prefixEvent [22])),
+   ("E witness", prefixBooking (readsFor "E" witnessed (some 11))),
+   ("E seal", booking "E" {prefixEvent [] with extension := [7]}),
+   ("E missing next", booking "E" {prefixEvent [] with nextThreshold := .count 1}),
+   ("E oversized next", booking "E" {prefixEvent [22] with nextThreshold := .count 2}),
+   ("E zero next with digest", booking "E" {prefixEvent [22] with nextThreshold := .count 0})]
 
 -- Reopen the indexed evidence using the actual registration history reader.
 private def installed (reads : InceptionPrefix.Reads) :=
@@ -234,7 +261,8 @@ private def installed (reads : InceptionPrefix.Reads) :=
   system.initialHistory 11 (some data.initialDatum)
 
 #guard (installed (readsFor "B" basic)).isSome
-#guard (installed (readsFor "D" (evidence {prefixEvent [] with keys := [12]}))).isNone
+#guard (installed (readsFor "B" (evidence {prefixEvent [] with keys := [12]}))).isNone
+#guard (installed (readsFor "D" basic)).isNone
 #guard (installed (readsFor "E" basic (some 11))).isSome
 #guard (installed (readsFor "E" basic (some 12))).isNone
 
@@ -245,11 +273,11 @@ private def installed (reads : InceptionPrefix.Reads) :=
 #guard !prefixBooking {readsFor "B" basic with
     openTip := fun _ _ => some ((WriterDatum.inception (prefixEvent [22]) []).tip KeyEncoding.symbolic 0 .abandoned)}
 #guard !prefixBooking (readsFor "B" basic) {regObs with assets.mint := [(approval, 1)]}
-#guard !prefixBooking {readsFor "D" basic with
+#guard !prefixBooking {digested basic with
     bytesAt := fun _ index => if index == 1 then some [1] else none}
-#guard !prefixBooking {readsFor "D" basic with bytesAt := fun _ _ => some [2]}
-#guard !prefixBooking (readsFor "D" (evidence {prefixEvent [] with kind := .delegatedInception}))
-#guard !prefixBooking (readsFor "D" (evidence
+#guard !prefixBooking {digested basic with bytesAt := fun _ _ => some [2]}
+#guard !prefixBooking (digested (evidence {prefixEvent [] with kind := .delegatedInception}))
+#guard !prefixBooking (digested (evidence
     {prefixEvent [22] with nextThreshold := .weighted [[.key ⟨3, 2⟩]]}))
 end PrefixAdmission
 

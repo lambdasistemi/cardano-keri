@@ -1,11 +1,11 @@
 {
     "exit": 0,
     "receipt": {
-        "checkpoint-output": "12a972cbd08cab60ded21fb084f869f7a2e8f3db486ac5c09f30fb35ea19d29e#0",
-        "checkpoint-spent": "70e0968f628974c656f120ce2d012c7200546b425cb5005c2aa5801829d57083#1",
-        "claim-fee": "1501756",
+        "checkpoint-output": "936ff740bad4a800f028a4599707b1e89af55bdc1d1f189a06dc931a0daae992#0",
+        "checkpoint-spent": "7db5f668c329ed2945f74f76c3d9d41967cf1620fee4ef50c9f7c723d16cc145#1",
+        "claim-fee": "1495531",
         "claim-stake": "22000000",
-        "claim-transaction": "12a972cbd08cab60ded21fb084f869f7a2e8f3db486ac5c09f30fb35ea19d29e",
+        "claim-transaction": "936ff740bad4a800f028a4599707b1e89af55bdc1d1f189a06dc931a0daae992",
         "claimed-sequence-number": "1",
         "command": "registry claim",
         "outcome": "success",

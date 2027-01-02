@@ -1,14 +1,14 @@
 {
     "exit": 0,
     "receipt": {
-        "checkpoint-output": "ba327ff21c5d960ca09e33a37cc03f4c75b99ae591e7b5c83c1d0bea8637e509#0",
-        "checkpoint-spent": "7d50d6d9d786c8986f37cb6f26c7bfa3577549d04fa52c06d53b72ea434f2913#0",
+        "checkpoint-output": "d78645a3f97e22efde639f351dcbd1a314cb52fb5b455a235092d7b3b4b36a84#0",
+        "checkpoint-spent": "8c8b25a61079109cfe3e90c149c751d2a430353e66e3b41c1e3d350a5581cb6a#0",
         "claimant": "addr_test1vpzyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3q5drxww",
         "claimant-paid": "27000000",
         "command": "registry settle",
         "outcome": "success",
-        "settle-fee": "464398",
-        "settle-transaction": "ba327ff21c5d960ca09e33a37cc03f4c75b99ae591e7b5c83c1d0bea8637e509",
+        "settle-fee": "459070",
+        "settle-transaction": "d78645a3f97e22efde639f351dcbd1a314cb52fb5b455a235092d7b3b4b36a84",
         "settled-sequence-number": "1"
     }
 }

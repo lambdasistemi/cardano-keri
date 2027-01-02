@@ -55,6 +55,7 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.BlueprintAlteration (alteredBlueprint, checkpointSpend, danglingReference)
 import Cardano.KERI.Deployment.LedgerContext (repaymentDatum)
 import Cardano.KERI.Deployment.RefusalAt (purposeName)
 import Cardano.KERI.Deployment.Registry (
@@ -63,7 +64,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
  )
-import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), loadDeployment)
+import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), deriveDeployment, loadDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (renderFailure)
 import Cardano.KERI.Deployment.Registry.Deploy
@@ -72,7 +73,7 @@ import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), configurationTokenName, locatorTokenName, outputReferenceOf, scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf, seedName, settleByScript)
-import Cardano.KERI.Deployment.Script (Blueprint (..), CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint)
+import Cardano.KERI.Deployment.Script (Blueprint (..), CheckpointTerms (..), Observers (..), RefutationRule (..), ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
@@ -156,7 +157,7 @@ import Numeric.Natural (Natural)
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import System.Environment (getEnv, lookupEnv)
-import Test.Hspec (Spec, beforeAll, describe, it, shouldBe, shouldSatisfy)
+import Test.Hspec (Spec, beforeAll, describe, it, shouldBe, shouldContain, shouldSatisfy)
 
 -- ---------------------------------------------------------------------
 -- A chain that keeps its outputs
@@ -1110,6 +1111,32 @@ spec = describe "#351 deploying a registry" $ do
             protected <- either fail pure (deriveAttestedRegistryScripts terms (riSeed identity) blueprint)
             reference <- maybe (fail "missing change policy reference") pure (recordChangePolicy record)
             carriesProgram (chainOutputs chain) reference (attestationChange (attestedPolicies protected)) `shouldBe` True
+        it "refuses a blueprint whose rule it cannot read before anything is sent from that output" $ do
+            unreadable <- alteredBlueprint danglingReference
+            let funding = [(txInOf 0xa5 2, mkBasicTxOut walletAddress (inject (ada 5_000)))]
+            chainRef <- newIORef (newChain funding)
+            outcome <- deployOn noFaults chainRef (requestFor unreadable testTerms{registryMaxEquivocators = Just 1})
+            chain <- readIORef chainRef
+            case outcome of
+                Right _ -> fail "a registry was deployed from a blueprint whose rule cannot be read"
+                Left failure -> do
+                    failureLanded failure `shouldBe` []
+                    failureStoppedAt failure `shouldBe` Nothing
+                    case failureCause failure of
+                        ScriptsRefused why -> do
+                            why `shouldContain` T.unpack checkpointSpend
+                            why `shouldContain` "does not define"
+                        other -> fail ("expected the scripts refused, got " <> show other)
+            chainSubmissions chain `shouldBe` 0
+            chainReported chain `shouldBe` []
+            chainAccepted chain `shouldBe` []
+            chainOutputs chain `shouldBe` Map.fromList funding
+        it "hands back, from that output, an identity whose deployment carries the rule of these sources" $ do
+            blueprint <- loadAttestedBlueprint
+            chainRef <- newIORef (newChain [(txInOf 0xa5 2, mkBasicTxOut walletAddress (inject (ada 5_000)))])
+            result <- deployOn noFaults chainRef (requestFor blueprint testTerms{registryMaxEquivocators = Just 1}) >>= expectDeployed
+            either (Left . show) (Right . deploymentRefutation) (deriveDeployment blueprint (deployedIdentity result))
+                `shouldBe` Right AnyAcceptedRotation
         it "publishes the chunk-certificate policy and the proof policy as reference scripts, each in a transaction within the limit" $ do
             (blueprint, chainRef, result) <- deployProtected
             chain <- readIORef chainRef
@@ -1197,24 +1224,24 @@ spec = describe "#351 deploying a registry" $ do
             attestedSizes <- sizesOn attested
             -- one size per step, in order: the booking attestation, the application, the state script, the
             -- hash proof, the chunk-certificate policy, the fact policy, the change policy, the claim policy, the checkpoint validator, the genesis
-            attestedSizes `shouldBe` [16_072, 11_847, 8_531, 10_335, 8_298, 11_711, 14_050, 10_080, 14_359, 1_271]
+            attestedSizes `shouldBe` [16_072, 11_847, 8_531, 10_335, 8_298, 11_711, 14_070, 10_080, 14_039, 1_271]
             -- the ceiling of a publication: the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce, less the margin a later small change to a script may use
             all ((<= publicationCeiling) . toInteger) attestedSizes `shouldBe` True
         let expectedAttested =
                 [ ("booking attestation", 16_072)
                 , ("application", 11_847)
                 , ("state", 8_531)
-                , ("checkpoint", 14_359)
+                , ("checkpoint", 14_039)
                 , ("hash proof", 10_335)
                 , ("lifecycle observer", 13_993)
                 , ("enforcement observer", 13_359)
                 , ("entitlement observer", 5_326)
                 , ("fact policy", 11_711)
-                , ("change policy", 14_050)
+                , ("change policy", 14_070)
                 , ("claim policy", 10_080)
                 ]
             -- the same scripts of a protected registry (joint witness confirmation): its change policy is the joint one
-            expectedProtected = map (\(name, size) -> if name == "change policy" then ("joint change policy", 16_031) else (name, size)) expectedAttested
+            expectedProtected = map (\(name, size) -> if name == "change policy" then ("joint change policy", 16_050) else (name, size)) expectedAttested
         forM_ [("a registry", Nothing, expectedAttested), ("a protected registry", Just 1, expectedProtected)] $ \(label, bound, expected) ->
             it ("publishes every script " <> label <> " can reach within the transaction size limit, those the deployment publishes and those it does not") $ do
                 attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure

@@ -2,10 +2,10 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryClaimRuleSpec
-Description : which rotation refutes an open claim on the contracts of today
+Description : which rotation refutes an open claim, under the rule of each registry
 
-The table of the rule over one rotation of sequence number 2, one claim to a row. The rows are the conditions of
-the checkpoint validator and its change policy, and the ledger is asked the same of them in
+The table of the two rules over one rotation of sequence number 2, one claim to a row. The rows of the earlier rule are
+the conditions of its checkpoint validator and change policy, and the ledger is asked the same of both rules in
 "Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec".
 -}
 module Cardano.KERI.Deployment.RegistryClaimRuleSpec (spec) where
@@ -16,6 +16,7 @@ import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport, parseI
 import Cardano.KERI.Deployment.KelFixtures (madeEvent, stream)
 import Cardano.KERI.Deployment.Registry.ClaimRule
 import Cardano.KERI.Deployment.RegistryAdvanceSpec (base, rotates, writtenBy)
+import Cardano.KERI.Deployment.Script (RefutationRule (..))
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -33,19 +34,24 @@ claiming :: Integer -> ByteString -> SuspensionClaim
 claiming sn digest = SuspensionClaim{scSuspender = BS.replicate 29 0x61, scSn = sn, scDigest = digest, scOpenedAt = 1, scStake = 22_000_000}
 
 spec :: Spec
-spec = describe "#997 the rule of the contracts of today: which rotation refutes an open claim" $ do
-    it "names the redeemer, or why there is none, for each claim over a rotation of sequence number 2" $ do
+spec = describe "#997 which rotation refutes an open claim, under the rule of the registry" $ do
+    it "names for a registry of the earlier rule the redeemer, or why there is none, for each claim over a rotation of sequence number 2" $ do
         (export, digest) <- offered
         let other = BS.replicate 32 0x62
             rows =
-                [ ("the rotation claimed: its number and its digest", claiming 2 digest, Right ByTheClaimed)
+                [ ("the rotation claimed: its number and its digest", claiming 2 digest, Right ByAdvance)
                 , ("a rotation below the one claimed", claiming 3 other, Right ByALower)
                 , ("a rotation below the one claimed, the claim holding its digest", claiming 5 digest, Right ByALower)
                 , ("another rotation of the number claimed", claiming 2 other, Left (ClaimForAnotherRotation 2))
                 , ("a rotation past the one claimed", claiming 1 other, Left (RotationPastTheClaim 1 2))
                 , ("a rotation past the one claimed, the claim holding its digest", claiming 1 digest, Left (RotationPastTheClaim 1 2))
                 ]
-        forM_ rows $ \(row, claim, verdict) -> (row :: String, refutationToday claim export) `shouldBe` (row, verdict)
+        forM_ rows $ \(row, claim, verdict) -> (row :: String, refutationUnder ClaimedRotationOrEarlier claim export) `shouldBe` (row, verdict)
+    it "names the ordinary advance for every one of those claims on a registry of the contracts of these sources" $ do
+        (export, digest) <- offered
+        let other = BS.replicate 32 0x62
+        forM_ [claiming sn held | sn <- [1, 2, 3, 5], held <- [digest, other]] $ \claim ->
+            (scSn claim, refutationUnder AnyAcceptedRotation claim export) `shouldBe` (scSn claim, Right ByAdvance)
     it "says why there is none" $ do
         renderClaimRefusal (RotationPastTheClaim 1 2)
             `shouldBe` "rotation-past-the-claim: a claim is open for the rotation to sequence number 1, and this registry accepts no rotation past it; yours is to 2"

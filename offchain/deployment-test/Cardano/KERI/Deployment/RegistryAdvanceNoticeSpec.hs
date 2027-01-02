@@ -16,7 +16,6 @@ import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (renderAddress)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryAdvanceClaimSpec hiding (spec)
-import Cardano.KERI.Deployment.RegistryAdvanceSpec (base, interacts, rotates)
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
 import Cardano.KERI.Deployment.RegistryVaultSpec (keyA, rightPassphrase, sealed, vaultFileIn)
@@ -119,15 +118,18 @@ spec = describe "what the registry advance command says over an open claim" $ do
     it "says a premium of 0 when the pool cannot pay it, and the payee gets the part of the stake alone" $ do
         prepared <- prepare UnderClaim claimedFirst >>= drained
         paysWhatItSays prepared 0
-    it "refuses by name a rotation past the one claimed, after an interaction, and builds nothing" $ do
+    it "says the same of a rotation numbered past the one claimed, which refutes the claim" $ do
         prepared <- prepare UnderClaim claimedFirst
-        -- the log holds an interaction at the number the claim names, and the rotation after it
-        let between = interacts base 1 [0x10 .. 0x14]
-            past = rotates between 2 [0x20, 0x21] [0x20, 0x21] [0x20 .. 0x24]
+        ran <- ranWith advanceCommand plainly prepared [firstInteraction, pastTheClaim]
+        ranCode ran `shouldBe` ExitSuccess
+        saidOf ran `shouldBe` (notices claimant <> [signerAsked])
+        claimFields ran `shouldBe` [Just "true", Just "8800000", Just "2000000", Just "13200000", Nothing]
+    it "refuses by name a rotation past the one claimed over a registry of release 0.15.0, and builds nothing" $ do
+        prepared <- prepareFrom releasedContracts claimant UnderClaim claimedFirst
         refusedUnbuilt
             advanceCommand
             prepared
-            [between, past]
+            [firstInteraction, pastTheClaim]
             "rotation-past-the-claim: a claim is open for the rotation to sequence number 1, and this registry accepts no rotation past it; yours is to 2"
     it "says nothing of a claim over a live checkpoint, and its receipt holds nothing of one" $ do
         prepared <- prepare Unclaimed claimedFirst

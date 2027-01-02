@@ -6,11 +6,15 @@
 Module      : E2E.Registry.Suspension
 Description : The suspension of a checkpoint on a bonded claim, on a protocol-11 devnet
 
-One registry is deployed in process with a claim window of forty seconds (the release's is seven days; the amounts are the release's), and
+A registry is deployed in process with a claim window of forty seconds (the release's is seven days; the amounts are the release's), and
 each journey registers identifiers of its own into it. Every identifier is made here from seeds the journey holds, so its events, the
 signatures of its key and the receipts of its witnesses are real, and every journey signs and submits through the library's builders:
-the claim, its refutation by the rotation it claims or by an earlier one, its settlement, the top-up of a claimed or suspended
-checkpoint and the lift of a suspension by late receipts.
+the claim, its refutation by a rotation, its settlement, the top-up of a claimed or suspended checkpoint and the lift of a
+suspension by late receipts.
+
+Two registries are deployed, each on a devnet of its own. The one from these sources lets every rotation it would take without
+a claim refute it, whatever number the claim names. The one from the blueprint of release 0.15.0 keeps the earlier rule: the
+claimed rotation refutes by the ordinary advance, an earlier one by an action of its own, and no other does.
 -}
 module E2E.Registry.Suspension (
     Scene (..),
@@ -34,6 +38,8 @@ module E2E.Registry.Suspension (
     rotationOfKey,
     witnesses,
     suspensionDevnet,
+    releasedSuspensionDevnet,
+    anyRotationRefutesJourney,
     claimRefutedJourney,
     convictDuringClaimJourney,
     convictionDevnet,
@@ -80,7 +86,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), jointRotationOverWriter, parseInceptionExport, rotationOverWriter)
 import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), requireRefusedAt, verdictAt)
-import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..), registryInitialFloor)
+import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts, registryInitialFloor)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, renderAddress, renderInstantUtc, renderTxIn)
@@ -106,6 +112,7 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (PParams)
 import Cardano.Ledger.Credential (Credential (..))
+import Cardano.Ledger.Hashes (ScriptHash)
 import Cardano.Ledger.Keys (KeyHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
@@ -120,7 +127,7 @@ import Cardano.Node.Client.Provider (
     SlotNo (..),
  )
 import Control.Concurrent (threadDelay)
-import Control.Monad (forM_, unless, when)
+import Control.Monad (foldM, forM_, unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
@@ -147,6 +154,7 @@ import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings)
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
+import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 
@@ -185,6 +193,8 @@ data Scene = Scene
     -- ^ the development chain's provider, which shows the transactions of its history, on a devnet that serves one
     , sceneCommands :: !(Maybe Commands)
     -- ^ what a journey runs the registry's commands over, on a devnet that serves a provider
+    , sceneCheckpoints :: !(Maybe (ScriptHash, ScriptHash))
+    -- ^ on a registry with a record: the checkpoint validator it names, and the one these sources derive from the same seed and terms
     }
 
 {- | What a command of this registry is run over in this process. The built @ckeri@ derives a registry from the chain with
@@ -209,12 +219,26 @@ sceneDeployment = deploymentOf . sceneEnv
 
 -- | A protocol-11 devnet with the registry of the journeys deployed on it, and the action run against it.
 suspensionDevnet :: Int -> (Scene -> IO ()) -> IO ()
-suspensionDevnet seconds action =
-    stagedFacadeDevnetStarted True seconds $ \_ socket lsq ltxs -> deployScene socket lsq ltxs >>= action
+suspensionDevnet = suspensionDevnetOver resolveAttestedBlueprintPath
 
-deployScene :: FilePath -> LSQChannel -> LTxSChannel -> IO Scene
-deployScene socket lsq ltxs = do
-    blueprintPath <- resolveAttestedBlueprintPath
+-- | The same with the registry deployed from the blueprint of release 0.15.0.
+releasedSuspensionDevnet :: Int -> (Scene -> IO ()) -> IO ()
+releasedSuspensionDevnet seconds action =
+    suspensionDevnetOver released seconds $ \sc -> do
+        (named, ours) <- maybe (fail "the devnet of release 0.15.0 has no registry record") pure (sceneCheckpoints sc)
+        dbg ("release 0.15.0 registry: its record names checkpoint validator " <> show named <> "; these sources derive " <> show ours)
+        expect (named /= ours) "the registry was not deployed from the contracts of release 0.15.0"
+        action sc
+  where
+    released = lookupEnv "KERI_RELEASED_BLUEPRINT" >>= maybe (fail "KERI_RELEASED_BLUEPRINT not set: the blueprint of release 0.15.0") pure
+
+suspensionDevnetOver :: IO FilePath -> Int -> (Scene -> IO ()) -> IO ()
+suspensionDevnetOver blueprintNamed seconds action = do
+    blueprintPath <- blueprintNamed
+    stagedFacadeDevnetStarted True seconds $ \_ socket lsq ltxs -> deployScene blueprintPath socket lsq ltxs >>= action
+
+deployScene :: FilePath -> FilePath -> LSQChannel -> LTxSChannel -> IO Scene
+deployScene blueprintPath socket lsq ltxs = do
     assertGenesisAdmitsValidityWindow "E2E_GENESIS_DIR_PROTOCOL_11"
     let provider = mkN2CProvider lsq
     scratch <- freshScratch "suspension"
@@ -264,6 +288,10 @@ deployScene socket lsq ltxs = do
                 , Tx.attestedChangeScript = changeOut
                 , Tx.attestedClaimScript = Just claimOut
                 }
+    current <- resolveAttestedBlueprintPath >>= loadBlueprint >>= either fail pure
+    derived <- either fail pure (deriveAttestedRegistryScripts journeyTerms (Tx.outputReferenceOf (txInOfReference (Rel.riSeed identity))) current)
+    let named = envCheckpointHash env
+    expect (scriptHashBytes named == Files.scriptHash (Files.recordCheckpoint record)) "the record names another checkpoint validator than the journeys act on"
     registered <- newIORef []
     providerFlags <- providerArgsFor socket
     let token = (statePolicyId env, AssetName (SBS.toShort (registryName (registryIdentity env))))
@@ -273,7 +301,7 @@ deployScene socket lsq ltxs = do
             | otherwise = pure (Left "registry-unresolved: not the registry of the journeys")
         commands = Commands resolver token blueprintPath providerSettings providerFlags scratch
     status <- statusOver commands
-    pure Scene{sceneEnv = env, sceneReferences = references, sceneRegistered = registered, sceneStatus = Just status, sceneHistory = Just providerSettings, sceneCommands = Just commands}
+    pure Scene{sceneEnv = env, sceneReferences = references, sceneRegistered = registered, sceneStatus = Just status, sceneHistory = Just providerSettings, sceneCommands = Just commands, sceneCheckpoints = Just (named, artifactScriptHash (scriptsCheckpoint (attestedScripts derived)))}
 
 -- | What @status@ prints of an identifier of the registry: the command's entry point, run as the other commands are.
 statusOver :: Commands -> IO (Text -> IO [String])
@@ -1048,8 +1076,6 @@ lateReceiptsJourney sc = do
     end <- endAfter sc
     refuseSpend sc "B: lift by the first rotation" toppedB $ \params payer budgets ->
         Tx.advanceAttestedUntil (Just end) params (sceneDeployment sc) (sceneReferences sc) payer moveFirst Keep budgets
-    -- the first rotation, strictly later than the tip and receipted, does not refute a settled claim: the suspended checkpoint's own script refuses it
-    refuseEarlier sc "B: earlier refutation of a settled claim by the first rotation" toppedB moveFirst
     -- a rotation of the same sequence number with another digest, fully receipted, is not it either
     (moveSibling, _) <- planAfter (KelFixtures.stream [icpB, siblingB]) [icpBytesB] (envOwner env) toppedB
     refuseAtChangePolicy sc "B: lift by a rotation of the same sequence number and another digest" $ \params payer budgets ->
@@ -1065,9 +1091,10 @@ lateReceiptsJourney sc = do
 -- J5
 -- ---------------------------------------------------------------------
 
-{- | The next keys are reused: the first rotation adds a witness, the second cuts it and both are signed by the key the inception committed to.
-The second rotation is claimed from the inception, the first refutes the claim as an earlier rotation, the second is claimed again from the
-first and its claim settles.
+{- | On a registry of the earlier rule. The next keys are reused: the first rotation adds a witness, a rotation of the third sequence number
+cuts it again, and both are signed by the key the inception committed to. The third is claimed from the inception and the first refutes the
+claim as an earlier rotation. The very same rotation is claimed again from the first and its claim settles, which a rotation of the second
+sequence number, earlier than the claimed one, no longer refutes.
 -}
 reusedKeysJourney :: Scene -> IO ()
 reusedKeysJourney sc = do
@@ -1075,7 +1102,8 @@ reusedKeysJourney sc = do
         key = 5
         icp = inceptionOfKey key
         r1 = rotationOfKey key icp 1 [] [25] (witnesses <> [25])
-        r2 = rotationOfKey key r1 2 [25] [] witnesses
+        r2 = rotationOfKey key r1 2 [] [] (witnesses <> [25])
+        r3 = rotationOfKey key r1 3 [25] [] witnesses
         stream = KelFixtures.stream [icp, r1, r2]
     registered <- register sc stream
     let opening = regOpening registered
@@ -1084,10 +1112,11 @@ reusedKeysJourney sc = do
     rx1 <- over view0 [icpBytes] r1
     let r1Bytes = aeEventBytes (rotationEvidence rx1)
         view1 = rotationDatum rx1
-    rx2 <- over view1 [icpBytes, r1Bytes] r2
-    -- claim the second rotation from the inception
-    claimed <- claimRotation sc (const (pure ())) (regCheckpoint registered) view0 rx2 "claim of the second rotation from the inception"
-    expect (scSn (claimedRecord claimed) == 2) "the claim does not record the second sequence number"
+    rx3 <- over view1 [icpBytes, r1Bytes] r3
+    let digest3 = blake2b_256 (aeEventBytes (rotationEvidence rx3))
+    -- claim the third rotation from the inception
+    claimed <- claimRotation sc (const (pure ())) (regCheckpoint registered) view0 rx3 "claim of the third rotation from the inception"
+    expect (scSn (claimedRecord claimed) == 3 && scDigest (claimedRecord claimed) == digest3) "the claim does not record the third rotation"
     expectServed sc "J5: the claim is open" (claimedOutput claimed) ServedAnchorsOnly
     -- the first rotation, strictly earlier, refutes it
     (moveFirst, plannedFirst) <- planAfter stream [icpBytes] folderAddress (claimedOutput claimed)
@@ -1097,23 +1126,26 @@ reusedKeysJourney sc = do
     tip1 <- successorOf sc refuted view1 "refutation of the claim by the first rotation"
     expectRotated (claimedOutput claimed) tip1 view1 "refutation of the claim by the first rotation"
     expectServed sc "J5: the claim is refuted by the earlier rotation" tip1 ServedWhole
-    -- the second rotation is claimed again, from the first, and settles
-    claimedAgain <- claimRotation sc (const (pure ())) tip1 view1 rx2 "claim of the second rotation from the first"
+    -- the same rotation is claimed again, from the first, and settles
+    claimedAgain <- claimRotation sc (const (pure ())) tip1 view1 rx3 "claim of the third rotation from the first"
     expectServed sc "J5: the claim is open again" (claimedOutput claimedAgain) ServedAnchorsOnly
     awaitWindow sc claimedAgain "window of the second claim"
     suspended <- settleClaim sc claimedAgain view1 "settlement of the second claim"
     expectServed sc "J5: the second claim is settled" suspended ServedNothing
     after <- recordedAt (snd suspended)
     case after of
-        CheckpointSuspendedDatum _ rotation -> expect (rotation == RecordedRotation 2 (blake2b_256 (aeEventBytes (rotationEvidence rx2)))) "the suspended checkpoint does not record the second rotation"
+        CheckpointSuspendedDatum _ rotation -> expect (rotation == RecordedRotation 3 digest3) "the suspended checkpoint does not record the rotation first claimed"
         _ -> fail "the settled checkpoint is not suspended"
+    (moveSecond, _) <- planAfter stream [icpBytes, r1Bytes] folderAddress suspended
+    refuseEarlier sc "J5: earlier refutation of a settled claim by the second rotation" suspended moveSecond
     dbg ("J5: the earlier rotation refuted the claim, the claim of the reused keys settled; payee " <> show (envOwner env))
 
 -- ---------------------------------------------------------------------
 -- J6
 -- ---------------------------------------------------------------------
 
-{- | The earlier refutation is strict at the claimed sequence number and below the numbers above it, on the protected scripts. A rotation of
+{- | On a registry of the earlier rule. The earlier refutation is strict at the claimed sequence number and below the numbers above it, on
+the protected scripts, and the ordinary advance by a rotation above it is refused too. A rotation of
 the second sequence number is claimed from the inception. The claimed rotation itself, planned as the earlier refutation of its own claim, and a
 rotation of the third sequence number, each with the joint receipts of the inception's roster, are accepted by the change policy and the other
 scripts and refused by the checkpoint's own script alone, whose upper bound is strict. (The lower bound, a rotation of the checkpoint's own number, has
@@ -1137,7 +1169,89 @@ earlierAtClaimJourney sc = do
     refuseEarlier sc "earlier refutation by the claimed rotation itself" (claimedOutput claimed) moveAtClaim
     (moveAbove, _) <- planAfter (KelFixtures.stream [icp, above]) [icpBytes] folderAddress (claimedOutput claimed)
     refuseEarlier sc "earlier refutation by a rotation above the claimed sequence number" (claimedOutput claimed) moveAbove
-    dbg "J6: an earlier refutation at and above the claimed sequence number was refused by the checkpoint's script alone"
+    end <- endAfter sc
+    refuseSpend sc "advance by a rotation above the claimed sequence number" (claimedOutput claimed) $ \params payer budgets ->
+        Tx.advanceAttestedUntil (Just end) params (sceneDeployment sc) (sceneReferences sc) payer moveAbove Keep budgets
+    dbg "J6: an earlier refutation at and above the claimed sequence number, and an advance above it, were refused by the checkpoint's script alone"
+
+-- ---------------------------------------------------------------------
+-- J7
+-- ---------------------------------------------------------------------
+
+{- | The controller is not stopped by claims it did not answer for. Three times over, a rotation is claimed as one the registry cannot follow,
+and the controller's next rotation, numbered above, at and below the claimed one, answers the claim by the ordinary advance; the rotation
+after it advances as on any checkpoint. A fourth claim is left past its window and settles, and then a rotation numbered below, at or above
+it no longer moves the checkpoint.
+-}
+anyRotationRefutesJourney :: Scene -> IO ()
+anyRotationRefutesJourney sc = do
+    let env = sceneEnv sc
+        key = 8
+        icp = inceptionOfKey key
+        -- the claimed rotation adds a witness, so it is another event than the controller's of the same number
+        claimedAfter prior sn = rotationOfKey key prior sn [] [25] (witnesses <> [25])
+        ownedAfter prior sn = rotationOfKey key prior sn [] [] witnesses
+        -- more than every move of this journey pays from the pool
+        pool = 10 * termsPremium (registryCheckpointTerms (envTerms env))
+    registered <- registerWithPool sc pool (KelFixtures.stream [icp])
+    let opening = regOpening registered
+        start = Followed [icp] [reEventBytes (inceptionEvidence opening)] (inceptionDatum opening) (regCheckpoint registered) 0
+        round_ at (name, claimedBy, ownedBy) = do
+            let label step = "J7: a claim numbered " <> name <> " the controller's rotation: " <> step
+                prior = last (followedLog at)
+                sn = followedSn at
+                owned = ownedAfter prior (sn + ownedBy)
+            rx <- over (followedView at) (followedWriter at) (claimedAfter prior (sn + claimedBy))
+            claimed <- claimRotation sc (const (pure ())) (followedCheckpoint at) (followedView at) rx (label "claim")
+            expectServed sc (label "the claim is open") (claimedOutput claimed) ServedAnchorsOnly
+            (refuted, after) <- advanceFollowed sc at (claimedOutput claimed) owned (sn + ownedBy) (label "the controller's advance")
+            expectRefuted sc (claimedOutput claimed) refuted (claimedRecord claimed) folderAddress True (label "the controller's advance")
+            expectRotated (claimedOutput claimed) (followedCheckpoint after) (followedView after) (label "the controller's advance")
+            expectServed sc (label "refuted") (followedCheckpoint after) ServedWhole
+            let next = ownedAfter owned (followedSn after + 1)
+            (_, further) <- advanceFollowed sc after (followedCheckpoint after) next (followedSn after + 1) (label "the next advance")
+            expectRotated (followedCheckpoint after) (followedCheckpoint further) (followedView further) (label "the next advance")
+            pure further
+    at <- foldM round_ start [("below", 1, 2), ("at", 2, 2), ("above", 2, 1)]
+    let prior = last (followedLog at)
+        sn = followedSn at
+    rx <- over (followedView at) (followedWriter at) (claimedAfter prior (sn + 2))
+    claimed <- claimRotation sc (const (pure ())) (followedCheckpoint at) (followedView at) rx "J7: the claim left unanswered"
+    awaitWindow sc claimed "J7: window"
+    suspended <- settleClaim sc claimed (followedView at) "J7: settlement"
+    expectServed sc "J7: the claim is settled" suspended ServedNothing
+    let moveBy made = fst <$> planAfter (KelFixtures.stream (followedLog at <> [made])) (followedWriter at) folderAddress suspended
+    below <- moveBy (ownedAfter prior (sn + 1))
+    level <- moveBy (ownedAfter prior (sn + 2))
+    above <- moveBy (ownedAfter prior (sn + 3))
+    end <- endAfter sc
+    let advancing move params payer =
+            Tx.advanceAttestedUntil (Just end) params (sceneDeployment sc) (sceneReferences sc) payer move Keep
+    refuseSpend sc "J7: lift by a rotation numbered below the settled one" suspended (advancing below)
+    refuseAtChangePolicy sc "J7: lift by another rotation of the settled number" (advancing level)
+    refuseSpend sc "J7: lift by a rotation numbered above the settled one" suspended (advancing above)
+    dbg "J7: a claim numbered below, at and above the controller's rotation was refuted by its advance; a settled one was not"
+
+-- | A checkpoint as a journey follows it: the events of its log, those that wrote it, its keys, its output and its number.
+data Followed = Followed
+    { followedLog :: ![KelFixtures.Made]
+    , followedWriter :: ![ByteString]
+    , followedView :: !KeyStateView
+    , followedCheckpoint :: !(TxIn, TxOut ConwayEra)
+    , followedSn :: !Int
+    }
+
+-- | The ordinary advance of the output given by the next rotation of the log, which refutes an open claim on it.
+advanceFollowed :: Scene -> Followed -> (TxIn, TxOut ConwayEra) -> KelFixtures.Made -> Int -> String -> IO (Submission, Followed)
+advanceFollowed sc at spent made sn label = do
+    let events = followedLog at <> [made]
+    (move, planned) <- planAfter (KelFixtures.stream events) (followedWriter at) folderAddress spent
+    submission <- advanceBy sc move label
+    successor <- successorOf sc submission (rotationDatum planned) label
+    pure
+        ( submission
+        , Followed events (followedWriter at <> [aeEventBytes (rotationEvidence planned)]) (rotationDatum planned) successor sn
+        )
 
 -- ---------------------------------------------------------------------
 -- J4
@@ -1169,6 +1283,7 @@ convictDuringClaimJourney env = do
                 , sceneStatus = Nothing
                 , sceneHistory = Nothing
                 , sceneCommands = Nothing
+                , sceneCheckpoints = Nothing
                 , sceneReferences =
                     Tx.AttestedReferences
                         { Tx.attestedCheckpointScript = checkpointRef

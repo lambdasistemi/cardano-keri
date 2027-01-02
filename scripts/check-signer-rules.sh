@@ -1378,7 +1378,7 @@ for name in $owes_nothing $dues_unknown; do
     esac
 done
 
-# What a refutation donates is compiled into the checkpoint validator, which asks for exactly that: a claimed checkpoint spent by `Advance` or by `RefuteEarlier` is not judged. The action and the claimed
+# What a refutation donates is compiled into the checkpoint validator, which asks for exactly that: a claimed checkpoint spent by `Advance`, or by `RefuteEarlier` (which only the contracts of releases 0.10.0 to 0.15.0 have), is not judged. The action and the claimed
 # record are each matched by their constructors and fields. Every other spend of a checkpoint is judged, and so is one that has only the constructors of a refutation: the return fixture, which owes nothing, is given one more input,
 # at the checkpoint script, with a datum and an action, and then a donation.
 return_overlay=$(joined registration-return)

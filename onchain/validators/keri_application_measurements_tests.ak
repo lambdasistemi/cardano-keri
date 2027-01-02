@@ -150,6 +150,7 @@ test measure_release_build() {
 }
 
 test measure_release() {
+  expect action: checkpoint_register.SpendRedeemer = builtin.constr_data(5, [])
   checkpoint_register.checkpoint_register.spend(
     state_policy(),
     registry_name(),
@@ -166,7 +167,7 @@ test measure_release() {
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    builtin.constr_data(5, []),
+    action,
     convicted_reference(),
     termination_booking_tx(termination_booking()),
   )
@@ -296,6 +297,7 @@ fn run_checkpoint_spend(
   own_ref: OutputReference,
   tx: Transaction,
 ) -> Bool {
+  expect action: checkpoint_register.SpendRedeemer = redeemer
   checkpoint_register.checkpoint_register.spend(
     state_policy(),
     registry_name(),
@@ -312,7 +314,7 @@ fn run_checkpoint_spend(
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    redeemer,
+    action,
     own_ref,
     tx,
   )

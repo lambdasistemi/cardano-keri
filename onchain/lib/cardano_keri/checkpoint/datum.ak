@@ -167,8 +167,10 @@ pub fn read_recorded(data: Data) -> (CheckpointDatumV2, Recorded) {
   }
 }
 
-/// The live record of a datum with nothing recorded, a claimed one or a suspended one, with the sequence number and digest it records, -1 and
-/// empty when nothing is recorded. The other fields of a claim are not read.
+/// The live record of a datum with nothing recorded, a claimed one or a suspended one, with the sequence number and digest an advance is held
+/// to: those a suspension was settled on. An advance to that number must have that event. With nothing recorded, and under a claim, there is
+/// no such rotation and they are -1 and empty: a claim records the rotation it claims, and no advance is held to it. A claim's fields are
+/// not read.
 pub fn read_advance(data: Data) -> (CheckpointDatumV2, Int, ByteArray) {
   let Pair(tag, fields) = builtin.un_constr_data(data)
   expect [inner] = fields
@@ -178,19 +180,17 @@ pub fn read_advance(data: Data) -> (CheckpointDatumV2, Int, ByteArray) {
     expect tag == 2
     let Pair(form, parts) = builtin.un_constr_data(inner)
     expect [live_data, record_data] = parts
-    let record = builtin.snd_pair(builtin.un_constr_data(record_data))
-    // a claim lists its suspender before the sequence number; a suspended rotation starts with it
-    let at = if form == 0 {
-      builtin.tail_list(record)
+    if form == 0 {
+      (live_data, -1, "")
     } else {
       expect form == 1
-      record
+      let rotation = builtin.snd_pair(builtin.un_constr_data(record_data))
+      (
+        live_data,
+        builtin.un_i_data(builtin.head_list(rotation)),
+        builtin.un_b_data(builtin.head_list(builtin.tail_list(rotation))),
+      )
     }
-    (
-      live_data,
-      builtin.un_i_data(builtin.head_list(at)),
-      builtin.un_b_data(builtin.head_list(builtin.tail_list(at))),
-    )
   }
   expect live: CheckpointDatumV2 = live_data
   (live, sn, digest)

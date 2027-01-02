@@ -583,7 +583,7 @@ events.
 
 ## Threat summary
 
-The **State** column says whose response it is. *Shipped* is version 1, whose validators are no longer in the source tree. *Designed* is the accepted design, which the present validators enforce with three differences: they have no poison; they judge a rival rotation by another rule ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)); and they refute a claim only with the claimed rotation or an earlier one, where the design takes any rotation the registry would accept without the claim ([issue #997](https://github.com/lambdasistemi/cardano-keri/issues/997)).
+The **State** column says whose response it is. *Shipped* is version 1, whose validators are no longer in the source tree. *Designed* is the accepted design, which the present validators enforce with two differences: they have no poison, and they judge a rival rotation by another rule ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)). A registry deployed from the contracts of releases 0.10.0 to 0.15.0, without [issue #997](https://github.com/lambdasistemi/cardano-keri/issues/997), differs in a third: it refutes a claim only with the claimed rotation or an earlier one, where the design takes any rotation the registry would accept without the claim.
 
 | Attempt | Response | State |
 |---|---|---|

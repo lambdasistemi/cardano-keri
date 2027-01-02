@@ -84,13 +84,14 @@ anyone else may.
 ### What that is worth, item by item
 
 Each line below is a property of the [accepted design](architecture/follow-one-identity.md),
-stated in `lean/CardanoKeri/Checkpoint.lean`. The validators enforce them, with
-three differences: no validator has the poison; a conviction is judged by
+stated in `lean/CardanoKeri/Checkpoint.lean`. The present validators enforce them,
+with two differences: no validator has the poison, and a conviction is judged by
 another rule than the model's
-([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)); and
-only the claimed rotation or an earlier one refutes a claim, where the model
-takes any rotation the registry would accept without the claim
-([issue 997](https://github.com/lambdasistemi/cardano-keri/issues/997)).
+([issue 573](https://github.com/lambdasistemi/cardano-keri/issues/573)). A
+registry deployed from the contracts of releases 0.10.0 to 0.15.0, without
+[issue 997](https://github.com/lambdasistemi/cardano-keri/issues/997), differs in
+a third: it refutes a claim only with the claimed rotation or an earlier one,
+where the model takes any rotation the registry would accept without the claim.
 
 - **A key compromise is visible.** The owner's current keys can sign one short
   declaration — the **poison** — and every consumer stops trusting the epoch

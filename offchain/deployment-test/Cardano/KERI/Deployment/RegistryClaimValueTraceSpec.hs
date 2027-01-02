@@ -7,6 +7,10 @@
 Module      : Cardano.KERI.Deployment.RegistryClaimValueTraceSpec
 Description : the lovelace of a checkpoint is conserved at every step of a generated history of claims, through the builders
 
+The histories run once over the programs and the builders of release 0.15.0, and once over those of these sources: the
+rule of refutation is the one each deployment carries. By the rule of release 0.15.0 a refutation by an earlier rotation
+has an action of its own; by the rule of these sources it is the ordinary advance.
+
 A history starts at a checkpoint with nothing recorded with a pool of any size, from nothing to several premiums, and takes steps the
 checkpoint's phase allows: a claim is opened, an ordinary rotation advances, a claim is refuted by its own rotation or by an
 earlier one, a claim is settled, a suspension is lifted, a checkpoint is topped up. Every step is written by the builder of
@@ -39,12 +43,14 @@ import Cardano.KERI.AID.Checkpoint.Suspension (
 import Cardano.KERI.AID.Release (ClaimTerms (..))
 import Cardano.KERI.Deployment.AdvanceVectors (Vector (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (CheckpointMove (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
     World (..),
     checkpointOutput,
     checkpointTerms,
     floorOf,
     payeeAddress,
+    releasedWorld,
     rotationMove,
     world,
  )
@@ -59,7 +65,7 @@ import Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec (
     settleSlot,
  )
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (txIn)
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), RefutationRule (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL, treasuryDonationTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL)
@@ -67,7 +73,7 @@ import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn (..))
-import Control.Monad (foldM)
+import Control.Monad (foldM, forM_)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.Map.Strict (Map)
@@ -76,7 +82,7 @@ import Data.Maybe (fromMaybe)
 import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
 import Singular.State.Assemble (inlineDatumOf)
-import Test.Hspec (Spec, describe, expectationFailure, it, shouldSatisfy)
+import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatisfy)
 import Test.QuickCheck (
     Args (..),
     Gen,
@@ -208,7 +214,9 @@ step w kind spent@(_, spentOut) = do
         OpenLater -> buildSuspend w move{moveSuccessor = opened True}
         Rotate -> buildAdvanceOn w move Keep
         RefuteOwn -> buildAdvanceOn w move Keep
-        RefuteEarlier -> buildRefuteEarlier w move
+        RefuteEarlier -> case deploymentRefutation (worldDeployment w) of
+            ClaimedRotationOrEarlier -> buildRefuteEarlier w move
+            AnyAcceptedRotation -> buildAdvanceOn w move Keep
         Settle ->
             buildSettle
                 w
@@ -284,28 +292,35 @@ count = 300
 
 spec :: Spec
 spec = describe "the lovelace of a checkpoint across generated histories of claims, written by the builders" $
-    it "holds what it held and what the step funds as what it keeps, pays and donates, and a claim that ends pays the whole stake" $ do
-        w <- world
-        reached <- newIORef Map.empty
-        let property =
-                forAll history $ \(pool0, choices) -> ioProperty $ do
-                    observed <- run w pool0 choices
-                    mapM_ (reach reached) observed
-                    pure (foldr (\o rest -> counterexample (show o) (lawful o === True) .&&. rest) (True === True) observed)
-        result <- quickCheckWithResult stdArgs{replay = Just (mkQCGen seed, 0), maxSuccess = count, maxDiscardRatio = 1, chatty = False} property
-        summary <- readIORef reached
-        case result of
-            Success{numTests, numDiscarded} -> do
-                putStrLn ("seed=" <> show seed <> " histories=" <> show numTests <> " discarded=" <> show numDiscarded)
-                mapM_ (\(label, n) -> putStrLn ("  " <> label <> ": " <> show n)) (Map.toList summary)
-                numTests `shouldSatisfy` (== count)
-                numDiscarded `shouldSatisfy` (== 0)
-                -- the histories reached every shape the property is about
-                Map.member "RefuteEarlier, pool below the premium" summary `shouldSatisfy` id
-                Map.member "RefuteEarlier, pool pays the premium" summary `shouldSatisfy` id
-                Map.member "RefuteOwn, pool below the premium" summary `shouldSatisfy` id
-                Map.member "RefuteOwn, pool pays the premium" summary `shouldSatisfy` id
-                Map.member "Settle, pool below the premium" summary `shouldSatisfy` id
-                Map.member "Lift, pool pays the premium" summary `shouldSatisfy` id
-            Failure{output} -> expectationFailure ("seed=" <> show seed <> ": " <> output)
-            other -> expectationFailure ("seed=" <> show seed <> ": " <> show other)
+    forM_ deployments $ \(name, deployed, rule) ->
+        it ("by the rule of " <> name <> ", holds what it held and what the step funds as what it keeps, pays and donates, and a claim that ends pays the whole stake") $ do
+            w <- deployed
+            deploymentRefutation (worldDeployment w) `shouldBe` rule
+            reached <- newIORef Map.empty
+            let property =
+                    forAll history $ \(pool0, choices) -> ioProperty $ do
+                        observed <- run w pool0 choices
+                        mapM_ (reach reached) observed
+                        pure (foldr (\o rest -> counterexample (show o) (lawful o === True) .&&. rest) (True === True) observed)
+            result <- quickCheckWithResult stdArgs{replay = Just (mkQCGen seed, 0), maxSuccess = count, maxDiscardRatio = 1, chatty = False} property
+            summary <- readIORef reached
+            case result of
+                Success{numTests, numDiscarded} -> do
+                    putStrLn ("seed=" <> show seed <> " histories=" <> show numTests <> " discarded=" <> show numDiscarded)
+                    mapM_ (\(label, n) -> putStrLn ("  " <> label <> ": " <> show n)) (Map.toList summary)
+                    numTests `shouldSatisfy` (== count)
+                    numDiscarded `shouldSatisfy` (== 0)
+                    -- the histories reached every shape the property is about
+                    Map.member "RefuteEarlier, pool below the premium" summary `shouldSatisfy` id
+                    Map.member "RefuteEarlier, pool pays the premium" summary `shouldSatisfy` id
+                    Map.member "RefuteOwn, pool below the premium" summary `shouldSatisfy` id
+                    Map.member "RefuteOwn, pool pays the premium" summary `shouldSatisfy` id
+                    Map.member "Settle, pool below the premium" summary `shouldSatisfy` id
+                    Map.member "Lift, pool pays the premium" summary `shouldSatisfy` id
+                Failure{output} -> expectationFailure ("seed=" <> show seed <> ": " <> output)
+                other -> expectationFailure ("seed=" <> show seed <> ": " <> show other)
+  where
+    deployments =
+        [ ("release 0.15.0", releasedWorld, ClaimedRotationOrEarlier)
+        , ("these sources", world, AnyAcceptedRotation)
+        ]

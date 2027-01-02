@@ -11,6 +11,8 @@ registry's configuration by reference, and refuses a rotation whose receipts are
 transaction here is written by the builder of its move over the deployed protected registry and handed to the ledger's script
 evaluator with the registry's published scripts, the checkpoint the previous transaction wrote and the payer's outputs.
 
+The first three examples state the rule of release 0.15.0 and run over its blueprint:
+
 * A claim on the second rotation of an identifier that reuses its keys is refuted by the first rotation, strictly earlier, with
   the receipts of the roster; the same transaction without them, and with fewer than the roster's quorum, is refused by the change
   policy alone.
@@ -21,8 +23,31 @@ evaluator with the registry's published scripts, the checkpoint the previous tra
   refused without them; an advance by an earlier rotation is refused by the checkpoint's own spend, which has the earlier
   refutation for it.
 * When the first rotation is not confirmed, it refutes nothing and the claim settles after its window.
+
+Beside them, over the blueprint of these sources, where every accepted rotation refutes a claim: the earlier rotation and
+the fork refute it by an ordinary advance, with the same receipts and the same payment, the action of an earlier rotation
+is refused by the checkpoint's spend, and an unconfirmed rotation still refutes nothing.
 -}
-module Cardano.KERI.Deployment.RegistryProtectedRefutationSpec (spec) where
+module Cardano.KERI.Deployment.RegistryProtectedRefutationSpec (
+    spec,
+    Scene (..),
+    sceneOver,
+    releasedBlueprint,
+    currentBlueprint,
+    witnesses,
+    inceptionOfKey,
+    interactionOfKey,
+    rotationOfKey,
+    over,
+    liveOf,
+    planted,
+    planned,
+    advance,
+    refuteEarlier,
+    answersOf,
+    claimTermsOf,
+    openedAt,
+) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..))
@@ -123,9 +148,18 @@ data Scene = Scene
     , sceneRegistry :: !Chain.World
     }
 
-scene :: IO Scene
-scene = do
-    joint <- Chain.newJointWorld 1 1_000
+-- | The environment variable of the blueprint of release 0.15.0.
+releasedBlueprint :: String
+releasedBlueprint = "KERI_RELEASED_BLUEPRINT"
+
+-- | The environment variable of the blueprint of these sources.
+currentBlueprint :: String
+currentBlueprint = "KERI_ATTESTED_BLUEPRINT"
+
+-- | A registry with a fault bound of one, deployed from the blueprint the environment variable names.
+sceneOver :: String -> IO Scene
+sceneOver variable = do
+    joint <- Chain.newJointWorldOver variable 1 1_000
     let deployed = Chain.worldDeployed joint
         record = deployedRecord deployed
     deployment <-
@@ -333,9 +367,13 @@ paysTheStake s claim tx = donated == treasury && paid == [premium + scStake clai
     paid = [c | out <- drop 1 (toList (tx ^. bodyTxL . outputsTxBodyL)), out ^. addrTxOutL == payee, let Coin c = out ^. coinTxOutL]
 
 spec :: Spec
-spec = describe "the refutation of an open claim, on the protected scripts, evaluated by the ledger" $ do
+spec = releasedRuleSpec >> currentRuleSpec
+
+-- | The rule of release 0.15.0: the claimed rotation, or one strictly earlier under an action of its own.
+releasedRuleSpec :: Spec
+releasedRuleSpec = describe "the refutation of an open claim, on the protected scripts of release 0.15.0, evaluated by the ledger" $ do
     it "refutes a claim on a rotation of reused keys by the first rotation with a quorum of the roster's receipts, and refuses the same without them" $ do
-        s <- scene
+        s <- sceneOver releasedBlueprint
         let key = 5
             icp = inceptionOfKey key
             r1 = rotationOfKey key icp 1 [] [] witnesses
@@ -364,7 +402,7 @@ spec = describe "the refutation of an open claim, on the protected scripts, eval
             accepts answers `shouldBe` False
             refusedByChangePolicyAlone s tx answers (fst claimedOut) `shouldBe` True
     it "refutes an honest claim by a fork at a lower sequence number that a colluding quorum receipted, as the model has it" $ do
-        s <- scene
+        s <- sceneOver releasedBlueprint
         let key = 6
             icp = inceptionOfKey key
             interaction' = interactionOfKey key icp 1
@@ -408,7 +446,7 @@ spec = describe "the refutation of an open claim, on the protected scripts, eval
         atClaim <- refuteEarlier s matching
         refusedBySpend (answersOf s known atClaim) atClaim (fst claimedOut) `shouldBe` True
     it "lets a claim settle when the first rotation is unconfirmed: it refutes nothing at any time and the window passes" $ do
-        s <- scene
+        s <- sceneOver releasedBlueprint
         let key = 7
             icp = inceptionOfKey key
             r1 = rotationOfKey key icp 1 [] [] [20, 21, 22]
@@ -443,4 +481,87 @@ spec = describe "the refutation of an open claim, on the protected scripts, eval
         early <- settleFrom (SlotNo (let SlotNo from = windowPassedFrom s in from - 3))
         refusedBySpend (answersOf s known early) early (fst claimedOut) `shouldBe` True
         settled <- settleFrom (windowPassedFrom s)
+        accepts (answersOf s known settled) `shouldBe` True
+
+-- | The rule of these sources: every rotation the checkpoint would accept without the claim refutes it.
+currentRuleSpec :: Spec
+currentRuleSpec = describe "the refutation of an open claim, on the protected scripts of these sources, evaluated by the ledger" $ do
+    it "refutes a claim on a rotation of reused keys by an advance to the first rotation with a quorum of the roster's receipts, and refuses the same without them" $ do
+        s <- sceneOver currentBlueprint
+        let key = 5
+            icp = inceptionOfKey key
+            r1 = rotationOfKey key icp 1 [] [] witnesses
+            r2 = rotationOfKey key r1 2 [] [] witnesses
+            stream = Kel.stream [icp, r1, r2]
+        opening <- either fail pure (parseInceptionExport stream)
+        let facts = liveOf opening
+            icpBytes = reEventBytes (inceptionEvidence opening)
+            tip = planted s facts (txIn 0xd1)
+        rx2 <- over (inceptionDatum opening) [icpBytes] r2
+        (claimTx, claim) <- openClaim s tip facts rx2
+        claimedOut <- claimedOutput claimTx
+        let known = Map.fromList [tip, claimedOut]
+        move <- planned s stream [icpBytes] claimedOut
+        confirmed <- advance s move
+        accepts (answersOf s known confirmed) `shouldBe` True
+        paysTheStake s claim confirmed `shouldBe` True
+        forM_ [[], take 3 (moveOutgoingReceipts move)] $ \receipts -> do
+            tx <- advance s move{moveOutgoingReceipts = receipts}
+            let answers = answersOf s known tx
+            accepts answers `shouldBe` False
+            refusedByChangePolicyAlone s tx answers (fst claimedOut) `shouldBe` True
+        byAction <- refuteEarlier s move
+        refusedBySpend (answersOf s known byAction) byAction (fst claimedOut) `shouldBe` True
+    it "refutes an honest claim by a fork at a lower sequence number that a colluding quorum receipted, as the model has it" $ do
+        s <- sceneOver currentBlueprint
+        let key = 6
+            icp = inceptionOfKey key
+            interaction' = interactionOfKey key icp 1
+            honest = rotationOfKey key interaction' 2 [] [] witnesses
+            fork = rotationOfKey key icp 1 [] [] witnesses
+            honestStream = Kel.stream [icp, interaction', honest]
+            forkStream = Kel.stream [icp, fork]
+        opening <- either fail pure (parseInceptionExport honestStream)
+        let facts = liveOf opening
+            icpBytes = reEventBytes (inceptionEvidence opening)
+            tip = planted s facts (txIn 0xd2)
+        rxHonest <- over (inceptionDatum opening) [icpBytes] honest
+        (claimTx, claim) <- openClaim s tip facts rxHonest
+        claimedOut <- claimedOutput claimTx
+        let known = Map.fromList [tip, claimedOut]
+        forkMove <- planned s forkStream [icpBytes] claimedOut
+        refuting <- advance s forkMove
+        accepts (answersOf s known refuting) `shouldBe` True
+        paysTheStake s claim refuting `shouldBe` True
+        bare <- advance s forkMove{moveOutgoingReceipts = []}
+        refusedByChangePolicyAlone s bare (answersOf s known bare) (fst claimedOut) `shouldBe` True
+        byAction <- refuteEarlier s forkMove
+        refusedBySpend (answersOf s known byAction) byAction (fst claimedOut) `shouldBe` True
+    it "lets a claim settle when the first rotation is unconfirmed: an advance to it refutes nothing" $ do
+        s <- sceneOver currentBlueprint
+        let key = 7
+            icp = inceptionOfKey key
+            r1 = rotationOfKey key icp 1 [] [] [20, 21, 22]
+            r2 = rotationOfKey key r1 2 [] [] witnesses
+            stream = Kel.stream [icp, r1, r2]
+        opening <- either fail pure (parseInceptionExport stream)
+        let facts = liveOf opening
+            icpBytes = reEventBytes (inceptionEvidence opening)
+            tip = planted s facts (txIn 0xd3)
+        rx2 <- over (inceptionDatum opening) [icpBytes] r2
+        (claimTx, claim) <- openClaim s tip facts rx2
+        claimedOut <- claimedOutput claimTx
+        let known = Map.fromList [tip, claimedOut]
+        unconfirmed <- either (fail . show) (pure . fst) (planAdvanceFor Nothing stream [icpBytes] payee claimedOut)
+        offered <- advance s unconfirmed{moveOutgoingReceipts = []}
+        refusedByChangePolicyAlone s offered (answersOf s known offered) (fst claimedOut) `shouldBe` True
+        let settleMove =
+                CheckpointMove
+                    { moveSpent = claimedOut
+                    , moveSuccessor = recordedDatumToData (CheckpointSuspendedDatum facts (RecordedRotation (scSn claim) (scDigest claim)))
+                    , movePayload = PLC.List []
+                    , movePayee = payerAddress (scenePayer s)
+                    , moveOutgoingReceipts = []
+                    }
+        settled <- fst <$> built (settleAttested (sceneParameters s) (sceneDeployment s) (sceneReferences s) (scenePayer s) settleMove (windowPassedFrom s) Nothing Map.empty)
         accepts (answersOf s known settled) `shouldBe` True

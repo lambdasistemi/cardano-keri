@@ -1,4 +1,5 @@
 {-# LANGUAGE DataKinds #-}
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE TypeApplications #-}
 
@@ -15,6 +16,9 @@ module Cardano.KERI.Deployment.Script (
     RegistryIdentity (..),
     registryAwareDeploymentRefusal,
     Validator (..),
+    ListedActions (..),
+    RefutationRule (..),
+    refutationRule,
     ScriptArtifact (..),
     loadBlueprint,
     extractCompiledCode,
@@ -85,11 +89,15 @@ import Cardano.Ledger.Plutus.Language (
 import Codec.Binary.Bech32 qualified as Bech32
 import Data.Aeson (FromJSON (..), withObject, (.!=), (.:), (.:?))
 import Data.Aeson qualified as Aeson
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Aeson.Types (Parser)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Char (isDigit)
+import Data.Foldable (toList)
 import Data.List (find)
 import Data.Maybe (isJust)
 import Data.Text (Text)
@@ -111,8 +119,92 @@ data Validator = Validator
     {- ^ the titles of the applied parameters this validator declares, in
     order.  The blueprint is the only place a declared arity comes from.
     -}
+    , vActions :: ListedActions
+    -- ^ what the schema of its redeemer lists
     }
     deriving stock (Show, Eq)
+
+-- | The actions the schema of a validator's redeemer publishes, read with the definitions of its blueprint.
+data ListedActions
+    = -- | the schema is plain @Data@, which lists nothing
+      ActionsNotListed
+    | -- | the titles of the constructors, in the order the schema gives them
+      ActionsListed [Text]
+    | -- | why the schema cannot be read
+      ActionsUnreadable String
+    deriving stock (Show, Eq)
+
+{- | Which rotation refutes a claim on a checkpoint. A registry keeps the scripts it was deployed with, so the rule
+is a fact of the blueprint it was deployed from.
+-}
+data RefutationRule
+    = -- | the claimed rotation itself, or one strictly earlier, which has an action of its own
+      ClaimedRotationOrEarlier
+    | -- | every rotation the checkpoint would accept without the claim
+      AnyAcceptedRotation
+    deriving stock (Show, Eq)
+
+{- | The rule of the checkpoint of a blueprint, read from the actions its @spend@ publishes. A checkpoint that takes
+its redeemer as plain @Data@ lists none and has the earlier rule, as one that lists the action of an earlier
+rotation does. A schema that cannot be read is an error, never a rule.
+
+The limit of this: the list comes from the blueprint file and the script hash does not cover it. A file edited to carry
+the programs of one release beside the list of the other passes every comparison of hashes and gives the wrong rule: a
+history is then misread, or a move that the chain would accept is refused. The programs on chain still decide what the
+chain accepts.
+-}
+refutationRule :: Blueprint -> Either String RefutationRule
+refutationRule blueprint = do
+    checkpoint <-
+        maybe (Left (refusal "the blueprint has no such validator")) Right $
+            find ((== title) . vTitle) (validators blueprint)
+    case vActions checkpoint of
+        ActionsNotListed -> Right ClaimedRotationOrEarlier
+        ActionsUnreadable why -> Left (refusal why)
+        ActionsListed actions
+            | "Advance" `notElem` actions -> Left (refusal ("it lists no Advance, only " <> T.unpack (T.unwords actions)))
+            | "RefuteEarlier" `elem` actions -> Right ClaimedRotationOrEarlier
+            | otherwise -> Right AnyAcceptedRotation
+  where
+    title = "checkpoint_register.checkpoint_register.spend"
+    refusal why = "the rule of refutation cannot be read from " <> T.unpack title <> ": " <> why
+
+{- | What the schema of a redeemer lists: a reference to a definition of the blueprint, followed once, then plain
+@Data@ (a definition that says nothing but its name) or a list of named constructors.
+-}
+listedActions :: Aeson.Object -> Maybe Aeson.Value -> ListedActions
+listedActions definitions = maybe (ActionsUnreadable "it publishes no redeemer schema") (either ActionsUnreadable id . schema)
+  where
+    schema value = do
+        fields <- object "its redeemer schema" value
+        case KeyMap.lookup "$ref" fields of
+            Nothing -> listed fields
+            Just (Aeson.String reference) -> do
+                name <-
+                    maybe (Left ("its redeemer refers to " <> T.unpack reference <> ", which is no definition of the blueprint")) Right $
+                        T.stripPrefix "#/definitions/" reference
+                definition <-
+                    maybe (Left ("its redeemer refers to " <> T.unpack reference <> ", which the blueprint does not define")) Right $
+                        KeyMap.lookup (Key.fromText (unescaped name)) definitions
+                object ("the definition " <> T.unpack name) definition >>= listed
+            Just _ -> Left "the reference of its redeemer schema is not text"
+    listed fields
+        | all (`elem` ["title", "description"]) (KeyMap.keys fields) = Right ActionsNotListed
+        | Just (Aeson.Array constructors) <- KeyMap.lookup "anyOf" fields =
+            case toList constructors of
+                [] -> Left "its redeemer schema lists no action at all"
+                alternatives -> ActionsListed <$> traverse constructorTitle alternatives
+        | otherwise = Left "its redeemer schema is neither plain Data nor a list of constructors"
+    constructorTitle value = do
+        fields <- object "an action of its redeemer schema" value
+        case (KeyMap.lookup "dataType" fields, KeyMap.lookup "title" fields) of
+            (Just (Aeson.String "constructor"), Just (Aeson.String name)) -> Right name
+            _ -> Left "an action of its redeemer schema is not a named constructor"
+    object what = \case
+        Aeson.Object fields -> Right fields
+        _ -> Left (what <> " is not an object")
+    -- a definition's name as a JSON pointer spells it
+    unescaped = T.replace "~0" "~" . T.replace "~1" "/"
 
 newtype Blueprint = Blueprint
     { validators :: [Validator]
@@ -128,13 +220,17 @@ data ScriptArtifact = ScriptArtifact
     }
     deriving stock (Show, Eq)
 
-instance FromJSON Validator where
-    parseJSON = withObject "Validator" $ \o ->
-        Validator
-            <$> o .: "title"
-            <*> o .: "hash"
-            <*> o .:? "compiledCode"
-            <*> (map parameterTitle <$> (o .:? "parameters" .!= []))
+-- | A validator of a blueprint, its redeemer schema read with the blueprint's definitions.
+validatorWith :: Aeson.Object -> Aeson.Value -> Parser Validator
+validatorWith definitions = withObject "Validator" $ \o -> do
+    redeemer <- o .:? "redeemer"
+    schema <- maybe (pure Nothing) (.:? "schema") redeemer
+    Validator
+        <$> o .: "title"
+        <*> o .: "hash"
+        <*> o .:? "compiledCode"
+        <*> (map parameterTitle <$> (o .:? "parameters" .!= []))
+        <*> pure (listedActions definitions schema)
 
 newtype Parameter = Parameter {parameterTitle :: Text}
     deriving stock (Show, Eq)
@@ -144,7 +240,9 @@ instance FromJSON Parameter where
         Parameter <$> (o .:? "title" .!= "")
 
 instance FromJSON Blueprint where
-    parseJSON = withObject "Blueprint" $ \o -> Blueprint <$> o .: "validators"
+    parseJSON = withObject "Blueprint" $ \o -> do
+        definitions <- o .:? "definitions" .!= mempty
+        Blueprint <$> (o .: "validators" >>= traverse (validatorWith definitions))
 
 loadBlueprint :: FilePath -> IO (Either String Blueprint)
 loadBlueprint path = Aeson.eitherDecodeStrict' <$> BS.readFile path

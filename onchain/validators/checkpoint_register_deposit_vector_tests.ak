@@ -30,6 +30,7 @@ use freeze_fixture.{
 }
 
 fn run_spend(c: Case) -> Bool {
+  expect action: checkpoint_register.SpendRedeemer = c.redeemer
   checkpoint_register.checkpoint_register.spend(
     state_policy(),
     registry_name(),
@@ -46,7 +47,7 @@ fn run_spend(c: Case) -> Bool {
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    c.redeemer,
+    action,
     c.own_ref,
     c.tx,
   )

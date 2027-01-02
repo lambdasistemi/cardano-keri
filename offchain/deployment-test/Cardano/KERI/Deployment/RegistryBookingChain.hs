@@ -23,6 +23,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     newWorldWith,
     newAttestedWorld,
     newJointWorld,
+    newJointWorldOver,
     incompleteHandovers,
     runtimeOf,
     runtimeOfUnder,
@@ -117,7 +118,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletOutputs,
  )
 import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf, seedName, settleByScript)
-import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
+import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint, refutationRule)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr (..))
@@ -225,8 +226,12 @@ newWorldOver :: Blueprint -> Integer -> IO World
 newWorldOver = newWorldWith testTerms
 
 newJointWorld :: Natural -> Integer -> IO World
-newJointWorld bound slotMs = do
-    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+newJointWorld = newJointWorldOver "KERI_ATTESTED_BLUEPRINT"
+
+-- | The same, over the blueprint the environment variable names.
+newJointWorldOver :: String -> Natural -> Integer -> IO World
+newJointWorldOver variable bound slotMs = do
+    blueprint <- getEnv variable >>= loadBlueprint >>= either fail pure
     newWorldWith testTerms{registryMaxEquivocators = Just bound} blueprint slotMs
 
 {- | Frame-preserving controls for the controlled keripy full-replacement
@@ -850,7 +855,7 @@ worldDeployment world = do
     scripts <-
         either fail pure $
             registryScriptsOf (worldTerms world) (riSeed (deployedIdentity (worldDeployed world))) (worldBlueprint world)
-    pure (Tx.RegistryDeployment Testnet (worldTerms world) scripts Nothing)
+    pure (Tx.RegistryDeployment Testnet (worldTerms world) scripts Nothing (either error id (refutationRule (worldBlueprint world))))
 
 -- | The outputs the registry's transactions read by reference, as the chain holds them now.
 worldReferences :: World -> IO Tx.RegistryReferences

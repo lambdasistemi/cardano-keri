@@ -197,7 +197,8 @@ settleSpendRedeemerData suspenderOutputIndex successorIndex =
     Constr 7 [I suspenderOutputIndex, I successorIndex]
 
 {- | The RefuteEarlier spend: a claim refuted by a confirmed rotation strictly earlier than the claimed one.
-Constructor eight; it carries the payee output index and the successor index, as an advance does.
+Constructor eight; it carries the payee output index and the successor index, as an advance does. Only the contracts
+of releases 0.10.0 to 0.15.0 have it.
 -}
 refuteEarlierSpendRedeemerData :: Integer -> Integer -> Data
 refuteEarlierSpendRedeemerData payeeOutputIndex successorIndex =

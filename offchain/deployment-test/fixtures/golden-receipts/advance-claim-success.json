@@ -1,10 +1,10 @@
 {
     "exit": 0,
     "receipt": {
-        "advance-fee": "1763075",
-        "advance-transaction": "89b9f8226bfe078d47dbbc99e68234078fd4b95bcb098ddcf23771c22b8661bb",
-        "checkpoint-output": "89b9f8226bfe078d47dbbc99e68234078fd4b95bcb098ddcf23771c22b8661bb#0",
-        "checkpoint-spent": "7d50d6d9d786c8986f37cb6f26c7bfa3577549d04fa52c06d53b72ea434f2913#0",
+        "advance-fee": "1755999",
+        "advance-transaction": "2762c6003e568216c83dcab1df9d6a726d03f63774d7774d1b36a54f46896481",
+        "checkpoint-output": "2762c6003e568216c83dcab1df9d6a726d03f63774d7774d1b36a54f46896481#0",
+        "checkpoint-spent": "8c8b25a61079109cfe3e90c149c751d2a430353e66e3b41c1e3d350a5581cb6a#0",
         "claim-refuted": "true",
         "claim-stake-paid": "8800000",
         "command": "registry advance",

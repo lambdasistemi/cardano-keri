@@ -208,6 +208,7 @@ use freeze_fixture.{
 use topup_fixture.{TopUp, corpus_topup, corpus_topup_convicted, topup_redeemer}
 
 fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
+  expect action: checkpoint_register.SpendRedeemer = redeemer
   checkpoint_register.checkpoint_register.spend(
     state_policy(),
     registry_name(),
@@ -224,7 +225,7 @@ fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    redeemer,
+    action,
     spent_ref(),
     tx,
   )

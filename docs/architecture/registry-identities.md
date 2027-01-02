@@ -18,6 +18,11 @@ compare.
 The table is checked: a hosted step recomputes every row and fails when a row
 differs, is missing or is extra, so no value here is a stale literal.
 
+The rows are those of the contracts after release 0.15.0. A registry deployed from the contracts of release
+0.15.0 or an earlier one runs another checkpoint validator, and one deployed from the contracts of releases
+0.10.0 to 0.15.0 refutes a claim only by
+[the earlier rule](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it).
+
 The terms are the ones the devnet journey creates its registry with: the
 release's amounts for the deposit, the freeze bond, the premium and
 the network, a short processing window so that a journey can pass a request's
@@ -93,12 +98,12 @@ version: only registries created by this deployment are.
 | Application and state script across two seeds | `the same` |
 | Fact policy hash | `af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248` |
 | Fact policy program bytes | `11461` |
-| Change policy hash | `d68e7877bcd55715258be8f2eb65fc9ca1e6f2ceb98d530e928055a8` |
-| Change policy program bytes | `13800` |
+| Change policy hash | `cf2d03035f0e7a9930c49be939cbdd9a9eddeedcf595473d75328bd5` |
+| Change policy program bytes | `13820` |
 | Freshness attestation policy hash (registry created by ckeri registry deploy) | `da66211d379a1ba060b37f9562529331a80dfee9f920ec8c08995a68` |
 | Freshness attestation policy program bytes (registry created by ckeri registry deploy) | `9879` |
-| Checkpoint validator script hash | `60905f228adbd63d6fef4ec97f9f9ea3b0168e4107f81bd864547089` |
-| Checkpoint validator program bytes | `14109` |
+| Checkpoint validator script hash | `b26af4bb71cba7e5c188c93e7cefa246f023f84d15b6bdf2cbf5562b` |
+| Checkpoint validator program bytes | `13789` |
 | Reference registry name | `01390599453a67694cc94df30ddf4acf07096db5ed62b7e43dac55fda66fe8ad` |
 <!-- identities:end -->
 

@@ -75,6 +75,7 @@ pub fn validate_advance_change(
     old_sn,
   )
   and {
+    // at the number a suspension was settled on, only the event it recorded
     new_sn != at_sn || blake2b_256(evidence.event_bytes) == recorded,
     transition_ok(
       spent,

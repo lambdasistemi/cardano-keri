@@ -96,7 +96,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, scrip
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf, scriptOfProgram)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), RefutationRule (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
@@ -1381,7 +1381,7 @@ hexOf = B8.unpack . convertToBase Base16
 
 -- | The registry a transaction is built against: this run's devnet, terms and scripts.
 deploymentOf :: CheckpointEnv -> Tx.RegistryDeployment
-deploymentOf env = Tx.RegistryDeployment Testnet (envTerms env) (envRegistry env) (Just (envPolicies env))
+deploymentOf env = Tx.RegistryDeployment Testnet (envTerms env) (envRegistry env) (Just (envPolicies env)) AnyAcceptedRotation
 
 -- | A party's wallet, as the outputs a library builder spends.
 payerOf :: CheckpointEnv -> Party -> IO Tx.Payer

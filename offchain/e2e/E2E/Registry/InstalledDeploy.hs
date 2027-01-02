@@ -54,7 +54,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), configurationTokenName, scriptOfProgram)
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), RefutationRule (..))
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
@@ -522,7 +522,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
         dbg ("protected registry F=1; genesis configuration " <> show (fst configurationOut) <> "; booking " <> show (fst (bookingOutput booking)) <> "; fold " <> show foldTxId)
         params <- withinSecs 30 "query the advance's protocol parameters" (queryProtocolParams provider)
         wallet <- withinSecs 30 "query the advance's wallet" (queryUTxOs provider (envOwner env))
-        let deployment = Tx.RegistryDeployment Testnet terms scripts (Just policies)
+        let deployment = Tx.RegistryDeployment Testnet terms scripts (Just policies) AnyAcceptedRotation
             references =
                 Tx.AttestedReferences
                     { Tx.attestedCheckpointScript = checkpointRefOut

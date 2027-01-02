@@ -7,9 +7,10 @@
     that a later rotation lacks its receipts, which it does not check; if nobody
     refutes it, it can be settled, and the settlement pays the claimant the
     freeze bond ([suspend a
-    checkpoint](../what-it-does.md#suspend-a-checkpoint)). `ckeri` has no command
-    that builds any of these, no hunter service exists, and none of them has a
-    record on preprod. The rest of this page is the plan for that role: see
+    checkpoint](../what-it-does.md#suspend-a-checkpoint)). Release 0.15.0 of `ckeri`
+    has no command that builds any of these, and a later one has commands only for
+    [the claim and its settlement](suspend.md) *(from the next release)*. No hunter
+    service exists, and none of these steps has a record on preprod. The rest of this page is the plan for that role: see
     [What the release does](../what-it-does.md) for the released system.
 
 For the ordinary funded rotation, see [Rotate and read again](registry-journey.md#rotate-and-read-again).

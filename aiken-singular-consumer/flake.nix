@@ -208,6 +208,7 @@
         onchain-source-keying = sourceKeying;
         onchain-freeze-mutants = onchainMutants "check-freeze-mutants";
         onchain-topup-mutants = onchainMutants "check-topup-mutants";
+        onchain-refutation-mutants = onchainMutants "check-refutation-mutants";
         onchain-deposit-mutants = onchainMutants "check-deposit-mutants";
       };
     };

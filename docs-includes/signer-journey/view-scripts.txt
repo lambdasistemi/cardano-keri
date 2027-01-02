@@ -1,11 +1,11 @@
-$ cwt sign step.bundle --rules registry-package --rules-identity sha256:eb7e42dfc20274b86c0527f646c7e914868028436e2ba617d2ddd77889dba261 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
+$ cwt sign step.bundle --rules registry-package --rules-identity sha256:02e59e331bd694477cc6b201a92593e2359b009470cf588a1337ab352f7c7dab --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
 network: Development network (magic 42)
-rule set: ckeri-signer-rules 1 sha256:eb7e42dfc20274b86c0527f646c7e914868028436e2ba617d2ddd77889dba261, identity matched
+rule set: ckeri-signer-rules 1 sha256:02e59e331bd694477cc6b201a92593e2359b009470cf588a1337ab352f7c7dab, identity matched
 local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
 names: from the rule set package, or from your local overlay when marked [mine]; unnamed: neither names it
 bundle signers listed: 1
   1: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (signer.payer [mine])
-transaction 1 of 1: b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45bcffe
+transaction 1 of 1: 8d7841f77517dd178f1a0d9c715d03ecfea7888b98e1d0d1e41ab31bfa68d393
   net flow by owner:
     -46.000000 ADA  signer.payer [mine] [bundle signer 1]
       ADA: spends 50.000000, receives 4.000000
@@ -20,7 +20,7 @@ transaction 1 of 1: b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45b
   output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (signer.payer [mine]) [bundle signer 1] 2.000000 ADA, 0 assets
   output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application) 2.000000 ADA, 1 asset
     datum: Constr 1 [Constr 0 [Constr 0 [0x02020202020202020202020202020202020202020202020202020202, 0x0505050505050505050505050505050505050505050505050505050505050505], 0x2222222222222222222222222222222222222222222222222222222222222222, 0x44444444444444444444444444444444444444444444444444444444, Constr 0 [Constr 0 [0xce1453c4b0d9d85e3ecbb0d7d60c00efebbbad5e24262f4c4e75165e], Constr 1 []], Constr 0 [Constr 1 [0x55555555555555555555555555555555555555555555555555555555], Constr 1 []], Constr 0 [], 5000000, 0, 1000, 2000]]
-    reference script: ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad0 (ckeri.freshness-attestation-policy) Plutus V3, 13760 bytes
+    reference script: 5945a4d7ac2dc52e8bce131ca8d6531118fd9c77cb50ea0f01e4ba8d (ckeri.freshness-attestation-policy) Plutus V3, 13780 bytes
   output 2: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (signer.payer [mine]) [bundle signer 1] 2.000000 ADA, 0 assets
     reference script: 889950f21c68e7b7d6a364b2b83513fa7390d658e186e88e6a730da0 (ckeri.hash-proof-policy) Plutus V3, 15778 bytes
   metadata: none
@@ -34,15 +34,15 @@ transaction 1 of 1: b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45b
   certificates: none
   withdrawals: none
   witness scripts: 2
+    5945a4d7ac2dc52e8bce131ca8d6531118fd9c77cb50ea0f01e4ba8d (ckeri.freshness-attestation-policy) Plutus V3
     889950f21c68e7b7d6a364b2b83513fa7390d658e186e88e6a730da0 (ckeri.hash-proof-policy) Plutus V3
-    ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad0 (ckeri.freshness-attestation-policy) Plutus V3
   redeemers: none
-  fee	b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45bcffe	-	ada	-	200000	-	body
-  input	b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45bcffe	030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0	ada	-	50000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	resolved
-  output	b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45bcffe	0	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local])	body
-  output	b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45bcffe	1	ada	-	2000000	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application)	body
-  output	b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45bcffe	1	01010101010101010101010101010101010101010101010101010101.6767676767676767676767676767676767676767676767676767676767676767	-	1	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application)	body
-  output	b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45bcffe	2	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local])	body
+  fee	8d7841f77517dd178f1a0d9c715d03ecfea7888b98e1d0d1e41ab31bfa68d393	-	ada	-	200000	-	body
+  input	8d7841f77517dd178f1a0d9c715d03ecfea7888b98e1d0d1e41ab31bfa68d393	030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0	ada	-	50000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	resolved
+  output	8d7841f77517dd178f1a0d9c715d03ecfea7888b98e1d0d1e41ab31bfa68d393	0	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local])	body
+  output	8d7841f77517dd178f1a0d9c715d03ecfea7888b98e1d0d1e41ab31bfa68d393	1	ada	-	2000000	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application)	body
+  output	8d7841f77517dd178f1a0d9c715d03ecfea7888b98e1d0d1e41ab31bfa68d393	1	01010101010101010101010101010101010101010101010101010101.6767676767676767676767676767676767676767676767676767676767676767	-	1	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application)	body
+  output	8d7841f77517dd178f1a0d9c715d03ecfea7888b98e1d0d1e41ab31bfa68d393	2	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local])	body
 cwt: signing with key file signer.skey, bundle signer 1
-witnesses/b930fc1ead5369d2a5204f417a7ce6ffb15ebd85f26898515576a243e45bcffe.witness
+witnesses/8d7841f77517dd178f1a0d9c715d03ecfea7888b98e1d0d1e41ab31bfa68d393.witness
 exit status: 0

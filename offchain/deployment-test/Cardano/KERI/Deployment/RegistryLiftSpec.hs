@@ -9,7 +9,7 @@ The plan and the run of a lift over a deployed registry on a chain that keeps it
 read from the terms the registry was deployed with. The ledger's judgement of the move is in
 "Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec".
 -}
-module Cardano.KERI.Deployment.RegistryLiftSpec (spec, settled, lower, suspendedOn) where
+module Cardano.KERI.Deployment.RegistryLiftSpec (spec, settled, lower, suspendedOn, termsOf, funded, holding, plant) where
 
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyStateView (..), blake2b_256, checkpointDatumFromData, checkpointDatumToData, convictedOf)
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), SuspensionClaim (..), recordedDatumToData)

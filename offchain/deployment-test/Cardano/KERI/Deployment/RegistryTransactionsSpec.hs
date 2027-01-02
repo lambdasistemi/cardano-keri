@@ -79,7 +79,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest 
 import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests, returnRequestsBurning)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Budgets, BuiltTransaction, Payer (..), RegistryDeployment (..), RegistryReferences (..), RegistryTransactionError (..), ValidityPlan (..), activeTokenName, attestationName, configurationTokenName, locatorTokenName, registrationApprovalName, scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf, seedName)
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint)
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), Observers (..), ScriptArtifact (..), loadBlueprint, refutationRule)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime.Fixtures (testPParams)
 import Cardano.Ledger.Address (
@@ -198,7 +198,7 @@ deployment = do
     blueprint <- loadBlueprint path >>= either fail pure
     scripts <-
         either fail pure (registryScriptsOf terms seed blueprint)
-    pure (RegistryDeployment Mainnet terms scripts Nothing)
+    pure (RegistryDeployment Mainnet terms scripts Nothing (either error id (refutationRule blueprint)))
 
 {- | The registry of the attested generation over the same terms and seed, derived from the current source build: the
 scripts the reader sits inside, with the two attestation policies of its checkpoint.
@@ -208,7 +208,7 @@ attestedDeployment = do
     path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     blueprint <- loadBlueprint path >>= either fail pure
     attested <- either fail pure (deriveAttestedRegistryScripts terms seed blueprint)
-    pure (RegistryDeployment Mainnet terms (attestedScripts attested) (Just (attestedPolicies attested)))
+    pure (RegistryDeployment Mainnet terms (attestedScripts attested) (Just (attestedPolicies attested)) (either error id (refutationRule blueprint)))
 
 -- | The deposit the request commits: the registry's floor and a pool beyond it.
 deposit :: Integer

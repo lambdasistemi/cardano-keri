@@ -68,6 +68,7 @@ fn released(minted: Value, applied_policy: ByteArray) -> Bool {
     inputs: [Input { output_reference: spent_ref(), output: convicted }],
     mint: minted,
   }
+  expect action: checkpoint_register.SpendRedeemer = builtin.constr_data(5, [])
   checkpoint_register.checkpoint_register.spend(
     rows.lean_state_policy,
     rows.lean_registry_name,
@@ -84,7 +85,7 @@ fn released(minted: Value, applied_policy: ByteArray) -> Bool {
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    builtin.constr_data(5, []),
+    action,
     spent_ref(),
     tx,
   )

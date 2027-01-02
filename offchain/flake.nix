@@ -501,6 +501,10 @@
             '';
           keriBlueprintPath =
             if (e2eWiring ? blueprint) then "${e2eWiring.blueprint}" else "";
+          releasedBlueprintPath = if (e2eWiring ? releasedBlueprint) then
+            "${e2eWiring.releasedBlueprint}"
+          else
+            "";
 
           # One strict-PATH app that proves the focused cli-tests suite passes
           # AND the packaged `ckeri` binary's read surface holds (`status`,
@@ -1025,13 +1029,13 @@
             # `aikenPkgs.aiken` (the repo-pinned v1.1.23, matching
             # `check-onchain`/`aiken fmt`/every `gen-*-vectors` recipe), not
             # the flake's own `pkgs.aiken` (v1.1.21 via nixpkgs-unstable).
-            keriBlueprint = pkgs.stdenvNoCC.mkDerivation {
+            keriBlueprintOf = source: pkgs.stdenvNoCC.mkDerivation {
               name = "keri-plutus-blueprint-silent";
               dontUnpack = true;
               nativeBuildInputs = [ aikenPkgs.aiken ];
               buildPhase = ''
                 export HOME="$TMPDIR"
-                cp -rL ${onchainSrc}/. ./work
+                cp -rL ${source}/. ./work
                 chmod -R +w ./work
                 mkdir -p ./work/build/packages
                 cp ${aikenPackagesToml} ./work/build/packages/packages.toml
@@ -1057,9 +1061,9 @@
             # needs are copied verbatim from the release blueprint, as Singular's own reference application merges
             # its registry blueprint; a definition both documents carry must agree (a display title may differ), and a
             # validator title both carry is refused, so the merge can fail.
-            blueprint = pkgs.runCommand "keri-plutus-blueprint-silent-merged" {
+            mergedBlueprintOf = compiled: pkgs.runCommand "keri-plutus-blueprint-silent-merged" {
               nativeBuildInputs = [ pkgs.jq ];
-              keri = keriBlueprint;
+              keri = compiled;
               singular =
                 inputs.singularBlueprint.packages.${system}.open-datum-blueprint;
             } ''
@@ -1087,6 +1091,16 @@
                 | .definitions = ($s.definitions * $k.definitions)
               ' "$keri" "$singular" > "$out"
             '';
+            blueprint = mergedBlueprintOf (keriBlueprintOf onchainSrc);
+            # The blueprint of release 0.15.0, compiled from the sources of its tag by the same derivation: registries deployed by it keep its rules,
+            # and the deployment tests judge the programs of both. Its `aiken.toml`, `aiken.lock` and package revisions are the ones pinned above.
+            releasedSource = pkgs.fetchFromGitHub {
+              owner = "lambdasistemi";
+              repo = "cardano-keri";
+              rev = "17d68593214cd4328aa1380eb6357cf9ca61e7d4";
+              hash = "sha256-+Ea6/+bXpiWXKrrWhCRuqs0QiN2eRq3d4T1e29oLsXM=";
+            };
+            releasedBlueprint = mergedBlueprintOf (keriBlueprintOf "${releasedSource}/onchain");
             # #699: the blueprint of the registry-record lookup spike (`spikes/699-registry-record-lookup`), compiled by the repository's pinned
             # aiken from its tracked sources and the standard library vendored above. A measurement fixture: no shipped script depends on it.
             recordLookupBlueprint = pkgs.stdenvNoCC.mkDerivation {
@@ -1275,6 +1289,7 @@
                   ../rules-packages
                 }}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
+                export KERI_RELEASED_BLUEPRINT="${releasedBlueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${
                   inputs.singularDevnet.packages.${system}.devnet
@@ -1599,11 +1614,17 @@
                 protocol11 = externalWindowGenesis;
               };
               suspension = {
-                # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
+                # The suspension of a checkpoint on a bonded claim, on registries deployed with a claim window of forty seconds: refutation, settlement, top-up and lift,
+                # and on one deployed from release 0.15.0, which keeps the earlier rule of refutation.
+                # The rule files are what the rules package of the commands is written from.
                 matches =
                   [ "#734 the suspension of a checkpoint on a bonded claim" ];
                 genesis = "${checkpointGenesis}/genesis";
                 protocol11 = wideWindowGenesis;
+                environment = ''
+                  export KERI_SIGNER_RULES="${../rules}"
+                  export KERI_RELEASED_BLUEPRINT="${releasedBlueprint}"
+                '';
               };
               double-satisfaction-return = {
                 # #757: a conviction and an expired request return to one refund address, refused unless each is paid by an output that names it, accepted when each is.
@@ -1940,7 +1961,7 @@
               touch "$out"
             '';
           in {
-            inherit blueprint onchainSrc ckeriRunner deploymentTestsCheck
+            inherit blueprint releasedBlueprint onchainSrc ckeriRunner deploymentTestsCheck
               deploymentTestsRunner derivedControls runner check shardPrograms
               shardChecks shardCoverage sweepRunner sweepConsistency
               timingRunner deployRoutesRunner referenceInputMarginsRunner
@@ -2817,8 +2838,10 @@
             }
           else
             project.shell;
-          devShells.default = project.shell.overrideAttrs
-            (_previous: { KERI_ATTESTED_BLUEPRINT = keriBlueprintPath; });
+          devShells.default = project.shell.overrideAttrs (_previous: {
+            KERI_ATTESTED_BLUEPRINT = keriBlueprintPath;
+            KERI_RELEASED_BLUEPRINT = releasedBlueprintPath;
+          });
         };
     };
 }

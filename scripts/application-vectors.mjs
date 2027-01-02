@@ -794,6 +794,7 @@ fn released(k: Int) -> Bool {
       inputs: [Input { output_reference: spent_ref(), output: convicted }],
       mint: minted(lean.mint),
     }
+  expect action: checkpoint_register.SpendRedeemer = release_redeemer()
   checkpoint_register.checkpoint_register.spend(
     rows.lean_state_policy,
     rows.lean_registry_name,
@@ -810,7 +811,7 @@ fn released(k: Int) -> Bool {
     suspension_terms.treasury_amount,
     suspension_terms.claim_policy,
     None,
-    release_redeemer(),
+    action,
     spent_ref(),
     tx,
   ) == lean.released

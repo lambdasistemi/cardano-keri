@@ -22,6 +22,7 @@ module Cardano.KERI.Deployment.RegistryReadbackSpec (
     worldOf,
     movedWorld,
     attestedOf,
+    releasedOf,
     historical,
     movedTx,
     advanceTo,
@@ -78,7 +79,7 @@ import Cardano.KERI.Deployment.RegistryBookingShapeSpec (
  )
 import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (deposit, load, outputAt, outputsOf, producedBy)
-import Cardano.KERI.Deployment.Script (loadBlueprint)
+import Cardano.KERI.Deployment.Script (loadBlueprint, refutationRule)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), ExUnits (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data (Data (..))
@@ -122,7 +123,7 @@ import Singular.Registry.LedgerProvider (
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
 import System.Environment (getEnv)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldContain, shouldReturn, shouldSatisfy)
 
 -- | One booked and folded identifier, with the transactions the builders wrote for it.
 data World = World
@@ -331,6 +332,8 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
                 deployment <- pickDeployment w
                 readCheckpoint deployment (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w])) aid
             kinds moves = transitionsOf <$> readUnder attestedOf moves
+            -- the action of an earlier rotation and the claimed number as a bound are the rule of release 0.15.0
+            kindsReleased moves = transitionsOf <$> readUnder releasedOf moves
             unclassifiedAs reason = \case
                 Right [(UnclassifiedMove why, _)] -> reason `isInfixOf` why
                 _ -> False
@@ -378,11 +381,30 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
         it "reads a Suspend, the Settle of its claim and the advance that lifts the suspension, each against the record it leaves" $
             kinds [suspends, settles, resolvesBy 2]
                 `shouldReturn` Right [(SuspendMove, RedeemerAndDatums), (SettleMove, RedeemerAndDatums), (AdvanceMove, RedeemerAndDatums)]
-        it "reads the advance of a claimed checkpoint to the claimed sequence as an Advance, and an earlier one as a RefuteEarlier" $ do
-            kinds [suspends, resolvesBy 2] `shouldReturn` Right [(SuspendMove, RedeemerAndDatums), (AdvanceMove, RedeemerAndDatums)]
-            kinds [suspends, refutesEarlierBy 1]
+        it "by the rule of release 0.15.0, reads the advance of a claimed checkpoint to the claimed sequence as an Advance, and an earlier one as a RefuteEarlier" $ do
+            kindsReleased [suspends, resolvesBy 2] `shouldReturn` Right [(SuspendMove, RedeemerAndDatums), (AdvanceMove, RedeemerAndDatums)]
+            kindsReleased [suspends, refutesEarlierBy 1]
                 `shouldReturn` Right [(SuspendMove, RedeemerAndDatums), (RefuteEarlierMove, RedeemerAndDatums)]
-            kinds [suspends, refutesEarlierBy 2] >>= (`shouldSatisfy` lastUnclassifiedAs "earlier than the claimed one")
+            kindsReleased [suspends, refutesEarlierBy 2] >>= (`shouldSatisfy` lastUnclassifiedAs "earlier than the claimed one")
+            forM_ [1, 3] $ \delta ->
+                kindsReleased [suspends, resolvesBy delta] >>= (`shouldSatisfy` lastUnclassifiedAs "does not reach the claimed sequence")
+        it "by the rule of these sources, reads the advance of a claimed checkpoint below, at and above the claimed sequence as an Advance" $
+            forM_ [1, 2, 3] $ \delta ->
+                kinds [suspends, resolvesBy delta]
+                    `shouldReturn` Right [(SuspendMove, RedeemerAndDatums), (AdvanceMove, RedeemerAndDatums)]
+        it "by the rule of these sources, holds the action of an earlier rotation for evidence against itself: no transaction of the chain can carry it" $ do
+            found <- kinds [suspends, refutesEarlierBy 1] >>= either fail pure
+            case found of
+                [(SuspendMove, RedeemerAndDatums), (UnclassifiedMove why, InvalidEvidence)] -> do
+                    why `shouldContain` "no transaction of the chain can carry it"
+                    namesNothingOfTheProgram ["reason: " <> why]
+                other -> expectationFailure (show other)
+        it "by the rule of these sources, still leaves an advance below the claimed sequence unclassified when its successor changes the identifier or keeps a mark" $ do
+            let advances edit = Move (Just (advanceAction Attested 0)) (Rewrite (\r -> withFacts (rotatedBy 1 r) edit))
+                restores = Move (Just (topUpAction 5)) (Rewrite (\r -> withFacts r (\l -> l{lvAid = aid})))
+            kinds [suspends, advances (\l -> l{lvAid = "another identifier"}), restores]
+                >>= (`shouldSatisfy` secondUnclassifiedAs "changes the identifier, the birth time or the refund address")
+            kinds [suspends, advances (\l -> l{lvToppedUp = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
         it "leaves an earlier refutation or an advance of a claimed checkpoint unclassified when its successor changes the identifier, the birth time or the refund address"
             $ forM_
                 [ \l -> l{lvAid = "another identifier"}
@@ -392,16 +414,16 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             $ \change -> do
                 -- a last move puts the identifier back, so that the holder still shows the identifier the readback reads
                 let restores = Move (Just (topUpAction 5)) (Rewrite (\r -> withFacts r (\l -> l{lvAid = aid})))
-                kinds [suspends, Move (Just (refuteEarlierSpendRedeemerData 1 0)) (Rewrite (\r -> withFacts (rotatedBy 1 r) change)), restores]
+                kindsReleased [suspends, Move (Just (refuteEarlierSpendRedeemerData 1 0)) (Rewrite (\r -> withFacts (rotatedBy 1 r) change)), restores]
                     >>= (`shouldSatisfy` secondUnclassifiedAs "changes the identifier, the birth time or the refund address")
-                kinds [suspends, Move (Just (advanceAction Attested 0)) (Rewrite (\r -> withFacts (rotatedBy 2 r) change)), restores]
+                kindsReleased [suspends, Move (Just (advanceAction Attested 0)) (Rewrite (\r -> withFacts (rotatedBy 2 r) change)), restores]
                     >>= (`shouldSatisfy` secondUnclassifiedAs "changes the identifier, the birth time or the refund address")
         it "leaves an earlier refutation unclassified when its successor flips the frozen flag or keeps the top-up mark or the poison" $ do
             let refutes edit = Move (Just (refuteEarlierSpendRedeemerData 1 0)) (Rewrite (\r -> withFacts (rotatedBy 1 r) edit))
-            kinds [suspends, refutes (\l -> l{lvFrozen = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "changes the frozen flag")
-            kinds [suspends, refutes (\l -> l{lvToppedUp = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
-            kinds [suspends, refutes (\l -> l{lvPoisoned = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
-            kinds [suspends, Move (Just (advanceAction Attested 0)) (Rewrite (\r -> withFacts (rotatedBy 2 r) (\l -> l{lvToppedUp = True})))]
+            kindsReleased [suspends, refutes (\l -> l{lvFrozen = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "changes the frozen flag")
+            kindsReleased [suspends, refutes (\l -> l{lvToppedUp = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
+            kindsReleased [suspends, refutes (\l -> l{lvPoisoned = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
+            kindsReleased [suspends, Move (Just (advanceAction Attested 0)) (Rewrite (\r -> withFacts (rotatedBy 2 r) (\l -> l{lvToppedUp = True})))]
                 >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
         it "leaves a Suspend or a Settle unclassified when it changes the facts or records another rotation" $ do
             kinds [Move (Just (suspendSpendRedeemerData 0)) (Rewrite (\r -> CheckpointClaimedDatum (recordedLive r){lvEpoch = lvEpoch (recordedLive r) + 1} (SuspensionClaim "x" 5 "y" 1 1)))]
@@ -442,7 +464,7 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
                     , [suspends, refutes (\l -> l{lvBornAt = lvBornAt l + 1})]
                     ]
                     $ \moves -> do
-                        found <- kinds moves >>= either (fail . show) pure
+                        found <- kindsReleased moves >>= either (fail . show) pure
                         pure [why | (UnclassifiedMove why, _) <- found]
             reasons `shouldSatisfy` (not . any null)
             namesNothingOfTheProgram (map ("reason: " <>) (concat reasons))
@@ -784,8 +806,17 @@ transitionsOf = \case
 spend actions of its checkpoints are the attested forms.
 -}
 attestedOf :: World -> IO RegistryDeployment
-attestedOf w = do
-    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+attestedOf = attestedFrom "KERI_ATTESTED_BLUEPRINT"
+
+-- | The same as the blueprint of release 0.15.0 has it: with its policies and its rule of refutation.
+releasedOf :: World -> IO RegistryDeployment
+releasedOf = attestedFrom "KERI_RELEASED_BLUEPRINT"
+
+-- | The attested deployment of the world's registry by the blueprint the environment variable names.
+attestedFrom :: String -> World -> IO RegistryDeployment
+attestedFrom variable w = do
+    blueprint <- getEnv variable >>= loadBlueprint >>= either fail pure
     let registry = scRegistry (wScenario w)
     attested <- either fail pure (deriveAttestedRegistryScripts (deploymentTerms registry) (OutputReference (BS.replicate 32 0x77) 3) blueprint)
-    pure registry{deploymentPolicies = Just (attestedPolicies attested)}
+    rule <- either fail pure (refutationRule blueprint)
+    pure registry{deploymentPolicies = Just (attestedPolicies attested), deploymentRefutation = rule}

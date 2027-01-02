@@ -92,7 +92,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable, isPlain
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (premiumOutputMinimum)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishReferenceScriptAndSeed, publishSeed)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationPolicyId, configurationTokenName, outputReferenceOf, scriptOfProgram)
-import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), extractCompiledCodeExact)
+import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), extractCompiledCodeExact, refutationRule)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
     transactionId,
@@ -614,6 +614,8 @@ deployRegistryTelling onPlan onSeed runtime onLanded request = do
         let discriminator = termsNetwork (registryCheckpointTerms terms)
         when (discriminator /= networkDiscriminator network) $
             stop Nothing (NetworkDisagrees discriminator)
+        -- which rotation refutes a claim is the blueprint's to say: one that does not say is refused before anything is read or sent
+        rule <- either (stop Nothing . ScriptsRefused) pure (refutationRule (requestBlueprint request))
         -- what the ledger asks of the output that pays the premium is the protocol parameters' to say
         premiumParameters <- onNode Nothing (trQueryProtocolParams transactions)
         let underParameters = refuseTermsUnder premiumParameters terms
@@ -725,7 +727,7 @@ deployRegistryTelling onPlan onSeed runtime onLanded request = do
             unchanged step = lookup step (publicationsOf scripts policies) == lookup step publications0
         unless (seedFreeHashes scripts == seedFreeHashes scripts0 && seedIndependentPolicies policies == seedIndependentPolicies policies0 && all (unchanged . fst) already) $
             stop (Just (maybe PublishAttestation fst (listToMaybe made))) (ScriptsRefused "the scripts the first publications carry depend on the seed")
-        let deployment = RegistryDeployment network terms scripts policies
+        let deployment = RegistryDeployment network terms scripts policies rule
             observers = scriptsObservers scripts
             publishedScript step script =
                 maybe (publishScript notes [seedIn] lovelace step script) pure (lookup step already)

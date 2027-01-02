@@ -19,9 +19,9 @@ module Cardano.KERI.Deployment.Registry.ProviderRuntime (
     latestSessionOf,
 ) where
 
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (BodyWindow, RegistryRuntime (..), TimeReached, ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.SessionReads (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerOutage, sessionReads)
-import Cardano.KERI.Deployment.Registry.Window (bodyLifeIn, validityEndIn)
+import Cardano.KERI.Deployment.Registry.Window (bodyLifeIn, reachedIn, validityEndIn, windowWithinIn)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
@@ -51,6 +51,10 @@ data ProviderParts = ProviderParts
     -- ^ the validity end of a transaction built now, read once for each build
     , partBodyLife :: IO (Maybe Integer)
     -- ^ how long, in milliseconds, a body built now can still be put on the chain
+    , partWindowWithin :: Integer -> IO (Maybe BodyWindow)
+    -- ^ the window of a transaction built now, at most this many milliseconds wide
+    , partReached :: Integer -> IO TimeReached
+    -- ^ whether the tip has reached a POSIX time, and the first slot at or after it
     }
 
 -- | The runtime over parts.
@@ -76,6 +80,8 @@ providerRegistryRuntime parts = do
             , rtNowMs = partClock parts
             , rtValidityEnd = partWindow parts
             , rtBodyLife = partBodyLife parts
+            , rtWindowWithin = partWindowWithin parts
+            , rtReached = partReached parts
             , rtFunding = singularFundingRules
             , rtProviderOutage = providerOutage
             , rtStaged = False
@@ -101,6 +107,8 @@ providerRuntimeOf magic signer staged provider = do
                 , partClock = clock
                 , partWindow = latest validityEndIn
                 , partBodyLife = latest bodyLifeIn
+                , partWindowWithin = latest . windowWithinIn
+                , partReached = latest . reachedIn
                 }
     pure runtime{rtStaged = isJust staged}
   where

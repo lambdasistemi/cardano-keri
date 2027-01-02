@@ -89,6 +89,8 @@ settle-from: TIME
 
 The `current-key` lines that follow are what the checkpoint stores, not keys to rely on. What you do next depends on who you are.
 
+To open a claim yourself, because your witnesses are gone, read [Suspend a checkpoint whose witnesses are gone](suspend.md). *(from the next release)*
+
 #### You rely on the identifier
 
 | status line | what you do | how it ends |
@@ -102,18 +104,20 @@ While a claim is open, content the checkpoint anchors is judged as for the ordin
 
 *(from the next release)*
 
-Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) say how a claim ends and what each ending pays; a registry sets its own window and amounts, and [these are the release's](../design/checkpoint-freshness.md#the-suspension-claim-at-release-values). A claim can also be opened on a rotation that has all its receipts, because the contract does not check that they are missing; it still has to be answered.
+When somebody else opened the claim, waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it) say how a claim ends and what each ending pays; a registry sets its own window and amounts, and [these are the release's](../design/checkpoint-freshness.md#the-suspension-claim-at-release-values). A claim can also be opened on a rotation that has all its receipts, because the contract does not check that they are missing; it still has to be answered.
 
 !!! warning "Use a `ckeri` that has `registry lift`"
     The steps below are for a `ckeri` later than release 0.15.0. Release 0.15.0 has no `registry lift`. Its `ckeri registry advance` takes the first rotation after the checkpoint in your export. With the required receipts, it refutes a claim only if that rotation is the claimed one, and lifts a suspension only if it is the settled one. It reports either as an ordinary advance, and a lift puts the freeze bond back from your wallet. A claim can settle between your read and your advance. So before you send anything run `"$ckeri" registry lift --help`, with the same `$ckeri` as in the commands below, and go on only when it prints the help of `registry lift` itself. Read the status with that program too, and keep the same provider, blueprint and registry. The variables in the commands are the ones [the journey page](registry-journey.md#prepare-a-test-chain-and-identity) sets.
 
-**While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on anyone can send a settlement, which suspends the checkpoint. Until one is on the chain you may still be in time.
+**While the status is `checkpoint-claimed`, answer before the time on the `settle-from:` line.** From then on anyone can send a settlement (`ckeri registry settle`), which suspends the checkpoint. Until one is on the chain you may still be in time.
 
-**First look at whose rotation is claimed.** The status shows its sequence number only. If your own log has no rotation at that number, it is not yours. If it has one, the claim can still be on another event with the same number. `ckeri registry advance` compares the two only when that rotation is the first one after the checkpoint in your export: it then refutes if they are the same event, and refuses with `rotation-is-another` if not. When an earlier rotation refutes the claim, nothing is compared, and a success says nothing of whose the claimed rotation was. If you cannot tell, act as if it is not yours.
+**First look at whose rotation is claimed.** The status shows its sequence number only. If your own log has no rotation at that number, it is not yours. If it has one, the claim can still be on another event with the same number. A success of `ckeri registry advance` does not say whose the claimed rotation was. The one exception is a registry of the earlier rule (below) when the rotation you send has the claimed number: there it refutes if the two are the same event, and refuses with `rotation-is-another` if not. If you cannot tell, act as if it is not yours.
 
-**The claimed rotation is yours,** or you only relay the controller's export: one advance answers the claim, when the first rotation after the checkpoint is confirmed and is one the table below accepts. Send it now.
+**You opened the claim yourself,** and now have the receipts: do not advance before you have read [what it costs you](suspend.md#3-while-the-claim-is-open). The advance refutes your own claim, and the treasury's part of your stake is gone. You can also settle when the time has come, and then lift. The `claimant:` line does not tell who opened a claim, because anyone can name another's address there; go by the receipt of your own `ckeri registry claim`.
 
-**You control the identifier and the claimed rotation is not yours:** somebody signed it with the keys your checkpoint commits as next. Treat those keys as compromised. With one signing key, the advance that refutes the claim makes that key your current one, so you need a second rotation and a second advance. The first advance must be one the table below accepts: if it is refused, the second cannot be sent either. Each rotation must commit a new key that was never used or committed before. Collect the confirmations of the first rotation before anything else; the time left decides only whether you wait for those of the second:
+**Somebody else opened it and the claimed rotation is yours,** or you only relay the controller's export: one advance answers the claim, when the first rotation after the checkpoint is confirmed and is one the registry accepts (the table below). Send it now.
+
+**You control the identifier and the claimed rotation is not yours:** somebody signed it with the keys your checkpoint commits as next. Treat those keys as compromised. With one signing key, the advance that refutes the claim makes that key your current one, so you need a second rotation and a second advance. The first advance must be one the registry accepts (the table below): if it is refused, the second cannot be sent either. Each rotation must commit a new key that was never used or committed before. Collect the confirmations of the first rotation before anything else; the time left decides only whether you wait for those of the second:
 
 - **There is time before `settle-from:`.** Have both rotations confirmed, then send the first advance and after it the second.
 - **A settlement is close, or already possible.** Send the first advance at once, and the second as soon as it is confirmed.
@@ -127,18 +131,18 @@ Waiting loses. The [claim rules](../design/checkpoint-freshness.md#the-claim-as-
   --aid "$AID" --rotation-export rotation.cesr 3<"$ALICE_PASSPHRASE_FILE"
 ```
 
-It takes the first rotation after the checkpoint in the export. Before it signs, it says that it refutes the claim, how much of the stake is paid to the wallet that sends it and how much goes to the treasury.
+It takes the first rotation after the checkpoint in the export. Before it signs, it says that it refutes the claim, how much of the stake is paid to the wallet that sends it and how much goes to the treasury. Which rotations refute depends on the contracts the registry was deployed from, which the command reads in the blueprint you give it.
 
-| the first rotation after the checkpoint | what `ckeri registry advance` does in the registries that exist today |
-|---|---|
-| is the claimed one | refutes the claim |
-| has a lower sequence number | refutes the claim |
-| has the claimed sequence number and is another event | refuses, `rotation-is-another` |
-| has a higher sequence number | refuses, `rotation-past-the-claim` |
+| the first rotation after the checkpoint | registry of contracts that carry [#997](https://github.com/lambdasistemi/cardano-keri/issues/997) | registry of the contracts of releases 0.10.0 to 0.15.0 (the earlier rule) |
+|---|---|---|
+| is the claimed one | refutes the claim | refutes the claim |
+| has a lower sequence number | refutes the claim | refutes the claim |
+| has the claimed sequence number and is another event | refutes the claim | refuses, `rotation-is-another` |
+| has a higher sequence number | refutes the claim | refuses, `rotation-past-the-claim` |
 
-With a rotation of the last two rows you cannot end that claim. It stays open until somebody settles it, refutes it with a rotation of the first two rows, or convicts the checkpoint. Once it is settled, only the rotation it names could lift the suspension. [Issue 997](https://github.com/lambdasistemi/cardano-keri/issues/997) is about changing this in new registries.
+In a registry of the earlier rule, with a rotation of the last two rows you cannot end that claim. It stays open until somebody settles it, refutes it with a rotation of the first two rows, or convicts the checkpoint. Under either rule, once a claim is settled only the rotation it names can lift the suspension.
 
-**What this does not protect.** If enough of your former witnesses never saw your rotation, for example because you replaced them, somebody who holds enough of the keys your checkpoint commits as next can have them confirm another one. That ends an honest claim and moves the checkpoint to their rotation, as it can without a claim. Advance soon after every rotation.
+**What this does not protect.** If enough of your former witnesses never saw your rotation, for example because you replaced them, somebody who holds enough of the keys your checkpoint commits as next can have them confirm another one. That moves the checkpoint to their rotation, as it can without a claim, and ends an honest claim when the registry accepts that rotation by the table above. Advance soon after every rotation.
 
 **When the status is `checkpoint-suspended`,** `ckeri registry advance` refuses and names the other command. Only the settled rotation lifts the suspension, once it has its receipts; no other one can. There is no time limit, and anyone can do it. The wallet that sends it puts the freeze bond back into the checkpoint, and is paid the premium when the checkpoint's pool covers it.
 

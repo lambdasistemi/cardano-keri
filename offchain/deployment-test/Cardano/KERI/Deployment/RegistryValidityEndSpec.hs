@@ -11,13 +11,13 @@ tip over its usual span, over a network time the test chooses, read through the 
 thing the test moves is the tip: from one hand-over to the next. What is checked is what the command hands
 over (the bodies of the signed transactions), how far it gets, and what it says where it stops.
 -}
-module Cardano.KERI.Deployment.RegistryValidityEndSpec (spec, devnet500) where
+module Cardano.KERI.Deployment.RegistryValidityEndSpec (spec, readsSpec, devnet500, longNetwork, atTip, timeOf) where
 
-import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Chain (BodyWindow (..), TimeReached (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Deploy (deployNeedMs)
 import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
-import Cardano.KERI.Deployment.Registry.Window (bodyLifeIn, resolveTimeSource, validityEndIn)
+import Cardano.KERI.Deployment.Registry.Window (bodyLifeIn, reachedIn, resolveTimeSource, validityEndIn, windowWithinIn)
 import Cardano.KERI.Deployment.RegistryLedgerCommandSpec (
     Case (..),
     Hooks (..),
@@ -46,7 +46,7 @@ import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Registry.Evidence (NoWitness)
-import Singular.Registry.LedgerProvider (ReadFailure (..), Session)
+import Singular.Registry.LedgerProvider (ReadFailure (..), Session (..))
 import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure (..), NetworkTimeManifest (..), slotStartMs)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.TimeSource (TimeSource (..))
@@ -541,3 +541,67 @@ measuredTips =
     , (445, 0, 10, True)
     , (476, 0, 10, True)
     ]
+
+-- ---------------------------------------------------------------------
+-- The two reads of time a claim and a settlement make
+-- ---------------------------------------------------------------------
+
+-- | A read of a session of the latest chain state of a network whose tip is at this slot.
+atTip :: TestNetwork -> Integer -> (Session NoWitness IO -> IO a) -> IO a
+atTip network slot reading = do
+    time <- testNetworkTime network
+    tip <- newIORef slot
+    let env = Env{envTime = time, envTip = tip, envTipShape = setTipShape standard, envTipStep = 0}
+    withSystemTempDirectory "network-time" $ \timeDirectory -> do
+        writeTimeSource timeDirectory network
+        withFakeService (service env) $ \base _ -> over (T.unpack base) timeDirectory reading
+
+-- | The time of a slot of the network, in POSIX milliseconds.
+timeOf :: TestNetwork -> Integer -> IO Integer
+timeOf network slot = do
+    time <- testNetworkTime network
+    either (fail . show) pure (slotStartMs time (SlotNo (fromInteger slot)))
+
+readsSpec :: Spec
+readsSpec = describe "#734 the two reads of time of a claim and of a settlement" $
+    forM_ [("slots of a second", longNetwork, 1_000), ("slots of a tenth of a second", devnet500, 100)] $ \(name, network, slot) ->
+        describe name $ do
+            let tip = 100_000
+                slots ms = ms `div` slot
+                window width = atTip network tip (windowWithinIn width)
+                reached time = atTip network tip (reachedIn time)
+                built width = do
+                    endMs <- timeOf network (tip + slots width)
+                    pure (Just (BodyWindow (SlotNo (fromInteger tip)) (SlotNo (fromInteger (tip + slots width))) endMs))
+            it "gives a window of the width asked, from the tip, with the time of its exclusive end" $ do
+                expected <- built 40_000
+                window 40_000 >>= (`shouldBe` expected)
+                first <- timeOf network tip
+                fmap (subtract first . windowEndMs) expected `shouldBe` Just 40_000
+            it "gives no window wider than the width asked, one that is not a whole number of slots included" $ do
+                expected <- built (slots 40_050 * slot)
+                window 40_050 >>= (`shouldBe` expected)
+            it "gives no window when the width asked leaves no usable slot" $
+                window slot >>= (`shouldBe` Nothing)
+            it "has reached the tip's own time, from the tip's slot" $ do
+                now <- timeOf network tip
+                reached now >>= (`shouldBe` ReachedFrom (SlotNo (fromInteger tip)))
+            it "has not reached a millisecond past the tip's time, and says the tip's time" $ do
+                now <- timeOf network tip
+                reached (now + 1) >>= (`shouldBe` NotReached now)
+            it "answers a time already passed with the first slot at or after it" $ do
+                now <- timeOf network tip
+                reached (now - 1) >>= (`shouldBe` ReachedFrom (SlotNo (fromInteger tip)))
+                reached (now - slot - 1) >>= (`shouldBe` ReachedFrom (SlotNo (fromInteger (tip - 1))))
+            it "answers a time seven days ahead, past the ledger's horizon, as not reached" $ do
+                now <- timeOf network tip
+                reached (now + 7 * 24 * 3_600_000) >>= (`shouldBe` NotReached now)
+            -- the pinned history's last era is open, so no conversion of a later time fails: only the reads show the order
+            it "asks for no slot of a time not reached: the network's time is read once, for the tip, and twice for a time reached" $ do
+                now <- timeOf network tip
+                let withReads time = atTip network tip $ \session -> do
+                        asked <- newIORef (0 :: Int)
+                        answer <- reachedIn time session{networkTime = modifyIORef' asked (+ 1) >> networkTime session}
+                        (,) answer <$> readIORef asked
+                withReads (now + 7 * 24 * 3_600_000) >>= (`shouldBe` (NotReached now, 1))
+                withReads now >>= (`shouldBe` (ReachedFrom (SlotNo (fromInteger tip)), 2))

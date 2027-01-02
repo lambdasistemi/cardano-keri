@@ -1,0 +1,8 @@
+{
+    "exit": 10,
+    "receipt": {
+        "command": "registry settle",
+        "outcome": "client-refusal",
+        "reason": "ckeri: registry settle refused by the command, before any transaction: window-open: the claim cannot be settled before 2023-11-22T00:45:00Z, in 1 min 30 s; until a settlement is on the chain it can be refuted; run this again then\nnothing was submitted; nothing was spent\nthe checkpoint output is where it was\n"
+    }
+}

@@ -64,6 +64,8 @@ gate() {
             register) printf '%s\0' registry register "${common[@]}" --kli-export "$work/export.cesr" ;;
             advance) printf '%s\0' registry advance "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
             lift) printf '%s\0' registry lift "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
+            claim) printf '%s\0' registry claim "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
+            settle) printf '%s\0' registry settle "${common[@]}" --aid Dexample ;;
             fold) printf '%s\0' registry fold "${common[@]}" --pending "$ref" ;;
             return) printf '%s\0' registry return "${common[@]}" --request "$ref" ;;
             publish) printf '%s\0' attestation publish "${common[@]}" --attestation-reference-out "$work/reference.json" ;;
@@ -175,7 +177,7 @@ gate() {
         return 0
     }
     local verb spelling option
-    for verb in deploy register advance lift fold return publish mint burn; do
+    for verb in deploy register advance lift claim settle fold return publish mint burn; do
         control "$verb" || continue
         [[ $verb == fold ]] && fold_ok=1
         refused "$verb" "a key file and a vault" "Unrecognised args: --signing-key-vault w.vault" \
@@ -203,7 +205,7 @@ gate() {
     done
 
     # --confirm-timeout is refused by name until the submit core carries it; the refusal is the reader class, standard output empty
-    for verb in deploy register advance lift fold return publish mint burn; do
+    for verb in deploy register advance lift claim settle fold return publish mint burn; do
         refused "$verb" "--confirm-timeout is refused by name" "--confirm-timeout is not accepted by $(group_of "$verb") $verb" \
             --signing-key payment.skey "${provider[@]}" --confirm-timeout 5
     done
@@ -322,7 +324,7 @@ self_test() {
     local dir bad=0 mode
     dir=$(mktemp -d)
     mkdir "$dir/golden"
-    for mode in deploy register advance lift fold return publish mint burn; do
+    for mode in deploy register advance lift claim settle fold return publish mint burn; do
         printf "Usage: ckeri %s %s [OPTIONS]\nTry 'ckeri %s %s --help'.\n" "$(group_of "$mode")" "$mode" "$(group_of "$mode")" "$mode" >"$dir/golden/refusal-tail-$mode.txt"
     done
     export CKERI_GATE_GOLDEN=$dir/golden

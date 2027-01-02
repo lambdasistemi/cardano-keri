@@ -263,8 +263,9 @@ test network, made with earlier builds: the registration of events over 1,024
 bytes, including the GLEIF Root inception, and a registration, an advance and a
 freshness attestation. It does **not** show the model's whole machine on a
 public network (there is no poison spend, and no command builds the freeze, the
-top-up, the claim, its settlement, its refutation by an earlier rotation, the
-conviction or the termination), a production
+top-up, the conviction or the termination; the claim, its settlement and its
+refutation by an earlier rotation have commands only [in a later
+release](../user/suspend.md) *(from the next release)*), a production
 deployment or mainnet service, a vLEI credential-chain verifier, a credential
 revocation mirror, or a wallet-to-Cardano authorization product.
 

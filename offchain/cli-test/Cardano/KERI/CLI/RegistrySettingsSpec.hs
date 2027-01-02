@@ -13,11 +13,13 @@ module Cardano.KERI.CLI.RegistrySettingsSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusalLines)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Claim (RegistryClaimSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Line (RegistryRequest (..), RegistrySettings (..), readRegistryLineIn, readRegistryRequestIn, registrySettingsOf)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Settle (RegistrySettleSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..))
 import Control.Monad (forM_)
 import Data.Either (fromLeft)
@@ -150,6 +152,53 @@ spec = describe "#621 the settings of each registry command, from the line the s
                 , "the identifier whose checkpoint is suspended"
                 , "a KERI export that holds the rotation and its witnesses' receipts"
                 , "ckeri registry lift --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault"
+                ]
+    describe "registry claim" $ do
+        let line verb extra = ["registry", verb] <> signedBy <> files <> ["--aid", "Dexample", "--rotation-export", "rotation.cesr"] <> extra
+        it "takes the identifier and the rotation export, and refuses either missing" $ do
+            refused (line "claim" []) `shouldReturn` Nothing
+            refused (["registry", "claim"] <> signedBy <> files <> ["--rotation-export", "rotation.cesr"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
+            refused (["registry", "claim"] <> signedBy <> files <> ["--aid", "Dexample"]) >>= (`shouldSatisfy` startingWith "ckeri: missing --rotation-export")
+        it "gives the settings of the command, and --yes among them" $ do
+            forM_ [([], False), (["--yes"], True)] $ \(extra, confirmed) ->
+                parsed (line "claim" extra) >>= \case
+                    Right (RegistryClaim s) -> (rcYes s, raAid (rcRotation s), raRotationExport (rcRotation s)) `shouldBe` (confirmed, "Dexample", "rotation.cesr")
+                    other -> expectationFailure ("not a claim: " <> fromLeft "another command" other)
+        it "takes --yes, which no command that has no question takes" $ do
+            refused (line "claim" ["--yes"]) `shouldReturn` Nothing
+            forM_ ["advance", "lift"] $ \verb ->
+                refused (line verb ["--yes"]) >>= (`shouldSatisfy` any (isInfixOf "--yes"))
+        it "has a help page that says what it locks, who is paid, what refutes it, and an example" $
+            helpSays
+                "claim"
+                [ "Open a claim on a checkpoint: a later rotation exists that the registry cannot follow."
+                , "It locks the registry's stake (22 ADA on a release registry). If nobody refutes the claim in the registry's window (7 days), anyone can settle it: the checkpoint is suspended, and you are paid the stake and the checkpoint's freeze bond (5 ADA)."
+                , "If somebody refutes it you lose the stake. From this moment nobody should rely on the checkpoint's keys. While your claim is open, ckeri registry advance can refute it."
+                , "the identifier whose checkpoint is claimed"
+                , "your KERI export, with the rotation; its receipts are not needed"
+                , "open the claim without the question"
+                , "ckeri registry claim --aid \"$AID\" --rotation-export rotation.cesr --signing-key-vault alice.vault"
+                ]
+        it "leaves the help of --yes of register as it is" $
+            helpSays "register" ["Book although a booking is already pending for the identifier, without being asked"]
+    describe "registry settle" $ do
+        let line extra = ["registry", "settle"] <> signedBy <> files <> ["--aid", "Dexample"] <> extra
+        it "takes the identifier, and refuses it missing" $ do
+            refused (line []) `shouldReturn` Nothing
+            refused (["registry", "settle"] <> signedBy <> files) >>= (`shouldSatisfy` startingWith "ckeri: missing --aid")
+        it "gives the settings of the command" $
+            parsed (line []) >>= \case
+                Right (RegistrySettle s) -> rsAid s `shouldBe` "Dexample"
+                other -> expectationFailure ("not a settlement: " <> fromLeft "another command" other)
+        it "takes neither --yes nor an export: it asks no question and reads none" $
+            forM_ [("--yes", []), ("--rotation-export", ["rotation.cesr"])] $ \(flag, value) ->
+                refused (line (flag : value)) >>= (`shouldSatisfy` any (isInfixOf flag))
+        it "has a help page that says who is paid, what it costs, what it does too early, and an example" $
+            helpSays
+                "settle"
+                [ "Settle a claim that nobody refuted in time. The checkpoint is suspended. Anyone can send it and pays only the fee; the stake and the freeze bond go to the claimant, not to you. Before the time has come it says how long is left and sends nothing. Under the rules package of ckeri registry rules-package it passes only when the claimant signs it."
+                , "the identifier whose claim is settled"
+                , "ckeri registry settle --aid \"$AID\" --signing-key-vault alice.vault"
                 ]
     describe "what the help of registry advance says of a claim" $
         it "says that an open claim is refuted, who is paid, and what to use on a suspended checkpoint" $

@@ -87,7 +87,7 @@
 #     so one fold that the overlay's record does not price leaves no amount owed for the transaction. A transaction that spends with an action an output the graph does not give cannot be read either,
 #     whatever it folds. A transaction that donates nothing is not reported for what cannot be read: a fold without its dues takes nothing from the signer beyond what the step shows, and the chain
 #     refuses it.
-#   - Not judged: a suspension's refutation, which spends a claimed checkpoint with `Advance` (constructor 0: the payee index, the bond option, the successor index) or with `RefuteEarlier`
+#   - Not judged: a suspension's refutation, which spends a claimed checkpoint with `Advance` (constructor 0: the payee index, the bond option, the successor index) or, on a registry deployed from the contracts of releases 0.10.0 to 0.15.0, with `RefuteEarlier`
 #     (constructor 8: the payee index, the successor index). What it donates is a parameter compiled into the validator and is in no datum, and `validate_advance` asks that amount exactly
 #     (onchain/validators/checkpoint_register.ak, onchain/lib/cardano_keri/checkpoint/datum.ak). The rule reads the action's constructor and fields, and the claimed record's: its live record and its
 #     claim, field by field. It does not read the elements of the lists (the signatures of a deposit, the keys, the witnesses) or inside the two thresholds. A spend malformed only there is not reported

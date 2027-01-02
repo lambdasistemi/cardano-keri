@@ -19,6 +19,23 @@ module E2E.Registry.SuspensionCommands (
     advanceFromAKeyJourney,
     advanceFromAVaultJourney,
     liftSignedOutsideJourney,
+
+    -- * What the journeys of the other commands share
+    Command,
+    commandsOf,
+    Errors (..),
+    runCommand,
+    withState,
+    field,
+    fieldsAre,
+    shown,
+    terms,
+    checkpointNow,
+    passphrase,
+    passphraseDescriptor,
+    signedAndSent,
+    walletRun,
+    walletSucceeds,
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
@@ -42,6 +59,7 @@ import Cardano.Ledger.Api.Tx.Wits (addrTxWitsL)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (Provider (..))
 import Cardano.Wallet.Tools.Ledger.Bundle (Bundle (..), BundleTransaction (..), decodeBundle)
 import Cardano.Wallet.Tools.Ledger.Envelope (decodeTransactionEnvelope)
@@ -363,6 +381,36 @@ passphraseDescriptor = do
     hClose handle
     pure (fromIntegral readEnd)
 
+{- | The one transaction of a staged bundle, which carries no signature yet: signed by @ckeri wallet sign@ from the
+vault, with the rule flags given, and sent by @ckeri wallet submit@.
+-}
+signedAndSent :: Commands -> String -> FilePath -> FilePath -> [String] -> FilePath -> IO ConwayTx
+signedAndSent commands label vault bundlePath rules witnessDir = do
+    bundle <- BS.readFile bundlePath >>= either (fail . ((label <> ": the bundle is refused: ") <>) . show) pure . decodeBundle
+    tx <- case toList (bundleTransactions bundle) of
+        [one] -> either (fail . ((label <> ": the body does not decode: ") <>)) pure (decodeTransactionEnvelope (bundleTxEnvelope one))
+        other -> fail (label <> ": the bundle holds " <> show (length other) <> " transactions")
+    expect (null (tx ^. witsTxL . addrTxWitsL)) (label <> ": the staged body carries a signature")
+    let sign = ["sign", bundlePath, "--signing-key-vault", vault, "--passphrase-fd", "0", "--out", witnessDir]
+    _ <- walletSucceeds commands label (sign <> rules) (passphrase <> "\n")
+    _ <- walletSucceeds commands label (["submit", bundlePath, "--witnesses", witnessDir] <> commandsProviderFlags commands) ""
+    pure tx
+
+-- | A @ckeri wallet@ command of the installed program: how it ended and what it wrote on either output.
+walletRun :: Commands -> String -> [String] -> String -> IO (ExitCode, String, String)
+walletRun commands label arguments input = do
+    (ended, out, err) <- withState commands (withinSecs 300 label (readProcessWithExitCode "ckeri" ("wallet" : arguments) input))
+    dbg (label <> ": ckeri wallet " <> unwords (take 2 arguments) <> " exit " <> show ended <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+    expect (not (passphrase `isInfixOf` (out <> err))) (label <> ": the output holds the passphrase")
+    pure (ended, out, err)
+
+-- | 'walletRun' of a command that has to succeed: what it wrote on its output.
+walletSucceeds :: Commands -> String -> [String] -> String -> IO String
+walletSucceeds commands label arguments input = do
+    (ended, out, err) <- walletRun commands label arguments input
+    expect (ended == ExitSuccess) (label <> ": ckeri wallet " <> unwords (take 2 arguments) <> " ended " <> show ended <> ": " <> err <> out)
+    pure out
+
 {- | A suspension lifted by @ckeri registry lift@ for a wallet whose key the command never sees: it writes a bundle,
 @ckeri wallet sign@ signs it from a vault and @ckeri wallet submit@ sends it.
 -}
@@ -389,17 +437,7 @@ liftSignedOutsideJourney sc = do
     expect (fst staged == fst suspended) (label <> ": the checkpoint moved before anything was signed")
     kept <- walletLovelace (sceneProvider sc) folderAddress
     expect (kept == held) (label <> ": the wallet paid before anything was signed")
-    bundle <- BS.readFile bundlePath >>= either (fail . ((label <> ": the bundle is refused: ") <>) . show) pure . decodeBundle
-    tx <- case toList (bundleTransactions bundle) of
-        [one] -> either (fail . ((label <> ": the body does not decode: ") <>)) pure (decodeTransactionEnvelope (bundleTxEnvelope one))
-        other -> fail (label <> ": the bundle holds " <> show (length other) <> " transactions")
-    expect (null (tx ^. witsTxL . addrTxWitsL)) (label <> ": the staged body carries a signature")
-    let ckeri arguments input = do
-            (ended, out, err) <- withState commands (withinSecs 300 label (readProcessWithExitCode "ckeri" arguments input))
-            expect (not (passphrase `isInfixOf` (out <> err))) (label <> ": the output holds the passphrase")
-            expect (ended == ExitSuccess) (label <> ": ckeri " <> unwords (take 2 arguments) <> " ended " <> show ended <> ": " <> err <> out)
-    ckeri ["wallet", "sign", bundlePath, "--signing-key-vault", vault, "--passphrase-fd", "0", "--out", witnessDir] (passphrase <> "\n")
-    ckeri (["wallet", "submit", bundlePath, "--witnesses", witnessDir] <> commandsProviderFlags commands) ""
+    tx <- signedAndSent commands label vault bundlePath [] witnessDir
     successor <-
         pollOutput (sceneProvider sc) (txIdTx tx) [0] (holdsCheckpointToken (sceneEnv sc) (inceptionDatum (ucOpening claim)))
             >>= maybe (fail (label <> ": the successor did not settle")) pure

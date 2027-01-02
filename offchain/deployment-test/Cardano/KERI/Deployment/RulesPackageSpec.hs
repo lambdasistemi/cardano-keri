@@ -273,6 +273,11 @@ outsideControls =
     , "collateral-return-that-nobody-paid"
     ]
 
+-- | The claim and the claimant's own settlement, which satisfy the payment rule, and the settlement for another claimant, which it reports.
+suspensionSteps, suspensionControls :: [FilePath]
+suspensionSteps = ["claim", "settlement-by-the-claimant"]
+suspensionControls = ["settlement-for-another-claimant"]
+
 spec :: Spec
 spec = describe "#897 the rule set package ckeri writes" $ do
     it "is, for the fixture deployment, the two committed packages byte for byte: one for a burn, one for every other step" $ do
@@ -324,7 +329,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
             mine <- filesOf (fixtureInputs pair rules)
-            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [(outsideRule, name) | name <- outsideControls] <> [(warningsRule, name) | name <- wastefulSteps] <> [("nothing-but-payments", name) | name <- repaymentControls <> foldControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
+            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [(outsideRule, name) | name <- outsideControls] <> [(warningsRule, name) | name <- wastefulSteps] <> [("nothing-but-payments", name) | name <- repaymentControls <> foldControls <> suspensionControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
                 let honest = exampleOf rule "honest" mine
                     replaced = [(path, if path == "examples" </> rule </> violating <> ".hex" then fromMaybe BS.empty honest else contents) | (path, contents) <- mine]
                     package = work </> (rule <> "-" <> violating)
@@ -392,6 +397,15 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             get name `shouldNotBe` get "honest"
         nub (map get (foldSteps <> foldControls)) `shouldSatisfy` ((== length (foldSteps <> foldControls)) . length)
         nub (map get (repaymentSteps <> refundSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> refundSteps <> repaymentControls)) . length)
+    it "has the examples of a claim and of its settlement: a claim and the claimant's own settlement satisfy the payment rule, a settlement for another claimant does not" $ do
+        rules <- shippedRules
+        pair <- programs
+        mine <- filesOf (fixtureInputs pair rules)
+        let get name = exampleOf "nothing-but-payments" name mine
+        forM_ (suspensionSteps <> suspensionControls) $ \name -> do
+            get name `shouldSatisfy` (/= Nothing)
+            get name `shouldNotBe` get "honest"
+        nub (map get (suspensionSteps <> suspensionControls)) `shouldSatisfy` ((== 3) . length)
     it "has an example for everything a builder can add outside the outputs, and a conviction that names the two observers of the overlay" $ do
         rules <- shippedRules
         pair <- programs

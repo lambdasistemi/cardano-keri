@@ -1,0 +1,14 @@
+{
+    "exit": 0,
+    "receipt": {
+        "checkpoint-output": "d78645a3f97e22efde639f351dcbd1a314cb52fb5b455a235092d7b3b4b36a84#0",
+        "checkpoint-spent": "8c8b25a61079109cfe3e90c149c751d2a430353e66e3b41c1e3d350a5581cb6a#0",
+        "claimant": "addr_test1vpzyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3q5drxww",
+        "claimant-paid": "27000000",
+        "command": "registry settle",
+        "outcome": "success",
+        "settle-fee": "459070",
+        "settle-transaction": "d78645a3f97e22efde639f351dcbd1a314cb52fb5b455a235092d7b3b4b36a84",
+        "settled-sequence-number": "1"
+    }
+}

@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.RegistryTestSupport (namesNothingOfTheProgram, re
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.Ledger.Api.Tx.Out (coinTxOutL)
 import Cardano.Ledger.Coin (Coin (..))
+import Control.Monad (forM_)
 import Data.IORef (modifyIORef')
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
@@ -50,10 +51,12 @@ lifted prepared =
             , movedSuccessor = (Just (NoRecordDatum (preparedNamed prepared)), preparedLiveCoin prepared - premium)
             }
 
--- | A lift accepted over a suspended checkpoint, with what it moved and what the receipt says.
-liftedBy :: Claimed -> [Made] -> Integer -> IO ()
-liftedBy claim log' settled = do
-    prepared <- prepare Suspended claim
+{- | A lift accepted over a suspended checkpoint of a registry of those contracts, with what it moved and what the
+receipt says.
+-}
+liftedBy :: String -> Claimed -> [Made] -> Integer -> IO ()
+liftedBy contracts claim log' settled = do
+    prepared <- prepareFrom contracts claimant Suspended claim
     let (terms, pool) = termsOf prepared
     pool `shouldSatisfy` (>= termsPremium terms)
     (ran, moved) <- movedBy liftCommand prepared log'
@@ -75,19 +78,27 @@ anotherRotation settled =
         <> show settled
         <> "; no other rotation lifts the suspension"
 
+-- | A lift refused over a suspended checkpoint of a registry of those contracts, with nothing built, signed or sent.
+notLiftedBy :: String -> Claimed -> [Made] -> Integer -> IO ()
+notLiftedBy contracts claim log' settled = do
+    prepared <- prepareFrom contracts claimant Suspended claim
+    refusedUnbuilt liftCommand prepared log' (anotherRotation settled)
+
 spec :: Spec
 spec = describe "the registry lift command" $ do
+    forM_ [("over the contracts of these sources", currentContracts), ("over the contracts of release 0.15.0", releasedContracts)] $ \(generation, contracts) ->
+        describe ("the rotation that lifts a suspended checkpoint, " <> generation) $ do
+            it "is lifted by the settled rotation, the next of the export" $
+                liftedBy contracts claimedFirst [first', second'] 1
+            it "is not lifted by another confirmed rotation at the settled number" $
+                notLiftedBy contracts claimedFirst [sibling, afterSibling] 1
+            it "is not lifted by a confirmed rotation of a lower number" $
+                notLiftedBy contracts claimedSecond [first'] 2
+            it "is not lifted by a confirmed rotation of a higher number" $
+                notLiftedBy contracts claimedFirst [firstInteraction, pastTheClaim] 1
     describe "a suspended checkpoint" $ do
-        it "is lifted by the settled rotation, the next of the export" $
-            liftedBy claimedFirst [first', second'] 1
         it "is lifted by the settled rotation behind another of the export" $
-            liftedBy claimedSecond [first', second'] 2
-        it "is not lifted by another confirmed rotation at the settled number" $ do
-            prepared <- prepare Suspended claimedFirst
-            refusedUnbuilt liftCommand prepared [sibling, afterSibling] (anotherRotation 1)
-        it "is not lifted by a confirmed rotation of a lower number" $ do
-            prepared <- prepare Suspended claimedSecond
-            refusedUnbuilt liftCommand prepared [first'] (anotherRotation 2)
+            liftedBy currentContracts claimedSecond [first', second'] 2
         it "is lifted when its pool is below the premium: the receipt says nothing was paid and names nobody" $ do
             prepared <- prepare Suspended claimedFirst
             let world = preparedWorld prepared
@@ -109,6 +120,9 @@ spec = describe "the registry lift command" $ do
             receiptField "premium-paid-to" (ranOut ran) `shouldBe` Just (renderAddress walletAddress)
         it "says an evaluation's refusal in the provider's words, with no mark, and sends nothing" $
             prepare Suspended claimedFirst >>= refusedByTheEvaluation liftCommand "lift"
+        it "names no loss and does not say where it is when another lift spends the checkpoint first" $ do
+            prepared <- prepare Suspended claimedFirst
+            lostTheRace liftCommand (NoRecordDatum (preparedNamed prepared)) prepared
         it "words a deployment's refusal and a stopped transaction as the advance does" $ do
             prepared <- prepare Suspended claimedFirst
             let spent = fst (preparedSpent prepared)

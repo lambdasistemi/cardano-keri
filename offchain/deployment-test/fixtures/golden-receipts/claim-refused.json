@@ -1,0 +1,8 @@
+{
+    "exit": 10,
+    "receipt": {
+        "command": "registry claim",
+        "outcome": "client-refusal",
+        "reason": "ckeri: registry claim refused by the command, before any transaction: checkpoint-claimed: a claim is already open on checkpoint 8c8b25a61079109cfe3e90c149c751d2a430353e66e3b41c1e3d350a5581cb6a#0; it can be settled from 2023-11-22T00:45:00Z (ckeri registry settle), or refuted until a settlement is on the chain (ckeri registry advance)\nnothing was submitted; nothing was spent\nthe checkpoint output is where it was\n"
+    }
+}

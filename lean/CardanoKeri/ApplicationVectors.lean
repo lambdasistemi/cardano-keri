@@ -1,4 +1,5 @@
 import CardanoKeri.Application
+import CardanoKeri.BookingAttestationName
 import CardanoKeri.CheckpointDatumVectors
 import CardanoKeri.ParsedBytes
 import CardanoKeri.RequestLifecycleVectors
@@ -78,12 +79,8 @@ def parameters : ApplicationParameters :=
 
 def rp : CardanoKeri.Registry.Params := CardanoKeri.Registry.Scenarios.p
 /-- Registration claim bytes contain the nested initial datum itself. -/
-def env : Env := ⟨{ id := ofBytes (scriptHash 20), digest := fun
-  | .book app index raw deposit =>
-    pack (blake2b256 (constr 0 [bstr (CardanoKeri.ConsumerIdentity.Bytes.utf8
-      "cardano-keri/book-registration/v1"), bstr (unpack app),
-      CheckpointDatum.cbor (.int index), unpack raw, CheckpointDatum.cbor (.int deposit)]))
-  | .spend .. => 0 }⟩
+def env : Env :=
+  ⟨CardanoKeri.BookingAttestationName.contractPolicy (ofBytes (scriptHash 20)) (fun bytes => pack (blake2b256 bytes))⟩
 
 /-- The checkpoint parameters: the registry's deposit 10 is the checkpoint
 deposit 6 plus the freeze bond 4; one premium is 1. -/

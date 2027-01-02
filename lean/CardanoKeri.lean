@@ -61,6 +61,8 @@ import CardanoKeri.ApplicationSpendRefusals
 import CardanoKeri.ApplicationSpendAcceptance
 import CardanoKeri.ApplicationVectors
 import CardanoKeri.ApplicationCreationChecks
+import CardanoKeri.MintedFacts
+import CardanoKeri.BookingAttestationName
 import CardanoKeri.ReaderStatus
 import CardanoKeri.ReaderStatusGoals
 import CardanoKeri.ReaderStatusVectors

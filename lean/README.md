@@ -49,6 +49,8 @@ The traceability gate performs a clean build and checks exact contract types.
 | `Samaritan.lean` | Booking conservation and conditional actual-fold addressed accounting |
 | `Application.lean`, `ApplicationGoals.lean` | KERI's application on Singular's application-held model: the configuration record, booking, the request spend (a fold until the deadline, a return after it), the treasury donation and the registration approval |
 | `ApplicationVectors.lean` | Approval bytes, the configuration record and accepted and refused transactions, emitted by `ApplicationDriver.lean` into `application-vectors.json` and checked against the Lean |
+| `BookingAttestationName.lean` | The name of a booking attestation: the preimage the contract hashes, the refusal of a token named for another booking, index, datum, deposit or application, and the contract's vector |
+| `MintedFacts.lean` | A fact checked when its token is minted and used in a later transaction: a token held or burned names a fact its policy checked and minted earlier, and a token only held presents nothing |
 | `ReaderStatus.lean`, `ReaderStatusGoals.lean` | What a reader answers about one identifier at one chain point: the evidence it holds (the holders of the representative asset and the registry's history), the replay of the history to the key's leaf, when a history refuses a holder, the five outcomes, the classifier and its relation, and the answer against the registry's history and the checkpoint system |
 | `ReaderStatusVectors.lean` | Evidence and answers on the concrete identity bytes and datum, emitted by `ReaderStatusDriver.lean` into `reader-status-vectors.json` and checked against the Lean; `ReaderStatusDriver.lean --run` answers one scenario read from standard input |
 

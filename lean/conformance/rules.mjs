@@ -125,6 +125,12 @@ const baseRules = [
     [at(model('Checkpoint'), 'def refute '), dup('rotationValid')], 'Enforced: under a claim the checkpoint validator asks nothing of the sequence number, its one arm that asks a number being the suspension’s, and the change policy is handed no claimed number or digest to compare',
     [at('onchain/validators/checkpoint_register.ak', 'RotationRecorded(rotation) -> new_sn == rotation.sn'), datum('(live_data, -1, "")')], [997]),
     january: {coverage: 'missing', status: 'the January source has no claim and no refutation of one', sites: []}},
+  // The model has had this since #993; no consumer contract reads a signature.
+  {...row('missing', 'Release a payment only on signatures of the checkpoint’s current keys, at its current threshold, over the text of that payment.',
+    [at(model('PaymentAuthorization'), 'def released '), at(model('ConsumerIdentity'), 'def consumableHoldingB ')],
+    'not enforced: the consumer check reads the checkpoint and verifies no signature',
+    [at('onchain/lib/cardano_keri/consumer.ak', 'pub fn consumable_for_release(')], [993]),
+    january: {coverage: 'missing', status: 'the January source releases on the checkpoint alone', sites: []}},
   // The model has had this since #1006; main's validator does not.
   {...row('missing', 'Refuse a transferable basic identifier, whatever its inception promises.',
     prefix('def OpeningReads.binding '), 'not enforced: the registration admits a D identifier whose sole current key is the identifier',

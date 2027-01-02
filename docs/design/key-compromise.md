@@ -153,9 +153,9 @@ The asymmetry is exact and worth stating: a rotation supersedes an interaction,
 but a non-delegated rotation **cannot** supersede another rotation. Rotation
 beats `ixn`; nothing beats a first-seen rotation.
 
-On Cardano the rotation is an ordinary Advance. It installs the new keys, and
-any authorization the thief had bound to the previous checkpoint input becomes
-invalid — pending authorization does not silently survive a rotation.
+On Cardano the rotation is an ordinary Advance. It installs the new keys. A transaction that reads the old
+checkpoint fails, because that output is gone. A signature alone is judged against the keys the checkpoint
+holds when it is shown: it is worth nothing if too few of its keys stayed.
 
 Rotation is **not retroactive**:
 
